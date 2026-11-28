@@ -13,10 +13,10 @@ What changed in each published `defold-typescript` toolchain release.
 
 > Summary:
 >
-> - **[Stricter engine types](./typescript-gotchas.md)** for vmath pairs, `go` and `gui` property keys, component addresses, and the Box2D shapes the engine reads and writes.
-> - **[Transform types need a game-object address](./typescript-gotchas.md#component-properties-are-catalogued-per-namespace)** such as `"."` or a `Hash` id.
-> - **Engine caveats on hover** for [compute](/api/compute), [camera](/api/camera) and Box2D v2 velocity.
-> - **[Missing `#fragment` warning](./build.md)** for a component address such as `factory.create("/spawner")`.
+> - **[Stricter engine types](./typescript-gotchas.md)** reject incompatible vectors, property values, and Box2D shapes.
+> - **[Transform property types](./typescript-gotchas.md#component-properties-are-catalogued-per-namespace)** need a game-object address such as `"."` or a `Hash` id.
+> - **[Build and watch](./build.md)** warn when a component address is missing its `#fragment`.
+> - **[Code examples](./is-this-for-me.md)** show Lua and TypeScript icons, and keyboard focus uses a thin dotted outline.
 
 ### Breaking
 
@@ -32,6 +32,10 @@ What changed in each published `defold-typescript` toolchain release.
 
 - Hovering `b2d.body.get_linear_velocity_from_local_point` or `b2d.body.get_linear_velocity_from_world_point` warns that the call always fails under Box2D v2, [compute](/api/compute) that it exists only in an engine built with compute support, and [camera](/api/camera) that a render script names a camera by a `Url`, such as one `camera.get_cameras` returns, or by a full address string such as `"main:/camera#camera"`, never by a hash or a relative address.
 - `build` and `watch` warn when an address literal at a function that acts on one component, such as `factory.create` or `collectionproxy.get_resources`, names no `#fragment`, as `factory.create("/spawner")` does, which raises at runtime, and `--json` lists each one under `missingFragmentAddresses` ([build](./build.md)). The unknown-`#fragment` and cross-world warnings and the editor's component address completions cover these slots too.
+
+### Fixed
+
+- Lua and TypeScript code blocks show language icons on badges and tabs again. The docs use one-pixel dotted outlines for keyboard focus, separate from the selected tab's underline.
 
 ## v0.71.0
 

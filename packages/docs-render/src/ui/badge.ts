@@ -26,6 +26,10 @@ export type BadgeProps = {
   [attribute: string]: string | undefined;
 };
 
+export function badgeClassName(variant: BadgeVariant, extra?: string): string {
+  return [BASE, VARIANTS[variant], extra].filter(Boolean).join(" ");
+}
+
 export function Badge({
   variant = "default",
   icon,
@@ -33,11 +37,10 @@ export function Badge({
   children,
   ...rest
 }: BadgeProps): string {
-  const className = [BASE, VARIANTS[variant], extra].filter(Boolean).join(" ");
   const attributes = htmlAttributes({
     "data-slot": "badge",
     "data-variant": variant,
-    class: className,
+    class: badgeClassName(variant, extra),
     ...rest,
   });
   const iconSlot = icon

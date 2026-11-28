@@ -47,6 +47,40 @@ test("a tab group starts on TypeScript and a click switches that group alone", a
   await expect(panelsOf(lists.first()).nth(1)).toBeHidden();
 });
 
+test("keyboard focus draws a one-pixel dotted outline, separate from code tab selection", async ({
+  page,
+}) => {
+  await page.goto("/is-this-for-me");
+  const tabs = page.getByRole("tablist").filter({ has: page.getByRole("tab", { name: "Lua" }) });
+  const lua = tabs.first().getByRole("tab", { name: "Lua", exact: true });
+  const typescript = tabs.first().getByRole("tab", { name: "TypeScript", exact: true });
+  await expect(lua.locator('svg[aria-hidden="true"]')).toBeVisible();
+  await expect(typescript.locator('svg[aria-hidden="true"]')).toBeVisible();
+
+  await select(lua);
+  await expect(lua).toBeFocused();
+  await expect(lua).toHaveCSS("outline-style", "none");
+
+  await lua.press("ArrowLeft");
+  await expect(typescript).toBeFocused();
+  const expectDottedOutline = async (target: Locator, offset: string) => {
+    await expect(target).toHaveCSS("outline-style", "dotted");
+    await expect(target).toHaveCSS("outline-width", "1px");
+    await expect(target).toHaveCSS("outline-offset", offset);
+  };
+  await expectDottedOutline(typescript, "-4px");
+
+  const viewport = page.locator("[data-page-body] .fd-scroll-container:visible").first();
+  await viewport.focus();
+  await expectDottedOutline(viewport, "-4px");
+
+  const link = page
+    .locator("[data-page-body]")
+    .getByRole("link", { name: "TypeScript gotchas", exact: true });
+  await link.focus();
+  await expectDottedOutline(link, "2px");
+});
+
 // The panes of a Config/Builder group differ in height. Switching one group leaves
 // the rest as they are, so nothing above the clicked tab resizes and it stays where
 // the reader's pointer is. A guide page renders each group as Fumadocs' code tabs.

@@ -37,6 +37,36 @@ interface FenceSelection {
 }
 
 const SELECTED: readonly FenceSelection[] = [
+  {
+    page: "is-this-for-me.md",
+    lead: "### A renamed message field",
+    nth: 0,
+    kind: "script",
+  },
+  {
+    page: "is-this-for-me.md",
+    lead: "### A spawn that fails",
+    nth: 0,
+    kind: "script",
+  },
+  {
+    page: "is-this-for-me.md",
+    lead: "### A spawn that fails",
+    nth: 1,
+    kind: "script",
+  },
+  {
+    page: "is-this-for-me.md",
+    lead: "### An argument that must be left out",
+    nth: 0,
+    kind: "gui-script",
+  },
+  {
+    page: "is-this-for-me.md",
+    lead: "### An argument that must be left out",
+    nth: 1,
+    kind: "gui-script",
+  },
   { page: "typescript-gotchas.md", lead: "**Naming the enum.**", nth: 0, kind: "gui-script" },
   {
     page: "typescript-gotchas.md",

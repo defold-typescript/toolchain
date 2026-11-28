@@ -360,6 +360,14 @@ function parseTabLabels(value: string): string[] {
   return labels;
 }
 
+function takeCodeLanguage(block: HastNodes | undefined): string | undefined {
+  const pre = block?.type === "root" ? block.children[0] : block;
+  if (pre?.type !== "element" || pre.tagName !== "pre") return undefined;
+  const lang = pre.properties["data-code-language"];
+  delete pre.properties["data-code-language"];
+  return typeof lang === "string" ? lang : undefined;
+}
+
 /**
  * Turns the elements the guide remark plugins mark into the Fumadocs components
  * `MarkdownBody` renders: `div[data-callout]` into `Callout`, and
@@ -389,9 +397,15 @@ export function rehypeGuideComponents() {
             "CodeBlockTabsList",
             {},
             labels.map((label, index) =>
-              element("CodeBlockTabsTrigger", { value: String(index) }, [
-                { type: "text", value: label },
-              ]),
+              element(
+                "CodeBlockTabsTrigger",
+                {
+                  value: String(index),
+                  className: ["code-tab-trigger"],
+                  "data-code-language": takeCodeLanguage(blocks[index]),
+                },
+                [{ type: "text", value: label }],
+              ),
             ),
           ),
           ...blocks.map((block, index) =>

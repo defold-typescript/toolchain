@@ -80,6 +80,54 @@ describe("MarkdownBody", () => {
     ]);
   });
 
+  test("standalone Lua and TypeScript blocks show language badges without losing filenames", async () => {
+    const host = await render(
+      [
+        "```lua\nlocal a = 1\n```",
+        '```ts title="src/a.ts"\nconst a = 1;\n```',
+        "```typescript\nconst a = 1;\n```",
+        "```sh\nbun run build\n```",
+      ].join("\n\n"),
+    );
+    expect(
+      [...host.querySelectorAll("figure")].map((figure) => [
+        figure.querySelector('[data-slot="badge"]')?.textContent?.trim() ?? null,
+        figure.querySelector("figcaption")?.textContent?.trim() ?? null,
+      ]),
+    ).toEqual([
+      ["Lua", "Lua"],
+      ["TypeScript", "TypeScript src/a.ts"],
+      ["TypeScript", "TypeScript"],
+      [null, null],
+    ]);
+  });
+
+  test("language tabs and standalone badges show the same decorative icons", async () => {
+    const host = await render(
+      [
+        "```ts\nconst a = 1;\n```",
+        "```lua original\nlocal a = 1\n```",
+        "```ts\nconst b = 2;\n```",
+        "```lua\nlocal b = 2\n```",
+      ].join("\n\n"),
+    );
+    const tabs = [...host.querySelectorAll('[role="tab"]')];
+    const badges = [...host.querySelectorAll('[data-slot="badge"]')];
+    const icons = (elements: Element[]) => elements.map((el) => el.querySelector("svg"));
+    const tabIcons = icons(tabs);
+    const badgeIcons = icons(badges);
+    expect(tabs.map((tab) => tab.textContent?.trim())).toEqual(["TypeScript", "Lua"]);
+    expect(badges.map((badge) => badge.textContent?.trim())).toEqual(["TypeScript", "Lua"]);
+    expect([...tabIcons, ...badgeIcons].map((svg) => svg?.getAttribute("aria-hidden"))).toEqual([
+      "true",
+      "true",
+      "true",
+      "true",
+    ]);
+    expect(tabIcons.map((svg) => svg?.innerHTML)).toEqual(badgeIcons.map((svg) => svg?.innerHTML));
+    expect(tabIcons[0]?.innerHTML).not.toBe(tabIcons[1]?.innerHTML);
+  });
+
   test("a fence and its variant render as one tab list, the first tab selected", async () => {
     const host = await render("```ts\nconst a = 1;\n```\n\n```ts builder\nbuild(a);\n```");
     const lists = host.querySelectorAll('[role="tablist"]');
@@ -89,6 +137,7 @@ describe("MarkdownBody", () => {
       ["Config", "true"],
       ["Builder", "false"],
     ]);
+    expect(host.querySelector("figcaption")).toBeNull();
     expect(host.textContent).toContain("const a = 1;");
     expect(host.textContent).toContain("build(a);");
   });

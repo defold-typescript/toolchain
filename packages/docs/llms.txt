@@ -21,6 +21,7 @@ Only guide pages are inlined into `llms-full.txt`; pages marked `llms-full: fals
 ## Guide
 
 - [Overview](guide/README.md)
+- [Is this for me?](guide/is-this-for-me.md)
 - [Getting started](guide/getting-started.md)
 - [Editor setup](guide/editor-setup.md)
 - [Defold editor](guide/defold-editor.md)

@@ -37,6 +37,7 @@ The sections below mirror the top navigation; each lists the pages in its left-s
 
 ## Get started
 
+- [Is this for me?](https://defold-typescript.github.io/toolchain/is-this-for-me) — why a TypeScript toolchain still pays off when an agent writes the code: edits checked across scripts and scenes, engine facts typed into the API, and results an agent can read.
 - [Getting started](https://defold-typescript.github.io/toolchain/getting-started) — install Bun, scaffold a new project with `bunx @defold-typescript/cli@latest init path/to/project`, add TypeScript to an existing Defold project with `init .`, write a one-screen script, and build to Lua with `bunx @defold-typescript/cli build`.
 - [Editor setup](https://defold-typescript.github.io/toolchain/editor-setup) — open the project in VSCode, use the generated `tsconfig.json`, and run `bunx @defold-typescript/cli watch` beside the Defold editor.
 - [Defold editor](https://defold-typescript.github.io/toolchain/defold-editor) — install Defold, open the generated project folder, attach a compiled script (`.ts.script`, `.ts.gui_script`, or `.ts.render_script`) to its game object, GUI scene, or render pipeline, and run the game (TypeScript is transpiled to Lua by the CLI, not the editor).

@@ -14,6 +14,7 @@ import type { Nodes as MdastNodes, Root as MdastRoot, RootContent } from "mdast"
 import rehypeRaw from "rehype-raw";
 import { remark } from "remark";
 import remarkRehype from "remark-rehype";
+import type { ShikiTransformer } from "shiki";
 import type { PluggableList } from "unified";
 import { VFile } from "vfile";
 import {
@@ -33,7 +34,7 @@ import {
   remarkSymbolCodeLinks,
   remarkTableBalance,
 } from "./guide-plugins";
-import { ALERT_TYPES } from "./guide-syntax";
+import { ALERT_TYPES, fenceLanguage } from "./guide-syntax";
 import type { SearchRecord } from "./search-route";
 import type { SignatureSymbolTarget } from "./signature-brand-links";
 
@@ -110,6 +111,13 @@ function docsChain(opts: DocsMarkdownOptions, page: PluggableList = []): Pluggab
         transformers: [
           ...(rehypeCodeDefaultOptions.transformers ?? []),
           transformerMetaHighlight(),
+          {
+            name: "guide-code-language",
+            pre(node) {
+              const { lang } = this.options;
+              if (fenceLanguage(lang)) node.properties["data-code-language"] = lang;
+            },
+          } satisfies ShikiTransformer,
         ],
       },
     ],

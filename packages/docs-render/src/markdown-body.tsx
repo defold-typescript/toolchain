@@ -1,6 +1,6 @@
 import type { Components } from "fumadocs-core/utils/hast-to-jsx";
 import { toJsx } from "fumadocs-core/utils/hast-to-jsx";
-import { CodeBlock, Pre } from "fumadocs-ui/components/codeblock";
+import { CodeBlock, CodeBlockTabsTrigger, Pre } from "fumadocs-ui/components/codeblock";
 import defaultMdxComponents from "fumadocs-ui/mdx";
 import type { Root } from "hast";
 import {
@@ -10,6 +10,11 @@ import {
   createElement,
   type ReactNode,
 } from "react";
+import rehypeRaw from "rehype-raw";
+import { unified } from "unified";
+import { glyphSvg } from "./glyph";
+import { fenceLanguage } from "./guide-syntax";
+import { badgeClassName } from "./ui/badge";
 
 const FumadocsLink = defaultMdxComponents.a;
 
@@ -23,15 +28,74 @@ function Anchor(props: AnchorHTMLAttributes<HTMLAnchorElement>): ReactNode {
 // scroll inside its frame; the page shows it at its full length instead.
 const UNCAPPED_VIEWPORT = { className: "max-h-none" };
 
-function FullLengthCodeBlock(props: ComponentProps<typeof CodeBlock>): ReactNode {
+const iconParser = unified().use(rehypeRaw).freeze();
+const languageIcons = new Map<string, ReactNode>();
+
+function languageIcon(language: NonNullable<ReturnType<typeof fenceLanguage>>): ReactNode {
+  const cached = languageIcons.get(language.label);
+  if (cached) return cached;
+  const tree: Root = {
+    type: "root",
+    children: [{ type: "raw", value: glyphSvg(language.glyph, "size-3 shrink-0") }],
+  };
+  const icon = toJsx(iconParser.runSync(tree) as Root);
+  languageIcons.set(language.label, icon);
+  return icon;
+}
+
+type CodeLanguage = { "data-code-language"?: string };
+
+function LanguageTabTrigger({
+  "data-code-language": lang,
+  children,
+  ...props
+}: ComponentProps<typeof CodeBlockTabsTrigger> & CodeLanguage): ReactNode {
+  const language = fenceLanguage(lang ?? "");
   return (
-    <CodeBlock {...props} viewportProps={UNCAPPED_VIEWPORT}>
-      <Pre>{props.children}</Pre>
+    <CodeBlockTabsTrigger {...props}>
+      {language && languageIcon(language)}
+      {children}
+    </CodeBlockTabsTrigger>
+  );
+}
+
+function FullLengthCodeBlock({
+  "data-code-language": lang,
+  title,
+  icon,
+  children,
+  ...props
+}: ComponentProps<typeof CodeBlock> & CodeLanguage): ReactNode {
+  const language = fenceLanguage(lang ?? "");
+  const caption = language ? (
+    <>
+      <span data-slot="badge" data-variant="outline" className={badgeClassName("outline")}>
+        {languageIcon(language)}
+        {language.label}
+      </span>
+      {title && <> {title}</>}
+    </>
+  ) : (
+    title
+  );
+  return (
+    <CodeBlock
+      {...props}
+      title={caption}
+      icon={language ? undefined : icon}
+      viewportProps={UNCAPPED_VIEWPORT}
+    >
+      <Pre>{children}</Pre>
     </CodeBlock>
   );
 }
 
-const components = { ...defaultMdxComponents, a: Anchor, pre: FullLengthCodeBlock };
+const components = {
+  ...defaultMdxComponents,
+  a: Anchor,
+  pre: FullLengthCodeBlock,
+  CodeBlockTabsTrigger: LanguageTabTrigger,
+};
 
 /** Element renderers laid over the defaults `MarkdownBody` renders a page with. */
 export type BodyComponents = Partial<Components>;

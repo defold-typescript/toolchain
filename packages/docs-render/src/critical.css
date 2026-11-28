@@ -32,6 +32,17 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+:focus-visible {
+  --tw-ring-shadow: 0 0 #0000;
+  --tw-ring-offset-shadow: 0 0 #0000;
+  outline: 1px dotted var(--color-text);
+  outline-offset: 2px;
+}
+/* Keep the outline inside panels and tabs whose containers clip overflow. */
+:is(.code-tab-trigger, .fd-scroll-container, [role="tabpanel"]):focus-visible {
+  outline-offset: -4px;
+}
+
 /* Reserve the scrollbar gutter always. The site styles ::-webkit-scrollbar with
  * a fixed width, so the vertical scrollbar occupies layout width instead of
  * overlaying; without a stable gutter it appears on long pages and vanishes on
@@ -305,11 +316,8 @@ header.topbar-critical .logo-mark {
     background-color 0.15s ease,
     box-shadow 0.15s ease;
 }
-/* The glow is the hover state, not the resting one: at rest the tint plus the
-   accent text is enough, and the ring arrives only once the pointer (or the
-   keyboard focus ring) is actually on the target. */
-.prose a:not(.heading-anchor):hover > code:not(.api-signature),
-.prose a:not(.heading-anchor):focus-visible > code:not(.api-signature) {
+/* The glow follows the pointer; keyboard focus uses the shared outline. */
+.prose a:not(.heading-anchor):hover > code:not(.api-signature) {
   background: color-mix(in srgb, var(--color-accent) 18%, transparent);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 22%, transparent);
 }
@@ -324,6 +332,12 @@ header.topbar-critical .logo-mark {
 .prose figure.shiki {
   --color-fd-card: var(--color-code-bg);
   --color-fd-secondary: var(--color-code-bg);
+}
+.code-tab-trigger:focus:not(:focus-visible) {
+  outline: none;
+}
+.code-tab-trigger:focus-visible {
+  border-radius: 6px;
 }
 .prose pre code {
   background: transparent;
@@ -486,8 +500,7 @@ header.topbar-critical .logo-mark {
   font-size: 0.82em;
   line-height: 1.55;
 }
-.prose .api-overview a:hover .api-signature,
-.prose .api-overview a:focus-visible .api-signature {
+.prose .api-overview a:hover .api-signature {
   background: var(--color-accent-soft);
 }
 /* Unlayered mirror of the `.signature-split` / `.signature-symbol-link` rules in

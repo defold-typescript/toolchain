@@ -4,7 +4,7 @@ import { apiBodyComponents, MarkdownBody } from "@defold-typescript/docs-render/
 import { apiVersions } from "@defold-typescript/docs-render/toolchain-surface";
 import { DocsBody, DocsPage } from "fumadocs-ui/layouts/docs/page";
 import { TYPES_DIR } from "../../app/lib/api-content";
-import { apiSurfaceConfig, outline, SITE_NAME } from "../lib/site";
+import { apiSurfaceConfig, outline, PAGE_FOOTER, SITE_NAME } from "../lib/site";
 import { PageScripts } from "./page-scripts";
 
 /**
@@ -16,7 +16,7 @@ import { PageScripts } from "./page-scripts";
  */
 export function ApiMarkdownPage({ title, page }: { title: string; page: RenderedPage }) {
   return (
-    <DocsPage toc={outline(outlineHeadings(hastHeadings(page.hast)))}>
+    <DocsPage toc={outline(outlineHeadings(hastHeadings(page.hast)))} footer={PAGE_FOOTER}>
       <title>{`${title} | ${SITE_NAME}`}</title>
       <DocsBody>
         <article data-page-body="">

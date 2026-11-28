@@ -12,6 +12,7 @@ import {
   apiSurfaceConfig,
   landingFooterItems,
   navCategories,
+  PAGE_FOOTER,
   SITE_NAME,
 } from "../lib/site";
 import { CardPills } from "./nav-pills";
@@ -102,7 +103,7 @@ export function CategoryLanding({ id, lead }: { id: string; lead: ReactNode }) {
         url: `#${slug(group.label)}`,
         depth: 2,
       }))}
-      footer={{ items: landingFooterItems(id, nav) }}
+      footer={{ ...PAGE_FOOTER, items: landingFooterItems(id, nav) }}
     >
       <title>{`${category.label} | ${SITE_NAME}`}</title>
       {/* The title and intro sit in the prose body, as a guide page's own do, so
