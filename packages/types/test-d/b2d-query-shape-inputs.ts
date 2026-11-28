@@ -13,6 +13,7 @@ const polygon = { type: b2d.shape.SHAPE_TYPE_POLYGON, vertices: [origin, east, e
 const circle = { type: b2d.shape.SHAPE_TYPE_CIRCLE, radius: 1 };
 const capsule = { type: b2d.shape.SHAPE_TYPE_CAPSULE, radius: 1, center1: origin, center2: east };
 const chain = { type: b2d.shape.SHAPE_TYPE_CHAIN, vertices: [origin, east], loop: false };
+const segment = { type: b2d.shape.SHAPE_TYPE_SEGMENT, v1: origin, v2: east };
 
 // Each backend's query takes the kinds its CheckShapeDef builds: v2 sets no
 // SHAPE_TYPE_CAPSULE, and the v3 CheckShapeDef raises "Unsupported shape type" on
@@ -30,8 +31,9 @@ b2d.world.cast_shape<"v3">(world, capsule, east);
 b2d.world.overlap_shape(world, chain);
 b2d.world.cast_shape(world, chain, east);
 
-// Only the v3 overload takes a capsule, so a call with no type argument resolves
-// to it and returns v3 hits.
+// Only the v3 overload takes a capsule or a SHAPE_TYPE_SEGMENT segment, so a call
+// with no type argument resolves to it and returns v3 hits. The segment stays out
+// of any union with the capsule, which alone would hold the call on v3.
 const [capsuleShapes] = b2d.world.overlap_shape(world, capsule);
 for (const info of capsuleShapes) {
   const shapeId: Equal<typeof info.shape_id, Opaque<"b2Shape">> = true;
@@ -42,11 +44,23 @@ for (const hit of capsuleCasts) {
   const shapeId: Equal<typeof hit.shape.shape_id, Opaque<"b2Shape">> = true;
   void shapeId;
 }
+const [segmentShapes] = b2d.world.overlap_shape(world, segment);
+for (const info of segmentShapes) {
+  const shapeId: Equal<typeof info.shape_id, Opaque<"b2Shape">> = true;
+  void shapeId;
+}
+const [segmentCasts] = b2d.world.cast_shape(world, segment, east);
+for (const hit of segmentCasts) {
+  const shapeId: Equal<typeof hit.shape.shape_id, Opaque<"b2Shape">> = true;
+  void shapeId;
+}
 
-// Both backends build a circle, a box and a polygon.
+// Both backends build a circle, a box and a polygon. Each form is named, because
+// a call with no type argument falls through to the other form when one drops a
+// shape.
 for (const shape of [box, polygon, circle] as const) {
-  b2d.world.overlap_shape(world, shape);
-  b2d.world.cast_shape(world, shape, east);
+  b2d.world.overlap_shape<"v2">(world, shape);
+  b2d.world.cast_shape<"v2">(world, shape, east);
   b2d.world.overlap_shape<"v3">(world, shape);
   b2d.world.cast_shape<"v3">(world, shape, east);
 }
@@ -71,6 +85,16 @@ b2d.body.create_fixture(body, { shape: boxWithVertices });
 b2d.body.create_shape(body, polygonWithHx);
 // @ts-expect-error a box takes no vertices
 b2d.body.create_shape(body, boxWithVertices);
+
+// CheckShapeDef reads `vertices` when neither `hx` nor `hy` is set, and raises
+// when it is missing.
+const polygonWithoutForm = { type: b2d.shape.SHAPE_TYPE_POLYGON };
+// @ts-expect-error a polygon needs vertices or hx and hy
+b2d.world.overlap_shape(world, polygonWithoutForm);
+// @ts-expect-error a polygon needs vertices or hx and hy
+b2d.body.create_fixture(body, { shape: polygonWithoutForm });
+// @ts-expect-error a polygon needs vertices or hx and hy
+b2d.body.create_shape(body, polygonWithoutForm);
 for (const shape of [box, polygon] as const) {
   b2d.body.create_fixture(body, { shape });
   b2d.body.create_shape(body, shape);
