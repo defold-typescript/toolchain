@@ -150,34 +150,40 @@ describe("assertSrcAugmentationScoping", () => {
 });
 
 describe("the regeneration entry point", () => {
-  test("runs the scoping and coverage guards before it writes anything, and exits clean", () => {
-    const proc = Bun.spawnSync(["bun", "scripts/regen.ts"], {
-      cwd: PACKAGE_ROOT,
-      stdout: "pipe",
-      stderr: "pipe",
-      timeout: 120_000,
-    });
-    const output = proc.stdout.toString();
-    if (proc.exitCode !== 0) {
-      throw new Error(`bun scripts/regen.ts failed:\n${output}${proc.stderr.toString()}`);
-    }
+  test(
+    "runs the scoping and coverage guards before it writes anything, and exits clean",
+    () => {
+      const proc = Bun.spawnSync(["bun", "scripts/regen.ts"], {
+        cwd: PACKAGE_ROOT,
+        stdout: "pipe",
+        stderr: "pipe",
+        timeout: 120_000,
+      });
+      const output = proc.stdout.toString();
+      if (proc.exitCode !== 0) {
+        throw new Error(`bun scripts/regen.ts failed:\n${output}${proc.stderr.toString()}`);
+      }
 
-    const lines = output.split("\n");
-    const checked = lines.findIndex((line) => line.startsWith(SCOPING_CHECKED_PREFIX));
-    const firstWrite = lines.findIndex((line) => line.startsWith("wrote "));
-    expect(checked).toBeGreaterThanOrEqual(0);
-    expect(firstWrite).toBeGreaterThanOrEqual(0);
-    expect(checked).toBeLessThan(firstWrite);
+      const lines = output.split("\n");
+      const checked = lines.findIndex((line) => line.startsWith(SCOPING_CHECKED_PREFIX));
+      const firstWrite = lines.findIndex((line) => line.startsWith("wrote "));
+      expect(checked).toBeGreaterThanOrEqual(0);
+      expect(firstWrite).toBeGreaterThanOrEqual(0);
+      expect(checked).toBeLessThan(firstWrite);
 
-    const count = (lines[checked] ?? "").slice(SCOPING_CHECKED_PREFIX.length).match(/\d+/)?.[0];
-    expect(count).toBe(String(SRC_AUGMENTATION_MODULES.length));
+      const count = (lines[checked] ?? "").slice(SCOPING_CHECKED_PREFIX.length).match(/\d+/)?.[0];
+      expect(count).toBe(String(SRC_AUGMENTATION_MODULES.length));
 
-    const covered = lines.findIndex((line) => line.startsWith(COVERAGE_CHECKED_PREFIX));
-    expect(covered).toBeGreaterThanOrEqual(0);
-    expect(covered).toBeLessThan(firstWrite);
-    const targets = (lines[covered] ?? "").slice(COVERAGE_CHECKED_PREFIX.length).match(/\d+/)?.[0];
-    expect(targets).toBe(String(committedFieldCorrectionTargets().length));
-  });
+      const covered = lines.findIndex((line) => line.startsWith(COVERAGE_CHECKED_PREFIX));
+      expect(covered).toBeGreaterThanOrEqual(0);
+      expect(covered).toBeLessThan(firstWrite);
+      const targets = (lines[covered] ?? "")
+        .slice(COVERAGE_CHECKED_PREFIX.length)
+        .match(/\d+/)?.[0];
+      expect(targets).toBe(String(committedFieldCorrectionTargets().length));
+    },
+    { timeout: 180_000 },
+  );
 });
 
 interface Recording {
