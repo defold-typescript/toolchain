@@ -37,6 +37,10 @@ export const SITE_NAME = "defold-typescript";
 export const REPO_URL = "https://github.com/defold-typescript/toolchain";
 export const NPM_URL = "https://www.npmjs.com/package/@defold-typescript/cli";
 
+// Fumadocs stacks the previous/next cards only the page column's `gap-4` below
+// the last line of the body, which reads as part of the page text.
+export const PAGE_FOOTER = { className: "mt-8" } as const;
+
 export function apiPages(typesDir: string = TYPES_DIR) {
   return canonicalApiPages(typesDir);
 }

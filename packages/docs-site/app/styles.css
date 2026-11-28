@@ -295,7 +295,6 @@
 }
 /* A rule line clips what leaves it, so the ring sits on the name's edge. */
 .hsm-send:focus-visible {
-  outline: 2px solid var(--hsm-lit);
   outline-offset: 0;
 }
 /* A menu follows the popup of the site's version menus. It is drawn over the page, at the place
@@ -337,10 +336,8 @@
     background-color 0.15s,
     color 0.15s;
 }
-/* The item the keyboard is on is shown as the one the pointer is on. */
-.hsm-item:hover,
-.hsm-item:focus-visible {
-  outline: 0;
+/* Keep pointer hover separate from the shared keyboard focus outline. */
+.hsm-item:hover {
   background: var(--color-surface);
   color: var(--color-text);
 }
@@ -557,11 +554,6 @@
 .hsm-demo .hsm-state:not(.hsm-on) > .hsm-rules > li.hsm-rule:not(.hsm-flash):not(:has(.hsm-same)),
 .hsm-demo .hsm-state:not(.hsm-on) > .hsm-steps > li.hsm-step:not(.hsm-flash) {
   opacity: 0.55;
-}
-.hsm-button:focus-visible,
-.hsm-switch:focus-visible {
-  outline: 2px solid var(--hsm-lit);
-  outline-offset: 2px;
 }
 .hsm-readout {
   overflow-x: auto;

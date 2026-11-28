@@ -6,6 +6,7 @@ import type { GuidePage } from "./guide";
 // `/get-started` landing cards, so the sidebar and the landing cannot drift.
 export const GET_STARTED_SLUGS = [
   "", // Overview — the index page
+  "is-this-for-me",
   "getting-started",
   "editor-setup",
   "defold-editor",
