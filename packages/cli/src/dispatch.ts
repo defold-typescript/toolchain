@@ -1245,8 +1245,23 @@ function dispatchCommand(
     }
 
     if (command === "scene-types") {
-      try {
-        const { declaration, wrote, incomplete } = runSceneTypes({ cwd });
+      const reportSceneTypesError = (err: unknown): number => {
+        const message = err instanceof Error ? err.message : String(err);
+        if (json) {
+          io.stdout.write(renderResult({ command: "scene-types", error: message }));
+        } else {
+          writeError(message);
+        }
+        return 1;
+      };
+      const runSceneTypesFlow = (head: ResolvedTargetHead): number => {
+        let result: ReturnType<typeof runSceneTypes>;
+        try {
+          result = runSceneTypes({ cwd, defoldVersion: head.version });
+        } catch (err) {
+          return reportSceneTypesError(err);
+        }
+        const { declaration, wrote, incomplete } = result;
         const written = wrote ? [declaration] : [];
         if (json) {
           io.stdout.write(
@@ -1268,15 +1283,10 @@ function dispatchCommand(
           }
         }
         return 0;
-      } catch (err) {
-        const message = err instanceof Error ? err.message : String(err);
-        if (json) {
-          io.stdout.write(renderResult({ command: "scene-types", error: message }));
-        } else {
-          writeError(message);
-        }
-        return 1;
-      }
+      };
+      return syncHead !== undefined
+        ? runSceneTypesFlow(syncHead)
+        : resolveHead().then(runSceneTypesFlow, reportSceneTypesError);
     }
 
     if (command === "setup-debug") {
@@ -1539,7 +1549,7 @@ function dispatchCommand(
         if (isRefDocSurface) {
           const surfaceId = surface.surfaceId as string;
           try {
-            const sceneTypes = runSceneTypes({ cwd });
+            const sceneTypes = runSceneTypes({ cwd, defoldVersion: head.version });
             const { incomplete } = sceneTypes;
             const sceneIndex = sceneIndexForBuild(sceneTypes);
             const sceneObjects = sceneObjectsForBuild(sceneTypes);
@@ -1579,7 +1589,7 @@ function dispatchCommand(
           // against the previous run's address universe.
           // A hole in the address universe is reported ahead of the build's own
           // warnings, because it explains findings that follow it.
-          const sceneTypes = runSceneTypes({ cwd });
+          const sceneTypes = runSceneTypes({ cwd, defoldVersion: head.version });
           const { incomplete } = sceneTypes;
           const sceneIndex = sceneIndexForBuild(sceneTypes);
           const sceneObjects = sceneObjectsForBuild(sceneTypes);
@@ -1654,10 +1664,9 @@ function dispatchCommand(
         // `watch.ts` emits the `sceneTypes` watch event around this closure.
         const reportIncomplete = createIncompleteReporter();
         // The address universe this watch's builds check `#fragment` addresses
-        // against. `runWatch` runs the scene surface once at startup and again
-        // on every scene save, so the value is behind only for the very first
-        // build — the same build whose declaration `runWatch` deliberately
-        // regenerates afterwards rather than before.
+        // against. `runWatch` runs the scene surface at startup, before the first
+        // build, and again on every scene save, so every build reads the current
+        // value.
         let sceneIndex: SceneComponentIndex | undefined;
         // The worlds each script runs in, refreshed beside the index for the
         // same reason: a `.collection` save can move a script between worlds.
@@ -1666,7 +1675,7 @@ function dispatchCommand(
         // `.go` save adds or removes the very components a fragment is scoped to.
         let sceneObjects: SceneObjectComponents | undefined;
         const sceneTypesSurface = (): void => {
-          const result = runSceneTypes({ cwd });
+          const result = runSceneTypes({ cwd, defoldVersion: head.version });
           const { declaration, wrote, incomplete } = result;
           sceneIndex = sceneIndexForBuild(result);
           sceneObjects = sceneObjectsForBuild(result);

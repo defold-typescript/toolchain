@@ -178,6 +178,15 @@ describe("witness generation", () => {
     expect(socketHashes).toEqual([]);
   });
 
+  test("an optional address whose type parameter also admits nil is witnessed as a url", () => {
+    // `getNonNullableType` of such a parameter is `R & {}`, whose own members
+    // are only the object's methods.
+    const call = (variant: string) =>
+      v2.calls.find((c) => c.name === "go.cancel_animations" && c.variant === variant)?.call;
+    expect(call("optional")).toBe('go.cancel_animations(GO, "position")');
+    expect(call("accepted-2-hash")).toBe('go.cancel_animations(GO, hash("position"))');
+  });
+
   test("render state toggles keep a positive call and never pass the alpha-test state Metal rejects", () => {
     const toggles = ["render.enable_state", "render.disable_state"];
     for (const name of toggles) {

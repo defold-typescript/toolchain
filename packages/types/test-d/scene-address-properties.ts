@@ -63,6 +63,12 @@ go.cancel_animations("/props#enemy", "target.x");
 go.cancel_animations("/props#enemy", "tag");
 // @ts-expect-error the script declares no `sped`
 go.cancel_animations("/props#enemy", "sped");
+// A nil url resolves to the calling script (script_msg.cpp `ResolveURL` copies
+// the default URL), whose catalog is open as for "#", however many closed
+// catalogs the scenes declare.
+go.cancel_animations(undefined, "position");
+go.cancel_animations(undefined, "speed");
+go.cancel_animations(undefined);
 
 // A registered kind types the keys its catalog names and leaves any other key,
 // such as a material constant, with the wide value.

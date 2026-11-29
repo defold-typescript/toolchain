@@ -1,0 +1,97 @@
+platforms:
+  arm64-ios:
+    context:
+      excludeLibs: [physics, LinearMath, BulletDynamics, BulletCollision, script_bullet3d, box2d_defold, script_box2d_defold]
+      excludeSymbols: [ScriptBullet3DExt]
+      symbols: []
+      libs: [physics_2d, box2d, script_box2d]
+      frameworks: []
+      linkFlags: []
+  arm64_sim-ios:
+    context:
+      excludeLibs: [physics, LinearMath, BulletDynamics, BulletCollision, script_bullet3d, box2d_defold, script_box2d_defold]
+      excludeSymbols: [ScriptBullet3DExt]
+      symbols: []
+      libs: [physics_2d, box2d, script_box2d]
+      frameworks: []
+      linkFlags: []
+  armv7-android:
+    context:
+      excludeLibs: [physics, LinearMath, BulletDynamics, BulletCollision, script_bullet3d, box2d_defold, script_box2d_defold]
+      excludeJars: []
+      excludeSymbols: [ScriptBullet3DExt]
+      symbols: []
+      libs: [physics_2d, box2d, script_box2d]
+      linkFlags: []
+      jetifier: true
+  arm64-android:
+    context:
+      excludeLibs: [physics, LinearMath, BulletDynamics, BulletCollision, script_bullet3d, box2d_defold, script_box2d_defold]
+      excludeJars: []
+      excludeSymbols: [ScriptBullet3DExt]
+      symbols: []
+      libs: [physics_2d, box2d, script_box2d]
+      linkFlags: []
+      jetifier: true
+  x86_64-android:
+    context:
+      excludeLibs: [physics, LinearMath, BulletDynamics, BulletCollision, script_bullet3d, box2d_defold, script_box2d_defold]
+      excludeJars: []
+      excludeSymbols: [ScriptBullet3DExt]
+      symbols: []
+      libs: [physics_2d, box2d, script_box2d]
+      linkFlags: []
+      jetifier: true
+  arm64-osx:
+    context:
+      excludeLibs: [physics, LinearMath, BulletDynamics, BulletCollision, script_bullet3d, box2d_defold, script_box2d_defold]
+      excludeSymbols: [ScriptBullet3DExt]
+      symbols: []
+      libs: [physics_2d, box2d, script_box2d]
+      frameworks: []
+      linkFlags: []
+  x86_64-osx:
+    context:
+      excludeLibs: [physics, LinearMath, BulletDynamics, BulletCollision, script_bullet3d, box2d_defold, script_box2d_defold]
+      excludeSymbols: [ScriptBullet3DExt]
+      symbols: []
+      libs: [physics_2d, box2d, script_box2d]
+      frameworks: []
+      linkFlags: []
+  x86_64-linux:
+    context:
+      excludeLibs: [physics, LinearMath, BulletDynamics, BulletCollision, script_bullet3d, box2d_defold, script_box2d_defold]
+      excludeSymbols: [ScriptBullet3DExt]
+      symbols: []
+      libs: [physics_2d, box2d, script_box2d]
+      linkFlags: []
+  arm64-linux:
+    context:
+      excludeLibs: [physics, LinearMath, BulletDynamics, BulletCollision, script_bullet3d, box2d_defold, script_box2d_defold]
+      excludeSymbols: [ScriptBullet3DExt]
+      symbols: []
+      libs: [physics_2d, box2d, script_box2d]
+      linkFlags: []
+  x86_64-win32:
+    context:
+      excludeLibs: [physics, libLinearMath, libBulletDynamics, libBulletCollision, script_bullet3d, libbox2d_defold, script_box2d_defold]
+      excludeSymbols: [ScriptBullet3DExt]
+      symbols: []
+      libs: [physics_2d, libbox2d, script_box2d]
+      linkFlags: []
+  wasm-web:
+    context:
+      excludeLibs: [physics, LinearMath, BulletDynamics, BulletCollision, script_bullet3d, box2d_defold, script_box2d_defold]
+      excludeJsLibs: []
+      excludeSymbols: [ScriptBullet3DExt]
+      symbols: []
+      libs: [physics_2d, box2d, script_box2d]
+      linkFlags: []
+  wasm_pthread-web:
+    context:
+      excludeLibs: [physics, LinearMath, BulletDynamics, BulletCollision, script_bullet3d, box2d_defold, script_box2d_defold]
+      excludeJsLibs: []
+      excludeSymbols: [ScriptBullet3DExt]
+      symbols: []
+      libs: [physics_2d, box2d, script_box2d]
+      linkFlags: []

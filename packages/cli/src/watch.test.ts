@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -16,6 +17,7 @@ import { Writable } from "node:stream";
 import { runBuild } from "./build";
 import { GENERATED_BANNER } from "./build-output";
 import { readCliVersion } from "./cli-version";
+import { CURRENT_STABLE_DEFOLD_VERSION } from "./defold-version";
 import { dispatch } from "./dispatch";
 import {
   type CommandResult,
@@ -4279,7 +4281,7 @@ describe("runWatch scene-address regeneration", () => {
   // generator itself, run against the same project the watcher observes.
   function realSceneSurface(): () => void {
     return () => {
-      runSceneTypes({ cwd });
+      runSceneTypes({ cwd, defoldVersion: CURRENT_STABLE_DEFOLD_VERSION });
     };
   }
 
@@ -4458,7 +4460,7 @@ describe("runWatch scene-address regeneration", () => {
       componentWatcherFactory: component.factory,
       sceneTypesSurface: () => {
         if (failNext) throw new Error("scene read failed");
-        runSceneTypes({ cwd });
+        runSceneTypes({ cwd, defoldVersion: CURRENT_STABLE_DEFOLD_VERSION });
       },
     });
     await handle.waitForIdle();
@@ -4521,6 +4523,102 @@ describe("runWatch scene-address regeneration", () => {
     expect(readFileSync(declarationPath(), "utf8")).not.toContain('"/enemy"');
     expect(countMatches(out(), /"event":"sceneTypes"/g)).toBe(atStartup);
   });
+
+  describe("the Box2D backend each build checks against", () => {
+    const FIXTURES = path.resolve(import.meta.dir, "..", "test", "fixtures", "app-manifest");
+    const BACKEND_TSCONFIG = JSON.stringify(
+      {
+        compilerOptions: { target: "ES2022", module: "ESNext", strict: true },
+        include: ["src/**/*.ts", SCENE_ADDRESSES_DECLARATION],
+      },
+      null,
+      2,
+    );
+    // Type-checks only under v2: a v3 hit has no fixture, and a hit of an
+    // unknown backend may be either.
+    const READS_V2_FIXTURE = `import { defineScript } from "@defold-typescript/types";
+export default defineScript({
+  init() {
+    const world = b2d.get_world();
+    if (world === undefined) return;
+    const [hits] = b2d.world.cast_ray(world, vmath.vector3(0, 0, 0), vmath.vector3(1, 0, 0));
+    for (const hit of hits) print(hit.fixture);
+  },
+});
+`;
+    const OUTPUT = "src/main.ts.script";
+
+    function scaffold(manifest?: string): void {
+      writeProjectFile("tsconfig.json", BACKEND_TSCONFIG);
+      writeProjectFile("src/main.ts", READS_V2_FIXTURE);
+      const nativeExtension =
+        manifest === undefined ? "" : `\n[native_extension]\napp_manifest = /physics.appmanifest\n`;
+      writeProjectFile("game.project", `[project]\ntitle = watch\n${nativeExtension}`);
+      if (manifest !== undefined) {
+        copyFileSync(path.join(FIXTURES, manifest), path.join(cwd, "physics.appmanifest"));
+      }
+    }
+
+    test("the startup build checks against the declaration generated before it", async () => {
+      scaffold();
+      expect(existsSync(path.join(cwd, ".defold-types"))).toBe(false);
+      const { stdout, stderr, err } = captureStreams();
+      const main = makeFactory();
+      const component = makeFactory();
+
+      const handle = runWatch({
+        cwd,
+        stdout,
+        stderr,
+        debounceMs: 5,
+        watcherFactory: main.factory,
+        componentWatcherFactory: component.factory,
+        sceneTypesSurface: realSceneSurface(),
+      });
+      await handle.waitForIdle();
+
+      expect(err()).not.toContain("failed");
+      expect(existsSync(path.join(cwd, OUTPUT))).toBe(true);
+
+      handle.stop();
+      expect(await handle.done).toBe(0);
+    });
+
+    test("an app manifest save writes a script it lets type-check, though the script never changed", async () => {
+      scaffold("editor-1.14.1-box2d-v3.appmanifest");
+      const { stdout, stderr, err } = captureStreams();
+      const main = makeFactory();
+      const component = makeFactory();
+
+      const handle = runWatch({
+        cwd,
+        stdout,
+        stderr,
+        debounceMs: 5,
+        watcherFactory: main.factory,
+        componentWatcherFactory: component.factory,
+        sceneTypesSurface: realSceneSurface(),
+      });
+      await handle.waitForIdle();
+
+      expect(err()).toContain("1 file(s) failed:\n  src/main.ts:");
+      expect(existsSync(path.join(cwd, OUTPUT))).toBe(false);
+
+      copyFileSync(
+        path.join(FIXTURES, "template-1.14.1.appmanifest"),
+        path.join(cwd, "physics.appmanifest"),
+      );
+      component.trigger("change", "physics.appmanifest");
+      await handle.waitForIdle();
+      main.trigger("change", SCENE_ADDRESSES_DECLARATION);
+      await handle.waitForIdle();
+
+      expect(existsSync(path.join(cwd, OUTPUT))).toBe(true);
+
+      handle.stop();
+      expect(await handle.done).toBe(0);
+    });
+  });
 });
 
 // `[bootstrap] main_collection` decides which world's addresses are bare, and
@@ -4581,14 +4679,12 @@ describe("runWatch game.project scene regeneration", () => {
     scaffold();
     const { stdout, stderr } = captureStreams();
     const factory = makeFactory();
-    let releaseScene: (() => void) | undefined;
-    const scenePending = new Promise<void>((r) => {
-      releaseScene = r;
+    let releaseResolve: (() => void) | undefined;
+    const resolvePending = new Promise<void>((r) => {
+      releaseResolve = r;
     });
-    let sceneStarted = false;
-    // The startup regeneration runs through this same surface; parking it too
-    // would hang `waitForIdle` before the event under test is ever sent.
-    let holdScene = false;
+    let resolveStarted = false;
+    let regenerations = 0;
 
     const handle = runWatch({
       cwd,
@@ -4596,30 +4692,33 @@ describe("runWatch game.project scene regeneration", () => {
       stderr,
       debounceMs: 5,
       watcherFactory: factory.factory,
-      resolveSurface: () => {},
+      resolveSurface: () => {
+        resolveStarted = true;
+        return resolvePending;
+      },
       sceneTypesSurface: () => {
-        if (!holdScene) return;
-        sceneStarted = true;
-        return scenePending;
+        regenerations += 1;
       },
     });
     await handle.waitForIdle();
-    holdScene = true;
+    const atStartup = regenerations;
 
     factory.trigger("change", "game.project");
     await new Promise((r) => setTimeout(r, 20));
-    expect(sceneStarted).toBe(true);
+    expect(resolveStarted).toBe(true);
 
-    let settled = false;
+    // What the regeneration count was when idle settled: a regeneration that
+    // runs after the resolve but outside `waitForIdle` leaves it unchanged.
+    let regeneratedAtIdle: number | undefined;
     const idleProbe = handle.waitForIdle().then(() => {
-      settled = true;
+      regeneratedAtIdle = regenerations;
     });
     await new Promise((r) => setTimeout(r, 20));
-    expect(settled).toBe(false);
+    expect(regeneratedAtIdle).toBeUndefined();
 
-    releaseScene?.();
+    releaseResolve?.();
     await idleProbe;
-    expect(settled).toBe(true);
+    expect(regeneratedAtIdle).toBe(atStartup + 1);
 
     handle.stop();
     expect(await handle.done).toBe(0);
@@ -4770,7 +4869,10 @@ describe("runWatch cross-world address reporting", () => {
     const component = makeFactory();
     // The closure `dispatch` builds, reduced to the part this test owns: the
     // resolver is re-read after every regeneration, never snapshotted.
-    let scriptWorlds = scriptWorldsForBuild(runSceneTypes({ cwd }), cwd);
+    let scriptWorlds = scriptWorldsForBuild(
+      runSceneTypes({ cwd, defoldVersion: CURRENT_STABLE_DEFOLD_VERSION }),
+      cwd,
+    );
 
     const handle = runWatch({
       cwd,
@@ -4780,7 +4882,10 @@ describe("runWatch cross-world address reporting", () => {
       watcherFactory: main.factory,
       componentWatcherFactory: component.factory,
       sceneTypesSurface: () => {
-        scriptWorlds = scriptWorldsForBuild(runSceneTypes({ cwd }), cwd);
+        scriptWorlds = scriptWorldsForBuild(
+          runSceneTypes({ cwd, defoldVersion: CURRENT_STABLE_DEFOLD_VERSION }),
+          cwd,
+        );
       },
       scriptWorlds: () => scriptWorlds,
     });

@@ -111,9 +111,9 @@ type ComponentCatalog<V> = [V] extends [keyof SceneComponentCatalogs]
 // name reads its component's catalog. Any other literal with no `#` resolves to
 // fragment 0 — script_msg.cpp `ResolveURL` — and so does a hash, whose
 // `ResolveURL` branch sets `m_Fragment = 0`: both are game objects. `""` and
-// `"#"` resolve to the calling script (`ResolveURL` copies the default URL),
-// another literal with a `#` names a component, and a wide string or a `Url`
-// may name either, so those read `Opaque`. The `& keyof` index is `R` itself in
+// `"#"` resolve to the calling script (`ResolveURL` copies the default URL), as
+// a nil address does, another literal with a `#` names a component, and a wide
+// string or a `Url` may name either, so those read `Opaque`. The `& keyof` index is `R` itself in
 // that branch; spelled out, it keeps the nested conditionals within the depth
 // TypeScript resolves a signature's constraint to. An `any` address may be
 // anything, so it reads `Opaque` too.
@@ -540,8 +540,13 @@ declare global {
      * go.cancel_animations("#sprite");
      * ```
      */
+    // A nil url is an address of its own: script_msg.cpp `ResolveURL` resolves
+    // nil to the calling script, as it does "", so `R` takes `undefined` and
+    // reads the calling script's open catalog. Without it `R` would fall back to
+    // every address the scenes declare. An omitted url passes no property, so
+    // its `R` constrains nothing.
     function cancel_animations<
-      R extends SceneAddress | Hash | Url,
+      R extends SceneAddress | Hash | Url | undefined,
       K extends AnimatablePropertyName<AddressCatalog<R>>,
     >(url?: R, property?: K & ListedHashes<AddressCatalog<R>, K, true>): void;
     /**

@@ -367,6 +367,15 @@ function witness(type: ts.Type, scope: Scope, depth = 0): string {
       (member) => member.flags & (ts.TypeFlags.NumberLike | ts.TypeFlags.StringLike),
     );
     if (primitive) return witness(primitive, scope, depth + 1);
+    // `R & {}`, what `getNonNullableType` makes of a type parameter whose
+    // constraint admits nil, holds whatever that constraint holds besides nil;
+    // its own members are only the methods every object has.
+    if (type.types.some((member) => member.flags & ts.TypeFlags.TypeParameter)) {
+      const constraint = checker.getBaseConstraintOfType(type);
+      if (constraint !== undefined && constraint !== type) {
+        return witness(constraint, scope, depth + 1);
+      }
+    }
     return objectWitness(type, scope, depth);
   }
   if (

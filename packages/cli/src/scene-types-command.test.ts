@@ -15,6 +15,7 @@ import * as path from "node:path";
 import { Writable } from "node:stream";
 import * as ts from "typescript";
 import { ContainedPathError } from "./contained-fs";
+import { CURRENT_STABLE_DEFOLD_VERSION } from "./defold-version";
 import { dispatch } from "./dispatch";
 import { runInit } from "./init";
 import { MATERIALIZED_ROOT } from "./materialize";
@@ -425,7 +426,7 @@ describe("a fresh scaffold", () => {
   test("its starter collection reads completely", () => {
     runInit({ cwd });
 
-    const result = runSceneTypes({ cwd });
+    const result = runSceneTypes({ cwd, defoldVersion: CURRENT_STABLE_DEFOLD_VERSION });
 
     expect(result.incomplete).toEqual([]);
     expect(readFileSync(path.join(cwd, DECLARATION_REL), "utf8")).toContain('"/main": true');
@@ -608,7 +609,9 @@ describe("sceneIndexForBuild", () => {
   test("a scene-less project whose walk failed still yields an index", () => {
     scaffoldUnresolvedDependencyManifest(cwd);
 
-    const index = sceneIndexForBuild(runSceneTypes({ cwd }));
+    const index = sceneIndexForBuild(
+      runSceneTypes({ cwd, defoldVersion: CURRENT_STABLE_DEFOLD_VERSION }),
+    );
 
     expect(index).toBeDefined();
     expect(index?.incomplete.some((reason) => reason.includes(UNRESOLVED_DEPENDENCY_URL))).toBe(
@@ -621,7 +624,7 @@ describe("sceneObjectsForBuild", () => {
   test("a scene-less project whose walk failed still yields an object index", () => {
     scaffoldUnresolvedDependencyManifest(cwd);
 
-    const result = runSceneTypes({ cwd });
+    const result = runSceneTypes({ cwd, defoldVersion: CURRENT_STABLE_DEFOLD_VERSION });
 
     // The same no-scenes-and-no-hole condition governs both, so the two cannot
     // disagree about whether there is anything to check.
@@ -632,7 +635,7 @@ describe("sceneObjectsForBuild", () => {
   test("a project with no scenes and no hole offers neither index", () => {
     write("game.project", "[bootstrap]\nmain_collection = /main/main.collectionc\n");
 
-    const result = runSceneTypes({ cwd });
+    const result = runSceneTypes({ cwd, defoldVersion: CURRENT_STABLE_DEFOLD_VERSION });
 
     expect(sceneObjectsForBuild(result)).toBeUndefined();
     expect(sceneIndexForBuild(result)).toBeUndefined();
@@ -663,7 +666,9 @@ describe("sceneObjectsForBuild", () => {
     );
     write("levels/gadget.go", 'embedded_components {\n  id: "cog"\n  type: "sprite"\n}\n');
 
-    const objects = sceneObjectsForBuild(runSceneTypes({ cwd }));
+    const objects = sceneObjectsForBuild(
+      runSceneTypes({ cwd, defoldVersion: CURRENT_STABLE_DEFOLD_VERSION }),
+    );
 
     // A bootstrap object bare, a proxied object socket-qualified, an instanced
     // collection's object composed under the id that instanced it.
@@ -716,7 +721,10 @@ describe("scriptWorldsForBuild", () => {
 
   function worldsOf(rel: string, outDir?: string): readonly (string | undefined)[] | undefined {
     scaffoldWorlds(outDir);
-    return scriptWorldsForBuild(runSceneTypes({ cwd }), cwd)?.(rel);
+    return scriptWorldsForBuild(
+      runSceneTypes({ cwd, defoldVersion: CURRENT_STABLE_DEFOLD_VERSION }),
+      cwd,
+    )?.(rel);
   }
 
   test("a script hosted behind a proxy resolves to that world", () => {
@@ -746,12 +754,20 @@ describe("scriptWorldsForBuild", () => {
     rmSync(path.join(cwd, "game/player.go"));
     write("game/player.go", 'embedded_components {\n  id: "sprite"\n  type: "sprite"\n}\n');
 
-    expect(scriptWorldsForBuild(runSceneTypes({ cwd }), cwd)).toBeUndefined();
+    expect(
+      scriptWorldsForBuild(
+        runSceneTypes({ cwd, defoldVersion: CURRENT_STABLE_DEFOLD_VERSION }),
+        cwd,
+      ),
+    ).toBeUndefined();
   });
 
   test("an absolute program path resolves exactly as its project-relative name", () => {
     scaffoldWorlds();
-    const resolver = scriptWorldsForBuild(runSceneTypes({ cwd }), cwd);
+    const resolver = scriptWorldsForBuild(
+      runSceneTypes({ cwd, defoldVersion: CURRENT_STABLE_DEFOLD_VERSION }),
+      cwd,
+    );
 
     expect(resolver?.(path.join(cwd, "src/enemy.ts"))).toEqual(["mylevel"]);
   });
@@ -807,8 +823,12 @@ describe("runSceneTypes writes only inside the project", () => {
       writeFileSync(path.join(outside, "x.d.ts"), "keep\n");
       linkFile("../../outside/x.d.ts", path.join(proj, DECLARATION_REL));
 
-      expect(() => runSceneTypes({ cwd: proj })).toThrow(ContainedPathError);
-      expect(() => runSceneTypes({ cwd: proj })).toThrow(DECLARATION_REL);
+      expect(() =>
+        runSceneTypes({ cwd: proj, defoldVersion: CURRENT_STABLE_DEFOLD_VERSION }),
+      ).toThrow(ContainedPathError);
+      expect(() =>
+        runSceneTypes({ cwd: proj, defoldVersion: CURRENT_STABLE_DEFOLD_VERSION }),
+      ).toThrow(DECLARATION_REL);
       expect(readFileSync(path.join(outside, "x.d.ts"), "utf8")).toBe("keep\n");
     },
   );
@@ -817,7 +837,9 @@ describe("runSceneTypes writes only inside the project", () => {
     rmSync(path.join(proj, MATERIALIZED_ROOT), { recursive: true });
     linkDir(path.join("..", "outside"), path.join(proj, MATERIALIZED_ROOT));
 
-    expect(() => runSceneTypes({ cwd: proj })).toThrow(ContainedPathError);
+    expect(() =>
+      runSceneTypes({ cwd: proj, defoldVersion: CURRENT_STABLE_DEFOLD_VERSION }),
+    ).toThrow(ContainedPathError);
     expect(readdirSync(outside)).toEqual([]);
   });
 });

@@ -205,11 +205,15 @@ export function scriptModulesOf(cwd: string): Map<string, string> {
  * exactly the behavior of not running the generator at all, because the aliases
  * in `@defold-typescript/types` stay widened.
  */
-export function runSceneTypes(opts: { cwd: string }): SceneTypesResult {
+export function runSceneTypes(opts: {
+  cwd: string;
+  /** The Defold version the project builds with; its editor decides the manifest's platforms. */
+  defoldVersion: string;
+}): SceneTypesResult {
   // First, so a rejected build setting stops the command before the scene walk
   // and the write.
   const scriptModules = scriptModulesOf(opts.cwd);
-  const box2d = resolveBox2dBackend(opts.cwd);
+  const box2d = resolveBox2dBackend(opts.cwd, opts.defoldVersion);
   const host = fsSceneReadHost();
   const { documents, unreadable } = readSceneDocuments(host, opts.cwd);
   // The proxy and factory documents are read as their own walk rather than

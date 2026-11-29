@@ -21,6 +21,7 @@ import { writeZipArchive } from "../../types/test/zip-fixture";
 import { resolveTypesPackageRoot } from "./api-registry";
 import { readCliVersion } from "./cli-version";
 import { ContainedPathError } from "./contained-fs";
+import { CURRENT_STABLE_DEFOLD_VERSION } from "./defold-version";
 import { classifyDependencyUrl, type DependencyUrlKind } from "./dependency-url";
 import { runExportTypes } from "./export-types";
 import {
@@ -2814,7 +2815,7 @@ instances {
     });
     expect(resolved.ok).toBe(true);
 
-    const scenes = runSceneTypes({ cwd });
+    const scenes = runSceneTypes({ cwd, defoldVersion: CURRENT_STABLE_DEFOLD_VERSION });
     const declaration = readFileSync(join(cwd, SCENE_ADDRESSES_DECLARATION), "utf8");
 
     // The proxy opens `window.collection` as its own world, so its objects are
