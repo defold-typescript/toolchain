@@ -77,34 +77,51 @@ type ScriptCatalog<P> = P & {
 // the Lua annotation diff reads its declared kinds from.
 type Bounded<T, B> = T extends infer V extends B ? V : never;
 
-// The property catalog an address reads, and whether a key outside it is an
-// engine error (`closed`) or may still name a material constant (open).
+// The property catalog an address reads, whether a key outside it is an
+// engine error (`closed`) or may still name a material constant (open), and the
+// forms of `go.GoPropertyOptions` go.get takes on it. gameobject_script_util.cpp
+// `CheckGetPropertyResult` raises for `index` on a property that is not an
+// array and for `key` on one that is not a hashtable.
 interface AddressCatalogShape {
   catalog: object;
   closed: boolean;
+  options: object;
 }
 
 // A game object, whose only properties are its transform (gameobject.cpp
-// `GetProperty` for component id 0).
-type GameObject = { catalog: go.Properties; closed: true };
+// `GetProperty` for component id 0). `GetProperty` marks every transform
+// property an array before that branch and reads no option in it, so go.get
+// takes `index`, returning the whole value, and `keys`, but raises for `key`.
+type GameObject = {
+  catalog: go.Properties;
+  closed: true;
+  options: Extract<go.GoPropertyOptions, { key?: undefined }>;
+};
 
 // An address that may name any component, or the calling script, whose
 // properties no scene entry records: comp_script.cpp `CompScriptSetProperty`
 // sets whatever a script declares, at the declared type. It names no key, so
-// every key reads and writes the wide value.
-type Opaque = { catalog: Record<never, never>; closed: false };
+// every key reads and writes the wide value, and it may name a material
+// constant array, so go.get takes every option.
+type Opaque = { catalog: Record<never, never>; closed: false; options: go.GoPropertyOptions };
 
 // The catalog of what a `SceneComponentAddresses` value names: a registered
 // component kind, or the default export of a linked script. comp_script.cpp
 // `CompScriptGetProperty` raises for a key the script does not declare, so a
 // script's catalog is closed; a built-in kind also reads its material's
-// constants by name, so its catalog stays open. `true` names neither.
+// constants by name, so its catalog stays open. `true` names neither. A script
+// property is neither an array nor a hashtable, so go.get takes only `keys` on
+// it, while a built-in kind may name a material constant array.
 type ComponentCatalog<V> = [V] extends [keyof SceneComponentCatalogs]
-  ? { catalog: SceneComponentCatalogs[V]; closed: false }
+  ? { catalog: SceneComponentCatalogs[V]; closed: false; options: go.GoPropertyOptions }
   : [V] extends [true]
     ? Opaque
     : [V] extends [{ properties?: infer P }]
-      ? { catalog: ScriptCatalog<NonNullable<P>>; closed: true }
+      ? {
+          catalog: ScriptCatalog<NonNullable<P>>;
+          closed: true;
+          options: Extract<go.GoPropertyOptions, { index?: undefined; key?: undefined }>;
+        }
       : Opaque;
 
 // The catalog each member of an address union `R` reads. One the scene types
@@ -112,9 +129,12 @@ type ComponentCatalog<V> = [V] extends [keyof SceneComponentCatalogs]
 // fragment 0 — script_msg.cpp `ResolveURL` — and so does a hash, whose
 // `ResolveURL` branch sets `m_Fragment = 0`: both are game objects. `""` and
 // `"#"` resolve to the calling script (`ResolveURL` copies the default URL), as
-// a nil address does, another literal with a `#` names a component, and a wide
-// string or a `Url` may name either, so those read `Opaque`. The `& keyof` index is `R` itself in
-// that branch; spelled out, it keeps the nested conditionals within the depth
+// an omitted or `undefined` address does, another literal with a `#` names a
+// component, and a `Url` may name either, so those read `Opaque`. So does a
+// pattern type, which may hold a `#fragment`: a wide string, a template with a
+// hole, `string & {}` or a branded string, each of which `Record` turns into an
+// index signature an empty object satisfies. The `& keyof` index is `R` itself in that
+// branch; spelled out, it keeps the nested conditionals within the depth
 // TypeScript resolves a signature's constraint to. An `any` address may be
 // anything, so it reads `Opaque` too.
 type AddressCatalog<R> = 0 extends 1 & R
@@ -124,7 +144,7 @@ type AddressCatalog<R> = 0 extends 1 & R
     : R extends Hash
       ? GameObject
       : R extends string
-        ? string extends R
+        ? Record<never, never> extends Record<R & string, 1>
           ? Opaque
           : R extends "" | `${string}#${string}`
             ? Opaque
@@ -224,26 +244,37 @@ type ListedHashes<A extends AddressCatalogShape, K, Animatable> = [
   ? unknown
   : never;
 
-// What one address shape `A` returns for key `K`: the entries the members of `K`
-// name, and the wide value when one of them names none.
+// What address shape `A` returns for each key name in `N`: its entry for a name
+// the catalog lists, and the wide value for any other.
+type NameRead<A extends AddressCatalogShape, N> = N extends keyof A["catalog"]
+  ? Bounded<A["catalog"][N], WideValue>
+  : WideValue;
+
+// What one address shape `A` returns for key `K`: what each name the members of
+// `K` give reads on its own, so a hash of a key union reads what the string
+// union does, and the wide value for a member that names nothing.
 type ShapeRead<A extends AddressCatalogShape, K> = K extends unknown
-  ? [NamedKeys<A, K>] extends [never]
+  ? [KeyNames<K>] extends [never]
     ? WideValue
-    : Bounded<A["catalog"][NamedKeys<A, K>], WideValue>
+    : NameRead<A, KeyNames<K>>
   : never;
 
 // What go.get returns for key `K` of address shape union `A`: what any member
 // returns.
 type PropertyRead<A extends AddressCatalogShape, K> = A extends unknown ? ShapeRead<A, K> : never;
 
-// The options go.get takes on address shape union `A`. gameobject_script_util.cpp
-// `CheckGetPropertyResult` raises for `index` on a property that is not an
-// array and for `key` on one that is not a hashtable, which no transform or
-// script property is, so a closed member takes only `keys`; an open catalog may
-// still name a material constant array.
-type GetOptions<A extends AddressCatalogShape> = [Extract<A, { closed: true }>] extends [never]
-  ? go.GoPropertyOptions
-  : { index?: undefined; key?: undefined; keys?: (Hash | string)[] };
+// The options go.get takes on address shape union `A`: only a form every member
+// takes, since go.get raises for an option the member it reaches refuses.
+// Inferring one parameter from the union of each member's function intersects
+// their option forms, as `SharedKeys` does for keys. The `infer` constraint
+// keeps the slot's table kind readable from the declaration.
+type GetOptions<A extends AddressCatalogShape> = (
+  A extends unknown
+    ? (options: A["options"]) => void
+    : never
+) extends (options: infer O extends go.GoPropertyOptions) => void
+  ? O
+  : never;
 
 // What one address shape `A` constrains a go.set value to for key `K`: a value
 // every key `K` names takes, nothing when one of them is `readonly`, and no

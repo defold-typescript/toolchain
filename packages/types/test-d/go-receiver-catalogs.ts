@@ -4,14 +4,15 @@ import type { Hash, Quaternion, Url, Vector3 } from "../src/core-types";
 import type { Equal } from "./type-assert";
 
 // Scene entries no other test declares: two scripts that disagree on `v`, a
-// script with a boolean and a number, a script whose `position` is a number, and
-// a component whose kind could not be read.
+// script with a boolean and a number, a script whose `position` is a number, a
+// sprite, and a component whose kind could not be read.
 declare global {
   interface SceneComponentAddresses {
     "/rc-a#s": { properties?: { v: number } };
     "/rc-b#s": { properties?: { v: boolean } };
     "/rc-c#s": { properties?: { mode: boolean; n: number } };
     "/rc-d#s": { properties?: { position: number } };
+    "/rc-sprite#sprite": "sprite";
     "/rc-any#c": true;
   }
 }
@@ -55,6 +56,29 @@ const idPosition = go.get(id, "position");
 const _idPosition: Equal<typeof idPosition, Vector3> = true;
 // @ts-expect-error a game object has no `nope`
 go.set(id, "nope", 1);
+const heroPosition = go.get("/actors/hero", "position");
+const _heroPosition: Equal<typeof heroPosition, Vector3> = true;
+// @ts-expect-error a game object has no `speed`
+go.set("/actors/hero", "speed", 1);
+
+// A template with a hole may hold a `#fragment`, so it reads the wide value.
+declare const actor: `/actors/${string}`;
+// @ts-expect-error a template address may name a component
+const actorPosition: Vector3 = go.get(actor, "position");
+go.set(actor, "speed", 1);
+go.cancel_animations(actor, "speed");
+
+// An omitted or `undefined` address is the calling script, which takes any key.
+go.cancel_animations(undefined, "speed");
+go.cancel_animations(undefined, hash("speed"));
+go.cancel_animations();
+// @ts-expect-error a game object cannot animate `speed`
+go.cancel_animations(".", "speed");
+// @ts-expect-error "/rc-c#s" declares no `speed`
+go.cancel_animations("/rc-c#s", "speed");
+declare const maybeSelf: "." | undefined;
+// @ts-expect-error the game object member cannot animate `speed`
+go.cancel_animations(maybeSelf, "speed");
 
 // A union of linked receivers reads what any member returns and writes only a
 // value every member takes.
@@ -115,21 +139,47 @@ declare const k: "position" | Hash;
 // @ts-expect-error `position` takes a vector3, whatever else `k` may be
 go.set(".", k, true);
 
+// A hash of a key union names each of its names: a listed one reads its entry
+// and an unlisted one the wide value, as the string union does.
+declare const spriteKey: "playback_rate" | "tints";
+const hashedSpriteKey = go.get("/rc-sprite#sprite", hash(spriteKey));
+const spriteKeyRead = go.get("/rc-sprite#sprite", spriteKey);
+const _hashedSpriteKey: Equal<typeof hashedSpriteKey, typeof spriteKeyRead> = true;
+// @ts-expect-error `tints` is not a sprite key, so it reads the wide value
+const hashedSpriteNumber: number = go.get("/rc-sprite#sprite", hash(spriteKey));
+declare const transformKey: "position" | "rotation";
+const hashedTransformKey = go.get(".", hash(transformKey));
+const _hashedTransformKey: Equal<typeof hashedTransformKey, Vector3 | Quaternion> = true;
+declare const typoKey: "position" | "typo";
+// @ts-expect-error a game object has no `typo`
+go.get(".", hash(typoKey));
+
 // CheckGetPropertyResult raises for `index` on a property that is not an array
-// and for `key` on one that is not a hashtable, which no transform or script
-// property is; an open catalog may still name a material constant array.
+// and for `key` on one that is not a hashtable. gameobject.cpp `GetProperty`
+// marks a transform property an array, so `index` passes and returns the whole
+// value; `key` raises on every transform and script property. An open catalog
+// may still name a material constant array.
 // @ts-expect-error a transform property is not a hashtable
 go.get(".", "position", { key: "x" });
-// @ts-expect-error a transform property is not an array
-go.get(".", "position", { index: 1 });
+const indexedPosition = go.get(".", "position", { index: 1 });
+const _indexedPosition: Equal<typeof indexedPosition, Vector3> = true;
 // @ts-expect-error a script property is not an array
 go.get("/rc-a#s", "v", { index: 1 });
+// @ts-expect-error a script property is not a hashtable
+go.get("/rc-a#s", "v", { key: "x" });
+go.get(open, "position", { index: 1 });
+// @ts-expect-error the game object member raises for `key`
+go.get(open, "position", { key: "x" });
 go.get(".", "position", { keys: ["x"] });
 go.get(url, "tint", { index: 1 });
 
 void [
   _hashedPosition,
   _hashedRotation,
+  _hashedSpriteKey,
+  hashedSpriteNumber,
+  _hashedTransformKey,
+  _indexedPosition,
   selfPosition,
   emptyPosition,
   fragmentPosition,
@@ -139,6 +189,8 @@ void [
   urlPosition,
   _ownPosition,
   _idPosition,
+  _heroPosition,
+  actorPosition,
   _eitherV,
   openPosition,
 ];

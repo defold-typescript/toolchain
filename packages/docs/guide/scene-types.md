@@ -140,9 +140,12 @@ know, so every key reads and writes the wide value there, the transform keys
 included. So does any address that may name a component the scenes do not
 link: a fragment they do not declare, a component whose kind has no catalog,
 such as a script outside your program (`"script"`) or a native extension's
-component, a `string` variable and a `Url`. A key passed as `hash("delay")`
-names `"delay"`: it reads and writes that key's type, and a closed catalog
-refuses a hash of a name it does not list. An extension registers its own kind
+component, a `string` variable, a template with a hole such as
+`` `/actors/${string}` ``, and a `Url`. A key passed as `hash("delay")` names
+`"delay"`: it reads and writes that key's type, and a closed catalog refuses a
+hash of a name it does not list. A hash of a key union reads what the string
+union reads: each listed name its own type, and any other name the wide value.
+An extension registers its own kind
 by augmenting the global `SceneComponentCatalogs` interface.
 
 ## Which world an address resolves in
