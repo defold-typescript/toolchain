@@ -17166,7 +17166,7 @@ guide does not assert those values; consult your own template's `tsconfig.json`.
 
 ### vmath
 
-- vmath.clamp<T extends number | Vector3 | Vector4>(value: T, min: number, max: number): T
+- vmath.clamp<T extends number | Vector3 | Vector4>(value: T, min: number, max: number): VmathKind<T>
 - vmath.clamp(value: Vector3, min: number | Vector3, max: number | Vector3): Vector3
 - vmath.clamp(value: Vector4, min: number | Vector4, max: number | Vector4): Vector4
 - function conj(q1: Quaternion): Quaternion;
@@ -17200,7 +17200,7 @@ guide does not assert those values; consult your own template's `tsconfig.json`.
 - function matrix4_translation(position: Vector3 | Vector4): Matrix4;
 - vmath.mul_per_elem(v1: Vector3, v2: Vector3): Vector3
 - vmath.mul_per_elem(v1: Vector4, v2: Vector4): Vector4
-- vmath.normalize<T extends Vector3 | Vector4 | Quaternion>(v1: T): T
+- vmath.normalize<T extends Vector3 | Vector4 | Quaternion>(v1: T): VmathKind<T>
 - function ortho_inv(m1: Matrix4): Matrix4;
 - function project(v1: Vector3, v2: Vector3): number;
 - function quat(): Quaternion;
