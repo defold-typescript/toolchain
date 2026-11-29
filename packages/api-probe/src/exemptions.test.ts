@@ -18,17 +18,24 @@ function outcome(name: string, result: ProbeOutcome["outcome"], message = ""): P
   return { name, variant: "required", outcome: result, message };
 }
 
-const accepted = (result: Exemption["outcome"]): Exemption => ({
-  outcome: result,
-  verdict: "accepted",
-  reason: "test",
-});
+function exemption(
+  verdict: Exemption["verdict"],
+  reason: string,
+  result: Exemption["outcome"],
+  message?: string,
+): Exemption {
+  if (result === "ok") return { outcome: result, verdict, reason };
+  if (message === undefined) throw new Error(`a ${result} exemption needs its message`);
+  return { outcome: result, verdict, reason, message };
+}
 
-const open = (result: Exemption["outcome"]): Exemption => ({
-  outcome: result,
-  verdict: "open",
-  reason: "declared optional",
-});
+const accepted = (result: Exemption["outcome"], message?: string): Exemption =>
+  exemption("accepted", "test", result, message);
+
+const open = (result: Exemption["outcome"], message?: string): Exemption =>
+  exemption("open", "declared optional", result, message);
+
+const unlinkedMessage = "attempt to index global 'compute' (a nil value)";
 
 describe("evaluateProbe", () => {
   test("fails a bad argument and an engine error with no exemption", () => {
@@ -55,22 +62,28 @@ describe("evaluateProbe", () => {
         {
           backend: "v3",
           calls: [call("b2d.x"), call("b2d.y")],
-          outcomes: [outcome("b2d.x", "engine-error"), outcome("b2d.y", "bad-argument")],
+          outcomes: [
+            outcome("b2d.x", "engine-error", "missing"),
+            outcome("b2d.y", "bad-argument", "bad argument #1"),
+          ],
         },
       ],
       {
-        "b2d.x:required@v3": accepted("engine-error"),
-        "b2d.y:required@v3": accepted("engine-error"),
+        "b2d.x:required@v3": accepted("engine-error", "missing"),
+        "b2d.y:required@v3": accepted("engine-error", "missing"),
       },
     );
     expect(failures.unexempted).toEqual([]);
-    expect(failures.badArguments).toEqual(["b2d.y:required@v3: "]);
+    expect(failures.badArguments).toEqual(["b2d.y:required@v3: bad argument #1"]);
   });
 
   test("an exemption for a call that now passes, or no longer exists, is stale", () => {
     const failures = evaluateProbe(
       [{ backend: "v2", calls: [call("a.ok")], outcomes: [outcome("a.ok", "ok")] }],
-      { "a.ok:required": accepted("engine-error"), "a.gone:required": accepted("engine-error") },
+      {
+        "a.ok:required": accepted("engine-error", "missing"),
+        "a.gone:required": accepted("engine-error", "missing"),
+      },
     );
     expect(failures.stale).toEqual([
       "a.ok:required: now ends ok; delete the exemption",
@@ -106,7 +119,10 @@ describe("evaluateProbe", () => {
           ],
         },
       ],
-      { "a.bad:required": open("bad-argument"), "a.err:required": open("engine-error") },
+      {
+        "a.bad:required": open("bad-argument", "bad argument #1"),
+        "a.err:required": open("engine-error", "missing"),
+      },
     );
     expect(failures.badArguments).toEqual(["a.bad:required: bad argument #1"]);
     expect(failures.unexempted).toEqual(["a.err:required: missing"]);
@@ -130,8 +146,8 @@ describe("evaluateProbe", () => {
         },
       ],
       {
-        "a.now-bad:required": accepted("engine-error"),
-        "a.now-err:required": accepted("bad-argument"),
+        "a.now-bad:required": accepted("engine-error", "missing"),
+        "a.now-err:required": accepted("bad-argument", "bad argument #1"),
       },
     );
     expect(failures.badArguments).toEqual(["a.now-bad:required: bad argument #1"]);
@@ -145,7 +161,10 @@ describe("evaluateProbe", () => {
   test("an open exemption for a call that now passes, or no longer exists, is stale", () => {
     const failures = evaluateProbe(
       [{ backend: "v2", calls: [call("a.ok")], outcomes: [outcome("a.ok", "ok")] }],
-      { "a.ok:required": open("bad-argument"), "a.gone:required": open("engine-error") },
+      {
+        "a.ok:required": open("bad-argument", "bad argument #1"),
+        "a.gone:required": open("engine-error", "missing"),
+      },
     );
     expect(failures.stale).toEqual([
       "a.ok:required: now ends ok; delete the exemption",
@@ -361,8 +380,8 @@ describe("evaluateProbe on accepted calls", () => {
         },
       ],
       {
-        "a.f:accepted-1-hash": accepted("engine-error"),
-        "a.g:accepted-1-hash": accepted("engine-error"),
+        "a.f:accepted-1-hash": accepted("engine-error", "raised"),
+        "a.g:accepted-1-hash": accepted("engine-error", "raised"),
         "a.h:accepted-1-hash": accepted("ok"),
       },
     );
@@ -392,7 +411,7 @@ describe("evaluateProbe on accepted calls", () => {
           ],
         },
       ],
-      { "compute.get_samplers:required": accepted("engine-error") },
+      { "compute.get_samplers:required": accepted("engine-error", unlinkedMessage) },
     );
     expect(failures.misfires).toEqual([]);
     expect(failures.unexempted).toEqual([]);
@@ -417,7 +436,7 @@ describe("evaluateProbe on a negative call its function's exemption covers", () 
           ],
         },
       ],
-      { "compute.get_samplers:required": accepted("engine-error") },
+      { "compute.get_samplers:required": accepted("engine-error", unlinkedMessage) },
     );
     expect(failures.misfires).toEqual([]);
     expect(failures.unexempted).toEqual([]);
@@ -435,10 +454,99 @@ describe("evaluateProbe on a negative call its function's exemption covers", () 
           ],
         },
       ],
-      { "compute.get_samplers:required": accepted("engine-error") },
+      { "compute.get_samplers:required": accepted("engine-error", unlinkedMessage) },
     );
     expect(failures.misfires).toEqual([
       "compute.get_samplers:negative-1: raised engine-error, expected a bad argument #1: other",
+    ]);
+  });
+});
+
+describe("evaluateProbe on an exemption's recorded message", () => {
+  const notFound = "main/probe_go.ts.script:7: Could not find component '/nope'";
+  const disabled = "main/probe_go.ts.script:7: the component is disabled";
+  const badKind = "main/probe_go.ts.script:9: bad argument #1 to 'play' (hash expected, got table)";
+
+  test("an outcome whose message contains the recorded message is exempted", () => {
+    const failures = evaluateProbe(
+      [
+        {
+          backend: "v2",
+          calls: [call("a.err"), call("a.bad")],
+          outcomes: [
+            outcome("a.err", "engine-error", notFound),
+            { ...outcome("a.bad", "bad-argument", badKind), slot: 1 },
+          ],
+        },
+      ],
+      {
+        "a.err:required": accepted("engine-error", "Could not find component"),
+        "a.bad:required": accepted("bad-argument", "(hash expected, got table)"),
+      },
+    );
+    expect(Object.values(failures).flat()).toEqual([]);
+  });
+
+  test("the same outcome under another message fails, naming the key and both messages", () => {
+    const failures = evaluateProbe(
+      [
+        {
+          backend: "v2",
+          calls: [call("a.err"), call("a.bad")],
+          outcomes: [
+            outcome("a.err", "engine-error", disabled),
+            { ...outcome("a.bad", "bad-argument", badKind), slot: 1 },
+          ],
+        },
+      ],
+      {
+        "a.err:required": accepted("engine-error", "Could not find component"),
+        "a.bad:required": accepted("bad-argument", "(vector3 expected, got table)"),
+      },
+    );
+    expect(failures.stale).toEqual([
+      `a.err:required: now raises "${disabled}", not the recorded "Could not find component"; update or delete the exemption`,
+      `a.bad:required: now raises "${badKind}", not the recorded "(vector3 expected, got table)"; update or delete the exemption`,
+    ]);
+    expect(failures.unexempted).toEqual([`a.err:required: ${disabled}`]);
+    expect(failures.badArguments).toEqual([`a.bad:required slot 1: ${badKind}`]);
+  });
+
+  test("a witness call raising another message than its exemption records misfires", () => {
+    const failures = evaluateProbe(
+      [
+        {
+          backend: "v2",
+          calls: [acceptedCall("a.f", 1)],
+          outcomes: [{ ...acceptedOutcome("a.f", 1, "engine-error"), message: disabled }],
+        },
+      ],
+      { "a.f:accepted-1-hash": accepted("engine-error", "Could not find component") },
+    );
+    expect(failures.stale).toEqual([
+      `a.f:accepted-1-hash: now raises "${disabled}", not the recorded "Could not find component"; update or delete the exemption`,
+    ]);
+    expect(failures.misfires).toEqual([
+      `a.f:accepted-1-hash: raised engine-error, expected ok: ${disabled}`,
+    ]);
+  });
+
+  test("a negative call inherits nothing from an exemption whose message no longer matches", () => {
+    const failures = evaluateProbe(
+      [
+        {
+          backend: "v2",
+          calls: [call("a.f"), negative("a.f", 1)],
+          outcomes: [
+            outcome("a.f", "engine-error", disabled),
+            { ...negativeOutcome("a.f", 1, "engine-error"), message: disabled },
+          ],
+        },
+      ],
+      { "a.f:required": accepted("engine-error", "Could not find component") },
+    );
+    expect(failures.misfires).toEqual([
+      `a.f:negative-1: raised engine-error, expected a bad argument #1: ${disabled}`,
     ]);
   });
 });
@@ -518,6 +626,25 @@ describe("evaluateProbe on property writes and received messages", () => {
     expect(failures.unexempted).toEqual([]);
   });
 
+  test("an exemption on a write to a readonly property clears nothing and is stale", () => {
+    const set: ProbeCall = { ...call("sprite.Properties.b", "set"), readonlySet: true };
+    const failures = evaluateProbe(
+      [
+        {
+          backend: "v2",
+          calls: [set],
+          outcomes: [
+            { ...outcome("sprite.Properties.b", "engine-error", "read only"), variant: "set" },
+          ],
+        },
+      ],
+      { "sprite.Properties.b:set": accepted("engine-error", "read only") },
+    );
+    expect(failures.stale).toEqual([
+      "sprite.Properties.b:set: a write to a readonly property must raise, so no exemption applies; delete the exemption",
+    ]);
+  });
+
   test("an incoming message the probe project does not trigger may go unreported", () => {
     const incoming = (id: string, triggered: boolean): ProbeCall => ({
       ...call(`message.${id}`, "receive"),
@@ -540,7 +667,13 @@ describe("evaluateProbe on property writes and received messages", () => {
 });
 
 describe("parseExemptions", () => {
-  const valid: Exemption = { outcome: "engine-error", verdict: "accepted", reason: "engine" };
+  const valid: Exemption = {
+    outcome: "engine-error",
+    verdict: "accepted",
+    reason: "engine",
+    message: "Could not find",
+  };
+  const ok = { outcome: "ok", verdict: "accepted", reason: "lenient binding" };
 
   function parseEntry(entry: unknown): () => unknown {
     return () => parseExemptions(JSON.stringify({ "a.call:required": entry }));
@@ -550,6 +683,7 @@ describe("parseExemptions", () => {
     const record: Record<string, Exemption> = {
       "a.call:required": valid,
       "b.call:optional@v3": { ...valid, verdict: "open" },
+      "c.call:negative-1": { outcome: "ok", verdict: "accepted", reason: "lenient binding" },
     };
     expect(parseExemptions(JSON.stringify(record))).toEqual(record);
   });
@@ -567,11 +701,33 @@ describe("parseExemptions", () => {
     expect(parseEntry(entry)).toThrow("a.call:required");
   });
 
+  test.each([
+    ["an engine-error exemption without a message", { ...valid, message: undefined }],
+    [
+      "a bad-argument exemption without a message",
+      { ...valid, outcome: "bad-argument", message: undefined },
+    ],
+    ["an empty message", { ...valid, message: "" }],
+    ["a blank message", { ...valid, outcome: "bad-argument", message: "  " }],
+    ["a message that is not a string", { ...valid, message: 3 }],
+  ])("rejects %s, naming its key", (_label, entry) => {
+    expect(parseEntry(entry)).toThrow(ExemptionValidationError);
+    expect(parseEntry(entry)).toThrow("a.call:required");
+    expect(parseEntry(entry)).toThrow("message");
+  });
+
+  test("rejects a message on an ok exemption, naming its key", () => {
+    expect(parseEntry(ok)).not.toThrow();
+    expect(parseEntry({ ...ok, message: "raised" })).toThrow(ExemptionValidationError);
+    expect(parseEntry({ ...ok, message: "raised" })).toThrow("a.call:required");
+    expect(parseEntry({ ...ok, message: "raised" })).toThrow("message");
+  });
+
   test("rejects a top level that is not an object", () => {
     expect(() => parseExemptions(JSON.stringify([valid]))).toThrow(ExemptionValidationError);
   });
 
-  function parseKey(key: string, entry: Exemption = valid): () => unknown {
+  function parseKey(key: string, entry: unknown = valid): () => unknown {
     return () => parseExemptions(JSON.stringify({ [key]: entry }));
   }
 
@@ -633,14 +789,15 @@ describe("parseExemptions", () => {
     expect(parseKey(key)).toThrow(key);
   });
 
-  test.each(["ok", "bad-argument"] as const)(
-    "rejects a Box2D constant exemption recording %s",
-    (result) => {
-      const key = "b2d.shape.SHAPE_TYPE_CAPSULE:constant";
-      expect(parseKey(key, { ...valid, outcome: result })).toThrow(ExemptionValidationError);
-      expect(parseKey(key, { ...valid, outcome: result })).toThrow(key);
-    },
-  );
+  test.each([
+    ["ok", ok],
+    ["bad-argument", { ...valid, outcome: "bad-argument" }],
+  ])("rejects a Box2D constant exemption recording %s", (_result, entry) => {
+    const key = "b2d.shape.SHAPE_TYPE_CAPSULE:constant";
+    expect(parseKey(key, entry)).toThrow(ExemptionValidationError);
+    expect(parseKey(key, entry)).toThrow(key);
+    expect(parseKey(key, entry)).toThrow("a constant exemption records engine-error");
+  });
 });
 
 describe("committed probe-exemptions.json", () => {
