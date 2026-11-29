@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   COMPARED_TARGETS,
+  changedEvidence,
   comparedNamespaces,
   diffAll,
   diffFunction,
@@ -9,6 +10,8 @@ import {
   mergeBindings,
   mismatchKey,
   readVerdicts,
+  seedVerdicts,
+  type Verdict,
 } from "./engine-binding-diff";
 import type { BindingFunction, BindingSlot } from "./engine-binding-extract";
 import { readBindingsForTarget } from "./engine-binding-extract";
@@ -325,6 +328,137 @@ describe("diffTarget", () => {
   });
 });
 
+describe("seedVerdicts", () => {
+  const narrow: Mismatch = {
+    name: "test.fn",
+    rule: "too-narrow",
+    slot: "1",
+    extracted: "hash|string",
+    declared: "string",
+  };
+  const manual: Mismatch = {
+    name: "test.fn",
+    rule: "manual",
+    slot: "2",
+    extracted: "lua_type switch",
+    declared: "string",
+  };
+  const found = (...mismatches: Mismatch[]) =>
+    new Map(mismatches.map((m) => [`*:${mismatchKey(m)}`, m]));
+  const judged = (verdict: "accepted" | "manual", m: Mismatch): Record<string, Verdict> => ({
+    [`*:${mismatchKey(m)}`]: {
+      verdict,
+      reason: "judged",
+      extracted: m.extracted,
+      declared: m.declared,
+    },
+  });
+
+  test.each([
+    ["accepted", narrow],
+    ["manual", manual],
+  ] as const)("keeps %s verdict whose finding is unchanged", (verdict, m) => {
+    const prior = judged(verdict, m);
+    expect(seedVerdicts(found(m), prior)).toEqual(prior);
+  });
+
+  test.each([
+    ["accepted", "extracted", { ...narrow, extracted: "number|string" }],
+    ["accepted", "declared", { ...narrow, declared: "hash" }],
+    ["manual", "extracted", { ...manual, extracted: "lua_type switch; luaL_checkinteger" }],
+    ["manual", "declared", { ...manual, declared: "hash|string" }],
+  ] as const)(
+    "reopens %s verdict whose %s changed, recording the new finding",
+    (verdict, _field, now) => {
+      const key = `*:${mismatchKey(now)}`;
+      const prior = judged(verdict, now.rule === "manual" ? manual : narrow);
+      expect(seedVerdicts(found(now), prior)).toEqual({
+        [key]: { verdict: "open", extracted: now.extracted, declared: now.declared },
+      });
+    },
+  );
+
+  test("a reopened manual verdict stays open when seeded again", () => {
+    const now = { ...manual, extracted: "lua_type switch; luaL_checkinteger" };
+    const reopened = seedVerdicts(found(now), judged("manual", manual));
+    expect(seedVerdicts(found(now), reopened)).toEqual(reopened);
+    expect(reopened[`*:${mismatchKey(now)}`]?.verdict).toBe("open");
+  });
+
+  test("a new finding records its evidence: manual for an unread slot, open otherwise", () => {
+    expect(seedVerdicts(found(narrow, manual), {})).toEqual({
+      "*:test.fn:manual:2": {
+        verdict: "manual",
+        reason: "lua_type switch",
+        extracted: "lua_type switch",
+        declared: "string",
+      },
+      "*:test.fn:too-narrow:1": { verdict: "open", extracted: "hash|string", declared: "string" },
+    });
+  });
+});
+
+describe("changedEvidence", () => {
+  test("names each verdict whose finding now shows other values, on any target", () => {
+    const findings = new Map<string, Mismatch>([
+      [
+        "*:test.fn:too-narrow:1",
+        { name: "test.fn", rule: "too-narrow", slot: "1", extracted: "hash", declared: "string" },
+      ],
+      [
+        "defold-1.11.0:test.fn:arity",
+        { name: "test.fn", rule: "arity", extracted: "1..1", declared: "1..3" },
+      ],
+      [
+        "defold-1.12.0:test.fn:manual:2",
+        {
+          name: "test.fn",
+          rule: "manual",
+          slot: "2",
+          extracted: "switch; check",
+          declared: "hash",
+        },
+      ],
+      [
+        "defold-1.12.0:test.fn:arity",
+        { name: "test.fn", rule: "arity", extracted: "1..1", declared: "1..2" },
+      ],
+    ]);
+    const verdicts: Record<string, Verdict> = {
+      "*:test.fn:too-narrow:1": {
+        verdict: "accepted",
+        reason: "r",
+        extracted: "hash",
+        declared: "string",
+      },
+      "defold-1.11.0:test.fn:arity": {
+        verdict: "accepted",
+        reason: "r",
+        extracted: "1..1",
+        declared: "1..2",
+      },
+      "defold-1.12.0:test.fn:manual:2": {
+        verdict: "manual",
+        reason: "switch",
+        extracted: "switch",
+        declared: "hash",
+      },
+      "defold-1.12.0:test.fn:arity": { verdict: "open", extracted: "1..2", declared: "1..2" },
+      "defold-1.12.0:test.fn:gone": {
+        verdict: "accepted",
+        reason: "r",
+        extracted: "a",
+        declared: "b",
+      },
+    };
+    expect(changedEvidence(verdicts, findings)).toEqual([
+      "defold-1.11.0:test.fn:arity: recorded 1..1 / 1..2, now 1..1 / 1..3",
+      "defold-1.12.0:test.fn:manual:2: recorded switch / hash, now switch; check / hash",
+      "defold-1.12.0:test.fn:arity: recorded 1..2 / 1..2, now 1..1 / 1..2",
+    ]);
+  });
+});
+
 describe("engine binding verdict gate", () => {
   const { mismatches, unmapped } = diffAll();
   const verdicts = readVerdicts();
@@ -377,15 +511,8 @@ describe("engine binding verdict gate", () => {
     expect(bare).toEqual([]);
   });
 
-  test("an open verdict still carries the evidence it was recorded with", () => {
-    const changed = Object.entries(verdicts).flatMap(([key, v]) => {
-      const m = mismatches.get(key);
-      if (v.verdict !== "open" || !m) return [];
-      if (v.extracted === m.extracted && v.declared === m.declared) return [];
-      return [
-        `${key}: recorded ${v.extracted} / ${v.declared}, now ${m.extracted} / ${m.declared}`,
-      ];
-    });
+  test("every verdict still carries the evidence it was judged on", () => {
+    const changed = changedEvidence(verdicts, mismatches);
     if (changed.length > 0) {
       throw new Error(`re-triage these changed mismatches:\n${changed.join("\n")}`);
     }

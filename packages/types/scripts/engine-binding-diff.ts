@@ -314,9 +314,16 @@ export function diffAll(): BindingDiff {
 
 const UNVENDORED_REASON = "on-demand ref-doc target, bindings not vendored";
 
-// Keeps every accepted and manual verdict whose mismatch remains, records a new
-// mismatch as open (manual for a slot the extractor could not read, accepted
-// for an unvendored target), and drops verdicts whose mismatch is gone.
+function sameEvidence(verdict: Verdict, m: Mismatch): boolean {
+  return verdict.extracted === m.extracted && verdict.declared === m.declared;
+}
+
+// Keeps every accepted and manual verdict whose mismatch remains with the
+// evidence it was judged on, reopens one whose mismatch now shows other values,
+// records a new mismatch as open (manual for a slot the extractor could not
+// read, accepted for an unvendored target), and drops verdicts whose mismatch
+// is gone. A verdict already on file never seeds as manual, so a reopened one
+// stays open until it is judged again.
 export function seedVerdicts(
   mismatches: ReadonlyMap<string, Mismatch>,
   prior: Readonly<Record<string, Verdict>>,
@@ -324,12 +331,29 @@ export function seedVerdicts(
   const next: Record<string, Verdict> = {};
   for (const [key, m] of mismatches) {
     const kept = prior[key];
-    if (kept && kept.verdict !== "open") next[key] = kept;
-    else if (m.rule === "manual") next[key] = { verdict: "manual", reason: m.extracted };
-    else if (m.name === "*") next[key] = { verdict: "accepted", reason: UNVENDORED_REASON };
-    else next[key] = { verdict: "open", extracted: m.extracted, declared: m.declared };
+    const evidence = { extracted: m.extracted, declared: m.declared };
+    if (kept) {
+      next[key] =
+        kept.verdict !== "open" && sameEvidence(kept, m) ? kept : { verdict: "open", ...evidence };
+    } else if (m.rule === "manual") {
+      next[key] = { verdict: "manual", reason: m.extracted, ...evidence };
+    } else if (m.name === "*") {
+      next[key] = { verdict: "accepted", reason: UNVENDORED_REASON, ...evidence };
+    } else next[key] = { verdict: "open", ...evidence };
   }
   return next;
+}
+
+// Each verdict whose mismatch now shows other values than the ones it records.
+export function changedEvidence(
+  verdicts: Readonly<Record<string, Verdict>>,
+  mismatches: ReadonlyMap<string, Mismatch>,
+): string[] {
+  return Object.entries(verdicts).flatMap(([key, v]) => {
+    const m = mismatches.get(key);
+    if (!m || sameEvidence(v, m)) return [];
+    return [`${key}: recorded ${v.extracted} / ${v.declared}, now ${m.extracted} / ${m.declared}`];
+  });
 }
 
 if (import.meta.main) {

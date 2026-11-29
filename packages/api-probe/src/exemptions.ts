@@ -15,17 +15,26 @@ export const EXEMPTIONS_FILE = resolve(import.meta.dir, "..", "probe-exemptions.
 
 // Only an `accepted` entry clears a call, and only for the exact outcome it
 // records: the engine, not the declaration, is why the call cannot pass.
+// A raised outcome also records `message`, the stable part of the error the
+// engine raised, and clears only an error containing it.
 // `open`: the declaration accepts an argument the engine rejects and is due a
 // correction; it clears nothing and is reported until the declaration is fixed.
 // Outcome `ok` records a negative call a lenient binding accepts by design, an
 // ok call returning values its declaration does not, or a post without its
 // payload the engine accepts although the declaration rejects it. An accepted
 // call is expected to end ok, so an exemption recording that alone is stale.
-export interface Exemption {
-  readonly outcome: "ok" | "bad-argument" | "engine-error";
-  readonly verdict: "accepted" | "open";
-  readonly reason: string;
-}
+export type Exemption =
+  | {
+      readonly outcome: "ok";
+      readonly verdict: "accepted" | "open";
+      readonly reason: string;
+    }
+  | {
+      readonly outcome: "bad-argument" | "engine-error";
+      readonly verdict: "accepted" | "open";
+      readonly reason: string;
+      readonly message: string;
+    };
 
 export interface PassResult {
   readonly backend: Box2DBackend;
@@ -61,7 +70,8 @@ export class ExemptionValidationError extends Error {
   override readonly name = "ExemptionValidationError";
 }
 
-const EXEMPTION_KEYS = ["outcome", "reason", "verdict"];
+const EXEMPTION_KEYS = ["message", "outcome", "reason", "verdict"];
+const OK_EXEMPTION_KEYS = EXEMPTION_KEYS.filter((key) => key !== "message");
 const CONSTANT_KEY = /^(.+):constant(?:@([\w-]+))?$/;
 const OUTCOMES: readonly unknown[] = ["ok", "bad-argument", "engine-error"];
 const VERDICTS: readonly unknown[] = ["accepted", "open"];
@@ -81,8 +91,11 @@ function validateExemption(key: string, entry: unknown): Exemption {
   const fail = (problem: string) => new ExemptionValidationError(`${key}: ${problem}`);
   if (!isRecord(entry)) throw fail("an exemption must be an object");
   const keys = Object.keys(entry).sort();
-  if (keys.join() !== EXEMPTION_KEYS.join()) {
-    throw fail(`expected exactly the fields ${EXEMPTION_KEYS.join(", ")}, got ${keys.join(", ")}`);
+  const unknown = keys.filter((key) => !EXEMPTION_KEYS.includes(key));
+  if (unknown.length > 0 || OK_EXEMPTION_KEYS.some((key) => !keys.includes(key))) {
+    throw fail(
+      `expected the fields ${OK_EXEMPTION_KEYS.join(", ")}, plus message for a raised outcome, got ${keys.join(", ")}`,
+    );
   }
   if (!OUTCOMES.includes(entry.outcome)) {
     throw fail(`outcome must be one of ${OUTCOMES.join(", ")}, got ${String(entry.outcome)}`);
@@ -92,6 +105,14 @@ function validateExemption(key: string, entry: unknown): Exemption {
   }
   if (typeof entry.reason !== "string" || entry.reason.trim() === "") {
     throw fail("reason must be a non-empty string");
+  }
+  if (entry.outcome === "ok") {
+    if ("message" in entry)
+      throw fail("an ok exemption records no message; the call raised nothing");
+  } else if (typeof entry.message !== "string" || entry.message.trim() === "") {
+    throw fail(
+      `a ${String(entry.outcome)} exemption records message, the part of the raised error it accepts, as a non-empty string`,
+    );
   }
   const [, constant, suffix] = CONSTANT_KEY.exec(key) ?? [];
   if (constant !== undefined) {
@@ -166,6 +187,27 @@ function bareMessage(message: string): string {
   return message.replace(/^[^:\s]+:\d+: /, "");
 }
 
+// An accepted exemption clears an outcome only when it records that outcome
+// and, for a raised one, part of the message the engine raised.
+function clears(exemption: Exemption | undefined, outcome: ProbeOutcome): boolean {
+  if (exemption?.verdict !== "accepted" || exemption.outcome !== outcome.outcome) return false;
+  return exemption.outcome === "ok" || outcome.message.includes(exemption.message);
+}
+
+// Why an exemption no longer describes the outcome its call ended with.
+function staleness(
+  key: string,
+  exemption: Exemption | undefined,
+  outcome: ProbeOutcome,
+): string | undefined {
+  if (exemption === undefined) return undefined;
+  if (exemption.outcome !== outcome.outcome) {
+    return `${key}: now ends ${outcome.outcome}; update or delete the exemption`;
+  }
+  if (exemption.outcome === "ok" || outcome.message.includes(exemption.message)) return undefined;
+  return `${key}: now raises "${outcome.message}", not the recorded "${exemption.message}"; update or delete the exemption`;
+}
+
 // The messages each function's positive calls raised under an accepted
 // engine-error exemption: the engine cannot run that function here at all.
 function exemptedFailures(
@@ -175,8 +217,7 @@ function exemptedFailures(
   const out = new Map<string, Set<string>>();
   for (const outcome of pass.outcomes) {
     const exemption = exemptions[outcomeKey(pass.backend, outcome.name, outcome.variant)];
-    if (outcome.outcome !== "engine-error" || exemption?.verdict !== "accepted") continue;
-    if (exemption.outcome !== "engine-error") continue;
+    if (outcome.outcome !== "engine-error" || !clears(exemption, outcome)) continue;
     const messages = out.get(outcome.name) ?? new Set<string>();
     messages.add(bareMessage(outcome.message));
     out.set(outcome.name, messages);
@@ -208,11 +249,10 @@ function evaluateWitness(
     failures.stale.push(`${key}: ${now}; delete the exemption`);
     return;
   }
-  if (exemption && exemption.outcome !== outcome.outcome) {
-    failures.stale.push(`${key}: now ends ${outcome.outcome}; update or delete the exemption`);
-  }
+  const stale = staleness(key, exemption, outcome);
+  if (stale !== undefined) failures.stale.push(stale);
   if (exemption?.verdict === "open") failures.openFindings.push(`${key}: ${exemption.reason}`);
-  if (exemption?.verdict === "accepted" && exemption.outcome === outcome.outcome) return;
+  if (clears(exemption, outcome)) return;
   // A witness call that fails exactly like its function's exempted positive
   // call never reached the slot it tests.
   if (exemption === undefined && inherited?.has(bareMessage(outcome.message))) return;
@@ -255,11 +295,10 @@ function evaluateOmittedPayload(
     );
     return;
   }
-  if (exemption && exemption.outcome !== outcome.outcome) {
-    failures.stale.push(`${key}: now ends ${outcome.outcome}; update or delete the exemption`);
-  }
+  const stale = staleness(key, exemption, outcome);
+  if (stale !== undefined) failures.stale.push(stale);
   if (exemption?.verdict === "open") failures.openFindings.push(`${key}: ${exemption.reason}`);
-  if (exemption?.verdict === "accepted" && exemption.outcome === outcome.outcome) return;
+  if (clears(exemption, outcome)) return;
   failures.omittedPayloads.push(
     rejected
       ? `${key}: the engine accepts the message with no payload, which the declaration requires`
@@ -307,6 +346,11 @@ export function evaluateProbe(
         continue;
       }
       if (call?.readonlySet === true) {
+        if (exemption) {
+          failures.stale.push(
+            `${key}: a write to a readonly property must raise, so no exemption applies; delete the exemption`,
+          );
+        }
         if (outcome.outcome === "ok") {
           failures.writableReadonly.push(
             `${key}: the engine accepts a write to a property declared readonly`,
@@ -328,20 +372,18 @@ export function evaluateProbe(
           if (exemption) failures.stale.push(`${key}: now ends ok; delete the exemption`);
           continue;
         }
-        if (exemption && exemption.outcome !== "ok") {
-          failures.stale.push(`${key}: now ends ok; update or delete the exemption`);
-        }
+        const stale = staleness(key, exemption, outcome);
+        if (stale !== undefined) failures.stale.push(stale);
         if (exemption?.verdict === "open")
           failures.openFindings.push(`${key}: ${exemption.reason}`);
-        if (exemption?.verdict === "accepted" && exemption.outcome === "ok") continue;
+        if (clears(exemption, outcome)) continue;
         for (const problem of problems) failures.returnKinds.push(`${key}: ${problem}`);
         continue;
       }
-      if (exemption && exemption.outcome !== outcome.outcome) {
-        failures.stale.push(`${key}: now ends ${outcome.outcome}; update or delete the exemption`);
-      }
+      const stale = staleness(key, exemption, outcome);
+      if (stale !== undefined) failures.stale.push(stale);
       if (exemption?.verdict === "open") failures.openFindings.push(`${key}: ${exemption.reason}`);
-      if (exemption?.verdict !== "accepted" || exemption.outcome !== outcome.outcome) {
+      if (!clears(exemption, outcome)) {
         if (call?.index !== undefined) {
           failures.indexSemantics.push(`${key} (${call.index}): ${outcome.message}`);
           continue;

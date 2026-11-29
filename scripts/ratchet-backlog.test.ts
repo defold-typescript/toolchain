@@ -393,8 +393,18 @@ describe("engine-binding-open — open verdicts as backlog", () => {
         extracted: "number|vector",
         declared: "number",
       },
-      "*:gui.animate:manual:2": { verdict: "manual", reason: "lua_type switch" },
-      "defold-1.9.8:*:missing-binding": { verdict: "accepted", reason: "not vendored" },
+      "*:gui.animate:manual:2": {
+        verdict: "manual",
+        reason: "lua_type switch",
+        extracted: "lua_type switch",
+        declared: "number",
+      },
+      "defold-1.9.8:*:missing-binding": {
+        verdict: "accepted",
+        reason: "not vendored",
+        extracted: "not vendored",
+        declared: "ref-doc target",
+      },
     });
     try {
       expect(collectOpenSlots(root, dataOf(root), "engine-binding-open")).toEqual([
@@ -407,7 +417,12 @@ describe("engine-binding-open — open verdicts as backlog", () => {
 
   test("no open verdict left prints nothing", () => {
     const root = tempRoot(...atTarget, {
-      "*:gui.animate:manual:2": { verdict: "manual", reason: "lua_type switch" },
+      "*:gui.animate:manual:2": {
+        verdict: "manual",
+        reason: "lua_type switch",
+        extracted: "lua_type switch",
+        declared: "number",
+      },
     });
     try {
       expect(collectOpenSlots(root, dataOf(root))).toEqual([]);
