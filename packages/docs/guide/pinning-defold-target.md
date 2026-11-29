@@ -456,6 +456,47 @@ How the channel affects the doc-source fetch:
   the resolved head sha. Each channel's cache directory is independent, so
   switching channels does not invalidate the others.
 
+## What each target is checked against
+
+A target's declarations are generated from its release's reference docs, then
+compared with the engine itself. Every difference a comparison finds is
+recorded with a verdict, and CI fails on one that is not.
+
+- **Every pre-baked target** — the retained set your installed package's
+  `api-targets.json` lists — is compared with the engine's C++ Lua bindings at
+  that release: how many arguments each function takes, which ones may be
+  omitted or `nil`, their kinds, the table fields it reads, and how many values
+  it returns.
+- **The default target** is also compared with the LuaLS annotations its
+  Defold release ships. The runtime probe then calls its surface in a running
+  engine on macOS twice: once on Box2D v2 with the stock engine, and once on
+  Box2D v3 with an engine built to select it. The probe runs weekly, and a
+  release is tagged only after it passes on the tagged commit.
+
+What no check exercises:
+
+- **Compute in a compute-enabled build.** The probe project has no compute
+  program, so the `compute` functions and `render.set_compute` are called only
+  to confirm they reach the engine and fail its resource lookup, and
+  `render.dispatch_compute` is never called.
+- **HTML5 behavior.** The probe runs a desktop engine, and `html5` exists only
+  in HTML5 builds.
+- **Bullet3D behavior.** The probe project runs 2D physics, so no `bullet3d`
+  world exists to call.
+- **On-demand targets** such as `defold-1.9.8`. Their declarations come from
+  the reference docs alone: no binding is compared and no engine runs them.
+
+A declaration that has passed these checks changes only when:
+
+- **upstream evidence changes** — a new Defold release, or a changed binding or
+  reference doc. [Upgrading Defold versions](./upgrading-defold-versions.md)
+  lists what changed between releases;
+- **someone reproduces a mismatch a user can observe** — a call the types
+  accept that the engine rejects, or one the engine accepts that the types
+  reject.
+
+A more precise type that no observed mismatch calls for does not reopen it.
+
 ## Maintainer verification
 
 One task unifies the Defold-pin drift checks, mirroring the
