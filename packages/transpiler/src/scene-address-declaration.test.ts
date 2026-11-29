@@ -709,3 +709,56 @@ describe("path keys under a shared socket", () => {
     expect(declaration).toContain('"level:/hero#body": true;');
   });
 });
+
+describe("the build's Box2D backend", () => {
+  const declarationWith = (box2d: "v2" | "v3" | "unknown"): string =>
+    buildSceneAddressDeclaration(
+      NESTED_COLLECTION,
+      buildSceneCollectionRoles({
+        documents: NESTED_COLLECTION,
+        references: new Map(),
+        gameProject: NESTED_GAME_PROJECT,
+      }),
+      undefined,
+      box2d,
+    );
+
+  for (const backend of ["v2", "v3"] as const) {
+    const other = backend === "v2" ? "v3" : "v2";
+    test(`a ${backend} build reaches Box2dBackend`, () => {
+      const declaration = declarationWith(backend);
+      expect(
+        messagesOf(
+          probeDiagnostics(
+            declaration,
+            `const backend: Box2dBackend = "${backend}";\nexport { backend };\n`,
+          ),
+        ),
+      ).toEqual([]);
+      expect(
+        probeDiagnostics(
+          declaration,
+          `const other: Box2dBackend = "${other}";\nexport { other };\n`,
+        ).map((d) => d.code),
+      ).toEqual([2322]);
+    });
+  }
+
+  test("an unknown build declares no backend", () => {
+    const declaration = declarationWith("unknown");
+    expect(
+      messagesOf(
+        probeDiagnostics(
+          declaration,
+          'const backend: Box2dBackend = "unknown";\nexport { backend };\n',
+        ),
+      ),
+    ).toEqual([]);
+    expect(
+      probeDiagnostics(
+        declaration,
+        'const key: keyof DefoldBuildConfig = "box2d";\nexport { key };\n',
+      ).map((d) => d.code),
+    ).toEqual([2322]);
+  });
+});

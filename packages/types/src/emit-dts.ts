@@ -3013,14 +3013,13 @@ export const TYPE_PREDICATES: ReadonlyMap<string, string> = new Map([
   ["bullet3d.collision_object.is_rigid_body", "btRigidBody"],
 ]);
 
-// The merged ref-doc gives each Box2D backend's form of these queries one
-// parameter list, so the first (v2) arm always wins and a v3 hit is unreachable.
-// A type parameter tells them apart: v2/script_box2d_world_v2.cpp:PushCastHit
+// The merged ref-doc lists each of these queries once per Box2D backend, with one
+// parameter list and different tables: v2/script_box2d_world_v2.cpp:PushCastHit
 // sets `fixture` and `shape` to one PushFixtureInfo table, while
 // v3/script_box2d_world_v3.cpp:PushCastHit sets `shape` alone from
-// PushShapeInfoForShape. The v2 arm is declared first, so a call with no type
-// argument keeps the v2 hits; its `= "v2"` default only states that. Keyed by
-// `box2dBackendArmKey`.
+// PushShapeInfoForShape. Both arms emit as one declaration whose differing
+// slots select by the project's `Box2dBackend` (`box2dBackendSignature`). Keyed
+// by `box2dBackendArmKey`.
 export const BOX2D_BACKEND_ARMS: ReadonlyMap<string, Box2dBackend> = new Map<string, Box2dBackend>([
   ["b2d.world.cast_ray:b2d.fixture_cast_hit[]", "v2"],
   ["b2d.world.cast_ray:b2d.shape_cast_hit[]", "v3"],
@@ -3053,10 +3052,55 @@ export function box2dBackendOf(fn: Box2dArmSignature): Box2dBackend | undefined 
   return BOX2D_BACKEND_ARMS.get(box2dBackendArmKey(fn));
 }
 
-function box2dBackendTypeParameters(fn: ApiFunction): string {
-  const backend = box2dBackendOf(fn);
-  if (backend === undefined) return "";
-  return backend === "v2" ? '<Backend extends "v2" = "v2">' : '<Backend extends "v3">';
+// The v3 element a `BOX2D_BACKEND_ARMS` query's v2 element shares its one
+// declaration with; `undefined` for any other function.
+export function box2dArmPartner<T extends Box2dArmSignature>(
+  fn: T,
+  functions: readonly T[],
+): T | undefined {
+  if (box2dBackendOf(fn) !== "v2") return undefined;
+  return functions.find((other) => other.name === fn.name && box2dBackendOf(other) === "v3");
+}
+
+// One text for a part the two backend elements of a query document: as written
+// when they word it alike, else each wording labelled with its backend.
+export function box2dArmText(
+  v2: string | undefined,
+  v3: string | undefined,
+  separator: string,
+): string | undefined {
+  if (v2 === v3) return v2;
+  return [v2 && `Box2D v2: ${v2}`, v3 && `Box2D v3: ${v3}`].filter(Boolean).join(separator);
+}
+
+// How a function of a module emits: alone, as the declaration both arms of a
+// `BOX2D_BACKEND_ARMS` query share (keyed by its v2 arm, carrying the v3 one),
+// or not at all as the v3 arm that declaration already carries.
+type Box2dArmRole<T> = { readonly v3?: T } | "merged";
+
+function box2dArmRoles<T extends { readonly original: ApiFunction }>(
+  functions: readonly T[],
+): (fn: T) => Box2dArmRole<T> {
+  const v3Arms = new Map<string, T>();
+  for (const fn of functions) {
+    if (box2dBackendOf(fn.original) === "v3") v3Arms.set(fn.original.name, fn);
+  }
+  const paired = new Set<string>();
+  for (const fn of functions) {
+    if (box2dBackendOf(fn.original) !== "v2") continue;
+    if (!v3Arms.has(fn.original.name)) {
+      throw new Error(`${fn.original.name} has a Box2D v2 arm and no v3 arm`);
+    }
+    paired.add(fn.original.name);
+  }
+  for (const name of v3Arms.keys()) {
+    if (!paired.has(name)) throw new Error(`${name} has a Box2D v3 arm and no v2 arm`);
+  }
+  return (fn) => {
+    const backend = box2dBackendOf(fn.original);
+    if (backend === "v3") return "merged";
+    return backend === "v2" ? { v3: v3Arms.get(fn.original.name) as T } : {};
+  };
 }
 
 // Element names whose `table` slot is a prose-only `array/list/table of <T>` shape
@@ -6676,9 +6720,35 @@ export function emitDeclarations(documented: ApiModule, options?: EmitOptions): 
       lines.push(`${INDENT}${reserved ? "" : decl}${line}`);
     }
   }
+  const armRoleOf = box2dArmRoles(functions);
   for (const fn of functions) {
+    const role = armRoleOf(fn);
+    if (role === "merged") continue;
     const reserved = TS_RESERVED_NAMES.has(fn.name);
     const emitName = aliasName(fn.name, aliases);
+    if (role.v3 !== undefined) {
+      for (const docLine of box2dArmDocLines(
+        fn.original,
+        role.v3.original,
+        translations,
+        baseNotes,
+        bindingEvidence,
+      )) {
+        lines.push(docLine);
+      }
+      const line = box2dBackendSignature(
+        fn,
+        role.v3,
+        emitName,
+        mapType,
+        resolver,
+        constantTokens,
+        urlParameters,
+        bindingEvidence,
+      );
+      lines.push(`${INDENT}${reserved ? "" : decl}function ${line}`);
+      continue;
+    }
     for (const arm of callArms(fn, nilRaisingSlots, module.structs ?? [], bindingEvidence)) {
       for (const docLine of functionDocLines(fn.original, translations, baseNotes, bindingEvidence))
         lines.push(docLine);
@@ -7006,11 +7076,32 @@ export function emitSymbolSignatures(
   // no slot, so it reports an empty map rather than being absent from the ledger.
   const NO_SLOTS: SlotTypes = {};
 
-  for (const fn of module.functions) {
-    if (isMisfiled(fn)) continue;
+  const preparedFunctions = module.functions.flatMap((fn) => {
+    if (isMisfiled(fn)) return [];
     const prepared = prepareFunction(fn, prefix);
-    if (prepared === null) continue;
+    return prepared === null ? [] : [prepared];
+  });
+  const armRoleOf = box2dArmRoles(preparedFunctions);
+  for (const prepared of preparedFunctions) {
+    const fn = prepared.original;
+    const role = armRoleOf(prepared);
+    if (role === "merged") continue;
     const slotTypes: Record<string, SlotType> = {};
+    if (role.v3 !== undefined) {
+      const signature = box2dBackendSignature(
+        prepared,
+        role.v3,
+        emitName(prepared.name),
+        mapType,
+        resolver,
+        constantTokens,
+        urlParameters,
+        bindingEvidence,
+        slotTypes,
+      );
+      out.push({ identity: fnIdentity(fn), tsSignature: `function ${signature}`, slotTypes });
+      continue;
+    }
     const [first = prepared, ...later] = callArms(
       prepared,
       nilRaisingSlots,
@@ -7687,16 +7778,20 @@ function emitVariable(
   return `const ${name}: ${ts};`;
 }
 
-function memberSignature(
+interface SignatureParts {
+  readonly positional: readonly { text: string; type: string; optional: boolean }[];
+  readonly rest: ReturnType<typeof emitRestParameter> | null;
+  readonly ret: { type: string; trailing: string; slots: EmittedSlot[] };
+}
+
+function signatureParts(
   prepared: PreparedFunction,
-  name: string,
   mapType: DefoldTypeMapper,
   resolver: TableDocResolver,
   constantTokens: ConstantSlotTokens,
   urlParameters: UrlParameterTable,
   bindingEvidence: ReadonlySet<string>,
-  slotSink?: Record<string, SlotType>,
-): string {
+): SignatureParts {
   const original = prepared.original.parameters;
   const elementName = prepared.original.name;
   const backend = box2dBackendOf(prepared.original);
@@ -7736,7 +7831,6 @@ function memberSignature(
           bindingEvidence,
           backend,
         );
-  const params = [...positional.map((p) => p.text), ...(rest ? [rest.text] : [])].join(", ");
   const ret = emitReturn(
     prepared.original.returnValues,
     mapType,
@@ -7746,6 +7840,30 @@ function memberSignature(
     bindingEvidence,
     backend,
   );
+  return { positional, rest, ret };
+}
+
+function memberSignature(
+  prepared: PreparedFunction,
+  name: string,
+  mapType: DefoldTypeMapper,
+  resolver: TableDocResolver,
+  constantTokens: ConstantSlotTokens,
+  urlParameters: UrlParameterTable,
+  bindingEvidence: ReadonlySet<string>,
+  slotSink?: Record<string, SlotType>,
+): string {
+  const original = prepared.original.parameters;
+  const elementName = prepared.original.name;
+  const { positional, rest, ret } = signatureParts(
+    prepared,
+    mapType,
+    resolver,
+    constantTokens,
+    urlParameters,
+    bindingEvidence,
+  );
+  const params = [...positional.map((p) => p.text), ...(rest ? [rest.text] : [])].join(", ");
   const predicateToken = TYPE_PREDICATES.get(elementName);
   const soleParam = original[0];
   const isPredicate =
@@ -7772,7 +7890,64 @@ function memberSignature(
   if (isPredicate && soleParam !== undefined && predicateToken !== undefined) {
     return `${name}(${params}): ${safeParamName(soleParam.name, 0)} is ${mapType(predicateToken)};`;
   }
-  return `${name}${box2dBackendTypeParameters(prepared.original)}(${params}): ${ret.type};${ret.trailing}`;
+  return `${name}(${params}): ${ret.type};${ret.trailing}`;
+}
+
+// One declaration for both arms of a `BOX2D_BACKEND_ARMS` query: a slot the two
+// backends type alike keeps that type, and one they type apart selects by the
+// project's `Box2dBackend`, an argument through `Box2dBackendInput` and a
+// result through `Box2dBackendResult`.
+function box2dBackendSignature(
+  v2: PreparedFunction,
+  v3: PreparedFunction,
+  name: string,
+  mapType: DefoldTypeMapper,
+  resolver: TableDocResolver,
+  constantTokens: ConstantSlotTokens,
+  urlParameters: UrlParameterTable,
+  bindingEvidence: ReadonlySet<string>,
+  slotSink?: Record<string, SlotType>,
+): string {
+  const parts = (arm: PreparedFunction) =>
+    signatureParts(arm, mapType, resolver, constantTokens, urlParameters, bindingEvidence);
+  const a = parts(v2);
+  const b = parts(v3);
+  const fqn = v2.original.name;
+  if (a.rest !== null || b.rest !== null || a.positional.length !== b.positional.length) {
+    throw new Error(`${fqn}: the Box2D backend arms take different parameter lists`);
+  }
+  if (a.ret.trailing !== b.ret.trailing) {
+    throw new Error(`${fqn}: the Box2D backend arms trail their returns differently`);
+  }
+  const params = a.positional.map((p, i) => {
+    const q = b.positional[i] as SignatureParts["positional"][number];
+    if (p.optional !== q.optional || !p.text.endsWith(p.type)) {
+      throw new Error(`${fqn}: the Box2D backend arms declare parameter ${i + 1} apart`);
+    }
+    const type = p.type === q.type ? p.type : `Box2dBackendInput<${p.type}, ${q.type}>`;
+    return { ...p, text: `${p.text.slice(0, p.text.length - p.type.length)}${type}`, type };
+  });
+  const result = (x: string, y: string) => (x === y ? x : `Box2dBackendResult<${x}, ${y}>`);
+  const multi = a.ret.slots.length > 1;
+  if (multi && a.ret.slots.length !== b.ret.slots.length) {
+    throw new Error(`${fqn}: the Box2D backend arms return different slot counts`);
+  }
+  const slots = multi
+    ? a.ret.slots.map((slot, i) => ({ ...slot, ts: result(slot.ts, b.ret.slots[i]?.ts ?? "") }))
+    : a.ret.slots.map((slot) => ({ ...slot, ts: result(a.ret.type, b.ret.type) }));
+  const type = multi
+    ? `LuaMultiReturn<[${slots.map((slot) => slot.ts).join(", ")}]>`
+    : result(a.ret.type, b.ret.type);
+  if (slotSink !== undefined) {
+    for (const [i, p] of params.entries()) {
+      const raw = v2.original.parameters[i];
+      if (raw) slotSink[slotKey("param", i, raw.name)] = { type: p.type, optional: p.optional };
+    }
+    for (const slot of slots) {
+      slotSink[slotKey("return", slot.position, slot.name)] = { type: slot.ts, optional: false };
+    }
+  }
+  return `${name}(${params.map((p) => p.text).join(", ")}): ${type};${a.ret.trailing}`;
 }
 
 function emitFunction(
@@ -7831,6 +8006,47 @@ function functionDocLines(
   bindingEvidence: ReadonlySet<string>,
   indent: string = INDENT,
 ): string[] {
+  return indentDocLines(functionDocParts(fn, translations, baseNotes, bindingEvidence), indent);
+}
+
+// The doc both arms of a `BOX2D_BACKEND_ARMS` query share: each part the two
+// ref-doc elements word alike once, and each they word apart once per backend,
+// labelled, so a reader on either backend finds its own prose.
+function box2dArmDocLines(
+  v2: ApiFunction,
+  v3: ApiFunction,
+  translations: TranslationStore,
+  baseNotes: IndexBaseNoteResolver,
+  bindingEvidence: ReadonlySet<string>,
+): string[] {
+  const a = functionDocParts(v2, translations, baseNotes, bindingEvidence);
+  const b = functionDocParts(v3, translations, baseNotes, bindingEvidence);
+  const join = box2dArmText;
+  const params = (a.params ?? []).map((param, index) => ({
+    name: param.name,
+    doc: join(param.doc, b.params?.[index]?.doc, "; ") ?? "",
+  }));
+  const returns = join(a.returns, b.returns, "\n\n");
+  const examples = [...(a.examples ?? []), ...(b.examples ?? [])];
+  const deprecated = a.deprecated ?? b.deprecated;
+  return indentDocLines(
+    {
+      summary: join(a.summary, b.summary, "\n\n") ?? "",
+      ...(deprecated !== undefined ? { deprecated } : {}),
+      ...(params.length > 0 ? { params } : {}),
+      ...(returns ? { returns } : {}),
+      ...(examples.length > 0 ? { examples } : {}),
+    },
+    INDENT,
+  );
+}
+
+function functionDocParts(
+  fn: ApiFunction,
+  translations: TranslationStore,
+  baseNotes: IndexBaseNoteResolver,
+  bindingEvidence: ReadonlySet<string>,
+): DocCommentParts {
   const params = fn.parameters.map((p, index) => {
     const curationNote = evidencedEntry(
       "CALLBACK_SIGNATURE_CURATIONS",
@@ -7896,7 +8112,7 @@ function functionDocLines(
         : {}),
     ...exampleParts,
   };
-  return indentDocLines(parts, indent);
+  return parts;
 }
 
 // A multi-return function documents its tuple slot by slot, in tuple order, so

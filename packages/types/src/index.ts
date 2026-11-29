@@ -51,6 +51,8 @@ export {
   splitExampleSources,
 } from "./doc-comment";
 export {
+  box2dArmPartner,
+  box2dArmText,
   type EmitOptions,
   emitDeclarations,
   emitSymbolSignatures,

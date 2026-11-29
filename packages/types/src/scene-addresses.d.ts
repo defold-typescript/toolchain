@@ -57,6 +57,55 @@ declare global {
    * its components — `msg.post`'s receiver, `go.get`'s url. Never rejects.
    */
   type SceneAddress = SceneGameObjectAddress | SceneComponentAddress;
+
+  /**
+   * What the project's build links, as `defold-typescript scene-types` reads it
+   * from `game.project` and the app manifest it names.
+   *
+   * @remarks
+   * Open and empty by default. The generated declaration adds `box2d` when
+   * every platform the project builds links the same Box2D backend.
+   *
+   * @example
+   * ```ts
+   * declare global {
+   *   interface DefoldBuildConfig {
+   *     box2d: "v3";
+   *   }
+   * }
+   * ```
+   */
+  interface DefoldBuildConfig {}
+
+  /**
+   * The Box2D backend every build of the project links: `"v2"` or `"v3"` from
+   * {@link DefoldBuildConfig}, else `"unknown"`, under which the `b2d.world`
+   * queries take only the shapes both backends build and read only the hit
+   * fields both write.
+   */
+  type Box2dBackend = DefoldBuildConfig extends { box2d: infer Backend extends "v2" | "v3" }
+    ? Backend
+    : "unknown";
+
+  /**
+   * A `b2d.world` query result the two Box2D backends type apart: `V2` or `V3`
+   * under {@link Box2dBackend}, else either, so only what both write reads.
+   */
+  type Box2dBackendResult<V2, V3> = Box2dBackend extends "v2"
+    ? V2
+    : Box2dBackend extends "v3"
+      ? V3
+      : V2 | V3;
+
+  /**
+   * A `b2d.world` query argument the two Box2D backends type apart: `V2` or
+   * `V3` under {@link Box2dBackend}, else only a value both take.
+   */
+  type Box2dBackendInput<V2, V3> = Box2dBackend extends "v2"
+    ? V2
+    : Box2dBackend extends "v3"
+      ? V3
+      : V2 & V3;
 }
 
 export {};

@@ -88,7 +88,7 @@ const SELECTED: readonly FenceSelection[] = [
   },
   {
     page: "typescript-gotchas.md",
-    lead: '**Typed alternative.** Pass `<"v3">` to pick the v3 form',
+    lead: "**Typed alternative.** Select Box2D v3 on every platform of the app manifest",
     nth: 0,
     kind: "script",
   },

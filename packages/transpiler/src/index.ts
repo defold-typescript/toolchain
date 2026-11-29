@@ -91,7 +91,10 @@ export {
 export type { PropertyEvaluationResult, PropertyValue } from "./property-default-evaluator";
 export { evaluatePropertyDefaults, loadPropertyEvaluator } from "./property-default-evaluator";
 export { rewriteEmittedRequires } from "./require-rewrite";
-export { buildSceneAddressDeclaration } from "./scene-address-declaration";
+export {
+  type Box2dBuildBackend,
+  buildSceneAddressDeclaration,
+} from "./scene-address-declaration";
 export type { SceneCollectionRoles, SceneCollectionRolesInput } from "./scene-collection-roles";
 export { buildSceneCollectionRoles } from "./scene-collection-roles";
 export type { ComponentDeclarations, SceneComponentIndex } from "./scene-component-index";

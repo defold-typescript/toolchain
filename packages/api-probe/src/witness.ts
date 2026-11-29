@@ -1,5 +1,10 @@
 import { resolve } from "node:path";
+import {
+  buildSceneAddressDeclaration,
+  buildSceneCollectionRoles,
+} from "@defold-typescript/transpiler";
 import ts from "typescript";
+import { SCENE_ADDRESSES_DECLARATION } from "../../cli/src/scene-types-command";
 import { comparedNamespaces, mergeBindings } from "../../types/scripts/engine-binding-diff";
 import {
   type BindingFunction,
@@ -9,7 +14,7 @@ import {
 import { type DeclaredKinds, declaredMembers, surfaceProgram } from "../../types/scripts/lua-kind";
 import { type ApiTarget, loadApiTargets } from "../../types/scripts/regen";
 import { INDEX_SLOT_CLASSIFICATIONS } from "../../types/src/index-slot-classifications";
-import { checkCalls } from "./call-check";
+import { checkCalls, overlayProgram } from "./call-check";
 import { constantProbes } from "./constant-probes";
 import {
   ACCEPTED_ALONE,
@@ -629,8 +634,6 @@ function memberWitness(type: ts.Type, kind: LuaKind, scope: Scope): string | und
 // witnesses of every parameter before it.
 interface OptionCandidate {
   readonly name: string;
-  // The function as called, with the type argument that picks its overload.
-  readonly callee: string;
   readonly kind: ScriptKind;
   readonly args: readonly string[];
 }
@@ -660,9 +663,9 @@ function optionFormCalls(
   program: ts.Program,
   candidates: readonly OptionCandidate[],
 ): { calls: ProbeCall[]; unwitnessed: Unwitnessed[] } {
-  const forms = candidates.flatMap(({ callee, args }) => [
-    `${callee}(${args.join(", ")})`,
-    `${callee}(${[...args, "{}"].join(", ")})`,
+  const forms = candidates.flatMap(({ name, args }) => [
+    `${name}(${args.join(", ")})`,
+    `${name}(${[...args, "{}"].join(", ")})`,
   ]);
   const { checker, calls: checked } = checkCalls(program, forms);
   const out: { calls: ProbeCall[]; unwitnessed: Unwitnessed[] } = { calls: [], unwitnessed: [] };
@@ -697,21 +700,6 @@ function optionFormCalls(
   return out;
 }
 
-// The Box2D backend a signature's `Backend` type parameter selects, and
-// whether a call must name it: only a backend without a default does.
-function signatureBackend(
-  signature: ts.Signature,
-): { readonly backend: string; readonly explicit: boolean } | undefined {
-  const parameter = signature.getTypeParameters()?.find((p) => p.symbol.name === "Backend");
-  const constraint = parameter?.getConstraint();
-  if (parameter === undefined || constraint === undefined || !constraint.isStringLiteral()) {
-    return undefined;
-  }
-  return { backend: constraint.value, explicit: parameter.getDefault() === undefined };
-}
-
-// With a `backend`, a signature another Box2D backend selects is left out, and
-// the one this backend selects is called the way a script on it calls it.
 function callsFor(
   target: ApiTarget,
   fqn: string,
@@ -721,7 +709,6 @@ function callsFor(
   urls: Set<string>,
   binding: BindingFunction | undefined,
   includeDenied = false,
-  backend?: Box2DBackend,
 ): FunctionCalls {
   const namespace = fqn.slice(0, fqn.lastIndexOf("."));
   const context = contextFor(namespace);
@@ -743,10 +730,6 @@ function callsFor(
     const overload = signatures.length > 1 ? `overload${index + 1}` : undefined;
     const name = overload === undefined ? fqn : `${fqn}:${overload}`;
     if (!includeDenied && overload !== undefined && PROBE_DENYLIST[name] !== undefined) return;
-    const selected = backend === undefined ? undefined : signatureBackend(signature);
-    if (selected !== undefined && selected.backend !== backend) return;
-    const callee =
-      selected?.explicit === true ? `${fqn}<${JSON.stringify(selected.backend)}>` : fqn;
     const params = signatureParams(signature, checker);
     const scope = { fqn, overload, context, checker, constants, urls };
     const required = params.filter((param) => !param.optional).length;
@@ -764,7 +747,7 @@ function callsFor(
       params.slice(0, count).map((param, i) => slotWitness(param, i + 1, { ...scope, handles }));
     try {
       for (const [variant, count] of variants) {
-        const call = `${callee}(${witnessAll(count).join(", ")})`;
+        const call = `${fqn}(${witnessAll(count).join(", ")})`;
         if (seen.has(call)) continue;
         const label = overload === undefined ? variant : `${overload}-${variant}`;
         seen.set(call, label);
@@ -774,7 +757,6 @@ function callsFor(
       if (longer && isTrailingTable(params[present - 1], checker)) {
         out.options = {
           name: fqn,
-          callee,
           kind: context.kind,
           args: positive.slice(0, present - 1),
         };
@@ -794,7 +776,7 @@ function callsFor(
         const withSlot = (expression: string, count = Math.max(required, slot)) => {
           const args = positive.slice(0, count);
           args[i] = expression;
-          return `${callee}(${args.join(", ")})`;
+          return `${fqn}(${args.join(", ")})`;
         };
         // Each slot gets its negative call from the first probed signature that
         // declares it: a kind every signature refuses is a kind that one refuses.
@@ -1103,10 +1085,33 @@ function memberProbes(calls: readonly ProbeCall[], members: readonly MemberCall[
   return out;
 }
 
+// The surface a project built on `backend` compiles against: the target's
+// declarations plus the declaration `scene-types` writes for a project whose
+// every platform links that backend, at the path it writes it.
+export function backendSurfaceProgram(target: ApiTarget, backend: Box2DBackend): ts.Program {
+  const noScenes = new Map<string, string>();
+  const declaration = buildSceneAddressDeclaration(
+    noScenes,
+    buildSceneCollectionRoles({
+      documents: noScenes,
+      references: noScenes,
+      gameProject: undefined,
+    }),
+    noScenes,
+    backend,
+  );
+  return overlayProgram(
+    surfaceProgram(target),
+    new Map([
+      [resolve(import.meta.dir, "..", "project", SCENE_ADDRESSES_DECLARATION), declaration],
+    ]),
+  );
+}
+
 export function generateProbes(
   target: ApiTarget = probeTarget(),
   backend: Box2DBackend = "v2",
-  program: ts.Program = surfaceProgram(target),
+  program: ts.Program = backendSurfaceProgram(target, backend),
   members: readonly MemberCall[] = [],
 ): ProbeGeneration {
   const tags = box2dBackends(target.id);
@@ -1140,17 +1145,7 @@ export function generateProbes(
     const urls = new Set<string>();
     const binding = bindings.get(fqn);
     if (binding !== undefined) probed.set(fqn, binding);
-    const generated = callsFor(
-      target,
-      fqn,
-      symbol,
-      checker,
-      constants,
-      urls,
-      binding,
-      false,
-      backend,
-    );
+    const generated = callsFor(target, fqn, symbol, checker, constants, urls, binding, false);
     calls.push(...generated.calls);
     unwitnessed.push(...generated.unwitnessed);
     skipped.push(...generated.skipped);

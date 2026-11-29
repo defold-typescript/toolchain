@@ -18,67 +18,43 @@ declare global {
      */
     function cast_mover(world: Opaque<"b2World">, capsule: b2d.MoverCapsule, translation: Vector3, filter?: b2d.QueryFilter): number;
     /**
-     * Cast a ray.
+     * Box2D v2: Cast a ray.
      *
-     * @param world - world from b2d.get_world or b2d.body.get_world
-     * @param origin - world ray origin
-     * @param translation - world ray translation
-     * @param filter - optional query filter
-     * @param max_results - optional maximum result count
-     */
-    function cast_ray<Backend extends "v2" = "v2">(world: Opaque<"b2World">, origin: Vector3, translation: Vector3, filter?: b2d.QueryFilter, max_results?: number): LuaMultiReturn<[b2d.FixtureCastHit[], b2d.TreeStats]>;
-    /**
-     * The translation is the ray displacement from `origin`. Result order is not
+     * Box2D v3: The translation is the ray displacement from `origin`. Result order is not
      * guaranteed by Box2D.
      *
-     * @param world - world
-     * @param origin - ray start position
-     * @param translation - ray displacement
+     * @param world - Box2D v2: world from b2d.get_world or b2d.body.get_world; Box2D v3: world
+     * @param origin - Box2D v2: world ray origin; Box2D v3: ray start position
+     * @param translation - Box2D v2: world ray translation; Box2D v3: ray displacement
      * @param filter - optional query filter
-     * @param max_results - optional maximum result count. Omit or pass 0 for unlimited results.
+     * @param max_results - Box2D v2: optional maximum result count; Box2D v3: optional maximum result count. Omit or pass 0 for unlimited results.
      */
-    function cast_ray<Backend extends "v3">(world: Opaque<"b2World">, origin: Vector3, translation: Vector3, filter?: b2d.QueryFilter, max_results?: number): LuaMultiReturn<[b2d.ShapeCastHit[], b2d.TreeStats]>;
+    function cast_ray(world: Opaque<"b2World">, origin: Vector3, translation: Vector3, filter?: b2d.QueryFilter, max_results?: number): LuaMultiReturn<[Box2dBackendResult<b2d.FixtureCastHit[], b2d.ShapeCastHit[]>, b2d.TreeStats]>;
     /**
-     * Cast a ray and return the closest hit.
+     * Box2D v2: Cast a ray and return the closest hit.
      *
-     * @param world - world from b2d.get_world or b2d.body.get_world
-     * @param origin - world ray origin
-     * @param translation - world ray translation
+     * Box2D v3: The translation is the ray displacement from `origin`.
+     *
+     * @param world - Box2D v2: world from b2d.get_world or b2d.body.get_world; Box2D v3: world
+     * @param origin - Box2D v2: world ray origin; Box2D v3: ray start position
+     * @param translation - Box2D v2: world ray translation; Box2D v3: ray displacement
      * @param filter - optional query filter
      * @returns closest hit, or `nil`
      */
-    function cast_ray_closest<Backend extends "v2" = "v2">(world: Opaque<"b2World">, origin: Vector3, translation: Vector3, filter?: b2d.QueryFilter): b2d.FixtureCastHit | undefined;
+    function cast_ray_closest(world: Opaque<"b2World">, origin: Vector3, translation: Vector3, filter?: b2d.QueryFilter): Box2dBackendResult<b2d.FixtureCastHit | undefined, b2d.ShapeCastHit | undefined>;
     /**
-     * The translation is the ray displacement from `origin`.
-     *
-     * @param world - world
-     * @param origin - ray start position
-     * @param translation - ray displacement
-     * @param filter - optional query filter
-     * @returns closest hit, or `nil`
-     */
-    function cast_ray_closest<Backend extends "v3">(world: Opaque<"b2World">, origin: Vector3, translation: Vector3, filter?: b2d.QueryFilter): b2d.ShapeCastHit | undefined;
-    /**
-     * Uses Box2D v2 time-of-impact for fixture child shapes that support distance proxies.
+     * Box2D v2: Uses Box2D v2 time-of-impact for fixture child shapes that support distance proxies.
      * Grid fixture children are skipped.
      *
-     * @param world - world from b2d.get_world or b2d.body.get_world
-     * @param shape - query shape
-     * @param translation - world shape translation
-     * @param filter - optional query filter
-     * @param max_results - optional maximum result count
-     */
-    function cast_shape<Backend extends "v2" = "v2">(world: Opaque<"b2World">, shape: { type: typeof b2d.shape.SHAPE_TYPE_POLYGON | typeof b2d.shape.SHAPE_TYPE_BOX; hx: number; hy: number; center?: Vector3; angle?: number; vertices?: never } | { type: typeof b2d.shape.SHAPE_TYPE_POLYGON | typeof b2d.shape.SHAPE_TYPE_BOX; vertices: Vector3[]; hx?: never; hy?: never } | { type: typeof b2d.shape.SHAPE_TYPE_CIRCLE; radius: number; center?: Vector3 } | { type: typeof b2d.shape.SHAPE_TYPE_EDGE; v1: Vector3; v2: Vector3; v0?: Vector3; v3?: Vector3 } | { type: typeof b2d.shape.SHAPE_TYPE_CHAIN; vertices: Vector3[]; loop?: boolean; prev_vertex?: Vector3; next_vertex?: Vector3 }, translation: Vector3, filter?: b2d.QueryFilter, max_results?: number): LuaMultiReturn<[b2d.FixtureCastHit[], b2d.TreeStats]>;
-    /**
-     * The translation is the shape displacement.
+     * Box2D v3: The translation is the shape displacement.
      *
-     * @param world - world
-     * @param shape - cast shape
-     * @param translation - shape displacement
+     * @param world - Box2D v2: world from b2d.get_world or b2d.body.get_world; Box2D v3: world
+     * @param shape - Box2D v2: query shape; Box2D v3: cast shape
+     * @param translation - Box2D v2: world shape translation; Box2D v3: shape displacement
      * @param filter - optional query filter
-     * @param max_results - optional maximum result count. Omit or pass 0 for unlimited results.
+     * @param max_results - Box2D v2: optional maximum result count; Box2D v3: optional maximum result count. Omit or pass 0 for unlimited results.
      */
-    function cast_shape<Backend extends "v3">(world: Opaque<"b2World">, shape: { type: typeof b2d.shape.SHAPE_TYPE_POLYGON | typeof b2d.shape.SHAPE_TYPE_BOX; hx: number; hy: number; center?: Vector3; angle?: number; vertices?: never } | { type: typeof b2d.shape.SHAPE_TYPE_POLYGON | typeof b2d.shape.SHAPE_TYPE_BOX; vertices: Vector3[]; hx?: never; hy?: never } | { type: typeof b2d.shape.SHAPE_TYPE_CIRCLE; radius: number; center?: Vector3 } | { type: typeof b2d.shape.SHAPE_TYPE_CAPSULE; radius: number; center1: Vector3; center2: Vector3 } | { type: typeof b2d.shape.SHAPE_TYPE_EDGE | typeof b2d.shape.SHAPE_TYPE_SEGMENT; v1: Vector3; v2: Vector3 }, translation: Vector3, filter?: b2d.QueryFilter, max_results?: number): LuaMultiReturn<[b2d.ShapeCastHit[], b2d.TreeStats]>;
+    function cast_shape(world: Opaque<"b2World">, shape: Box2dBackendInput<{ type: typeof b2d.shape.SHAPE_TYPE_POLYGON | typeof b2d.shape.SHAPE_TYPE_BOX; hx: number; hy: number; center?: Vector3; angle?: number; vertices?: never } | { type: typeof b2d.shape.SHAPE_TYPE_POLYGON | typeof b2d.shape.SHAPE_TYPE_BOX; vertices: Vector3[]; hx?: never; hy?: never } | { type: typeof b2d.shape.SHAPE_TYPE_CIRCLE; radius: number; center?: Vector3 } | { type: typeof b2d.shape.SHAPE_TYPE_EDGE; v1: Vector3; v2: Vector3; v0?: Vector3; v3?: Vector3 } | { type: typeof b2d.shape.SHAPE_TYPE_CHAIN; vertices: Vector3[]; loop?: boolean; prev_vertex?: Vector3; next_vertex?: Vector3 }, { type: typeof b2d.shape.SHAPE_TYPE_POLYGON | typeof b2d.shape.SHAPE_TYPE_BOX; hx: number; hy: number; center?: Vector3; angle?: number; vertices?: never } | { type: typeof b2d.shape.SHAPE_TYPE_POLYGON | typeof b2d.shape.SHAPE_TYPE_BOX; vertices: Vector3[]; hx?: never; hy?: never } | { type: typeof b2d.shape.SHAPE_TYPE_CIRCLE; radius: number; center?: Vector3 } | { type: typeof b2d.shape.SHAPE_TYPE_CAPSULE; radius: number; center1: Vector3; center2: Vector3 } | { type: typeof b2d.shape.SHAPE_TYPE_EDGE | typeof b2d.shape.SHAPE_TYPE_SEGMENT; v1: Vector3; v2: Vector3 }>, translation: Vector3, filter?: b2d.QueryFilter, max_results?: number): LuaMultiReturn<[Box2dBackendResult<b2d.FixtureCastHit[], b2d.ShapeCastHit[]>, b2d.TreeStats]>;
     /**
      * Collide a mover capsule against the world.
      *
@@ -210,47 +186,33 @@ declare global {
      */
     function is_warm_starting_enabled(world: Opaque<"b2World">): boolean;
     /**
-     * Overlap an AABB.
+     * Box2D v2: Overlap an AABB.
      *
-     * @param world - world from b2d.get_world or b2d.body.get_world
+     * Box2D v3: Find shapes overlapping an AABB.
+     *
+     * @param world - Box2D v2: world from b2d.get_world or b2d.body.get_world; Box2D v3: world
      * @param aabb - query bounds
      * @param filter - optional query filter
-     * @param max_results - optional maximum result count
-     * @returns `[fixtures, stats]`:
+     * @param max_results - Box2D v2: optional maximum result count; Box2D v3: optional maximum result count. Omit or pass 0 for unlimited results.
+     * @returns Box2D v2: `[fixtures, stats]`:
      * - `fixtures` — overlapping fixtures. **⚠️ `index` is 1-based; passed to Defold unchanged.**
      * - `stats` — broad-phase query statistics
      */
-    function overlap_aabb<Backend extends "v2" = "v2">(world: Opaque<"b2World">, aabb: b2d.Aabb, filter?: b2d.QueryFilter, max_results?: number): LuaMultiReturn<[b2d.FixtureInfo[], b2d.TreeStats]>;
+    function overlap_aabb(world: Opaque<"b2World">, aabb: b2d.Aabb, filter?: b2d.QueryFilter, max_results?: number): LuaMultiReturn<[Box2dBackendResult<b2d.FixtureInfo[], b2d.ShapeInfo[]>, b2d.TreeStats]>;
     /**
-     * Find shapes overlapping an AABB.
+     * Box2D v2: Overlap a shape.
      *
-     * @param world - world
-     * @param aabb - query bounds
-     * @param filter - optional query filter
-     * @param max_results - optional maximum result count. Omit or pass 0 for unlimited results.
-     */
-    function overlap_aabb<Backend extends "v3">(world: Opaque<"b2World">, aabb: b2d.Aabb, filter?: b2d.QueryFilter, max_results?: number): LuaMultiReturn<[b2d.ShapeInfo[], b2d.TreeStats]>;
-    /**
-     * Overlap a shape.
+     * Box2D v3: Find shapes overlapping a shape proxy.
      *
-     * @param world - world from b2d.get_world or b2d.body.get_world
+     * @param world - Box2D v2: world from b2d.get_world or b2d.body.get_world; Box2D v3: world
      * @param shape - query shape
      * @param filter - optional query filter
-     * @param max_results - optional maximum result count
-     * @returns `[fixtures, stats]`:
+     * @param max_results - Box2D v2: optional maximum result count; Box2D v3: optional maximum result count. Omit or pass 0 for unlimited results.
+     * @returns Box2D v2: `[fixtures, stats]`:
      * - `fixtures` — overlapping fixtures. **⚠️ `index` is 1-based; passed to Defold unchanged.**
      * - `stats` — broad-phase query statistics
      */
-    function overlap_shape<Backend extends "v2" = "v2">(world: Opaque<"b2World">, shape: { type: typeof b2d.shape.SHAPE_TYPE_POLYGON | typeof b2d.shape.SHAPE_TYPE_BOX; hx: number; hy: number; center?: Vector3; angle?: number; vertices?: never } | { type: typeof b2d.shape.SHAPE_TYPE_POLYGON | typeof b2d.shape.SHAPE_TYPE_BOX; vertices: Vector3[]; hx?: never; hy?: never } | { type: typeof b2d.shape.SHAPE_TYPE_CIRCLE; radius: number; center?: Vector3 } | { type: typeof b2d.shape.SHAPE_TYPE_EDGE; v1: Vector3; v2: Vector3; v0?: Vector3; v3?: Vector3 } | { type: typeof b2d.shape.SHAPE_TYPE_CHAIN; vertices: Vector3[]; loop?: boolean; prev_vertex?: Vector3; next_vertex?: Vector3 }, filter?: b2d.QueryFilter, max_results?: number): LuaMultiReturn<[b2d.FixtureInfo[], b2d.TreeStats]>;
-    /**
-     * Find shapes overlapping a shape proxy.
-     *
-     * @param world - world
-     * @param shape - query shape
-     * @param filter - optional query filter
-     * @param max_results - optional maximum result count. Omit or pass 0 for unlimited results.
-     */
-    function overlap_shape<Backend extends "v3">(world: Opaque<"b2World">, shape: { type: typeof b2d.shape.SHAPE_TYPE_POLYGON | typeof b2d.shape.SHAPE_TYPE_BOX; hx: number; hy: number; center?: Vector3; angle?: number; vertices?: never } | { type: typeof b2d.shape.SHAPE_TYPE_POLYGON | typeof b2d.shape.SHAPE_TYPE_BOX; vertices: Vector3[]; hx?: never; hy?: never } | { type: typeof b2d.shape.SHAPE_TYPE_CIRCLE; radius: number; center?: Vector3 } | { type: typeof b2d.shape.SHAPE_TYPE_CAPSULE; radius: number; center1: Vector3; center2: Vector3 } | { type: typeof b2d.shape.SHAPE_TYPE_EDGE | typeof b2d.shape.SHAPE_TYPE_SEGMENT; v1: Vector3; v2: Vector3 }, filter?: b2d.QueryFilter, max_results?: number): LuaMultiReturn<[b2d.ShapeInfo[], b2d.TreeStats]>;
+    function overlap_shape(world: Opaque<"b2World">, shape: Box2dBackendInput<{ type: typeof b2d.shape.SHAPE_TYPE_POLYGON | typeof b2d.shape.SHAPE_TYPE_BOX; hx: number; hy: number; center?: Vector3; angle?: number; vertices?: never } | { type: typeof b2d.shape.SHAPE_TYPE_POLYGON | typeof b2d.shape.SHAPE_TYPE_BOX; vertices: Vector3[]; hx?: never; hy?: never } | { type: typeof b2d.shape.SHAPE_TYPE_CIRCLE; radius: number; center?: Vector3 } | { type: typeof b2d.shape.SHAPE_TYPE_EDGE; v1: Vector3; v2: Vector3; v0?: Vector3; v3?: Vector3 } | { type: typeof b2d.shape.SHAPE_TYPE_CHAIN; vertices: Vector3[]; loop?: boolean; prev_vertex?: Vector3; next_vertex?: Vector3 }, { type: typeof b2d.shape.SHAPE_TYPE_POLYGON | typeof b2d.shape.SHAPE_TYPE_BOX; hx: number; hy: number; center?: Vector3; angle?: number; vertices?: never } | { type: typeof b2d.shape.SHAPE_TYPE_POLYGON | typeof b2d.shape.SHAPE_TYPE_BOX; vertices: Vector3[]; hx?: never; hy?: never } | { type: typeof b2d.shape.SHAPE_TYPE_CIRCLE; radius: number; center?: Vector3 } | { type: typeof b2d.shape.SHAPE_TYPE_CAPSULE; radius: number; center1: Vector3; center2: Vector3 } | { type: typeof b2d.shape.SHAPE_TYPE_EDGE | typeof b2d.shape.SHAPE_TYPE_SEGMENT; v1: Vector3; v2: Vector3 }>, filter?: b2d.QueryFilter, max_results?: number): LuaMultiReturn<[Box2dBackendResult<b2d.FixtureInfo[], b2d.ShapeInfo[]>, b2d.TreeStats]>;
     /**
      * Rebuild the static broad-phase tree.
      *

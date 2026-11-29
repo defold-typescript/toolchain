@@ -6,6 +6,8 @@ import {
   type ApiVariable,
   type AvailabilityLabelKind,
   availabilityLabel,
+  box2dArmPartner,
+  box2dArmText,
   DEFOLD_TYPE_MAP,
   engineTypeName,
   examplesHtmlToMarkdown,
@@ -1105,6 +1107,18 @@ interface RenderedSlot {
   type: string;
 }
 
+// The tables a Box2D backend query's row lists: the v2 element's slots, each
+// documented by both elements.
+function box2dArmEntry(v2: ApiFunction, v3: ApiFunction): ApiFunction {
+  const documented = (list: ApiParameter[], other: readonly ApiParameter[]) =>
+    list.map((p, i) => ({ ...p, doc: box2dArmText(p.doc, other[i]?.doc, "; ") ?? "" }));
+  return {
+    ...v2,
+    parameters: documented(v2.parameters, v3.parameters),
+    returnValues: documented(v2.returnValues, v3.returnValues),
+  };
+}
+
 function isInteriorOptional(list: readonly ApiParameter[], index: number): boolean {
   const p = list[index];
   return (
@@ -2004,7 +2018,17 @@ export function apiModuleSymbols(
     // falling back to its paired ref-doc entry's description — or, unpaired, to
     // the first row's authored prose, which documents the whole function, else
     // the shared entry-0 one — when absent/`null`.
-    const fixtureDoc = proseDocText(fn.description || fn.brief, fn.name, translations);
+    // A Box2D backend query's two ref-doc elements share the one declaration, so
+    // its row documents both, each wording labelled with its backend, as the
+    // declaration's hover does.
+    const partner =
+      authSig !== undefined && (page.authoritativeArms?.get(identity) ?? []).length === 0
+        ? box2dArmPartner(fn, page.authoritativeArmElements?.get(identity) ?? [])
+        : undefined;
+    const prose = (entry: ApiFunction) =>
+      proseDocText(entry.description || entry.brief, fn.name, translations);
+    const fixtureDoc =
+      partner === undefined ? prose(fn) : (box2dArmText(prose(fn), prose(partner), "\n\n") ?? "");
     const headDoc = ov?.docs?.[0];
     const overloadDoc = (i: number): string => {
       const authored = ov?.docs?.[i];
@@ -2013,7 +2037,7 @@ export function apiModuleSymbols(
       if (entry) return proseDocText(entry.description || entry.brief, fn.name, translations);
       return headDoc != null ? platformDocText(headDoc) : fixtureDoc;
     };
-    const primaryEntry = rowEntry(0);
+    const primaryEntry = partner === undefined ? rowEntry(0) : box2dArmEntry(fn, partner);
     // A paired row carries its own entry's example. The first row to reach an
     // entry takes it, so rows sharing one (`msg.url`) never repeat it; unpaired,
     // the example stays on the primary row.

@@ -2,12 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { apiLinkify, renderApiPage } from "@defold-typescript/docs-render/api-page-render";
-import {
-  type ApiSymbol,
-  apiModuleSections,
-  apiModuleSymbols,
-  splitCallForm,
-} from "@defold-typescript/docs-render/api-surface";
+import { type ApiSymbol, splitCallForm } from "@defold-typescript/docs-render/api-surface";
 import {
   type CombinedNamespace,
   combinedAuthoritativeSignatures,
@@ -19,11 +14,7 @@ import {
   loadSignaturesArtifact,
 } from "@defold-typescript/docs-render/toolchain-surface-loader";
 import { windowCombinedSurface } from "@defold-typescript/docs-render/version-window";
-import {
-  availabilityLabel,
-  type SignatureStore,
-  symbolIdentityKey,
-} from "@defold-typescript/types";
+import { type SignatureStore, symbolIdentityKey } from "@defold-typescript/types";
 import type { Element, Nodes, Root } from "hast";
 
 const REAL_TYPES_DIR = join(import.meta.dir, "../../../types");
@@ -165,24 +156,6 @@ function armsOf(headings: string[], fqn: string): string[] {
   });
 }
 
-// Each live form of the overload block headed `<fqn>(...)`: the code its form
-// line lists and the text under it.
-function overloadForms(tree: Root, fqn: string): { code: string; body: string }[] {
-  const forms: { code: string; body: string }[] = [];
-  const collect = (node: Nodes): void => {
-    if (node.type === "element" && isForm(node)) {
-      const [, ...body] = node.children.filter((child) => child.type === "element");
-      forms.push({ code: formCode(node) ?? "", body: body.map(textOf).join("\n").trim() });
-      return;
-    }
-    if ("children" in node) for (const child of node.children) collect(child);
-  };
-  for (const node of blockOf(tree, `${fqn}(...)`, (e) => /^h[2-4]$/.test(e.tagName))) {
-    collect(node);
-  }
-  return forms;
-}
-
 function namespaceByName(name: string): CombinedNamespace {
   const ns = combined.namespaces.find((n) => n.namespace === name);
   if (!ns) throw new Error(`no Combined namespace ${name}`);
@@ -265,87 +238,33 @@ describe("canonical pages render every authored overload arm", () => {
     expect(armsOf(vmath, "vmath.lerp")).toEqual(lerpArms.map(callForm));
   });
 
-  it("renders each Box2D backend form of a world query with its own return and prose", async () => {
+  it("renders each Box2D backend world query as one form documenting both backends", async () => {
     const tree = await renderedFor(namespaceByName("b2d.world"));
-    const multi = (hit: string, info: string) => [
-      `LuaMultiReturn<[b2d.${hit}[], b2d.TreeStats]>`,
-      `LuaMultiReturn<[b2d.${info}[], b2d.TreeStats]>`,
-    ];
-    const queries: [string, string[]][] = [
-      ["b2d.world.cast_ray", multi("FixtureCastHit", "ShapeCastHit")],
-      [
-        "b2d.world.cast_ray_closest",
-        ["b2d.FixtureCastHit | undefined", "b2d.ShapeCastHit | undefined"],
-      ],
-      ["b2d.world.cast_shape", multi("FixtureCastHit", "ShapeCastHit")],
-      ["b2d.world.overlap_aabb", multi("FixtureInfo", "ShapeInfo")],
-      ["b2d.world.overlap_shape", multi("FixtureInfo", "ShapeInfo")],
-    ];
-    for (const [fqn, [v2Return, v3Return]] of queries) {
-      const forms = overloadForms(tree, fqn);
-      expect({ fqn, count: forms.length }).toEqual({ fqn, count: 2 });
-      const [v2, v3] = forms;
-      expect(v2?.code).toStartWith('<Backend extends "v2" = "v2">(');
-      expect(v2?.code).toEndWith(`): ${v2Return}`);
-      expect(v3?.code).toStartWith('<Backend extends "v3">(');
-      expect(v3?.code).toEndWith(`): ${v3Return}`);
-      expect(v2?.body).not.toBe("");
-      expect(v3?.body).not.toBe("");
-      expect(v3?.body).not.toContain("Same description as form");
-      expect(v2?.body).not.toBe(v3?.body);
-    }
-    const [castV2, castV3] = overloadForms(tree, "b2d.world.cast_ray");
-    expect(castV2?.body).toStartWith("Cast a ray.");
-    expect(castV3?.body).toStartWith("The translation is the ray displacement");
-  });
-
-  it("dates each Box2D backend form of a world query by the versions declaring it", async () => {
-    const ns = namespaceByName("b2d.world");
-    const page = combinedNamespaceToApiPage(ns);
-    const artifact = loadSignaturesArtifact(REAL_TYPES_DIR);
-    const rows = apiModuleSymbols(page, page.translations, page.signatures);
-    const tree = await renderedFor(ns);
-    const sections = apiModuleSections(page).sections;
-    const fqns = [
+    const forms = renderedCallForms(tree);
+    const blockText = (fqn: string) =>
+      blockOf(tree, `${fqn}(`, (e) => /^h[2-4]$/.test(e.tagName))
+        .map(textOf)
+        .join("\n");
+    for (const fqn of [
       "b2d.world.cast_ray",
       "b2d.world.cast_ray_closest",
       "b2d.world.cast_shape",
       "b2d.world.overlap_aabb",
       "b2d.world.overlap_shape",
-    ];
-    for (const fqn of fqns) {
-      const entry = ns.entries.find((e) => e.identity.name === fqn && e.armElements !== undefined);
-      if (entry === undefined) throw new Error(`no backend-arm entry for ${fqn}`);
-      const key = symbolIdentityKey(entry.identity);
-      const nodes = blockOf(tree, `${fqn}(...)`, (e) => e.tagName === "h3");
-      const block = nodes.map(textOf).join("\n");
-      expect({ fqn, block: nodes.length > 0 }).toEqual({ fqn, block: true });
-      const lines = entry.authoritativeSignature.split("\n").filter((line) => line.trim() !== "");
-      expect({ fqn, arms: lines.length }).toEqual({ fqn, arms: 2 });
-      for (const line of lines) {
-        const armVersions = combined.versions.filter((version) =>
-          artifact.versions[version]?.[key]?.split("\n").includes(line),
-        );
-        expect(armVersions.length).toBeGreaterThan(0);
-        expect(armVersions.length).toBeLessThan(entry.availableIn.length);
-        const typeParams = /^function [\w.]+(<[^(]*>)\(/.exec(line)?.[1] ?? "";
-        expect(typeParams).toStartWith("<Backend extends ");
-        const head = `${fqn}${typeParams}(`;
-        const row = rows.find((symbol) => symbol.signature.startsWith(head));
-        expect({ head, availableIn: row?.availability?.availableIn }).toEqual({
-          head,
-          availableIn: armVersions,
-        });
-        const armLabel = availabilityLabel(armVersions, combined.versions).label;
-        expect(block).toContain(armLabel);
-        expect(block).not.toContain(entry.label.label);
-        const section = sections.find(
-          (s) => s.kind === "function" && s.markdown.includes(`### \`${head}`),
-        );
-        expect(section?.markdown).toContain(`${armLabel}.`);
-        expect(section?.markdown).not.toContain(`${entry.label.label}.`);
-      }
+    ]) {
+      const heads = forms.filter((form) => form.startsWith(`${fqn}(`));
+      expect({ fqn, heads: heads.length }).toEqual({ fqn, heads: 1 });
+      const block = blockText(fqn);
+      expect({ fqn, selected: block.includes("Box2dBackendResult<") }).toEqual({
+        fqn,
+        selected: true,
+      });
+      expect({ fqn, v2: block.includes("Box2D v2: ") }).toEqual({ fqn, v2: true });
+      expect({ fqn, v3: block.includes("Box2D v3: ") }).toEqual({ fqn, v3: true });
     }
+    const cast = blockText("b2d.world.cast_ray");
+    expect(cast).toContain("Box2D v2: Cast a ray.");
+    expect(cast).toContain("Box2D v3: The translation is the ray displacement");
   });
 
   it("leaves a generated symbol on the same page untouched", async () => {

@@ -27,7 +27,7 @@ The one-line version of every trap on this page. Skim it once; jump to the full 
 - [`as` is not a runtime check](#as-is-a-compile-time-assertion-not-a-runtime-check) — a cast erases to nothing; the value is unverified at runtime.
 - [Component properties are catalogued per namespace](#component-properties-are-catalogued-per-namespace) — read property types off `label.Properties["color"]`, not off the namespace object.
 - [Texture format constants can be `undefined`](#texture-format-constants-can-be-undefined) — the engine registers most formats only when the driver supports them; check the constant before a `render.render_target` or `resource.create_texture` table uses it.
-- [Box2D v3 query hits need the `"v3"` type argument](#box2d-v3-query-hits-need-the-v3-type-argument) — on Defold 1.13.2 and later, with no type argument, `b2d.world.cast_ray` and the other world queries are typed as returning v2 fixture hits, unless a shape query gets a shape only v3 builds, while the backend the game was built with decides the actual hits; on the v3 backend write `b2d.world.cast_ray<"v3">(…)`.
+- [Box2D query types follow the backend your project builds](#box2d-query-types-follow-the-backend-your-project-builds) — on Defold 1.13.2 and later, `b2d.world.cast_ray` and the other world queries type their shapes and hits for the backend your app manifest links on every platform, and otherwise accept only the shapes both backends build and read only the hit fields both write.
 - [`async`/`await` work but there is no event loop](#asyncawait-work-but-there-is-no-event-loop) — a `Promise` only advances when something resolves it synchronously; the importable `@defold-typescript/types/timers` polyfills bridge Defold's `timer.delay` so `await wait(s)` resumes on a later frame.
 - [URL addressing: same-world is relative, `socket:` crosses worlds](#url-addressing-same-world-objects-are-relative-socket-crosses-worlds) — a sibling instance is `"camera"` or `"/camera"`, a sibling component is `"#name"`; `socket:` names a target world by its collection `Name` and is reserved for crossing into a collection-proxy-loaded world.
 - [A vector's size is `v.length()`, and `url.path` can be `undefined`](#a-vectors-size-is-vlength-and-urlpath-can-be-undefined) — `v.length` raises at runtime; a socket-only URL has no `path`, so check it before use.
@@ -598,39 +598,37 @@ The check runs at runtime too, so a device without the format takes your fallbac
 
 **How we pin this in the type tests.** `packages/types/test-d/engine-arity-overloads.ts` passes a depth-only table and a checked RGBA table to both `render.render_target` arities, and puts `@ts-expect-error` on an unguarded format, a buffer with no `width`, a wrap mode given a filter constant, and an open record.
 
-## Box2D v3 query hits need the `"v3"` type argument
+## Box2D query types follow the backend your project builds
 
-**Symptom.** On Defold 1.13.2 and later, in a project built with the Box2D v3 backend, a `b2d.world.cast_ray` hit type-checks as a v2 fixture hit. `hit.fixture.index` compiles and fails at runtime, while `hit.shape.shape_id` is rejected:
+**Symptom.** On Defold 1.13.2 and later, a `b2d.world.cast_ray` hit in a project whose platforms do not all link one Box2D backend reads only the fields both backends write, so `hit.shape.shape_id` and `hit.fixture` are rejected:
 
 ```ts
 const [hits] = b2d.world.cast_ray(world, origin, translation);
 for (const hit of hits) {
-  hit.shape.shape_id; // TS error: a v2 hit's shape is a fixture table
+  hit.shape.shape_id; // TS error: only a Box2D v3 hit's shape carries a shape_id
 }
 ```
 
-**Why.** The typings declare both Box2D backends at once, and a call cannot tell which one the project builds with. `b2d.world.cast_ray`, `b2d.world.cast_ray_closest`, `b2d.world.cast_shape`, `b2d.world.overlap_aabb` and `b2d.world.overlap_shape` return different tables on each backend. A v2 hit sets `fixture` and `shape` to one fixture table; a v3 hit has no `fixture`, and its `shape` is a shape table with a `shape_id`. The overlaps return fixture tables on v2 and shape tables on v3. On Defold 1.13.2 and later, the declarations give a call with no type argument the v2 return types, and the v3 ones only when it passes `b2d.world.cast_shape` or `b2d.world.overlap_shape` a capsule or a `b2d.shape.SHAPE_TYPE_SEGMENT` segment. The backend the game was built with decides what the call actually returns.
+**Why.** `b2d.world.cast_ray`, `b2d.world.cast_ray_closest`, `b2d.world.cast_shape`, `b2d.world.overlap_aabb` and `b2d.world.overlap_shape` return different tables on each backend. A v2 hit sets `fixture` and `shape` to one fixture table; a v3 hit has no `fixture`, and its `shape` is a shape table with a `shape_id`. The overlaps return fixture tables on v2 and shape tables on v3. The shape queries also take different shapes: v2 builds no capsule and no `b2d.shape.SHAPE_TYPE_SEGMENT` segment, and v3 no chain. The game runs the backend its build links, which the app manifest chooses per platform, so the declarations take the backend from [`scene-types`](./scene-types.md#the-box2d-backend-your-build-links). It records v2 when `game.project` names no app manifest or the manifest selects v3 nowhere, and v3 when it selects v3 on every platform. Any other manifest records no backend, and the queries then take only the shapes both backends build and read only the hit fields both write. `build` and `watch` run `scene-types` for you.
 
-**Typed alternative.** Pass `<"v3">` to pick the v3 form of each of the five queries:
+**Typed alternative.** Select Box2D v3 on every platform of the app manifest, as the Defold editor does when you pick it for 2D physics, and the hits read as v3 hits. When the platforms stay mixed, narrow each hit before reading a field one backend writes:
 
 ```ts
-// a project built with the Box2D v3 backend
 const world = b2d.get_world();
 if (world !== undefined) {
   const origin = vmath.vector3(0, 0, 0);
   const translation = vmath.vector3(100, 0, 0);
-  const [hits] = b2d.world.cast_ray<"v3">(world, origin, translation);
+  const [hits] = b2d.world.cast_ray(world, origin, translation);
   for (const hit of hits) {
-    print(hit.shape.shape_id, hit.point, hit.fraction);
+    print(hit.point, hit.fraction);
+    if ("shape_id" in hit.shape) print(hit.shape.shape_id);
   }
 }
 ```
 
-The type argument exists on Defold 1.13.2 and later targets, and `<"v2">` names the default. It changes only the types: the Lua is the same call.
+The queries take no type argument: the backend comes from the build. Every Box2D shape input takes a polygon as `hx` and `hy` or as `vertices`, never both, because the engine builds a box as soon as either `hx` or `hy` is set.
 
-On those targets, `b2d.world.cast_shape` and `b2d.world.overlap_shape` also take only the shapes their backend builds: the v2 form takes no capsule and no `b2d.shape.SHAPE_TYPE_SEGMENT` segment, and the v3 form no chain. So a capsule or a segment passed with no type argument picks the v3 form and returns v3 hits. That choice is in the types only: the game still runs the backend it was built with. Every Box2D shape input takes a polygon as `hx` and `hy` or as `vertices`, never both, because the engine builds a box as soon as either `hx` or `hy` is set.
-
-**How we pin this in the type tests.** `packages/types/test-d/b2d-backend-query-hits.ts` reads the v3 fields through `<"v3">` on all five queries and puts `@ts-expect-error` on `fixture`. It reads the v2 fields with no type argument and with `<"v2">`, puts `@ts-expect-error` on `shape_id`, and rejects `<"v4">`. `packages/types/test-d/b2d-query-shape-inputs.ts` passes a box, a polygon and a circle to both the `<"v2">` and the `<"v3">` form of each shape query, and checks that a capsule or a segment passed with no type argument returns v3 hits. It puts `@ts-expect-error` on a capsule passed to a `<"v2">` query, a chain passed to a `<"v3">` query, a polygon that mixes both forms, and a polygon with neither. `packages/types/test/overload-reachability.test.ts` fails when any generated declaration has two forms that take the same arguments, since a call could never reach the second.
+**How we pin this in the type tests.** `packages/types/test/box2d-backend-config.test.ts` compiles the three projects under `packages/types/test-d/box2d-backend/`, one per recorded backend and one with none. The v2 project reads `fixture` on every hit and puts `@ts-expect-error` on a capsule; the v3 project reads `shape_id` and puts `@ts-expect-error` on `fixture` and on a chain; the unknown project reads `point` and `fraction` and puts `@ts-expect-error` on `fixture`, `shape_id`, a capsule, a segment and a chain. Each puts `@ts-expect-error` on `b2d.world.cast_ray<"v3">(…)`. `packages/types/test-d/b2d-query-shape-inputs.ts` puts `@ts-expect-error` on a polygon that mixes both forms and on a polygon with neither.
 
 ## `async`/`await` work but there is no event loop
 

@@ -6,6 +6,7 @@ import {
   type ApiVariable,
   type AvailabilityLabel,
   availabilityLabel,
+  box2dArmPartner,
   normalizedFunctionSignature,
   type SignatureStore,
   type SlotTypes,
@@ -340,7 +341,7 @@ function innerFunctionArm(identity: ApiSymbolIdentity, arm: string): string {
     .replace(/;\s*$/, "");
   const paren = body.indexOf("(");
   if (paren === -1) return "";
-  // A type-parameter list is part of the form (`cast_ray<Backend extends "v3">`).
+  // A type-parameter list, where an arm declares one, is part of the form.
   const generic = body.indexOf("<");
   return `${identity.name}${body.slice(generic !== -1 && generic < paren ? generic : paren)}`;
 }
@@ -372,18 +373,23 @@ export function combinedAuthoritativeArms(
 /**
  * The ref-doc element each arm of a joined declaration was emitted from, arm 0
  * first, keyed by the same exact identity as {@link combinedAuthoritativeArms}.
- * Present only where the declaration lists one arm per element, so a row never
- * takes the prose of an element that emitted a different arm.
+ * Present only where the declaration lists one arm per element, or where the
+ * elements are the two Box2D backend forms of a query its one declaration
+ * covers, so a row never takes the prose of an element that emitted a
+ * different arm.
  */
 export function combinedAuthoritativeArmElements(
   ns: CombinedNamespace,
 ): ReadonlyMap<string, readonly ApiFunction[]> {
   const map = new Map<string, readonly ApiFunction[]>();
   for (const entry of ns.entries) {
-    if (entry.armElements === undefined) continue;
+    const elements = entry.armElements;
+    if (elements === undefined) continue;
     const arms = entry.authoritativeSignature.split("\n").filter((arm) => arm.trim() !== "");
-    if (arms.length === entry.armElements.length) {
-      map.set(symbolIdentityKey(entry.identity), entry.armElements);
+    const backendForms =
+      arms.length === 1 && elements.some((element) => box2dArmPartner(element, elements));
+    if (arms.length === elements.length || backendForms) {
+      map.set(symbolIdentityKey(entry.identity), elements);
     }
   }
   return map;

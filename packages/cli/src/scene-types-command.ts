@@ -21,6 +21,7 @@ import {
   type SceneObjectPathIndex,
   type SceneReadHost,
 } from "@defold-typescript/transpiler";
+import { resolveBox2dBackend } from "./box2d-backend";
 import {
   detectSourceOutputKind,
   readBuildConfig,
@@ -197,7 +198,8 @@ export function scriptModulesOf(cwd: string): Map<string, string> {
 
 /**
  * Read the project's scenes and write the game-object/component address
- * declaration the editor completes against.
+ * declaration the editor completes against, with the Box2D backend the
+ * project's app manifest links.
  *
  * Never an error path for a project with no scenes: an empty declaration is
  * exactly the behavior of not running the generator at all, because the aliases
@@ -207,6 +209,7 @@ export function runSceneTypes(opts: { cwd: string }): SceneTypesResult {
   // First, so a rejected build setting stops the command before the scene walk
   // and the write.
   const scriptModules = scriptModulesOf(opts.cwd);
+  const box2d = resolveBox2dBackend(opts.cwd);
   const host = fsSceneReadHost();
   const { documents, unreadable } = readSceneDocuments(host, opts.cwd);
   // The proxy and factory documents are read as their own walk rather than
@@ -238,7 +241,7 @@ export function runSceneTypes(opts: { cwd: string }): SceneTypesResult {
   const wrote = writeIfChanged(
     opts.cwd,
     SCENE_ADDRESSES_DECLARATION,
-    buildSceneAddressDeclaration(documents, roles, scriptModules),
+    buildSceneAddressDeclaration(documents, roles, scriptModules, box2d),
   );
   return {
     declaration: SCENE_ADDRESSES_DECLARATION,
