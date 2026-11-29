@@ -57,8 +57,8 @@ const NAMESPACES: readonly OverloadNamespace[] = [
     },
     driftSignature: {
       fqn: "vmath.normalize",
-      from: "function normalize<T extends Vector3 | Vector4 | Quaternion>(v1: T): T;",
-      to: "function normalize<T extends Vector3 | Vector4>(v1: T): T;",
+      from: "function normalize<T extends Vector3 | Vector4 | Quaternion>(v1: T): VmathKind<T>;",
+      to: "function normalize<T extends Vector3 | Vector4>(v1: T): VmathKind<T>;",
     },
     driftDoc: {
       fqn: "vmath.lerp",

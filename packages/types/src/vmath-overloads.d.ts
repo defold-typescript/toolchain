@@ -2,6 +2,23 @@
 
 import type { Quaternion, Vector, Vector3, Vector4 } from "./core-types";
 
+/**
+ * The kind of a vmath argument, distributed over a union of kinds: the binding
+ * builds a fresh value of the argument's kind, so neither a literal nor a
+ * caller's refinement survives. An `any` argument stays `any`.
+ */
+type VmathKind<T> = 0 extends 1 & T
+  ? T
+  : T extends number
+    ? number
+    : T extends Vector4
+      ? Vector4
+      : T extends Quaternion
+        ? Quaternion
+        : T extends Vector3
+          ? Vector3
+          : never;
+
 declare global {
   namespace vmath {
     /**
@@ -14,7 +31,11 @@ declare global {
      * @param max - Max value(s) border
      * @returns Clamped value or vector
      */
-    function clamp<T extends number | Vector3 | Vector4>(value: T, min: number, max: number): T;
+    function clamp<T extends number | Vector3 | Vector4>(
+      value: T,
+      min: number,
+      max: number,
+    ): VmathKind<T>;
     /**
      * Clamp input value to be in range of [min, max]. In case if input value has vector3|vector4 type
      * return new vector3|vector4 with clamped value at every vector's element.
@@ -187,7 +208,7 @@ declare global {
      * @param v1 - vector to normalize
      * @returns new normalized vector
      */
-    function normalize<T extends Vector3 | Vector4 | Quaternion>(v1: T): T;
+    function normalize<T extends Vector3 | Vector4 | Quaternion>(v1: T): VmathKind<T>;
     /**
      * Spherically interpolates between two vectors. The difference to
      * lerp is that slerp treats the vectors as directions instead of

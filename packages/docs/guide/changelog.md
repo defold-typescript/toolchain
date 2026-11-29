@@ -13,7 +13,7 @@ What changed in each published `defold-typescript` toolchain release.
 
 > Summary:
 >
-> - **[Stricter engine types](./typescript-gotchas.md)** reject incompatible vectors, property values, and Box2D shapes.
+> - **[Stricter engine types](./typescript-gotchas.md)** reject incompatible vectors, property values, and Box2D shapes, and `vmath.clamp` and `vmath.normalize` return the argument's kind.
 > - **[Box2D world queries](./typescript-gotchas.md#box2d-query-types-follow-the-backend-your-project-builds)** take their types from the backend your app manifest links, with no type argument.
 > - **[Transform property types](./typescript-gotchas.md#component-properties-are-catalogued-per-namespace)** need a game-object address such as `"."` or a `Hash` id.
 > - **[Build and watch](./build.md)** warn when a component address is missing its `#fragment`.
@@ -37,6 +37,7 @@ What changed in each published `defold-typescript` toolchain release.
 
 ### Fixed
 
+- **vmath kinds**: `vmath.clamp` and `vmath.normalize` return the argument's kind, `number`, `Vector3`, `Vector4` or `Quaternion`, so `vmath.clamp(100, 0, 1)` is typed `number`, not `100`, and a refined vector argument returns the plain vector type.
 - Lua and TypeScript code blocks show language icons on badges and tabs again. The docs use one-pixel dotted outlines for keyboard focus, separate from the selected tab's underline.
 
 ## v0.71.0
