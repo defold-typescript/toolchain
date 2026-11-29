@@ -13,7 +13,7 @@
   },
   "go.cancel_animations": {
     "signatures": [
-      "go.cancel_animations<R extends SceneAddress | Hash | Url, K extends AnimatablePropertyName<AddressCatalog<R>>>(url?: R, property?: K & ListedHashes<AddressCatalog<R>, K, true>): void"
+      "go.cancel_animations<R extends SceneAddress | Hash | Url | undefined, K extends AnimatablePropertyName<AddressCatalog<R>>>(url?: R, property?: K & ListedHashes<AddressCatalog<R>, K, true>): void"
     ],
     "docs": [
       "By calling this function, all or specified stored property animations of the game object or component will be canceled. See the properties guide for which properties can be animated and the animation guide for how to animate them."

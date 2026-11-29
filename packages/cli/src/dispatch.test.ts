@@ -3100,9 +3100,18 @@ describe("dispatch", () => {
     const lines = out().trimEnd().split("\n");
     const start = JSON.parse(lines[0] as string) as Record<string, unknown>;
     expect(start).toEqual({ command: "watch", event: "start", ok: true, written: [] });
-    const build = JSON.parse(lines[1] as string) as Record<string, unknown>;
-    expect(build.command).toBe("watch");
-    expect(build.event).toBe("build");
+    // The declaration is regenerated before the initial build, which checks
+    // against it.
+    const events = lines
+      .slice(1, 4)
+      .map((line) => JSON.parse(line) as Record<string, unknown>)
+      .map(({ command, event }) => [command, event]);
+    expect(events).toEqual([
+      ["scene-types", undefined],
+      ["watch", "sceneTypes"],
+      ["watch", "build"],
+    ]);
+    const build = JSON.parse(lines[3] as string) as Record<string, unknown>;
     expect(build.ok).toBe(true);
   });
 
@@ -3747,9 +3756,10 @@ describe("dispatch", () => {
     const start = JSON.parse(lines[0] as string) as { event: string; warnings: string[] };
     expect(start.event).toBe("start");
     expect(start.warnings.some((w) => w.includes("defold-target"))).toBe(true);
-    const build = JSON.parse(lines[1] as string) as { event: string; ok: boolean };
-    expect(build.event).toBe("build");
-    expect(build.ok).toBe(false);
+    const build = lines
+      .map((line) => JSON.parse(line) as { event?: string; ok: boolean })
+      .find((line) => line.event === "build");
+    expect(build?.ok).toBe(false);
   });
 
   test("watch --json on a valid pin emits a start event with no warnings", async () => {

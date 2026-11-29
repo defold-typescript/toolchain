@@ -40,6 +40,7 @@ import {
 } from "./build-output";
 import { TMP_FOLDS_CASE } from "./case-folding.test-support";
 import { decodeMappings } from "./console-source-map";
+import { CURRENT_STABLE_DEFOLD_VERSION } from "./defold-version";
 import { dispatch } from "./dispatch";
 import type { CompileAnswer, EditorIssue, RunAnswer } from "./editor-attach";
 import { skipWithoutGitFreeTemp } from "./git-free-temp.test-support";
@@ -162,7 +163,7 @@ describe("runBuild (a scene-address declaration inside include)", () => {
     // `src/main.ts`; the build needs a real source to have anything to emit.
     writeFile("src/main.ts", MAIN_SCRIPT);
     runInit({ cwd });
-    const result = runSceneTypes({ cwd });
+    const result = runSceneTypes({ cwd, defoldVersion: CURRENT_STABLE_DEFOLD_VERSION });
     expect(result.wrote).toBe(true);
   }
 
@@ -2721,7 +2722,7 @@ describe("build regenerates the scene-address declaration", () => {
 
   test("a declaration stale since the last scene-types run is brought back to the scenes on disk", async () => {
     scaffoldScenes();
-    expect(runSceneTypes({ cwd }).wrote).toBe(true);
+    expect(runSceneTypes({ cwd, defoldVersion: CURRENT_STABLE_DEFOLD_VERSION }).wrote).toBe(true);
     addEnemyGameObject();
     const declarationPath = path.join(cwd, SCENE_ADDRESSES_DECLARATION);
     expect(readFileSync(declarationPath, "utf8")).not.toContain('"/enemy"');
@@ -2748,7 +2749,7 @@ describe("build regenerates the scene-address declaration", () => {
 
   test("a source indexing a game object added since the last generation compiles", async () => {
     scaffoldScenes();
-    expect(runSceneTypes({ cwd }).wrote).toBe(true);
+    expect(runSceneTypes({ cwd, defoldVersion: CURRENT_STABLE_DEFOLD_VERSION }).wrote).toBe(true);
     addEnemyGameObject();
     writeFile("src/addresses.ts", 'export const foe: keyof SceneGameObjectAddresses = "/enemy";\n');
 
@@ -2763,7 +2764,7 @@ describe("build regenerates the scene-address declaration", () => {
 
   test("an unchanged scene universe leaves the declaration untouched", async () => {
     scaffoldScenes();
-    expect(runSceneTypes({ cwd }).wrote).toBe(true);
+    expect(runSceneTypes({ cwd, defoldVersion: CURRENT_STABLE_DEFOLD_VERSION }).wrote).toBe(true);
     const declarationPath = path.join(cwd, SCENE_ADDRESSES_DECLARATION);
     const before = statSync(declarationPath).mtimeMs;
 
@@ -2802,7 +2803,9 @@ describe("runBuild reports unreachable component addresses", () => {
     scaffoldAddressProject();
     writeFile("src/main.ts", postTo("#nobody"));
 
-    const result = buildWith(sceneIndexForBuild(runSceneTypes({ cwd })));
+    const result = buildWith(
+      sceneIndexForBuild(runSceneTypes({ cwd, defoldVersion: CURRENT_STABLE_DEFOLD_VERSION })),
+    );
 
     const warning = result.warnings.find((w) => w.includes("nobody"));
     expect(warning).toBeDefined();
@@ -2812,7 +2815,9 @@ describe("runBuild reports unreachable component addresses", () => {
     // The finding is advisory: the same project addressing a component the
     // scenes do declare emits exactly the same set.
     writeFile("src/main.ts", postTo("#sprite"));
-    const reachable = buildWith(sceneIndexForBuild(runSceneTypes({ cwd })));
+    const reachable = buildWith(
+      sceneIndexForBuild(runSceneTypes({ cwd, defoldVersion: CURRENT_STABLE_DEFOLD_VERSION })),
+    );
 
     expect(reachable.warnings.some((w) => w.includes("nobody"))).toBe(false);
     expect(result.written).toEqual(reachable.written);
@@ -2821,7 +2826,7 @@ describe("runBuild reports unreachable component addresses", () => {
   test("a hole in the universe suppresses the check instead of reporting the fragment", () => {
     scaffoldAddressProject();
     writeFile("src/main.ts", postTo("#nobody"));
-    const { index } = runSceneTypes({ cwd });
+    const { index } = runSceneTypes({ cwd, defoldVersion: CURRENT_STABLE_DEFOLD_VERSION });
 
     const result = runBuild({
       cwd,
@@ -2848,7 +2853,7 @@ describe("runBuild reports unreachable component addresses", () => {
     writeFile("tsconfig.json", DEFAULT_TSCONFIG);
     writeFile("game.project", "[project]\n");
     writeFile("src/main.ts", postTo("#nobody"));
-    const sceneTypes = runSceneTypes({ cwd });
+    const sceneTypes = runSceneTypes({ cwd, defoldVersion: CURRENT_STABLE_DEFOLD_VERSION });
 
     // The parse universe on its own does call a scene-less project a hole; the
     // build's index is what decides there is nothing to report.
@@ -2899,7 +2904,7 @@ describe("runBuild reports addresses naming a foreign world", () => {
 
   // The same conditional spread the dispatch build branches use.
   function buildWith(cross: boolean): RunBuildResult {
-    const sceneTypes = runSceneTypes({ cwd });
+    const sceneTypes = runSceneTypes({ cwd, defoldVersion: CURRENT_STABLE_DEFOLD_VERSION });
     const sceneIndex = sceneIndexForBuild(sceneTypes);
     const scriptWorlds = cross ? scriptWorldsForBuild(sceneTypes, cwd) : undefined;
     return runBuild({

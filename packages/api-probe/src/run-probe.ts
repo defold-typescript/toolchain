@@ -126,19 +126,19 @@ export function builtEngine(cwd: string): string {
   );
 }
 
-async function runPass(
+// A temporary copy of the probe project with `files` written under `main/` and,
+// for v3, the manifest that selects it named, built into Lua. The build
+// type-checks every call against the backend that manifest selects, as a
+// user's `build` does.
+export function preparePassProject(
   target: ApiTarget,
   backend: Box2DBackend,
-  opts: RunProbeOptions,
-): Promise<ProbePass> {
-  const program = backendSurfaceProgram(target, backend);
-  const members = memberCalls(program, engineSurface(program, target));
-  const generation = generateProbes(target, backend, program, members);
-  const head = engineHead(target);
-
+  files: Readonly<Record<string, string>>,
+): string {
+  const { version } = engineHead(target);
   const cwd = mkdtempSync(join(tmpdir(), `defold-api-probe-${backend}-`));
   cpSync(PROJECT_DIR, cwd, { recursive: true });
-  for (const [file, source] of Object.entries(generation.files)) {
+  for (const [file, source] of Object.entries(files)) {
     writeFileSync(join(cwd, "main", file), source);
   }
   if (backend === "v3") {
@@ -148,10 +148,21 @@ async function runPass(
       `${readFileSync(project, "utf8")}\n[native_extension]\napp_manifest = ${V3_MANIFEST}\n`,
     );
   }
-  // The build type-checks the calls against the backend the project's own
-  // manifest selects, as a user's `build` does.
-  runSceneTypes({ cwd });
-  runBuild({ cwd });
+  runSceneTypes({ cwd, defoldVersion: version });
+  runBuild({ cwd, defoldVersion: version });
+  return cwd;
+}
+
+async function runPass(
+  target: ApiTarget,
+  backend: Box2DBackend,
+  opts: RunProbeOptions,
+): Promise<ProbePass> {
+  const program = backendSurfaceProgram(target, backend);
+  const members = memberCalls(program, engineSurface(program, target));
+  const generation = generateProbes(target, backend, program, members);
+  const head = engineHead(target);
+  const cwd = preparePassProject(target, backend, generation.files);
 
   const bob = await runBobCommand({
     cwd,

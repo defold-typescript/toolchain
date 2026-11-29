@@ -230,9 +230,7 @@ whole project is re-checked each time, not just the file you saved: a fragment
 can go bad because a scene changed, and one that is still broken keeps being
 reported until you fix it or declare the component. Saving a `.go`/`.collection`
 re-checks the whole project on the spot — no rebuild needed, so a component you
-remove is reported on that save. The very first build of a watch session is the
-exception — it runs before the scene walk, so the check starts from the first
-rebuild or scene save.
+remove is reported on that save.
 
 A full build also warns when an address names another **world**. Only
 `msg.post` and `msg.url` cross a collection proxy; every `go.*` call that

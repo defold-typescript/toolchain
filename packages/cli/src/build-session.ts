@@ -159,6 +159,10 @@ export function createBuildSession(opts: CreateBuildSessionOptions): BuildSessio
   // Only grows: a removed source's pruned outputs still come back as watcher
   // events after the source is gone, and they are this session's own writes.
   const heldSources = new Set<string>();
+  // The held sources the last build failed. A rebuild writes them beside the
+  // changed ones, so a source that type-checks once a declaration or another
+  // source changes is written without being saved itself.
+  let failedSources = new Set<string>();
 
   function plannedOutputBySource(): Record<string, string> {
     const outputs: Record<string, string> = {};
@@ -238,6 +242,9 @@ export function createBuildSession(opts: CreateBuildSessionOptions): BuildSessio
     readonly runtimeRels: RuntimeArtifactRels;
     readonly sourceOutputs: string[];
   } {
+    // Every key until the write loop has run: a check that throws before it
+    // writes none of them.
+    failedSources = new Set(keys);
     const failures = collectFailures(result.diagnostics);
     // Every held source, not only `keys`: a source left inside `outDir` fails
     // each rebuild until it moves.
@@ -425,6 +432,7 @@ export function createBuildSession(opts: CreateBuildSessionOptions): BuildSessio
       }
     }
     written.sort();
+    failedSources = new Set(keys.filter((rel) => failures.has(rel)));
     throwIfFailures(failures, written);
     const sourceOutputs = [...outputRelBySource].flatMap(([rel, outputRel]) => {
       const companionRel = companionBySource[rel];
@@ -510,13 +518,15 @@ export function createBuildSession(opts: CreateBuildSessionOptions): BuildSessio
     }
     for (const rel of sourceRemoved) {
       sourceTexts.delete(rel);
+      failedSources.delete(rel);
     }
 
     for (const rel of sourceRemoved) {
       pruneOutputs(rel);
     }
 
-    const built = writeOutputs(result, sourceChanged, true);
+    const keys = [...new Set([...sourceChanged, ...failedSources])];
+    const built = writeOutputs(result, keys, true);
     const reachability = scanReachability();
     const crossWorld = scanCrossWorld();
     const missingFragment = scanMissingFragment();

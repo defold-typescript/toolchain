@@ -8,5 +8,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["main/**/*.ts", "probe/**/*.ts"]
+  "include": ["main/**/*.ts", "probe/**/*.ts", ".defold-types/scene-addresses.d.ts"]
 }

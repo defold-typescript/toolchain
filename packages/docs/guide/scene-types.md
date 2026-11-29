@@ -248,12 +248,17 @@ declare global {
 The manifest picks a backend per platform. A platform links v3 when its `context`
 lists `box2d` and `script_box2d` in `libs` and both `box2d_defold` and
 `script_box2d_defold` in `excludeLibs`, as the editor writes when you pick Box2D v3
-for 2D physics; a platform the manifest leaves out keeps the default v2. The
-backend is recorded only when every platform the Defold editor lists agrees:
-`x86_64-osx`, `arm64-osx`, `x86_64-linux`, `arm64-linux`, `x86-win32`,
+for 2D physics; a platform the manifest leaves out keeps the default v2. Windows
+platforms take the names the editor writes there: `libbox2d` in `libs` and
+`libbox2d_defold` in `excludeLibs`, with `script_box2d` and `script_box2d_defold`
+unchanged.
+
+The backend is recorded only when every platform your target's Defold editor
+lists agrees: `x86_64-osx`, `arm64-osx`, `x86_64-linux`, `arm64-linux`,
 `x86_64-win32`, `armv7-android`, `arm64-android`, `x86_64-android`, `arm64-ios`,
-`arm64_sim-ios`, `wasm-web` and `wasm_pthread-web`. That is `"v2"` when no
-manifest is named or no platform selects v3, and `"v3"` when every one does.
+`arm64_sim-ios`, `wasm-web` and `wasm_pthread-web`, plus `x86-win32` on a target
+before 1.14.0. That is `"v2"` when no manifest is named or no platform selects
+v3, and `"v3"` when every one does.
 
 A manifest that selects v3 on some platforms only, such as the desktop ones,
 records nothing. The queries then take only the shapes both backends build and

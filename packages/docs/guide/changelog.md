@@ -16,7 +16,7 @@ What changed in each published `defold-typescript` toolchain release.
 > - **[Stricter engine types](./typescript-gotchas.md)** reject incompatible vectors, property values, and Box2D shapes, and `vmath.clamp` and `vmath.normalize` return the argument's kind.
 > - **[Box2D world queries](./typescript-gotchas.md#box2d-query-types-follow-the-backend-your-project-builds)** take their types from the backend your app manifest links, with no type argument.
 > - **[Transform property types](./typescript-gotchas.md#component-properties-are-catalogued-per-namespace)** need a game-object address such as `"."` or a `Hash` id.
-> - **[Build and watch](./build.md)** warn when a component address is missing its `#fragment`.
+> - **[Build and watch](./build.md)** warn when a component address is missing its `#fragment`, and [`watch`](./watch.md#keeping-the-scene-addresses-current) checks its first build against the current scenes and app manifest.
 > - **[Code examples](./is-this-for-me.md)** show Lua and TypeScript icons, and keyboard focus uses a thin dotted outline.
 
 ### Breaking
@@ -27,17 +27,19 @@ What changed in each published `defold-typescript` toolchain release.
   - **go property receivers**: a literal path with no `#`, such as `"."`, and a `Hash` id are game objects, which take only their transform keys and refuse the `index` and `key` options of `go.get`, while `"#"`, `""`, a runtime string, a `Url` and an unlinked fragment read and write every key at the wide value. Address a game object as `"."` or `go.get_id("/hero")` to keep the transform types, or link a component's address with [`scene-types`](./scene-types.md#property-keys-follow-the-address).
   - **Component addresses**: functions that act on a component, such as `factory.create`, `label.get_text` and `physics.get_shape`, no longer accept a `Hash`, which always fails there because it carries no `#fragment`; pass the address as a string or `Url` ([URL addressing](./typescript-gotchas.md#url-addressing-same-world-objects-are-relative-socket-crosses-worlds)).
   - **Box2D shape reads**: `b2d.shape.get_shape` and `b2d.fixture.get_shape` return the shapes the engine writes, so a box reads back as a polygon with `vertices` and comparing its `type` to `b2d.shape.SHAPE_TYPE_BOX` (or `b2d.shape.SHAPE_TYPE_EDGE` under Box2D v3) does not compile. The result type-checks as an argument to `b2d.shape.set_shape` or `b2d.fixture.set_shape`, though the engine refuses to update a Box2D v2 chain or a Box2D v3 chain segment.
-  - **Box2D backend**: on Defold 1.13.2 and later, `b2d.world.cast_ray`, `b2d.world.cast_ray_closest`, `b2d.world.cast_shape`, `b2d.world.overlap_aabb` and `b2d.world.overlap_shape` take no type argument and type their shapes and hits for the backend [`scene-types`](./scene-types.md#the-box2d-backend-your-build-links) reads from the app manifest, so a project on Box2D v3 drops `<"v3">` and selects v3 for every platform in its manifest. A manifest whose platforms disagree leaves the queries taking only the shapes both backends build and reading only the hit fields both write ([Box2D queries](./typescript-gotchas.md#box2d-query-types-follow-the-backend-your-project-builds)).
+  - **Box2D backend**: on Defold 1.13.2 and later, `b2d.world.cast_ray`, `b2d.world.cast_ray_closest`, `b2d.world.cast_shape`, `b2d.world.overlap_aabb` and `b2d.world.overlap_shape` take no type argument and type their shapes and hits for the backend [`scene-types`](./scene-types.md#the-box2d-backend-your-build-links) reads from the app manifest, so a project on Box2D v3 drops `<"v3">` and selects v3 for every platform its target's Defold editor writes, under the library names that editor writes on Windows. A manifest whose platforms disagree leaves the queries taking only the shapes both backends build and reading only the hit fields both write ([Box2D queries](./typescript-gotchas.md#box2d-query-types-follow-the-backend-your-project-builds)).
   - **Box2D shape inputs**: every Box2D shape input refuses a polygon that sets `hx` or `hy` together with `vertices`.
 
 ### Improved
 
 - Hovering `b2d.body.get_linear_velocity_from_local_point` or `b2d.body.get_linear_velocity_from_world_point` warns that the call always fails under Box2D v2, [compute](/api/compute) that it exists only in an engine built with compute support, and [camera](/api/camera) that a render script names a camera by a `Url`, such as one `camera.get_cameras` returns, or by a full address string such as `"main:/camera#camera"`, never by a hash or a relative address.
 - `build` and `watch` warn when an address literal at a function that acts on one component, such as `factory.create` or `collectionproxy.get_resources`, names no `#fragment`, as `factory.create("/spawner")` does, which raises at runtime, and `--json` lists each one under `missingFragmentAddresses` ([build](./build.md)). The unknown-`#fragment` and cross-world warnings and the editor's component address completions cover these slots too.
+- `watch` regenerates the scene-address declaration before its first build, so that build checks addresses, property keys and Box2D queries against the project's current scenes and app manifest, and under `--json` the `sceneTypes` event comes before the first `build` ([watch](./watch.md#keeping-the-scene-addresses-current)).
 
 ### Fixed
 
 - **vmath kinds**: `vmath.clamp` and `vmath.normalize` return the argument's kind, `number`, `Vector3`, `Vector4` or `Quaternion`, so `vmath.clamp(100, 0, 1)` is typed `number`, not `100`, and a refined vector argument returns the plain vector type.
+- `watch` writes a script that failed the build once a scene save makes it type-check, without a save of the script itself.
 - Lua and TypeScript code blocks show language icons on badges and tabs again. The docs use one-pixel dotted outlines for keyboard focus, separate from the selected tab's underline.
 
 ## v0.71.0

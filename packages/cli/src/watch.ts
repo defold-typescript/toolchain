@@ -134,7 +134,7 @@ export interface RunWatchOptions {
   readonly syncSurface?: () => void;
   readonly componentWatcherFactory?: WatcherFactory;
   readonly resolveSurface?: () => void | Promise<void>;
-  readonly sceneTypesSurface?: () => void | Promise<void>;
+  readonly sceneTypesSurface?: () => void;
   /**
    * The component-id universe every build in this watch checks `#fragment`
    * addresses against. Read afresh per build, so the regeneration
@@ -276,6 +276,8 @@ export function runWatch(opts: RunWatchOptions): RunWatchHandle {
   // Whether the Lua on disk came from the latest transpile, so an editor's
   // compile judges this watch's output rather than a failed build's leftovers.
   let outputCurrent = false;
+  // Ahead of the startup build, which regenerates the scene declaration.
+  let stopped = false;
   if (opts.json) {
     // The diagnostics ride `start`, not the initial `build` event: a compile
     // failure routes to reportFailure, whose payload carries no warnings, so
@@ -301,6 +303,10 @@ export function runWatch(opts: RunWatchOptions): RunWatchHandle {
       ...(opts.defoldVersion !== undefined ? { defoldVersion: opts.defoldVersion } : {}),
     });
     config = readBuildConfig(cwd);
+    // Before the initial build, never after it: the first compile checks against
+    // the addresses and Box2D backend the project's scenes and app manifest
+    // declare now. A failed regeneration is reported and the build still runs.
+    if (opts.sceneTypesSurface) regenerateSceneTypes(false);
     if (!opts.json) stdout.write(BUILD_STARTED_LINE);
     try {
       const {
@@ -363,7 +369,6 @@ export function runWatch(opts: RunWatchOptions): RunWatchHandle {
   // A set, not a flag: a superseded check can still be settling when the next
   // attachment starts its own, and the first to settle must not clear the other.
   const versionChecks = new Set<AbortController>();
-  let stopped = false;
   let idleResolvers: Array<() => void> = [];
   const pending = new Set<string>();
 
@@ -968,7 +973,7 @@ export function runWatch(opts: RunWatchOptions): RunWatchHandle {
       if (sceneScheduled) clearTimeout(sceneScheduled);
       // Wrapped rather than passed by reference: `setTimeout` supplies no
       // argument, and the scene-event route is the one that reports.
-      sceneScheduled = setTimeout(() => void runSceneTypesSurface(true), debounceMs);
+      sceneScheduled = setTimeout(() => runSceneTypesSurface(true), debounceMs);
       return;
     }
     if (!isComponentPath(e.path)) return;
@@ -1012,7 +1017,7 @@ export function runWatch(opts: RunWatchOptions): RunWatchHandle {
         clearTimeout(sceneScheduled);
         sceneScheduled = null;
       }
-      await runSceneTypesSurface(true);
+      runSceneTypesSurface(true);
     } else {
       sceneBusy = false;
     }
@@ -1022,10 +1027,20 @@ export function runWatch(opts: RunWatchOptions): RunWatchHandle {
     notifyIdle();
   }
 
-  async function runSceneTypesSurface(reportReachability: boolean): Promise<void> {
+  function runSceneTypesSurface(reportReachability: boolean): void {
     sceneScheduled = null;
+    regenerateSceneTypes(reportReachability);
+    // Unconditional: the `stopped` guard suppresses the reporting, never the
+    // bookkeeping, so a stopped watch cannot leave `waitForIdle` parked.
+    sceneBusy = false;
+    notifyIdle();
+  }
+
+  // Reads only `stopped` of the watch's later state, so startup can run it
+  // before the first build.
+  function regenerateSceneTypes(reportReachability: boolean): void {
     try {
-      await opts.sceneTypesSurface?.();
+      opts.sceneTypesSurface?.();
       if (!stopped) {
         // Advisory only: the universe moved but no program did, so nothing is
         // compiled, emitted, reloaded, or sentinel-wrapped here.
@@ -1058,8 +1073,8 @@ export function runWatch(opts: RunWatchOptions): RunWatchHandle {
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      // The rejecting path has two writers of its own, so the guard covers both:
-      // a stopped watch is silent whichever way a late regeneration settles.
+      // The failing path has two writers of its own, so the guard covers both:
+      // a stopped watch is silent whichever way a regeneration ends.
       if (!stopped) {
         if (opts.json) {
           stdout.write(renderWatchEvent({ event: "sceneTypes", error: message }));
@@ -1068,10 +1083,6 @@ export function runWatch(opts: RunWatchOptions): RunWatchHandle {
         }
       }
     }
-    // Unconditional: the guard suppresses the reporting, never the bookkeeping,
-    // so a late settle cannot leave `waitForIdle` parked.
-    sceneBusy = false;
-    notifyIdle();
   }
 
   function stop(): void {
@@ -1145,14 +1156,6 @@ export function runWatch(opts: RunWatchOptions): RunWatchHandle {
     return new Promise<void>((resolve) => {
       idleResolvers.push(resolve);
     });
-  }
-
-  // After the initial build, never before it: the first compile is not delayed
-  // by a project walk, and the regeneration that follows corrects the addresses
-  // it checked against.
-  if (opts.sceneTypesSurface) {
-    sceneBusy = true;
-    void runSceneTypesSurface(false);
   }
 
   scheduleAttach();

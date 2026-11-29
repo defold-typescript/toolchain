@@ -15,9 +15,10 @@ bunx @defold-typescript/cli watch
 > [`resolve`](./resolve.md) on a `game.project` save or a Defold library fetch,
 > and regenerates the
 > [scene-address declaration](./scene-types.md) on a `.go`, `.collection`,
-> `.collectionproxy` or `.collectionfactory` save — and on a `game.project` save
-> too, once that resolve has settled. Only the scene declaration is bootstrapped
-> at startup — run `resolve` once before `watch`.
+> `.collectionproxy`, `.collectionfactory` or `.appmanifest` save — and on a
+> `game.project` save too, once that resolve has settled. Only the scene
+> declaration is bootstrapped at startup, before the initial build — run
+> `resolve` once before `watch`.
 
 ## What it does
 
@@ -45,11 +46,19 @@ exist; `watch` only reconciles later changes.
 
 ## Keeping the scene addresses current
 
-`watch` regenerates the [scene-address declaration](./scene-types.md) after its
-initial build, and again on every save to an input that regeneration re-reads: a
-`.go` or `.collection`, a standalone `.collectionproxy` or `.collectionfactory`,
-and `game.project`. Unlike the extension surface this needs no bootstrap run —
-that startup pass writes it.
+`watch` regenerates the [scene-address declaration](./scene-types.md) before its
+initial build, so that build checks against the addresses and
+[Box2D backend](./scene-types.md#the-box2d-backend-your-build-links) the project
+declares now. It regenerates it again on every save to an input that
+regeneration re-reads: a `.go` or `.collection`, a standalone `.collectionproxy`
+or `.collectionfactory`, the `.appmanifest` that `game.project` names, and
+`game.project`. Unlike the extension surface this needs no bootstrap run — that
+startup pass writes it.
+
+The rebuild that follows a regeneration also writes every script that failed the
+build before and now type-checks, even though you did not save it: switching the
+app manifest to Box2D v2, for example, writes a script that reads a ray hit's
+`fixture` without a save of its own.
 
 The reference documents are there because they are what says *which world* a
 collection is, and the two say different things. A `.collectionproxy` opens a
@@ -66,7 +75,8 @@ materialized.
 
 Each of those saves also re-checks the project's `#fragment` addresses against
 the refreshed universe, so a component you remove is reported before you touch
-any TypeScript. The startup regeneration is the exception and reports nothing.
+any TypeScript. The startup regeneration is the exception and reports nothing:
+the initial build that follows it runs the same check.
 
 ## Runtime errors in the terminal
 
