@@ -175,6 +175,43 @@ describe("scene-types verb", () => {
     ).toEqual([]);
   });
 
+  test("the Box2D backend the app manifest links reaches Box2dBackend", async () => {
+    scaffoldProject();
+    write(
+      "game.project",
+      `${readFileSync(path.join(cwd, "game.project"), "utf8")}\n[native_extension]\napp_manifest = /box2d-v3.appmanifest\n`,
+    );
+    write(
+      "box2d-v3.appmanifest",
+      readFileSync(
+        path.join(import.meta.dir, "../../api-probe/project/box2d-v3.appmanifest"),
+        "utf8",
+      ),
+    );
+
+    const { code } = await run("scene-types");
+
+    expect(code).toBe(0);
+    expect(
+      probeDiagnostics('const backend: Box2dBackend = "v3";\nexport { backend };\n').map((d) =>
+        ts.flattenDiagnosticMessageText(d.messageText, " "),
+      ),
+    ).toEqual([]);
+  });
+
+  test("an app manifest game.project names but the project lacks fails the command", async () => {
+    scaffoldProject();
+    write(
+      "game.project",
+      `${readFileSync(path.join(cwd, "game.project"), "utf8")}\n[native_extension]\napp_manifest = /missing.appmanifest\n`,
+    );
+
+    const { code, err } = await run("scene-types");
+
+    expect(code).toBe(1);
+    expect(err).toContain("/missing.appmanifest");
+  });
+
   test("a re-run over unchanged scenes leaves the file untouched", async () => {
     scaffoldProject();
     await run("scene-types");

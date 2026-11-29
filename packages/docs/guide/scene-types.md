@@ -7,7 +7,8 @@ toc-title: scene-types
 one declaration file naming every game-object path and component id they
 declare. Editors then offer those addresses as completions on the slots typed
 for them — `msg.post`'s receiver, `go.get`'s url, and every other address
-parameter.
+parameter. The same file records the Box2D backend your app manifest links
+([below](#the-box2d-backend-your-build-links)).
 
 ```sh
 bunx @defold-typescript/cli scene-types .                # current folder
@@ -16,7 +17,8 @@ bunx @defold-typescript/cli scene-types path/to/project  # a specific project
 
 > [!TIP] [`build`](./build.md) regenerates this declaration before it transpiles,
 > and [`watch`](./watch.md) refreshes it whenever you save a `.go`, a
-> `.collection`, a `.collectionproxy` or `.collectionfactory`, or `game.project`.
+> `.collection`, a `.collectionproxy` or `.collectionfactory`, an `.appmanifest`,
+> or `game.project`.
 > Reach for the verb itself for a one-off, or for a CI step that runs neither.
 
 The declaration lands at `.defold-types/scene-addresses.d.ts`, beside the
@@ -227,6 +229,36 @@ The same universe is what [`build`](./build.md) checks address literals against:
 a `#fragment` naming a component no scene declares becomes a build warning, and a
 hole here — an unresolved dependency included — suppresses that check rather than
 reporting the fragment.
+
+## The Box2D backend your build links
+
+`scene-types` also reads the app manifest `game.project` names under
+`[native_extension] app_manifest` and records the Box2D backend your build links,
+so `b2d.world.cast_ray` and the other world queries type their shapes and hits for
+it ([Box2D queries](./typescript-gotchas.md#box2d-query-types-follow-the-backend-your-project-builds)):
+
+```ts
+declare global {
+  interface DefoldBuildConfig {
+    box2d: "v3";
+  }
+}
+```
+
+The manifest picks a backend per platform. A platform links v3 when its `context`
+lists `box2d` and `script_box2d` in `libs` and both `box2d_defold` and
+`script_box2d_defold` in `excludeLibs`, as the editor writes when you pick Box2D v3
+for 2D physics; a platform the manifest leaves out keeps the default v2. The
+backend is recorded only when every platform the Defold editor lists agrees:
+`x86_64-osx`, `arm64-osx`, `x86_64-linux`, `arm64-linux`, `x86-win32`,
+`x86_64-win32`, `armv7-android`, `arm64-android`, `x86_64-android`, `arm64-ios`,
+`arm64_sim-ios`, `wasm-web` and `wasm_pthread-web`. That is `"v2"` when no
+manifest is named or no platform selects v3, and `"v3"` when every one does.
+
+A manifest that selects v3 on some platforms only, such as the desktop ones,
+records nothing. The queries then take only the shapes both backends build and
+read only the hit fields both write. A manifest that `game.project` names but the
+project does not contain fails the command with its path.
 
 ## An address is never rejected
 

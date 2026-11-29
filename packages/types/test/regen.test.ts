@@ -338,7 +338,7 @@ describe("surface-wide type routing", () => {
       "function get_constants(path: Hash | string): material.ConstantInfo[];",
     );
     expect(emitted("b2d.world")).toMatch(
-      /function cast_ray<Backend extends "v2" = "v2">\([^)]*\): LuaMultiReturn<\[b2d\.FixtureCastHit\[\], b2d\.TreeStats\]>;/,
+      /function cast_ray\([^)]*\): LuaMultiReturn<\[Box2dBackendResult<b2d\.FixtureCastHit\[\], b2d\.ShapeCastHit\[\]>, b2d\.TreeStats\]>;/,
     );
   });
 

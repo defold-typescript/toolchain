@@ -405,23 +405,22 @@ describe("per-slot rendered types travel with the signature", () => {
     expect(compared).toBeGreaterThan(1000);
   });
 
-  test("a key two ref-doc elements share lists both arms and keeps only their common slots", () => {
+  test("a key two Box2D backend elements share lists one declaration that selects by backend", () => {
     const backendVersions = COMPLETE_TARGETS.map((t) => t.id.replace(/^defold-/, "")).filter(
       (version) => compareVersions(version, "1.13.2") >= 0,
     );
     expect(backendVersions.length).toBeGreaterThan(0);
     for (const version of backendVersions) {
       const key = functionKey(version, "b2d.world", "b2d.world.cast_ray");
-      const [v2 = "", v3 = "", ...rest] = (artifact.versions[version]?.[key] ?? "").split("\n");
+      const hits = "Box2dBackendResult<b2d.FixtureCastHit[], b2d.ShapeCastHit[]>";
+      const [only = "", ...rest] = (artifact.versions[version]?.[key] ?? "").split("\n");
       expect({ version, rest }).toEqual({ version, rest: [] });
-      expect(v2).toStartWith('function cast_ray<Backend extends "v2" = "v2">(');
-      expect(v2).toEndWith("): LuaMultiReturn<[b2d.FixtureCastHit[], b2d.TreeStats]>;");
-      expect(v3).toStartWith('function cast_ray<Backend extends "v3">(');
-      expect(v3).toEndWith("): LuaMultiReturn<[b2d.ShapeCastHit[], b2d.TreeStats]>;");
+      expect(only).toStartWith("function cast_ray(");
+      expect(only).toEndWith(`): LuaMultiReturn<[${hits}, b2d.TreeStats]>;`);
       const slots = artifact.slotTypes[version]?.[key];
       expect(slots?.["param:3:filter"]).toEqual({ type: "b2d.QueryFilter", optional: true });
       expect(slots?.["return:1:stats"]).toEqual({ type: "b2d.TreeStats", optional: false });
-      expect(slots?.["return:0:hits"]).toBeUndefined();
+      expect(slots?.["return:0:hits"]).toEqual({ type: hits, optional: false });
 
       const mover = functionKey(version, "b2d.world", "b2d.world.cast_mover");
       expect(artifact.versions[version]?.[mover]?.split("\n")).toHaveLength(1);

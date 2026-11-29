@@ -3,6 +3,7 @@ import {
   SCENE_EXTENSIONS,
   type ScriptKind,
 } from "@defold-typescript/transpiler";
+import { APP_MANIFEST_EXTENSION } from "./box2d-backend";
 
 export type { ScriptKind };
 
@@ -36,13 +37,18 @@ export function isComponentPath(relPath: string): boolean {
   return Object.keys(KIND_BY_EXT).some((ext) => relPath.endsWith(ext));
 }
 
-// Does saving this change the scene-address universe? That universe is read by
-// both of the generator's walks — the `.go`/`.collection` documents and the
-// standalone `.collectionproxy`/`.collectionfactory` documents that classify a
-// collection into the world it is — so the trigger tests both. The lists are the
-// transpiler's own, so the watch trigger and the generator's walks cannot come
-// to disagree about what a scene source is.
-const SCENE_TRIGGER_EXTENSIONS = [...SCENE_EXTENSIONS, ...COLLECTION_REFERENCE_EXTENSIONS];
+// Does saving this change the scene-address declaration? Its address universe is
+// read by both of the generator's walks — the `.go`/`.collection` documents and
+// the standalone `.collectionproxy`/`.collectionfactory` documents that classify
+// a collection into the world it is — and its Box2D backend by the app manifest,
+// so the trigger tests all three. The lists are the transpiler's and the
+// resolver's own, so the watch trigger and the generator cannot come to disagree
+// about what a source is.
+const SCENE_TRIGGER_EXTENSIONS = [
+  ...SCENE_EXTENSIONS,
+  ...COLLECTION_REFERENCE_EXTENSIONS,
+  APP_MANIFEST_EXTENSION,
+];
 
 export function isScenePath(relPath: string): boolean {
   return SCENE_TRIGGER_EXTENSIONS.some((ext) => relPath.endsWith(ext));

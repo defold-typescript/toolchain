@@ -3,8 +3,10 @@ import { buildSceneComponentIndex, collectComponentDeclarations } from "./scene-
 import { buildSceneObjectPathIndex, type SceneObjectPathIndex } from "./scene-object-path-index";
 import { parseSceneTextFormat, SceneTextFormatError } from "./scene-text-format";
 
-const BANNER = `// Generated from this project's scenes by \`defold-typescript scene-types\`.
-// Do not edit: every run rewrites it from the .go/.collection sources.
+const BANNER = `// Generated from this project's scenes and app manifest by
+// \`defold-typescript scene-types\`.
+// Do not edit: every run rewrites it from the .go/.collection sources and the
+// app manifest game.project names.
 //
 // Each key is an address the project declares. The aliases in
 // \`@defold-typescript/types\` stay widened with \`(string & {})\`, so these keys
@@ -146,6 +148,16 @@ function bodyOf(values: AddressValues): string {
   return `{\n${members}  }`;
 }
 
+/** The Box2D backend every build of a project links, or `"unknown"` when its platforms disagree. */
+export type Box2dBuildBackend = "v2" | "v3" | "unknown";
+
+// Only a backend every platform agrees on is written: an unknown build leaves
+// `DefoldBuildConfig` empty, which is the posture of never running the generator.
+function buildConfigOf(box2d: Box2dBuildBackend): string {
+  if (box2d === "unknown") return "";
+  return `\n  interface DefoldBuildConfig {\n    box2d: ${JSON.stringify(box2d)};\n  }\n`;
+}
+
 function trueValues(keys: Iterable<string>): AddressValues {
   return new Map([...keys].map((key) => [key, UNKNOWN]));
 }
@@ -170,11 +182,16 @@ function trueValues(keys: Iterable<string>): AddressValues {
  * referenced resource's extension or the embedded component's `type` — so
  * `go.get` can read that kind's property catalog; one whose kind cannot be read
  * stays `true`. Omitted, no address names a module.
+ *
+ * `box2d` is the backend the project's app manifest links on every platform,
+ * written into `DefoldBuildConfig` so the `b2d.world` queries type their shapes
+ * and hits for it. Omitted or `"unknown"`, nothing is written.
  */
 export function buildSceneAddressDeclaration(
   documents: ReadonlyMap<string, string>,
   roles: SceneCollectionRoles,
   scriptModules: ReadonlyMap<string, string> = new Map(),
+  box2d: Box2dBuildBackend = "unknown",
 ): string {
   // One walk for both key sets: the qualified component addresses are the path
   // universe joined to its own prototypes, not a second index over the same files.
@@ -186,7 +203,7 @@ declare global {
   interface SceneGameObjectAddresses ${bodyOf(trueValues(index.paths))}
 
   interface SceneComponentAddresses ${bodyOf(components)}
-}
+${buildConfigOf(box2d)}}
 
 export {};
 `;

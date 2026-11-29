@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   DEFAULT_TYPES_ENTRYPOINT,
   isComponentPath,
+  isScenePath,
   isSkipped,
   selectScriptKind,
   selectScriptKindEntrypoint,
@@ -22,6 +23,13 @@ describe("isComponentPath", () => {
   test("non-component files are not components", () => {
     expect(isComponentPath("src/main.ts")).toBe(false);
     expect(isComponentPath("world.collection")).toBe(false);
+  });
+});
+
+describe("isScenePath", () => {
+  test("an app manifest regenerates the declaration, since it decides the Box2D backend", () => {
+    expect(isScenePath("box2d-v3.appmanifest")).toBe(true);
+    expect(isScenePath("main/main.script")).toBe(false);
   });
 });
 

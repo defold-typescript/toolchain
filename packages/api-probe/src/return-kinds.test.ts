@@ -132,29 +132,31 @@ describe("Box2D world queries under each backend", () => {
   const v3 = generateProbes(undefined, "v3");
   const positives = (calls: readonly ProbeCall[], name: string) =>
     calls.filter((c) => c.name === name && c.witness === undefined && c.index === undefined);
+  const hitOf = (call: ProbeCall | undefined) =>
+    table(table(call?.returns?.shapes?.[0]).index?.value.shape);
 
-  test("each pass calls and checks the overload its backend selects", () => {
-    expect(positives(v2.calls, "b2d.world.cast_ray").map((c) => [c.variant, c.call])).toEqual([
-      ["overload1-required", expect.stringMatching(/^b2d\.world\.cast_ray\(/)],
-      ["overload1-optional", expect.stringMatching(/^b2d\.world\.cast_ray\(/)],
-    ]);
+  test("each pass calls the query bare and checks the hits its backend's build types", () => {
+    const bare = [
+      ["required", expect.stringMatching(/^b2d\.world\.cast_ray\(/)],
+      ["optional", expect.stringMatching(/^b2d\.world\.cast_ray\(/)],
+    ];
+    const v2Calls = positives(v2.calls, "b2d.world.cast_ray");
     const v3Calls = positives(v3.calls, "b2d.world.cast_ray");
-    expect(v3Calls.map((c) => [c.variant, c.call])).toEqual([
-      ["overload2-required", expect.stringMatching(/^b2d\.world\.cast_ray<"v3">\(/)],
-      ["overload2-optional", expect.stringMatching(/^b2d\.world\.cast_ray<"v3">\(/)],
-    ]);
-    const hit = table(table(v3Calls[0]?.returns?.shapes?.[0]).index?.value.shape);
+    expect(v2Calls.map((c) => [c.variant, c.call])).toEqual(bare);
+    expect(v3Calls.map((c) => [c.variant, c.call])).toEqual(bare);
+    expect(hitOf(v2Calls[0]).fields.fixture).toBeDefined();
+    const hit = hitOf(v3Calls[0]);
     expect(hit.fields.fixture).toBeUndefined();
     expect(table(hit.fields.shape?.shape).fields.material).toEqual({ kinds: ["number"] });
   });
 
-  test("an option form on the v3 pass resolves the v3 overload", () => {
+  test("an option form on the v3 pass checks the v3 hit", () => {
     const forms = positives(v3.calls, "b2d.world.cast_ray_closest").filter((c) =>
       c.variant.startsWith("options-"),
     );
     expect(forms.map((c) => [c.variant, c.call])).toEqual([
-      ["options-omitted", expect.stringMatching(/^b2d\.world\.cast_ray_closest<"v3">\(/)],
-      ["options-empty", expect.stringMatching(/^b2d\.world\.cast_ray_closest<"v3">\(/)],
+      ["options-omitted", expect.stringMatching(/^b2d\.world\.cast_ray_closest\(/)],
+      ["options-empty", expect.stringMatching(/^b2d\.world\.cast_ray_closest\(/)],
     ]);
     for (const form of forms) {
       expect(table(table(form.returns?.shapes?.[0]).fields.shape?.shape).fields.material).toEqual({
