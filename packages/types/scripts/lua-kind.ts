@@ -273,10 +273,14 @@ function withoutNilKinds(kinds: Set<LuaKind> | "any"): DeclaredKinds {
 
 // One argument position a signature takes. A plain parameter is one position
 // with one type; a tuple rest parameter is one position per element, typed by
-// the union of what each tuple holds there.
+// the union of what each tuple holds there. `acceptsNil` is whether an explicit
+// `undefined` compiles there: a `?` parameter or optional tuple element does,
+// while a position every tuple holding it requires, as in `[] | [T]`, may only
+// be left out.
 interface Position {
   readonly types: readonly ts.Type[];
   readonly optional: boolean;
+  readonly acceptsNil: boolean;
   readonly rest: boolean;
 }
 
@@ -304,10 +308,15 @@ function tuplePositions(tuples: readonly ts.TypeReference[], checker: ts.TypeChe
         ? [checker.getTypeArguments(tuple)[index] as ts.Type]
         : [],
     );
-    positions.push({ types, optional: index >= required, rest: false });
+    const acceptsNil = targets.some(
+      (target) =>
+        index < target.fixedLength &&
+        ((target.elementFlags[index] ?? 0) & ts.ElementFlags.Optional) !== 0,
+    );
+    positions.push({ types, optional: index >= required, acceptsNil, rest: false });
   }
   if (targets.some((target) => target.hasRestElement)) {
-    positions.push({ types: [], optional: true, rest: true });
+    positions.push({ types: [], optional: true, acceptsNil: false, rest: true });
   }
   return positions;
 }
@@ -333,9 +342,11 @@ function signaturePositions(
     if (rest && checker.isArrayType(paramType)) {
       paramType = checker.getTypeArguments(paramType as ts.TypeReference)[0] ?? paramType;
     }
+    const optional = checker.isOptionalParameter(declaration);
     positions.push({
       types: [paramType],
-      optional: rest || checker.isOptionalParameter(declaration),
+      optional: rest || optional,
+      acceptsNil: !rest && optional,
       rest,
     });
   }
@@ -380,7 +391,7 @@ function readFunction(
     const positions = signaturePositions(params, checker);
     positions.forEach((position, i) => {
       if (position === undefined) return;
-      const { types, optional, rest } = position;
+      const { types, optional, acceptsNil, rest } = position;
       if (!optional) required = i + 1;
       if (rest) variadic = true;
       const slot = slots.get(i + 1) ?? {
@@ -402,7 +413,7 @@ function readFunction(
         }
       }
       if (optional || nilMember) slot.optional = true;
-      if ((optional && !rest) || nilMember) slot.acceptsNil = true;
+      if (acceptsNil || nilMember) slot.acceptsNil = true;
       slots.set(i + 1, slot);
     });
     minArgs = Math.min(minArgs, required);

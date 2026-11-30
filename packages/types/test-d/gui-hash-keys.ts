@@ -50,3 +50,46 @@ gui.set(node, h, vmath.vector4(), { index: 1 });
 declare const mixed: "position" | Hash;
 const mixedRead = gui.get(node, mixed);
 const _mixed: Equal<typeof mixedRead, WideRead> = true;
+
+declare const flag: boolean;
+
+// A hash of several names takes only a value every name accepts.
+// @ts-expect-error `rotation` refuses a vector3
+gui.set(node, hash(flag ? "position" : "rotation"), vmath.vector3());
+// @ts-expect-error `position` refuses a quat
+gui.set(node, hash(flag ? "position" : "rotation"), vmath.quat());
+// @ts-expect-error `rotation` animates only to a quat
+gui.animate(node, hash(flag ? "position" : "rotation"), vmath.vector3(), gui.EASING_LINEAR, 1);
+// @ts-expect-error `rotation` animates only to a quat
+gui.animate(
+  node,
+  hash(flag ? "position" : "rotation"),
+  vmath.vector3(),
+  gui.EASING_LINEAR,
+  1,
+  0,
+  undefined,
+  gui.PLAYBACK_ONCE_FORWARD,
+);
+gui.set(node, hash(flag ? "position" : "scale"), vmath.vector3());
+gui.animate(node, hash(flag ? "position" : "scale"), 1, gui.EASING_LINEAR, 1);
+
+// gui_script.cpp LuaGet returns before it reads an options table, and LuaSet ignores one on a node property.
+const positionByHashWithOptions = gui.get(node, hash("position"), {});
+const _positionByHashWithOptions: Equal<typeof positionByHashWithOptions, Vector4> = true;
+const positionByNameWithIndex = gui.get(node, "position", { index: 1 });
+const _positionByNameWithIndex: Equal<typeof positionByNameWithIndex, Vector4> = true;
+gui.set(node, hash("position"), vmath.vector3(), {});
+gui.set(node, gui.PROP_ROTATION, vmath.quat(), {});
+// @ts-expect-error `position` takes a vector, not a number
+gui.set(node, hash("position"), 1, {});
+// gameobject_script_util.cpp LuaToPropertyOptions raises on a nil options table.
+// @ts-expect-error an options table, when passed, is a table
+gui.get(node, "position", undefined);
+// @ts-expect-error an options table, when passed, is a table
+gui.set(node, "position", vmath.vector3(), undefined);
+const mixedReadWithOptions = gui.get(node, mixed, {});
+const _mixedWithOptions: Equal<typeof mixedReadWithOptions, WideRead> = true;
+
+const tintWithIndex = gui.get(node, hash("tint"), { index: 1 });
+const _tintWithIndex: Equal<typeof tintWithIndex, WideRead> = true;

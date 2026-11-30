@@ -90,6 +90,13 @@ describe("declared kinds on the default surface", () => {
     expect(slot("msg.post", 3).optional).toBe(true);
   });
 
+  test("a slot only a tuple requiring it holds, as in `...options: [] | [T]`, accepts no nil", () => {
+    const get = declared("gui.get").slots.find((s) => s.index === 3);
+    expect(get).toMatchObject({ optional: true, acceptsNil: false });
+    const set = declared("gui.set").slots.find((s) => s.index === 4);
+    expect(set).toMatchObject({ optional: true, acceptsNil: false });
+  });
+
   test("a declared unknown maps to any", () => {
     expect(slot("types.is_hash", 1).kinds).toBe("any");
   });
