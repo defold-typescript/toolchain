@@ -434,20 +434,61 @@ describe("seedVerdicts", () => {
     },
   );
 
-  test("per-target verdicts merging into a shared key reopen when one was judged on other values", () => {
-    const other = { ...manual, extracted: "lua_type switch; luaL_checkinteger" };
-    const prior = {
-      ...judgedAs("defold-1.13.0", "manual", manual),
-      ...judgedAs("defold-1.14.1", "manual", other),
-    };
-    expect(seedVerdicts(found(manual), prior)).toEqual({
-      [scopedKey(SHARED_SCOPE, manual)]: {
-        verdict: "open",
-        extracted: manual.extracted,
-        declared: manual.declared,
-      },
-    });
-  });
+  const everyTarget = (verdict: "accepted" | "manual", m: Mismatch): Record<string, Verdict> =>
+    Object.assign({}, ...COMPARED_TARGETS.map((target) => judgedAs(target.id, verdict, m)));
+
+  test.each([
+    ["accepted", narrow],
+    ["manual", manual],
+  ] as const)(
+    "a shared %s finding inherits per-target verdicts judged alike on every compared target",
+    (verdict, m) => {
+      expect(seedVerdicts(found(m), everyTarget(verdict, m))).toEqual(judged(verdict, m));
+    },
+  );
+
+  test.each([
+    ["accepted", narrow],
+    ["manual", manual],
+  ] as const)(
+    "a shared %s finding reopens when a compared target holds no verdict of its own",
+    (verdict, m) => {
+      expect(COMPARED_TARGETS.length).toBeGreaterThan(1);
+      const [missing] = COMPARED_TARGETS;
+      const { [scopedKey(missing?.id ?? "", m)]: _dropped, ...judgedElsewhere } = everyTarget(
+        verdict,
+        m,
+      );
+      const prior = { ...judgedElsewhere, ...judgedAs("defold-0.0.0", verdict, m) };
+      expect(seedVerdicts(found(m), prior)).toEqual({
+        [scopedKey(SHARED_SCOPE, m)]: {
+          verdict: "open",
+          extracted: m.extracted,
+          declared: m.declared,
+        },
+      });
+    },
+  );
+
+  test.each([
+    ["evidence", { extracted: "lua_type switch; luaL_checkinteger" }],
+    ["reason", { reason: "other" }],
+  ] as const)(
+    "per-target verdicts merging into a shared key reopen when the last compared target differs in %s",
+    (_field, change) => {
+      const last = COMPARED_TARGETS.at(-1)?.id ?? "";
+      const lastKey = scopedKey(last, manual);
+      const all = everyTarget("manual", manual);
+      const prior = { ...all, [lastKey]: { ...all[lastKey], ...change } as Verdict };
+      expect(seedVerdicts(found(manual), prior)).toEqual({
+        [scopedKey(SHARED_SCOPE, manual)]: {
+          verdict: "open",
+          extracted: manual.extracted,
+          declared: manual.declared,
+        },
+      });
+    },
+  );
 });
 
 describe("writeVerdicts", () => {

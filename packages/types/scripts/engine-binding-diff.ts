@@ -349,41 +349,40 @@ function splitScope(key: string): { scope: string; rest: string } {
 // is gone. A mismatch changes key scope when one target's evidence starts or
 // stops differing from the others', so a per-target key with no verdict of its
 // own is judged by the shared verdict it split from, and a shared key by the
-// per-target verdicts it merged from; those carry over only when they agree on
-// verdict and reason and all hold for the current evidence. A verdict already
-// on file never seeds as manual, so a reopened one stays open until it is
-// judged again.
+// per-target verdicts it merged from. The split verdict carries over only when
+// it holds for the current evidence; the merged ones only when every compared
+// target holds one, they agree on verdict and reason, and all hold for the
+// current evidence, so a shared key some but not all compared targets judged
+// seeds open. A verdict already on file never seeds as manual, so a reopened
+// one stays open until it is judged again.
 export function seedVerdicts(
   mismatches: ReadonlyMap<string, Mismatch>,
   prior: Readonly<Record<string, Verdict>>,
 ): Record<string, Verdict> {
-  const perTarget = new Map<string, Verdict[]>();
-  for (const [key, verdict] of Object.entries(prior)) {
-    const { scope, rest } = splitScope(key);
-    if (scope === SHARED_SCOPE) continue;
-    const verdicts = perTarget.get(rest);
-    if (verdicts) verdicts.push(verdict);
-    else perTarget.set(rest, [verdict]);
-  }
-  const covering = (key: string): Verdict[] => {
+  const covering = (key: string): (Verdict | undefined)[] => {
     const exact = prior[key];
     if (exact) return [exact];
     const { scope, rest } = splitScope(key);
-    if (scope === SHARED_SCOPE) return perTarget.get(rest) ?? [];
-    const shared = prior[`${SHARED_SCOPE}:${rest}`];
-    return shared ? [shared] : [];
+    if (scope === SHARED_SCOPE) {
+      return COMPARED_TARGETS.map((target) => prior[`${target.id}:${rest}`]);
+    }
+    return [prior[`${SHARED_SCOPE}:${rest}`]];
   };
 
   const next: Record<string, Verdict> = {};
   for (const [key, m] of mismatches) {
     const priors = covering(key);
-    const kept = priors[0];
+    const kept = priors.find((v) => v !== undefined);
     const evidence = { extracted: m.extracted, declared: m.declared };
     if (kept) {
       const holds =
         kept.verdict !== "open" &&
         priors.every(
-          (v) => v.verdict === kept.verdict && v.reason === kept.reason && sameEvidence(v, m),
+          (v) =>
+            v !== undefined &&
+            v.verdict === kept.verdict &&
+            v.reason === kept.reason &&
+            sameEvidence(v, m),
         );
       next[key] = holds ? kept : { verdict: "open", ...evidence };
     } else if (m.rule === "manual") {
