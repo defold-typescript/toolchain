@@ -1,8 +1,11 @@
 import { readFileSync, statSync } from "node:fs";
 import * as path from "node:path";
 
-/** `[generatedColumn, sourceIndex, sourceLine, sourceColumn]`, all zero-based. */
-export type MappingSegment = readonly [number, number, number, number];
+/**
+ * `[generatedColumn, sourceIndex, sourceLine, sourceColumn, nameIndex?]`, all
+ * zero-based; `nameIndex` is present only on a segment that names its token.
+ */
+export type MappingSegment = readonly [number, number, number, number, number?];
 
 export interface ChunkLocation {
   readonly file: string;
@@ -42,14 +45,15 @@ function decodeField(field: string): number[] {
 
 /**
  * Decodes a v3 `mappings` string into one segment list per generated line.
- * Source index, line, and column accumulate across the whole string while the
- * generated column restarts on every line, per the spec.
+ * Source index, line, column, and name index accumulate across the whole string
+ * while the generated column restarts on every line, per the spec.
  */
 export function decodeMappings(mappings: string): MappingSegment[][] {
   const lines: MappingSegment[][] = [];
   let sourceIndex = 0;
   let sourceLine = 0;
   let sourceColumn = 0;
+  let nameIndex = 0;
   for (const group of mappings.split(";")) {
     const segments: MappingSegment[] = [];
     let generatedColumn = 0;
@@ -63,7 +67,12 @@ export function decodeMappings(mappings: string): MappingSegment[][] {
       sourceIndex += values[1] as number;
       sourceLine += values[2] as number;
       sourceColumn += values[3] as number;
-      segments.push([generatedColumn, sourceIndex, sourceLine, sourceColumn]);
+      if (values.length < 5) {
+        segments.push([generatedColumn, sourceIndex, sourceLine, sourceColumn]);
+        continue;
+      }
+      nameIndex += values[4] as number;
+      segments.push([generatedColumn, sourceIndex, sourceLine, sourceColumn, nameIndex]);
     }
     lines.push(segments);
   }

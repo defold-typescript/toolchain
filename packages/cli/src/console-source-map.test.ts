@@ -311,7 +311,24 @@ describe("a local renamed off a runtime global", () => {
       ([column]) => column === generatedColumn,
     );
 
-    expect(segment?.slice(2)).toEqual([0, source.indexOf("select")]);
-    expect(map.names).toContain("select");
+    expect(segment?.slice(2, 4)).toEqual([0, source.indexOf("select")]);
+    expect(map.names[segment?.[4] ?? -1]).toBe("select");
+  });
+});
+
+describe("decodeMappings", () => {
+  test("accumulates the name index across segments and lines", () => {
+    // Fields per segment: generated column, source, line, column, name.
+    // Name deltas 0, +1 and -1; the last segment names nothing.
+    expect(decodeMappings("AAAAA,CAACC;AACAD,CAAC")).toEqual([
+      [
+        [0, 0, 0, 0, 0],
+        [1, 0, 0, 1, 1],
+      ],
+      [
+        [0, 0, 1, 1, 0],
+        [1, 0, 1, 2],
+      ],
+    ]);
   });
 });

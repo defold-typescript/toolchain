@@ -1,23 +1,26 @@
 import * as ts from "typescript";
 import {
+  type Expression,
   type File,
   type Identifier,
-  isBlock,
-  isDoStatement,
+  isBinaryExpression,
   isForInStatement,
   isForStatement,
-  isFunctionDefinition,
   isFunctionExpression,
   isIdentifier,
-  isRepeatStatement,
+  isTableExpression,
   isVariableDeclarationStatement,
   type Node,
   type Plugin,
   type SymbolId,
+  SyntaxKind,
   type TransformationContext,
-  tempSymbolId,
 } from "typescript-to-lua";
-import { getSymbolInfo } from "typescript-to-lua/dist/transformation/utils/symbols.js";
+import {
+  getSymbolIdOfSymbol,
+  getSymbolInfo,
+} from "typescript-to-lua/dist/transformation/utils/symbols.js";
+import { isOptionalContinuation } from "typescript-to-lua/dist/transformation/visitors/optional-chaining.js";
 import { DISPATCH_NAME } from "./message-dispatch-lowering";
 import { GUARD_NAME as MESSAGE_GUARD_NAME } from "./message-guard-lowering";
 import { GUARD_NAME as PHYSICS_EVENT_GUARD_NAME } from "./physics-event-guard-lowering";
@@ -124,118 +127,71 @@ function forEachChild(node: Node, visit: (child: Node) => void): void {
 // TypeScript-to-Lua reuses a plain reference on the left of an optional chain
 // by copying its text onto the chain's continuation identifiers, which keep the
 // temporary symbol id rather than the binding's
-// (`transformOptionalChainWithCapture`). Such an identifier is resolved the way
-// Lua resolves it, to the innermost local spelled the same in scope: the
-// binding the copied reference names. Every other temporary identifier is
-// spelled `____...`, never one of `spellings`.
-function bindingsOfCopiedReferences(
-  file: File,
-  spellings: ReadonlySet<string>,
-): Map<Identifier, SymbolId> {
-  const found = new Map<Identifier, SymbolId>();
-  const scopes: Map<string, SymbolId | undefined>[] = [new Map()];
+// (`transformOptionalChainWithCapture`). Each continuation identifier is
+// recorded with its receiver and the text it was created with; one whose text
+// later differs is such a copy, and it takes the binding TypeScript resolves the
+// receiver to. One that keeps its text reads a captured temporary instead.
+interface ContinuationRecord {
+  readonly receiver: ts.Node;
+  readonly text: string;
+}
 
-  function declare(identifier: Identifier): void {
-    scopes[scopes.length - 1]?.set(identifier.text, identifier.symbolId);
+function skipOuterExpressions(node: ts.Node): ts.Node {
+  let current = node;
+  while (
+    ts.isParenthesizedExpression(current) ||
+    ts.isAsExpression(current) ||
+    ts.isTypeAssertionExpression(current) ||
+    ts.isNonNullExpression(current) ||
+    ts.isSatisfiesExpression(current) ||
+    ts.isPartiallyEmittedExpression(current)
+  ) {
+    current = current.expression;
   }
+  return current;
+}
 
-  function lookup(text: string): SymbolId | undefined {
-    for (let index = scopes.length - 1; index >= 0; index--) {
-      const scope = scopes[index];
-      if (scope?.has(text)) {
-        return scope.get(text);
-      }
-    }
+// TypeScript-to-Lua declares an enum's table as `local E = E or ({})`. A Lua
+// local is not in scope in its own initializer, so once `E` is renamed the right
+// side reads a global by the chosen name; a renamed declaration keeps the table
+// alone.
+interface SelfDefaultedTable {
+  readonly right: Expression[];
+  readonly symbolId: SymbolId;
+  readonly table: Expression;
+}
+
+function selfDefaultedTable(node: Node): SelfDefaultedTable | undefined {
+  if (!isVariableDeclarationStatement(node) || node.left.length !== 1 || node.right === undefined) {
     return undefined;
   }
-
-  function inScope(run: () => void): void {
-    scopes.push(new Map());
-    run();
-    scopes.pop();
+  const [binder] = node.left;
+  const [value] = node.right;
+  if (
+    binder?.symbolId === undefined ||
+    value === undefined ||
+    !isBinaryExpression(value) ||
+    value.operator !== SyntaxKind.OrOperator ||
+    !isIdentifier(value.left) ||
+    value.left.symbolId !== binder.symbolId ||
+    !isTableExpression(value.right)
+  ) {
+    return undefined;
   }
+  return { right: node.right, symbolId: binder.symbolId, table: value.right };
+}
 
-  function visitEach(nodes: readonly Node[] | undefined): void {
-    for (const node of nodes ?? []) {
-      visit(node);
-    }
+function bindingOf(
+  identifier: Identifier,
+  recorded: ReadonlyMap<Identifier, ContinuationRecord>,
+  context: TransformationContext,
+): SymbolId | undefined {
+  const record = recorded.get(identifier);
+  if (record === undefined || record.text === identifier.text) {
+    return identifier.symbolId;
   }
-
-  function visit(node: Node | undefined): void {
-    if (node === undefined) {
-      return;
-    }
-    if (isIdentifier(node)) {
-      if (node.symbolId === tempSymbolId && spellings.has(node.text)) {
-        const symbolId = lookup(node.text);
-        if (symbolId !== undefined) {
-          found.set(node, symbolId);
-        }
-      }
-      return;
-    }
-    if (isVariableDeclarationStatement(node)) {
-      // `local function name` binds its name inside its own body.
-      if (isFunctionDefinition(node)) {
-        const [name] = node.left;
-        if (name !== undefined) {
-          declare(name);
-        }
-        visit(node.right[0]);
-        return;
-      }
-      visitEach(node.right);
-      for (const name of node.left) {
-        declare(name);
-      }
-      return;
-    }
-    if (isFunctionExpression(node)) {
-      inScope(() => {
-        for (const param of node.params ?? []) {
-          declare(param);
-        }
-        visit(node.body);
-      });
-      return;
-    }
-    if (isForStatement(node)) {
-      visit(node.controlVariableInitializer);
-      visit(node.limitExpression);
-      visit(node.stepExpression);
-      inScope(() => {
-        declare(node.controlVariable);
-        visit(node.body);
-      });
-      return;
-    }
-    if (isForInStatement(node)) {
-      visitEach(node.expressions);
-      inScope(() => {
-        for (const name of node.names) {
-          declare(name);
-        }
-        visit(node.body);
-      });
-      return;
-    }
-    // `repeat ... until` is the one loop whose condition sees the body's locals.
-    if (isRepeatStatement(node)) {
-      inScope(() => {
-        visitEach(node.body.statements);
-        visit(node.condition);
-      });
-      return;
-    }
-    if (isBlock(node) || isDoStatement(node)) {
-      inScope(() => visitEach(node.statements));
-      return;
-    }
-    forEachChild(node, visit);
-  }
-
-  visitEach(file.statements);
-  return found;
+  const symbol = context.checker.getSymbolAtLocation(skipOuterExpressions(record.receiver));
+  return symbol === undefined ? undefined : getSymbolIdOfSymbol(context, symbol);
 }
 
 export interface LuaGlobalRename {
@@ -261,14 +217,26 @@ export interface LuaGlobalRename {
 export function createLuaGlobalRename(): LuaGlobalRename {
   const luaNames = new Map<string, Map<ts.Symbol, string>>();
 
-  function rename(file: File, sourceFile: ts.SourceFile, context: TransformationContext): void {
+  let continuations: Map<Identifier, ContinuationRecord> | undefined;
+
+  function rename(
+    file: File,
+    sourceFile: ts.SourceFile,
+    context: TransformationContext,
+    recorded: ReadonlyMap<Identifier, ContinuationRecord>,
+  ): void {
     const used = new Set([LUALIB_LOCAL]);
     const identifiers: Identifier[] = [];
     const bound = new Map<SymbolId, string>();
+    const tableDefaults: SelfDefaultedTable[] = [];
     forEachLuaNode(file, (node) => {
       if (isIdentifier(node)) {
         used.add(node.text);
         identifiers.push(node);
+      }
+      const tableDefault = selfDefaultedTable(node);
+      if (tableDefault !== undefined) {
+        tableDefaults.push(tableDefault);
       }
       for (const binder of bindersOf(node)) {
         if (binder.symbolId !== undefined && binder.symbolId > 0) {
@@ -297,10 +265,13 @@ export function createLuaGlobalRename(): LuaGlobalRename {
     if (renamed.size === 0) {
       return;
     }
-    const spellings = new Set([...renamed.keys()].flatMap((symbolId) => bound.get(symbolId) ?? []));
-    const copied = bindingsOfCopiedReferences(file, spellings);
+    for (const { right, symbolId, table } of tableDefaults) {
+      if (renamed.has(symbolId)) {
+        right[0] = table;
+      }
+    }
     for (const identifier of identifiers) {
-      const symbolId = copied.get(identifier) ?? identifier.symbolId;
+      const symbolId = bindingOf(identifier, recorded, context);
       const name = symbolId === undefined ? undefined : renamed.get(symbolId);
       if (name !== undefined) {
         identifier.text = name;
@@ -319,9 +290,19 @@ export function createLuaGlobalRename(): LuaGlobalRename {
   const plugin: Plugin = {
     visitors: {
       [ts.SyntaxKind.SourceFile]: (node, context) => {
+        const recorded = new Map<Identifier, ContinuationRecord>();
+        continuations = recorded;
         const file = context.superTransformNode(node)[0] as File;
-        rename(file, node, context);
+        continuations = undefined;
+        rename(file, node, context, recorded);
         return file;
+      },
+      [ts.SyntaxKind.Identifier]: (node, context) => {
+        const result = context.superTransformExpression(node);
+        if (isOptionalContinuation(node) && isIdentifier(result)) {
+          continuations?.set(result, { receiver: ts.getOriginalNode(node), text: result.text });
+        }
+        return result;
       },
     },
   };
