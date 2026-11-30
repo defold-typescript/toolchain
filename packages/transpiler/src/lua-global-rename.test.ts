@@ -139,6 +139,38 @@ export function g(): string {
     expected: "321",
   },
   {
+    name: "optional chains on a parameter `go` reached through a comma and an assignment",
+    files: {
+      "main.ts": `function mark(): void {}
+export function f(go?: { value: number }, o?: { value: number }): number {
+  const a = (mark(), go)?.value ?? 0;
+  const b = (go = o)?.value ?? 0;
+  return a * 10 + b;
+}
+export function g(go?: () => void): void {
+  (mark(), go)?.();
+}
+`,
+    },
+    setup: "go = { value = 9 }",
+    expression:
+      'm.f({ value = 1 }, { value = 2 }) .. "," .. tostring(m.g(function() hit = 1 end) or hit)',
+    expected: "12,1",
+  },
+  {
+    name: "an optional call through a parameter spelled like the chain's temporary `____opt_0`",
+    files: {
+      "g.d.ts": "declare function ____opt_0(n: number): number;\n",
+      "main.ts": `export function f(____opt_0?: (n: number) => number): number {
+  return ____opt_0?.(2) ?? 0;
+}
+`,
+    },
+    setup: "____opt_0 = function(n) return 100 end",
+    expression: "m.f(function(n) return n end)",
+    expected: "2",
+  },
+  {
     name: "a `for...of` variable `select`",
     files: {
       "main.ts": `export function f(xs: number[]): number {
