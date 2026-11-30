@@ -100,7 +100,7 @@ const NAMESPACES: readonly OverloadNamespace[] = [
     },
     driftSignature: {
       fqn: "gui.set",
-      from: "value: NodePropertyWriteEach<K>,",
+      from: "value: NodePropertyWriteEach<NodePropertyName<K>>,",
       to: "value: number | Vector4 | Vector3 | Quaternion,",
     },
     driftDoc: {

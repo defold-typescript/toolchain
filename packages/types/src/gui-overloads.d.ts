@@ -76,22 +76,24 @@ type NodePropertyAnimateTo<N extends keyof gui.NodeProperties> = N extends "rota
     ? number
     : number | Vector3 | Vector4;
 
-// A value every property a union `K` names accepts. Inferring one parameter
-// from the union of each name's setter intersects their value types, where
-// distributing over `K` would accept a value any one of them takes. The
+// A value every property name `N` holds accepts, where `N` is every name a key
+// union gives, by string, `gui.PROP_*` constant or hash, so one
+// `hash(flag ? "position" : "rotation")` counts as two names. Inferring one
+// parameter from the union of each name's setter intersects their value types,
+// where distributing over `N` would accept a value any one of them takes. The
 // `infer` constraint keeps the kinds a value may hold readable from the
 // declaration.
-type NodePropertyWriteEach<K> = (
-  K extends unknown
-    ? (value: NodePropertyWrite<NodePropertyName<K>>) => void
+type NodePropertyWriteEach<N extends keyof gui.NodeProperties> = (
+  N extends unknown
+    ? (value: NodePropertyWrite<N>) => void
     : never
 ) extends (value: infer V extends number | Vector3 | Vector4 | Quaternion) => void
   ? V
   : never;
 
-type NodePropertyAnimateToEach<K> = (
-  K extends unknown
-    ? (to: NodePropertyAnimateTo<NodePropertyName<K>>) => void
+type NodePropertyAnimateToEach<N extends keyof gui.NodeProperties> = (
+  N extends unknown
+    ? (to: NodePropertyAnimateTo<N>) => void
     : never
 ) extends (to: infer V extends number | Vector3 | Vector4 | Quaternion) => void
   ? V
@@ -147,10 +149,12 @@ declare global {
      * and `tracking`) also exposes its components as `"<name>.x"` to `"<name>.w"`.
      * Getting `"rotation"` returns a vmath.quat, another vector property a
      * vmath.vector4, and a component or a scalar property a single number. To get
-     * a material constant, pass its name as a hash.
+     * a material constant, pass its name as a hash. A node property also takes
+     * an options table, which the engine ignores.
      *
      * @param node - node to get the property for
      * @param property - the property to retrieve; each `gui.PROP_*` constant equals its corresponding property name string
+     * @param options - optional options table, ignored for a node property
      * @returns the property value
      * @example
      * ```ts
@@ -162,6 +166,7 @@ declare global {
     function get<K extends NodePropertyKey>(
       node: Opaque<"node">,
       property: K & NamesNodeProperties<K>,
+      ...options: [] | [gui.PropertyOptions]
     ): gui.NodeProperties[NodePropertyName<K>];
     /**
      * Gets a material constant of a node, or a property named by a hash whose name
@@ -221,11 +226,13 @@ declare global {
      *
      * @param node - node to get the property for
      * @param property - the property to retrieve, as a name or a hash
+     * @param options - optional options table, ignored for a node property
      * @returns the property value
      */
     function get(
       node: Opaque<"node">,
       property: keyof gui.NodeProperties | gui.Prop | Hash,
+      ...options: [] | [gui.PropertyOptions]
     ):
       | gui.NodeProperties[keyof gui.NodeProperties]
       | number
@@ -247,10 +254,12 @@ declare global {
      * linked, so changing one changes the other. Every other vector property
      * takes a vmath.vector4 or a vmath.vector3, and a component such as
      * `"position.x"` or one of the four scalar properties takes a single number.
+     * A node property also takes an options table, which the engine ignores.
      *
      * @param node - node to set the property for
      * @param property - the property to set; each `gui.PROP_*` constant equals its corresponding property name string
      * @param value - the value to set
+     * @param options - optional options table, ignored for a node property
      * @example
      * Updates the position property on an existing node:
      * ```ts
@@ -274,7 +283,8 @@ declare global {
     function set<K extends NodePropertyKey>(
       node: Opaque<"node">,
       property: K & NamesNodeProperties<K>,
-      value: NodePropertyWriteEach<K>,
+      value: NodePropertyWriteEach<NodePropertyName<K>>,
+      ...options: [] | [gui.PropertyOptions]
     ): void;
     /**
      * Sets a material constant of a node, or a property named by a hash whose name
@@ -496,7 +506,7 @@ declare global {
     function animate<K extends NodePropertyKey>(
       node: Opaque<"node">,
       property: K & NamesNodeProperties<K>,
-      to: NodePropertyAnimateToEach<K>,
+      to: NodePropertyAnimateToEach<NodePropertyName<K>>,
       easing: gui.Easing | Vector,
       duration: number,
     ): void;
@@ -580,7 +590,7 @@ declare global {
     function animate<K extends NodePropertyKey>(
       node: Opaque<"node">,
       property: K & NamesNodeProperties<K>,
-      to: NodePropertyAnimateToEach<K>,
+      to: NodePropertyAnimateToEach<NodePropertyName<K>>,
       easing: gui.Easing | Vector,
       duration: number,
       delay: number,
