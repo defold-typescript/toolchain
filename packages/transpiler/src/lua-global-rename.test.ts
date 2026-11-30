@@ -41,9 +41,9 @@ export function f(): number {
 }
 `,
     },
-    setup: "go = {}",
-    expression: 'm.f() .. "," .. tostring(go.A)',
-    expected: "11,nil",
+    setup: "go = {} ____go = {}",
+    expression: 'm.f() .. "," .. tostring(go.A) .. "," .. tostring(____go.A)',
+    expected: "11,nil,nil",
   },
   {
     name: "a merged `enum go`",
@@ -55,9 +55,10 @@ export function f(): number {
 }
 `,
     },
-    setup: "go = {}",
-    expression: 'm.f() .. "," .. tostring(go.A) .. "," .. tostring(go.C)',
-    expected: "25,nil,nil",
+    setup: "go = {} ____go = {}",
+    expression:
+      'm.f() .. "," .. tostring(go.A) .. "," .. tostring(go.C) .. "," .. tostring(____go.A)',
+    expected: "25,nil,nil,nil",
   },
   {
     name: "a hoisted inner `function select`",
@@ -95,6 +96,47 @@ export function f(): number {
     },
     expression: "m.f(function(n) return n end)",
     expected: "21",
+  },
+  {
+    name: "an optional call on the engine's `factory` beside a helper annotated `@customName factory`",
+    files: {
+      "main.ts": `/** @customName factory */
+function helper(): string {
+  return "helper";
+}
+export function f(u: Url): factory.Status | undefined {
+  return factory?.get_status(u);
+}
+export function g(): string {
+  return helper();
+}
+`,
+    },
+    setup: "factory = { get_status = function(u) return 7 end }",
+    expression: 'tostring(m.f("x")) .. "," .. m.g()',
+    expected: "7,helper",
+  },
+  {
+    name: "an optional call whose argument reassigns its receiver `select`",
+    files: {
+      "main.ts": `export function f(select?: (n: number) => number): number {
+  return select?.((select = undefined, 2)) ?? 0;
+}
+`,
+    },
+    expression: "m.f(function(n) return n end)",
+    expected: "2",
+  },
+  {
+    name: "optional calls through a parenthesized, non-null and cast receiver `select`",
+    files: {
+      "main.ts": `export function f(select?: (n: number) => number): number {
+  return ((select)?.(1) ?? 0) + (select!?.(2) ?? 0) * 10 + ((select as (n: number) => number)?.(3) ?? 0) * 100;
+}
+`,
+    },
+    expression: "m.f(function(n) return n end)",
+    expected: "321",
   },
   {
     name: "a `for...of` variable `select`",

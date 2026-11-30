@@ -21,7 +21,7 @@ exports[`companion emit — locals renamed off a runtime global the script, its 
 "--[[ Generated with https://github.com/TypeScriptToLua/TypeScriptToLua ]]
 local ____exports = {}
 local ____select = 2
-local ____go = ____go or ({})
+local ____go = {}
 ____go.A = 1
 ____go[____go.A] = "A"
 ____exports.SPEED = ____select * 10 + ____go.A
