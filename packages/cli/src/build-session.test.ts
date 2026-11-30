@@ -69,6 +69,14 @@ function writeIn(root: string, rel: string, contents: string): void {
   writeFileSync(abs, contents);
 }
 
+// Set in the past, so a rewrite within the same clock tick still moves it.
+function pinMtime(root: string, rel: string): number {
+  const abs = path.join(root, rel);
+  const past = new Date("2001-01-01T00:00:00Z");
+  utimesSync(abs, past, past);
+  return statSync(abs).mtimeMs;
+}
+
 function failedFiles(run: () => unknown): string[] {
   try {
     run();
@@ -1289,9 +1297,31 @@ describe("createBuildSession — the incremental claim inventory", () => {
       expect(built.written).toEqual(["out/Shared.lua", "out/shared.ts.script"]);
       expectOnDisk(outputsAndMaps);
       const bytes = outputsAndMaps.map((rel) => readFileSync(path.join(cwd, rel), "utf8"));
+      const mtimes = outputsAndMaps.map((rel) => pinMtime(cwd, rel));
 
       expect(createBuildSession({ cwd }).buildAll().written).toEqual([]);
       expect(outputsAndMaps.map((rel) => readFileSync(path.join(cwd, rel), "utf8"))).toEqual(bytes);
+      expect(outputsAndMaps.map((rel) => statSync(path.join(cwd, rel)).mtimeMs)).toEqual(mtimes);
+    });
+
+    test("a removed root's module goes after it took over a failing root's module under another spelling", () => {
+      writeIn(cwd, "tsconfig.json", SHARED_TSCONFIG);
+      writeIn(cwd, "src/Shared.ts", "export const VALUE = 2;\n");
+
+      const session = createBuildSession({ cwd });
+      expect(session.buildAll().written).toEqual(["out/Shared.lua"]);
+
+      writeIn(cwd, "src/Shared.ts", FAILING_GUI_SCRIPT);
+      writeIn(cwd, "vendor/shared.ts", "export const VALUE = 3;\n");
+      expect(
+        failedFiles(() => session.applyEvents(["src/Shared.ts", "vendor/shared.ts"], [])),
+      ).toEqual(["src/Shared.ts"]);
+
+      rmSync(path.join(cwd, "vendor/shared.ts"));
+      expect(failedFiles(() => session.applyEvents([], ["vendor/shared.ts"]))).toEqual([
+        "src/Shared.ts",
+      ]);
+      expectGone(["out/Shared.lua", "out/Shared.lua.map"]);
     });
   });
 
@@ -1321,6 +1351,32 @@ describe("createBuildSession — the incremental claim inventory", () => {
       "out/shared.ts.gui_script",
     ]);
     expectGone(["out/shared.lua", "out/shared.lua.map"]);
+  });
+
+  test("a removed root's module goes after it took over a failing root's companion", () => {
+    writeIn(cwd, "tsconfig.json", SHARED_TSCONFIG);
+    writeIn(cwd, "src/shared.ts", EXPORTING_SCRIPT);
+
+    const session = createBuildSession({ cwd });
+    expect(session.buildAll().written).toEqual(["out/shared.lua", "out/shared.ts.script"]);
+    const scriptAndMap = ["out/shared.ts.script", "out/shared.ts.script.map"];
+    const scriptBytes = scriptAndMap.map((rel) => readFileSync(path.join(cwd, rel), "utf8"));
+
+    writeIn(cwd, "src/shared.ts", FAILING_GUI_SCRIPT);
+    writeIn(cwd, "vendor/shared.ts", "export const VALUE = 3;\n");
+    expect(
+      failedFiles(() => session.applyEvents(["src/shared.ts", "vendor/shared.ts"], [])),
+    ).toEqual(["src/shared.ts"]);
+    expectOnDisk(["out/shared.lua", "out/shared.lua.map"]);
+
+    rmSync(path.join(cwd, "vendor/shared.ts"));
+    expect(failedFiles(() => session.applyEvents([], ["vendor/shared.ts"]))).toEqual([
+      "src/shared.ts",
+    ]);
+    expectGone(["out/shared.lua", "out/shared.lua.map"]);
+    expect(scriptAndMap.map((rel) => readFileSync(path.join(cwd, rel), "utf8"))).toEqual(
+      scriptBytes,
+    );
   });
 
   test("a valid rebuild still writes and reports only the changed source's outputs", () => {
@@ -1369,14 +1425,6 @@ describe("createBuildSession — a rebuild writes every changed emit", () => {
     return readFileSync(path.join(other, "src/runner.lua"), "utf8");
   }
 
-  // Set in the past, so a rewrite within the same clock tick still moves it.
-  function pinMtime(rel: string): number {
-    const abs = path.join(cwd, rel);
-    const past = new Date("2001-01-01T00:00:00Z");
-    utimesSync(abs, past, past);
-    return statSync(abs).mtimeMs;
-  }
-
   test("a rebuild writes an unsaved importer whose inlined enum value changed", () => {
     scaffold(cwd, SPEED);
     const expected = referenceRunnerLua(SPEED_FAST_5);
@@ -1384,7 +1432,7 @@ describe("createBuildSession — a rebuild writes every changed emit", () => {
     session.buildAll();
     expect(readFileSync(path.join(cwd, "src/runner.lua"), "utf8")).not.toBe(expected);
     const unrelatedLua = readFileSync(path.join(cwd, "src/other.lua"), "utf8");
-    const unrelatedMtime = pinMtime("src/other.lua");
+    const unrelatedMtime = pinMtime(cwd, "src/other.lua");
 
     writeIn(cwd, "src/speed.ts", SPEED_FAST_5);
     const rebuilt = session.applyEvents(["src/speed.ts"], []);
@@ -1402,7 +1450,7 @@ describe("createBuildSession — a rebuild writes every changed emit", () => {
     const session = createBuildSession({ cwd });
     session.buildAll();
     const unrelatedLua = readFileSync(path.join(cwd, "src/other.lua"), "utf8");
-    const unrelatedMtime = pinMtime("src/other.lua");
+    const unrelatedMtime = pinMtime(cwd, "src/other.lua");
 
     writeIn(cwd, "src/speed.ts", SPEED_NO_FAST);
     expect(failedFiles(() => session.applyEvents(["src/speed.ts"], []))).toEqual(["src/runner.ts"]);
