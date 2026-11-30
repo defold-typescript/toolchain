@@ -166,6 +166,10 @@ export function createBuildSession(opts: CreateBuildSessionOptions): BuildSessio
   // source's outputs move, as a kind switch or a companion arriving or going
   // moves them, keeps a rebuild from deleting files on every pass.
   const prunedAgainst = new Map<string, string>();
+  // Removed sources whose outputs no pass has pruned yet. The prune waits for
+  // the pass's write set, so a surviving source's planned path stays live, and a
+  // pass that throws before its prune leaves them for the next one.
+  const unprunedRemovals = new Set<string>();
   // The outputs each source last wrote and no other source has written since,
   // kept live while a pass does not write that source: a failing source that
   // switched kind plans a path it never wrote, so its plan alone would leave its
@@ -407,8 +411,15 @@ export function createBuildSession(opts: CreateBuildSessionOptions): BuildSessio
     }
     // Every prune precedes every write, so the lookup's identities cover each
     // file a prune reaches. Built on the first prune, so a pass where no
-    // source's outputs moved reads nothing.
+    // source's outputs moved and no source was removed reads nothing.
     let live: LiveOutputs | undefined;
+    for (const rel of unprunedRemovals) {
+      if (!sourceTexts.has(rel)) {
+        live ??= liveOutputsOf(result, new Set(outputRelBySource.keys()));
+        pruneOutputs(rel, live);
+      }
+    }
+    unprunedRemovals.clear();
     for (const [rel, keep] of keepBySource) {
       const keepKey = keep.join("\n");
       if (prunedAgainst.get(rel) !== keepKey) {
@@ -591,18 +602,13 @@ export function createBuildSession(opts: CreateBuildSessionOptions): BuildSessio
     for (const rel of sourceChanged) {
       sourceTexts.set(rel, changes[rel] ?? "");
       heldSources.add(rel);
+      unprunedRemovals.delete(rel);
     }
     for (const rel of sourceRemoved) {
       sourceTexts.delete(rel);
       prunedAgainst.delete(rel);
       lastWrittenBySource.delete(rel);
-    }
-
-    // Before failures are known, so every held source's last written outputs
-    // stay live.
-    const live = liveOutputsOf(result, new Set());
-    for (const rel of sourceRemoved) {
-      pruneOutputs(rel, live);
+      unprunedRemovals.add(rel);
     }
 
     const built = writeOutputs(result);

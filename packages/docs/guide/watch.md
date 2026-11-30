@@ -139,6 +139,9 @@ Four things are worth knowing about how it behaves:
   pushed the previous emit's Lua and making the change look like it did nothing.
   The outputs a failed rebuild did write, for its sources without errors, are
   reloaded with the next successful rebuild, even one that writes nothing new.
+  A rebuild stopped by an unreachable `require`, an unsplittable script or a
+  contested output path writes and deletes no output, so a file removed in that
+  rebuild keeps its outputs until a later rebuild gets past those checks.
 - **The editor may come and go.** The port is re-read on every reload, and while
   no editor is attached `watch` looks for one about once a second, so an editor
   opened at any time after the loop started is attached without a save. One that quits is reported once and leaves the loop rebuilding until it

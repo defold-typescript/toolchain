@@ -1221,6 +1221,13 @@ describe("createBuildSession — the incremental claim inventory", () => {
     );
   }
 
+  function mappedSource(rel: string): string {
+    const mapAbs = path.join(cwd, `${rel}.map`);
+    const map = JSON.parse(readFileSync(mapAbs, "utf8"));
+    // The Local Lua Debugger's rule: the map's folder, then `sourceRoot`, then the source.
+    return path.resolve(path.dirname(mapAbs), map.sourceRoot || ".", map.sources[0]);
+  }
+
   function expectOnDisk(rels: readonly string[]): void {
     for (const rel of rels) {
       expect({ rel, exists: existsSync(path.join(cwd, rel)) }).toEqual({ rel, exists: true });
@@ -1264,6 +1271,58 @@ describe("createBuildSession — the incremental claim inventory", () => {
     expect(rebuilt.written).toEqual([]);
     expect(readModuleAndMap()).toEqual(moduleBytes);
     expectGone(["out/shared.ts.script", "out/shared.ts.script.map"]);
+  });
+
+  test("a source moved to the other root keeps its unchanged module and repoints its map", () => {
+    writeIn(cwd, "tsconfig.json", SHARED_TSCONFIG);
+    writeIn(cwd, "vendor/shared.ts", "export const VALUE = 2;\n");
+
+    const session = createBuildSession({ cwd });
+    expect(session.buildAll().written).toEqual(["out/shared.lua"]);
+    const luaBytes = readFileSync(path.join(cwd, "out/shared.lua"), "utf8");
+    const luaMtime = pinMtime(cwd, "out/shared.lua");
+
+    rmSync(path.join(cwd, "vendor/shared.ts"));
+    writeIn(cwd, "src/shared.ts", "export const VALUE = 2;\n");
+
+    expect(session.applyEvents(["src/shared.ts"], ["vendor/shared.ts"]).written).toEqual([]);
+    expect(readFileSync(path.join(cwd, "out/shared.lua"), "utf8")).toBe(luaBytes);
+    expect(statSync(path.join(cwd, "out/shared.lua")).mtimeMs).toBe(luaMtime);
+    expect(mappedSource("out/shared.lua")).toBe(path.join(cwd, "src/shared.ts"));
+  });
+
+  test("a rebuild that stops before writing keeps a moved module, and the next one prunes the removed root's outputs", () => {
+    writeIn(cwd, "tsconfig.json", SHARED_TSCONFIG);
+    writeIn(cwd, "vendor/shared.ts", "export const VALUE = 2;\n");
+    writeIn(cwd, "vendor/gone.ts", "export const GONE = 1;\n");
+
+    const session = createBuildSession({ cwd });
+    expect(session.buildAll().written).toEqual(["out/gone.lua", "out/shared.lua"]);
+    const luaMtime = pinMtime(cwd, "out/shared.lua");
+
+    rmSync(path.join(cwd, "vendor/shared.ts"));
+    rmSync(path.join(cwd, "vendor/gone.ts"));
+    writeIn(cwd, "src/shared.ts", "export const VALUE = 2;\n");
+    writeIn(cwd, "src/dup.ts", "export const A = 1;\n");
+    writeIn(cwd, "vendor/dup.ts", "export const B = 1;\n");
+
+    expect(
+      failedFiles(() =>
+        session.applyEvents(
+          ["src/shared.ts", "src/dup.ts", "vendor/dup.ts"],
+          ["vendor/shared.ts", "vendor/gone.ts"],
+        ),
+      ),
+    ).toEqual(["vendor/dup.ts"]);
+    expectOnDisk(["out/gone.lua", "out/gone.lua.map", "out/shared.lua", "out/shared.lua.map"]);
+    expect(statSync(path.join(cwd, "out/shared.lua")).mtimeMs).toBe(luaMtime);
+    expect(mappedSource("out/shared.lua")).toBe(path.join(cwd, "vendor/shared.ts"));
+
+    rmSync(path.join(cwd, "vendor/dup.ts"));
+    expect(session.applyEvents([], ["vendor/dup.ts"]).written).toEqual(["out/dup.lua"]);
+    expectGone(["out/gone.lua", "out/gone.lua.map"]);
+    expect(statSync(path.join(cwd, "out/shared.lua")).mtimeMs).toBe(luaMtime);
+    expect(mappedSource("out/shared.lua")).toBe(path.join(cwd, "src/shared.ts"));
   });
 
   test("a kind switch beside a failing root keeps the failing root's module", () => {
