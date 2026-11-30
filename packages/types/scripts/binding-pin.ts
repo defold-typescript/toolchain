@@ -27,12 +27,17 @@ import {
 import { ENGINE_PINNED_TABLES, type EnginePinnedTable } from "./engine-pinned-tables";
 import type { ApiTarget, TargetBindingOptions } from "./regen";
 
+function runAt(body: readonly string[], run: readonly string[], start: number): boolean {
+  if (start + run.length > body.length) return false;
+  for (let i = 0; i < run.length; i++) {
+    if (body[start + i] !== run[i]) return false;
+  }
+  return true;
+}
+
 function containsRun(body: readonly string[], run: readonly string[]): boolean {
-  outer: for (let start = 0; start + run.length <= body.length; start++) {
-    for (let i = 0; i < run.length; i++) {
-      if (body[start + i] !== run[i]) continue outer;
-    }
-    return true;
+  for (let start = 0; start + run.length <= body.length; start++) {
+    if (runAt(body, run, start)) return true;
   }
   return false;
 }
@@ -53,8 +58,8 @@ function guardSet(guard: string | undefined): ReadonlySet<string> | undefined {
 }
 
 function pinHolds(label: string, pin: BindingPin, read: BodyReader): boolean {
-  if (pin.contains === undefined && pin.lacks === undefined) {
-    throw new Error(`${label}: names neither contains nor lacks`);
+  if (pin.opensWith === undefined && pin.contains === undefined && pin.lacks === undefined) {
+    throw new Error(`${label}: names none of opensWith, contains and lacks`);
   }
   if (pin.guard !== undefined && pin.contains === undefined) {
     throw new Error(`${label}: names guard ${pin.guard} but no contains for it to enclose`);
@@ -62,6 +67,7 @@ function pinHolds(label: string, pin: BindingPin, read: BodyReader): boolean {
   const body = read();
   if (body === undefined) throw new Error(`${label}: function is not defined in the file`);
   const holds =
+    (pin.opensWith === undefined || runAt(body, snippet(label, pin.opensWith), 0)) &&
     (pin.contains === undefined || containsRun(body, snippet(label, pin.contains))) &&
     (pin.lacks === undefined || !containsRun(body, snippet(label, pin.lacks)));
   if (!holds || pin.guard === undefined || pin.contains === undefined) return holds;
@@ -84,10 +90,10 @@ function pinHoldsAt(targetId: string, pin: BindingPin, file: string): boolean {
 }
 
 // Whether the pinned function's body, in `targetId`'s vendored engine source,
-// contains `contains` and lacks `lacks`, compared token by token after comment
-// stripping, and, for a pin with a `guard`, lacks `contains` once that guard's
-// `#ifdef` arms are skipped. A file or function the target does not vendor
-// throws.
+// opens with `opensWith`, contains `contains` and lacks `lacks`, compared token
+// by token after comment stripping, and, for a pin with a `guard`, lacks
+// `contains` once that guard's `#ifdef` arms are skipped. A file or function the
+// target does not vendor throws.
 export function bindingPinHolds(targetId: string, pin: BindingPin): boolean {
   return pinHoldsAt(targetId, pin, pinnedFile(targetId, pin));
 }
@@ -192,6 +198,7 @@ export function nilRaisingSlotsOf(
 
 // A slot whose explicit nil raises only for some values of the argument at
 // `keyedBy`, held while `binding` shows the early return that skips the slot.
+// Its pin opens the body, so no read of the keyed slot precedes the run.
 export interface KeyedNilSlot {
   readonly keyedBy: number;
   readonly reason: string;
@@ -210,7 +217,7 @@ export const KEYED_NIL_SLOTS: ReadonlyMap<string, KeyedNilSlot> = new Map([
       binding: {
         file: "gui/src/gui_script.cpp",
         cFunction: "LuaGet",
-        contains:
+        opensWith:
           "DM_LUA_STACK_CHECK(L, 1); Scene* scene = GuiScriptInstance_Check(L); HNode hnode; LuaCheckNodeInternal(L, 1, &hnode); dmhash_t property_id = dmScript::CheckHashOrString(L, 2); dmGui::PropDesc* pd = dmGui::GetPropertyDesc(property_id); if (pd) { Vector4 base_value = dmGui::GetNodeProperty(scene, hnode, pd->m_Property); if (pd->m_Component == 0xff) { if (pd->m_Property == PROPERTY_ROTATION) { dmVMath::Quat r = dmVMath::Quat(base_value); dmScript::PushQuat(L, r); } else { dmScript::PushVector4(L, base_value); } } else { lua_pushnumber(L, base_value.getElem(pd->m_Component)); } return 1; } dmGameObject::LuaToPropertyOptionsResult options_result = {}; if (lua_gettop(L) >= 3) { dmGameObject::LuaToPropertyOptions(L, 3, &options_result); }",
       },
     },

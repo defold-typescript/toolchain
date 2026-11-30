@@ -11,7 +11,11 @@ export interface BindingPin {
   // not vendor `file` is read at the first of these it vendors.
   readonly formerFiles?: readonly string[];
   readonly cFunction: string;
-  // Token snippets the function body must contain and must lack; at least one.
+  // A token snippet the function body must open with, so nothing the function
+  // runs precedes it.
+  readonly opensWith?: string;
+  // Token snippets the function body must contain and must lack. A pin names at
+  // least one of `opensWith`, `contains` and `lacks`.
   readonly contains?: string;
   readonly lacks?: string;
   // A macro whose `#ifdef` must enclose `contains`; the pin holds only if the
