@@ -34,6 +34,10 @@ export interface BindingSlot {
   readonly unchecked?: true;
   // Omittable, but an explicit nil raises: `f(a)` runs where `f(a, nil)` does not.
   readonly nilRaises?: true;
+  // Omittable, and an explicit nil raises only for some values of the argument
+  // at this 1-based index, because the binding returns before it reads this
+  // slot for the others.
+  readonly nilKeyedBy?: number;
 }
 
 export interface BindingReturns {
@@ -2456,10 +2460,11 @@ export function registeredConstantFqns(target: ApiTarget): ReadonlySet<string> |
 // raises on nil only when every variant's does.
 function mergeSlot(a: BindingSlot | undefined, b: BindingSlot | undefined): BindingSlot {
   if (!a || !b) {
-    const { nilRaises: _, ...only } = (a ?? b) as BindingSlot;
+    const { nilRaises: _, nilKeyedBy: __, ...only } = (a ?? b) as BindingSlot;
     return { ...only, optional: true };
   }
   const manual = a.manual ?? b.manual;
+  const nilKeyedBy = a.nilKeyedBy === b.nilKeyedBy ? a.nilKeyedBy : undefined;
   return {
     index: a.index,
     kinds: union([...a.kinds, ...b.kinds]).sort() as LuaKind[],
@@ -2469,6 +2474,7 @@ function mergeSlot(a: BindingSlot | undefined, b: BindingSlot | undefined): Bind
     ...(a.minusOne || b.minusOne ? { minusOne: true as const } : {}),
     ...(a.unchecked && b.unchecked ? { unchecked: true as const } : {}),
     ...(a.nilRaises && b.nilRaises ? { nilRaises: true as const } : {}),
+    ...(nilKeyedBy === undefined ? {} : { nilKeyedBy }),
   };
 }
 

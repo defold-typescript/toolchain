@@ -1,5 +1,6 @@
 import { basename } from "node:path";
 import ts from "typescript";
+import { keyTargetNilSlots } from "../../types/scripts/binding-pin";
 import { comparedNamespaces } from "../../types/scripts/engine-binding-diff";
 import {
   type BindingSlot,
@@ -79,7 +80,8 @@ export interface WideningSurface {
   // `string`, in place of the members its declared type holds.
   readonly literals?: ReadonlyMap<string, readonly string[]>;
   // The engine's nil handling at a function's 1-based argument, `undefined`
-  // where nothing records it. Unset, no omitted argument is judged.
+  // where nothing records it or where it depends on another argument. Unset,
+  // no omitted argument is judged.
   readonly nilHandling?: (fn: string, slot: number) => NilHandling | undefined;
 }
 
@@ -899,7 +901,8 @@ const bindingSlotCache = new Map<string, ReadonlyMap<string, readonly BindingSlo
 // The nil handling `target`'s bindings record, read on first use: a slot the
 // binding requires, or raises on when passed nil, raises; any other optional
 // slot accepts nil; a slot it reads in a way the extractor cannot follow, or
-// never reads, records nothing.
+// never reads, or whose nil handling depends on another argument, records
+// nothing.
 function bindingNilHandling(
   target: ApiTarget,
 ): (fn: string, slot: number) => NilHandling | undefined {
@@ -907,14 +910,16 @@ function bindingNilHandling(
     let functions = bindingSlotCache.get(target.id);
     if (functions === undefined) {
       functions = new Map(
-        mergeBindings(readBindingsForTarget(target.id).functions).map(
+        mergeBindings(keyTargetNilSlots(target.id, readBindingsForTarget(target.id).functions)).map(
           (binding) => [`${binding.namespace}.${binding.name}`, binding.slots] as const,
         ),
       );
       bindingSlotCache.set(target.id, functions);
     }
     const slot = functions.get(fn)?.find((candidate) => candidate.index === index);
-    if (slot === undefined || slot.manual !== undefined) return undefined;
+    if (slot === undefined || slot.manual !== undefined || slot.nilKeyedBy !== undefined) {
+      return undefined;
+    }
     return slot.optional && slot.nilRaises !== true ? "accepts" : "raises";
   };
 }

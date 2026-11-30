@@ -20,9 +20,13 @@ import {
   bindingPinHolds,
   bindingPinHoldsInSource,
   enginePinHolds,
+  type KeyedNilSlot,
+  keyNilSlots,
+  keyTargetNilSlots,
   nilRaisingSlotsOf,
   targetBindingOptions,
 } from "./binding-pin";
+import { COMPARED_TARGETS } from "./engine-binding-diff";
 import {
   type BindingFunction,
   type BindingSlot,
@@ -537,4 +541,50 @@ describe("nil-raising slots", () => {
     ]);
     expect([...nilRaisingSlotsOf([fn])]).toEqual([["ns.g", [2, 3]]]);
   });
+});
+
+describe("keyNilSlots", () => {
+  const ENTRY: KeyedNilSlot = {
+    keyedBy: 2,
+    reason: "the binding returns before it reads argument 3 for some keys",
+    binding: { file: "gui/src/gui_script.cpp", cFunction: "LuaGet", contains: "lua_gettop(L)" },
+  };
+  const ENTRIES = new Map([["gui.get:3", ENTRY]]);
+  const guiGet: BindingFunction = {
+    ...bound("get", [slot(1), slot(2), slot(3, { optional: true, nilRaises: true })]),
+    namespace: "gui",
+  };
+
+  test("a slot whose pin holds is keyed by its argument and no longer raises", () => {
+    const [keyed] = keyNilSlots([guiGet], () => true, ENTRIES);
+    expect(keyed?.slots[2]).toEqual({
+      index: 3,
+      kinds: ["number"],
+      optional: true,
+      fields: [],
+      nilKeyedBy: 2,
+    });
+    expect(keyed?.slots[0]).toEqual(guiGet.slots[0] as BindingSlot);
+    expect(keyed?.slots[1]).toEqual(guiGet.slots[1] as BindingSlot);
+  });
+
+  test("a slot whose pin does not hold keeps its nil handling", () => {
+    const [kept] = keyNilSlots([guiGet], () => false, ENTRIES);
+    expect(kept?.slots[2]).toEqual(guiGet.slots[2] as BindingSlot);
+  });
+
+  test.each(COMPARED_TARGETS.map((target) => target.id))(
+    "%s keys gui.get's options by the property and leaves gui.set's raising",
+    (targetId) => {
+      const functions = keyTargetNilSlots(targetId, readBindingsForTarget(targetId).functions);
+      const slotOf = (name: string, index: number) =>
+        functions
+          .find((fn) => fn.namespace === "gui" && fn.name === name)
+          ?.slots.find((candidate) => candidate.index === index);
+      expect(slotOf("get", 3)?.nilKeyedBy).toBe(2);
+      expect(slotOf("get", 3)?.nilRaises).toBeUndefined();
+      expect(slotOf("set", 4)?.nilRaises).toBe(true);
+      expect(slotOf("set", 4)?.nilKeyedBy).toBeUndefined();
+    },
+  );
 });

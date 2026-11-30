@@ -91,10 +91,14 @@ describe("declared kinds on the default surface", () => {
   });
 
   test("a slot only a tuple requiring it holds, as in `...options: [] | [T]`, accepts no nil", () => {
-    const get = declared("gui.get").slots.find((s) => s.index === 3);
-    expect(get).toMatchObject({ optional: true, acceptsNil: false });
     const set = declared("gui.set").slots.find((s) => s.index === 4);
     expect(set).toMatchObject({ optional: true, acceptsNil: false });
+  });
+
+  test("a slot accepts nil when any overload declares it `?`", () => {
+    // The named `gui.get` overload declares `options?`; the mixed one holds it only in a tuple.
+    const get = declared("gui.get").slots.find((s) => s.index === 3);
+    expect(get).toMatchObject({ optional: true, acceptsNil: true });
   });
 
   test("a declared unknown maps to any", () => {
