@@ -1204,14 +1204,14 @@ local function record()
 end
 local labelUses = record()
 local issuedLabels = record()
-local function uniqueLabel(label)
-    local ordinal = labelUses[label] or 1
-    local issued = label
+local function uniqueLabel(____label)
+    local ordinal = labelUses[____label] or 1
+    local issued = ____label
     while issuedLabels[issued] == true do
         ordinal = ordinal + 1
-        issued = (label .. "#") .. tostring(ordinal)
+        issued = (____label .. "#") .. tostring(ordinal)
     end
-    labelUses[label] = ordinal
+    labelUses[____label] = ordinal
     issuedLabels[issued] = true
     return issued
 end
@@ -1241,11 +1241,11 @@ local function counts(target)
     end
     return text
 end
-function ____exports.inspect(target, label)
+function ____exports.inspect(target, ____label_1)
     if not sys.get_engine_info().is_debug then
         return SILENT
     end
-    local shownLabel = uniqueLabel(label)
+    local shownLabel = uniqueLabel(____label_1)
     local frame = 0
     local seen = 0
     local ordinals = {}

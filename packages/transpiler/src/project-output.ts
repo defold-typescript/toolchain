@@ -24,6 +24,7 @@ import {
   type PendingProperties,
 } from "./lifecycle-erasure";
 import { LUA_COMPILE_LIB } from "./lua-compile-lib";
+import { createLuaGlobalRename, type LuaGlobalRename } from "./lua-global-rename";
 import { messageDispatchLoweringPlugin } from "./message-dispatch-lowering";
 import { messageGuardLoweringPlugin } from "./message-guard-lowering";
 import {
@@ -126,15 +127,11 @@ function toTranspileDiagnostic(
   return { file: fileName, message, line: line + 1, column: character + 1 };
 }
 
-// `advisories` warn and never fail the build. They arrive apart from
-// `diagnostics` because TypeScript-to-Lua reports some of its own fatal
-// diagnostics in the Warning category.
 export function collectOutputs(
   transpiledFiles: readonly CollectableFile[],
   diagnostics: readonly ts.Diagnostic[],
   userKeys: ReadonlySet<string>,
   emittedCompanions: ReadonlyMap<string, string> = new Map(),
-  advisories: readonly ts.Diagnostic[] = [],
 ): TranspileProjectResult {
   const lua: Record<string, string> = {};
   const sourceMaps: Record<string, string> = {};
@@ -172,13 +169,9 @@ export function collectOutputs(
     }
   }
 
-  const collectedDiagnostics: TranspileDiagnostic[] = [
-    ...diagnostics.map((d) => toTranspileDiagnostic(d, userKeys)),
-    ...advisories.map((d) => ({
-      ...toTranspileDiagnostic(d, userKeys),
-      category: "warning" as const,
-    })),
-  ];
+  const collectedDiagnostics: TranspileDiagnostic[] = diagnostics.map((d) =>
+    toTranspileDiagnostic(d, userKeys),
+  );
 
   // A surviving marker is a build error, not a fallback: the alternative —
   // leaving the original require — fails silently at load time in Defold.
@@ -249,6 +242,7 @@ function transpileVirtual(
   files: Readonly<Record<string, string>>,
   companionEmit: ReturnType<typeof createCompanionEmitPlugin>,
   erasure: LifecycleErasure,
+  rename: LuaGlobalRename,
   overrides: Pick<tstl.CompilerOptions, "removeComments"> = {},
 ): tstl.TranspileVirtualProjectResult {
   return tstl.transpileVirtualProject(
@@ -284,6 +278,7 @@ function transpileVirtual(
         { plugin: bundledLibraryLoweringPlugin },
         { plugin: typeApplicationErasurePlugin },
         { plugin: companionEmit.plugin },
+        { plugin: rename.plugin },
       ],
       ...overrides,
     },
@@ -428,9 +423,14 @@ function compileLibrary(library: BundledLibrary): CompiledLibrary {
   }
   // The source's doc comments are for the editor, which reads the declarations; the Lua a
   // project gets carries none of them.
-  const result = transpileVirtual(files, createCompanionEmitPlugin(), createLifecycleErasure(), {
-    removeComments: true,
-  });
+  const rename = createLuaGlobalRename();
+  const result = transpileVirtual(
+    files,
+    createCompanionEmitPlugin(rename),
+    createLifecycleErasure(),
+    rename,
+    { removeComments: true },
+  );
 
   const problems = result.diagnostics.map(
     (d) => `${d.file?.fileName ?? "(project)"}: ${flattenDiagnosticMessage(d.messageText)}`,

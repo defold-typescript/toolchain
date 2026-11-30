@@ -50,6 +50,10 @@ export interface CompanionClosure {
    * companion takes its own `require` of the same module instead.
    */
   readonly importBindings: readonly string[];
+  /** The symbol of each entry of `internals`, at the same index. */
+  readonly internalSymbols: readonly ts.Symbol[];
+  /** The symbol of each entry of `importBindings`, at the same index. */
+  readonly importBindingSymbols: readonly ts.Symbol[];
   /**
    * The unedited `setup-debug` managed block's statements, in source order, or
    * empty. They are exempt from the order rule because the emit runs them ahead
@@ -767,16 +771,18 @@ export function computeCompanionClosure(
     });
   }
 
+  const importBindings = ordered.filter(({ symbol }) => importBindingSymbols.has(symbol));
+  const internals = ordered.filter(
+    ({ symbol }) => !exportSet.has(symbol) && scriptReferences.has(symbol),
+  );
   return {
     members: ordered.map(({ declaration }) => declaration.name),
     exports: exportEntries.map((entry) => entry.name),
     statements: sourceFile.statements.filter((statement) => closureStatements.has(statement)),
-    importBindings: ordered
-      .filter(({ symbol }) => importBindingSymbols.has(symbol))
-      .map(({ declaration }) => declaration.name),
-    internals: ordered
-      .filter(({ symbol }) => !exportSet.has(symbol) && scriptReferences.has(symbol))
-      .map(({ declaration }) => declaration.name),
+    importBindings: importBindings.map(({ declaration }) => declaration.name),
+    internals: internals.map(({ declaration }) => declaration.name),
+    importBindingSymbols: importBindings.map(({ symbol }) => symbol),
+    internalSymbols: internals.map(({ symbol }) => symbol),
     bootstrap,
     violations,
   };

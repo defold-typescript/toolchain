@@ -10,7 +10,7 @@ import { findMissingJsGlobals } from "./js-runtime-globals";
 import { AMBIENT_FILES, EDITOR_AMBIENT_FILES, isEditorSideSource } from "./kind-surfaces";
 import { createLifecycleErasure, type LifecycleErasure } from "./lifecycle-erasure";
 import { LUA_COMPILE_LIB } from "./lua-compile-lib";
-import { findLuaGlobalShadows, type GlobalShadowsMode } from "./lua-global-shadows";
+import { createLuaGlobalRename, type LuaGlobalRename } from "./lua-global-rename";
 import { messageDispatchLoweringPlugin } from "./message-dispatch-lowering";
 import { messageGuardLoweringPlugin } from "./message-guard-lowering";
 import { nativeGlobalModulesPlugin } from "./native-global-modules";
@@ -37,13 +37,14 @@ export interface TranspileSession {
 
 const requireFromHere = createRequire(import.meta.url);
 
-// A function rather than a const because the companion emitter and the
-// lifecycle erasure carry the state of one transpile: a shared instance would
-// hand an editor rebuild the companions of the rebuild before it. Keep in
-// lockstep with the library compile in project-output.ts.
+// A function rather than a const because the companion emitter, the lifecycle
+// erasure and the global rename carry the state of one transpile: a shared
+// instance would hand an editor rebuild the companions of the rebuild before
+// it. Keep in lockstep with the library compile in project-output.ts.
 function compilerOptions(
   companionEmit: CompanionEmitter,
   erasure: LifecycleErasure,
+  rename: LuaGlobalRename,
 ): tstl.CompilerOptions {
   return {
     luaTarget: tstl.LuaTarget.Lua51,
@@ -76,6 +77,9 @@ function compilerOptions(
       { plugin: bundledLibraryLoweringPlugin },
       { plugin: typeApplicationErasurePlugin },
       { plugin: companionEmit.plugin },
+      // Last, so its `SourceFile` visitor runs outermost and renames the
+      // finished Lua of every other plugin.
+      { plugin: rename.plugin },
     ],
   };
 }
@@ -118,7 +122,6 @@ interface SideEmit {
   readonly program: ts.Program;
   readonly files: readonly CollectorFile[];
   readonly reported: readonly ts.Diagnostic[];
-  readonly shadows: readonly ts.Diagnostic[];
   readonly companions: ReadonlyMap<string, string>;
 }
 
@@ -138,11 +141,6 @@ export interface TranspileSessionOptions {
    * Called with the forward-slash form of the name.
    */
   readonly isRuntimeOnly?: (fileName: string) => boolean;
-  /**
-   * Whether a file-level Lua global shadow is a warning (the default) or a
-   * failure.
-   */
-  readonly globalShadows?: GlobalShadowsMode;
 }
 
 // Every module a file names, at any depth: `import` and `export ... from`
@@ -185,7 +183,6 @@ function moduleSpecifiers(sourceFile: ts.SourceFile): string[] {
 
 export function createTranspileSession(options: TranspileSessionOptions = {}): TranspileSession {
   const isRuntimeOnly = options.isRuntimeOnly ?? (() => false);
-  const globalShadows = options.globalShadows ?? "warn";
   const userFiles = new Map<string, string>();
   const libCache = new Map<string, ts.SourceFile>();
 
@@ -263,11 +260,12 @@ export function createTranspileSession(options: TranspileSessionOptions = {}): T
     userRoots: readonly string[],
     userKeys: ReadonlySet<string>,
   ): SideEmit {
-    const companionEmit = createCompanionEmitPlugin();
+    const rename = createLuaGlobalRename();
+    const companionEmit = createCompanionEmitPlugin(rename);
     const erasure = createLifecycleErasure();
     const program = ts.createProgram(
       [...side.ambientKeys, ...userRoots],
-      compilerOptions(companionEmit, erasure),
+      compilerOptions(companionEmit, erasure, rename),
       side.host,
       side.program,
     );
@@ -294,13 +292,11 @@ export function createTranspileSession(options: TranspileSessionOptions = {}): T
 
     const userSources = [...userKeys].flatMap((name) => program.getSourceFile(name) ?? []);
     reported.push(...userSources.flatMap((s) => findMissingJsGlobals(program, s)));
-    const shadows = userSources.flatMap((s) => findLuaGlobalShadows(program, s, globalShadows));
 
     return {
       program,
       files: collector.files,
       reported,
-      shadows,
       companions: companionEmit.companions,
     };
   }
@@ -405,26 +401,9 @@ export function createTranspileSession(options: TranspileSessionOptions = {}): T
       ({ file }) =>
         file === undefined || !userKeys.has(file.fileName) || editorReached.has(file.fileName),
     );
-    // The same chunk precedence as `files`: a file both sides emit reports the
-    // runtime side's shadows.
-    const editorShadows = (editorEmit?.shadows ?? []).filter(
-      ({ file }) =>
-        file !== undefined &&
-        editorReached.has(file.fileName) &&
-        !runtimeEmitted.has(file.fileName),
-    );
-    const shadows = [
-      ...ts.sortAndDeduplicateDiagnostics([...editorShadows, ...(runtimeEmit?.shadows ?? [])]),
-    ];
     const reported = [...editorReported, ...(runtimeEmit?.reported ?? [])];
-    // Under `"error"` a shadow fails the build like any other diagnostic; else
-    // it rides the advisory channel, which marks it a warning.
-    if (globalShadows === "error") {
-      const diagnostics = [...ts.sortAndDeduplicateDiagnostics([...reported, ...shadows])];
-      return collectOutputs(files, diagnostics, userKeys, companions);
-    }
     const diagnostics = [...ts.sortAndDeduplicateDiagnostics(reported)];
-    return collectOutputs(files, diagnostics, userKeys, companions, shadows);
+    return collectOutputs(files, diagnostics, userKeys, companions);
   }
 
   return {

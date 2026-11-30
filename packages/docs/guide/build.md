@@ -161,39 +161,11 @@ warning names the scene file and the offending path; wrap the mesh in a `.model`
 
 Every build, and every [`watch`](./watch.md) rebuild, also prints the
 transpiler's own warnings, each as `<file>:<line>:<column>: <message>`, or
-`<file>: <message>` when it has no position: a
-[direct `go.property` call](./script-lifecycle.md#why-not-call-goproperty-yourself), and a
-[top-level name that hides a Lua or Defold global](./typescript-gotchas.md#a-file-level-name-can-hide-a-lua-or-defold-global),
-such as a helper named `select` or an `enum go`. Neither fails the build unless
-you ask for it.
-
-### Make a hidden global fail the build
-
-To make a name that hides a Lua or Defold global fail the build at any scope,
-not only at the top of a file, set `global-shadows` to `"error"` in
-`package.json`:
-
-```json
-{
-  "defold-typescript": {
-    "global-shadows": "error"
-  }
-}
-```
-
-`build` and `watch` then report each such name as an error at its file, line and
-column: a top-level name, an exported class or namespace, and a parameter,
-binding or declaration inside a function, block or namespace, such as a
-parameter named `select`. A rest parameter the Lua only forwards as `...` is no
-local and does not count; the
-[TypeScript gotchas](./typescript-gotchas.md#a-file-level-name-can-hide-a-lua-or-defold-global)
-list every form that does not. They leave that file's Lua unwritten: its output from
-an earlier build stays as it was, while the other files are still written.
-`build --json` lists each one in `errors`, and the
-[editor plugin](./transpile-diagnostics.md#which-diagnostics-are-errors) marks
-the name as an error rather than a hint. The default, `"warn"`, warns on
-top-level names only. Any other value fails `build` and `watch`, naming the
-setting, before they write anything.
+`<file>: <message>` when it has no position, such as a
+[direct `go.property` call](./script-lifecycle.md#why-not-call-goproperty-yourself).
+A warning never fails the build. A local named after a Lua or Defold global,
+such as a parameter named `select` or an `enum go`, draws no warning: the build
+[gives it a new name](./typescript-gotchas.md#a-local-named-after-a-lua-or-defold-global-is-renamed).
 
 A full build also checks every address literal your code posts to — `msg.post`,
 `go.get`, `go.animate` and every other slot the toolchain classifies as an

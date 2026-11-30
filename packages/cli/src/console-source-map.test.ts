@@ -2,9 +2,10 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { transpileProject } from "@defold-typescript/transpiler";
 import { runBuild } from "./build";
 import { createBuildSession } from "./build-session";
-import { consoleLineLocations, mapConsoleLine } from "./console-source-map";
+import { consoleLineLocations, decodeMappings, mapConsoleLine } from "./console-source-map";
 
 const MARKER = "defold_typescript_marker";
 
@@ -291,5 +292,26 @@ describe("mapConsoleLine misses", () => {
 
     expect(mapConsoleLine(cwd, raw)).toBe(raw);
     expect(consoleLineLocations(cwd, raw)).toEqual([]);
+  });
+});
+
+describe("a local renamed off a runtime global", () => {
+  test("maps the new name to the TypeScript position and keeps the original name", () => {
+    const source = "export function f(select: number): number {\n  return select;\n}\n";
+    const result = transpileProject({ files: { "main.ts": source } });
+    const lines = (result.lua["main.ts"] ?? "").split("\n");
+    const map = JSON.parse(result.sourceMaps["main.ts"] ?? "{}") as {
+      mappings: string;
+      names: string[];
+    };
+    const generatedLine = lines.findIndex((text) => text.includes("(____select)"));
+    expect(generatedLine).toBeGreaterThan(-1);
+    const generatedColumn = lines[generatedLine]?.indexOf("____select");
+    const segment = decodeMappings(map.mappings)[generatedLine]?.find(
+      ([column]) => column === generatedColumn,
+    );
+
+    expect(segment?.slice(2)).toEqual([0, source.indexOf("select")]);
+    expect(map.names).toContain("select");
   });
 });

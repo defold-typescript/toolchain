@@ -634,8 +634,8 @@ local function startChildren(compiled, at)
 end
 local registered = {}
 local function fillPrivate(target, root, onlyMissing)
-    local factory = root.privateCtx
-    local fields = factory and factory(target) or ({})
+    local ____factory = root.privateCtx
+    local fields = ____factory and ____factory(target) or ({})
     for name in pairs(fields) do
         if not onlyMissing or target[name] == nil then
             target[name] = fields[name]
@@ -883,10 +883,10 @@ local function createMachine(definition)
                                     end
                                 else
                                     do
-                                        local timer = 0
-                                        while timer < #before and timer < #flags do
-                                            flags[timer + 1] = before[timer + 1]
-                                            timer = timer + 1
+                                        local ____timer = 0
+                                        while ____timer < #before and ____timer < #flags do
+                                            flags[____timer + 1] = before[____timer + 1]
+                                            ____timer = ____timer + 1
                                         end
                                     end
                                 end
@@ -1120,9 +1120,9 @@ local function createMachine(definition)
                 enterDefaults(state, 0)
                 return
             end
-            local next = childToward(state, target)
+            local ____next = childToward(state, target)
             if parallel[state + 1] ~= true then
-                enterToward(next, target)
+                enterToward(____next, target)
                 return
             end
             local list = children[state + 1]
@@ -1130,7 +1130,7 @@ local function createMachine(definition)
                 local i = 0
                 while i < #list do
                     local region = list[i + 1]
-                    if region == next then
+                    if region == ____next then
                         enterToward(region, target)
                     else
                         enterState(region)
@@ -1850,14 +1850,14 @@ local function record()
 end
 local labelUses = record()
 local issuedLabels = record()
-local function uniqueLabel(label)
-    local ordinal = labelUses[label] or 1
-    local issued = label
+local function uniqueLabel(____label)
+    local ordinal = labelUses[____label] or 1
+    local issued = ____label
     while issuedLabels[issued] == true do
         ordinal = ordinal + 1
-        issued = (label .. "#") .. tostring(ordinal)
+        issued = (____label .. "#") .. tostring(ordinal)
     end
-    labelUses[label] = ordinal
+    labelUses[____label] = ordinal
     issuedLabels[issued] = true
     return issued
 end
@@ -1919,11 +1919,11 @@ end
 local function shownLeaves(leaves)
     return #leaves == 0 and "(stopped)" or shownList(leaves, raw)
 end
-function ____exports.inspect(instance, label)
+function ____exports.inspect(instance, ____label_1)
     if not sys.get_engine_info().is_debug then
         return SILENT
     end
-    local shownLabel = uniqueLabel(label)
+    local shownLabel = uniqueLabel(____label_1)
     local loggedLabel = escapeField(shownLabel)
     local frame = 0
     local moves = 0
@@ -1967,80 +1967,6 @@ function ____exports.inspect(instance, label)
             }
         )
     end}
-end
-return ____exports
-"
-`;
-
-exports[`hsm async module Lua output matches the reviewed Lua snapshot 1`] = `
-"local ____lualib = require("lualib_bundle")
-local __TS__Promise = ____lualib.__TS__Promise
-local __TS__New = ____lualib.__TS__New
-local ____exports = {}
-local function forget(handles, handle)
-    do
-        local i = 0
-        while i < #handles do
-            if handles[i + 1] == handle then
-                handles[i + 1] = handles[#handles]
-                table.remove(handles)
-                return
-            end
-            i = i + 1
-        end
-    end
-end
-local function rethrow(reason)
-    timer.delay(
-        0,
-        false,
-        function()
-            error(reason, 0)
-        end
-    )
-end
-function ____exports.sequence(run)
-    return function(ctx, finish)
-        local handles = {}
-        local signal
-        signal = {
-            aborted = false,
-            wait = function(seconds) return __TS__New(
-                __TS__Promise,
-                function(____, resolve)
-                    if signal.aborted then
-                        return
-                    end
-                    handles[#handles + 1] = timer.delay(
-                        seconds,
-                        false,
-                        function(_self, handle)
-                            forget(handles, handle)
-                            if not signal.aborted then
-                                resolve(_G)
-                            end
-                        end
-                    )
-                end
-            ) end
-        }
-        local ____self_0 = run(ctx, signal)
-        ____self_0["then"](
-            ____self_0,
-            function(____, event)
-                if event ~= nil then
-                    finish(event)
-                end
-            end,
-            function(____, reason) return rethrow(reason) end
-        )
-        return function()
-            signal.aborted = true
-            while #handles > 0 do
-                timer.cancel(table.remove(handles))
-            end
-        end
-    end
 end
 return ____exports
 "
@@ -2278,6 +2204,80 @@ local function createBuilder(key, skeleton)
 end
 function ____exports.buildMachine(key)
     return function(skeleton) return createBuilder(key, skeleton) end
+end
+return ____exports
+"
+`;
+
+exports[`hsm async module Lua output matches the reviewed Lua snapshot 1`] = `
+"local ____lualib = require("lualib_bundle")
+local __TS__Promise = ____lualib.__TS__Promise
+local __TS__New = ____lualib.__TS__New
+local ____exports = {}
+local function forget(handles, handle)
+    do
+        local i = 0
+        while i < #handles do
+            if handles[i + 1] == handle then
+                handles[i + 1] = handles[#handles]
+                table.remove(handles)
+                return
+            end
+            i = i + 1
+        end
+    end
+end
+local function rethrow(reason)
+    timer.delay(
+        0,
+        false,
+        function()
+            error(reason, 0)
+        end
+    )
+end
+function ____exports.sequence(run)
+    return function(ctx, finish)
+        local handles = {}
+        local signal
+        signal = {
+            aborted = false,
+            wait = function(seconds) return __TS__New(
+                __TS__Promise,
+                function(____, resolve)
+                    if signal.aborted then
+                        return
+                    end
+                    handles[#handles + 1] = timer.delay(
+                        seconds,
+                        false,
+                        function(_self, handle)
+                            forget(handles, handle)
+                            if not signal.aborted then
+                                resolve(_G)
+                            end
+                        end
+                    )
+                end
+            ) end
+        }
+        local ____self_0 = run(ctx, signal)
+        ____self_0["then"](
+            ____self_0,
+            function(____, event)
+                if event ~= nil then
+                    finish(event)
+                end
+            end,
+            function(____, reason) return rethrow(reason) end
+        )
+        return function()
+            signal.aborted = true
+            while #handles > 0 do
+                timer.cancel(table.remove(handles))
+            end
+        end
+    end
 end
 return ____exports
 "

@@ -12,20 +12,20 @@ export function scriptChunk(result: TranspileProjectResult, rel: string): string
   return chunk as string;
 }
 
-// Loads the script chunk the way the engine's `LoadScript` does: every module
-// it requires is preloaded and the chunk runs with no environment of its own.
-// Then, as the engine does, reads the callback with `lua_getglobal` and runs
-// `call` against it; `record` logs what the callback reached.
-export function runCallback(
+// Opens a Lua 5.1 state with every chunk of `result` preloaded under the name
+// its `require` uses, a source with a companion by that companion, and hands it
+// to `run`. `entry` is left out unless its companion stands in for it, since
+// the engine loads a script chunk itself and nothing requires it.
+function withPreloadedState<T>(
   result: TranspileProjectResult,
-  rel: string,
-  callback: string,
-  call: string,
-): string[] {
+  entry: string | undefined,
+  run: (L: ReturnType<typeof lauxlib.luaL_newstate>) => T,
+): T {
   const modules: Record<string, string> = {};
   for (const [moduleRel, source] of Object.entries(result.lua)) {
-    if (moduleRel !== rel) {
-      modules[requirePathForRel(moduleRel)] = source;
+    const companion = result.companions?.[moduleRel];
+    if (moduleRel !== entry || companion !== undefined) {
+      modules[requirePathForRel(moduleRel)] = companion ?? source;
     }
   }
   if (result.lualib !== undefined) {
@@ -44,10 +44,52 @@ export function runCallback(
       lua.lua_setfield(L, -2, module);
     }
     lua.lua_settop(L, 0);
+    return run(L);
+  } finally {
+    lua.lua_close(L);
+  }
+}
+
+/**
+ * Requires `rel` as a module after running `setup` as global Lua, then returns
+ * `expression` (Lua reading the module as `m`) converted with `tostring`.
+ */
+export function runModule(
+  result: TranspileProjectResult,
+  rel: string,
+  expression: string,
+  setup = "",
+): string {
+  return withPreloadedState(result, undefined, (L) => {
+    if (lauxlib.luaL_dostring(L, setup) !== LUA_OK) {
+      throw new Error(`Lua setup failed: ${lua.lua_tostring(L, -1)}`);
+    }
+    const run = `local m = require("${requirePathForRel(rel)}")\nreturn tostring(${expression})`;
+    if (lauxlib.luaL_dostring(L, run) !== LUA_OK) {
+      throw new Error(`Lua error running ${rel}: ${lua.lua_tostring(L, -1)}`);
+    }
+    return lua.lua_tostring(L, -1);
+  });
+}
+
+// Loads the script chunk the way the engine's `LoadScript` does: every module
+// it requires is preloaded, its own companion included, and the chunk runs with
+// no environment of its own, after `setup` runs as global Lua. Then, as the
+// engine does, reads the callback with `lua_getglobal` and runs `call` against
+// it; `record` logs what the callback reached.
+export function runCallback(
+  result: TranspileProjectResult,
+  rel: string,
+  callback: string,
+  call: string,
+  setup = "",
+): string[] {
+  return withPreloadedState(result, rel, (L) => {
     const harness = [
       "____log = {}",
       "function record(tag) ____log[#____log + 1] = tag end",
       "function hash(s) return s end",
+      setup,
     ].join("\n");
     if (lauxlib.luaL_dostring(L, harness) !== LUA_OK) {
       throw new Error(`Lua harness failed: ${lua.lua_tostring(L, -1)}`);
@@ -78,7 +120,5 @@ export function runCallback(
     }
     const log = lua.lua_tostring(L, -1);
     return log === "" ? [] : log.split(",");
-  } finally {
-    lua.lua_close(L);
-  }
+  });
 }

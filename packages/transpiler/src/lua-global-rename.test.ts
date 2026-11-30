@@ -1,0 +1,311 @@
+import { describe, expect, test } from "bun:test";
+import { runModule } from "./run-emitted-script.test-support";
+import { transpileProject } from "./transpile";
+
+// `string.find(...)[1]` emits a generated `select(2, string.find(...))`, which
+// reaches the real global only when no local named `select` is in scope.
+const FIND_END = '(string.find("a", "a")[1] ?? 0)';
+
+function emit(files: Record<string, string>) {
+  const result = transpileProject({ files });
+  expect(result.diagnostics).toEqual([]);
+  return result;
+}
+
+interface RuntimeCase {
+  readonly name: string;
+  readonly files: Record<string, string>;
+  readonly expression: string;
+  readonly setup?: string;
+  readonly expected: string;
+}
+
+const RUNTIME_CASES: readonly RuntimeCase[] = [
+  {
+    name: "a parameter `select`",
+    files: {
+      "main.ts": `export function f(select: number): number {
+  return select * 10 + ${FIND_END};
+}
+`,
+    },
+    expression: "m.f(4)",
+    expected: "41",
+  },
+  {
+    name: "`enum go`, which leaves the engine's `go` alone",
+    files: {
+      "main.ts": `enum go { A, B }
+export function f(): number {
+  return go.B * 10 + ${FIND_END};
+}
+`,
+    },
+    setup: "go = {}",
+    expression: 'm.f() .. "," .. tostring(go.A)',
+    expected: "11,nil",
+  },
+  {
+    name: "a merged `enum go`",
+    files: {
+      "main.ts": `enum go { A = 1, B = A * 2 }
+enum go { C = 5 }
+export function f(): number {
+  return go.B * 10 + go.C;
+}
+`,
+    },
+    setup: "go = {}",
+    expression: 'm.f() .. "," .. tostring(go.A) .. "," .. tostring(go.C)',
+    expected: "25,nil,nil",
+  },
+  {
+    name: "a hoisted inner `function select`",
+    files: {
+      "main.ts": `export function f(): number {
+  const r = select(3);
+  function select(n: number): number {
+    return n * 10 + ${FIND_END};
+  }
+  return r;
+}
+`,
+    },
+    expression: "m.f()",
+    expected: "31",
+  },
+  {
+    name: "a self-calling named function expression `select`",
+    files: {
+      "main.ts": `export const f = function select(n: number): number {
+  return n <= 0 ? ${FIND_END} : select(n - 1) + 10;
+};
+`,
+    },
+    expression: "m.f(2)",
+    expected: "21",
+  },
+  {
+    name: "an optional call through a parameter `select`",
+    files: {
+      "main.ts": `export function f(select?: (n: number) => number): number {
+  return (select?.(2) ?? 0) * 10 + ${FIND_END};
+}
+`,
+    },
+    expression: "m.f(function(n) return n end)",
+    expected: "21",
+  },
+  {
+    name: "a `for...of` variable `select`",
+    files: {
+      "main.ts": `export function f(xs: number[]): number {
+  let t = 0;
+  for (const select of xs) {
+    t += select * 10 + ${FIND_END};
+  }
+  return t;
+}
+`,
+    },
+    expression: "m.f({1, 2})",
+    expected: "32",
+  },
+  {
+    name: "a numeric `for` variable `select` over `$range`",
+    files: {
+      "main.ts": `export function f(): number {
+  let t = 0;
+  for (const select of $range(1, 2)) {
+    t += select * 10 + ${FIND_END};
+  }
+  return t;
+}
+`,
+    },
+    expression: "m.f()",
+    expected: "32",
+  },
+  {
+    name: "a `for (let select ...)` loop variable",
+    files: {
+      "main.ts": `export function f(): number {
+  let t = 0;
+  for (let select = 1; select <= 2; select++) {
+    t += select * 10 + ${FIND_END};
+  }
+  return t;
+}
+`,
+    },
+    expression: "m.f()",
+    expected: "32",
+  },
+  {
+    name: "`catch (next)` beside a destructured parameter `{ a: select }`",
+    files: {
+      "main.ts": `export function f({ a: select }: { a: number }): number {
+  try {
+    throw "x";
+  } catch (next) {
+    return (next === "x" ? select * 10 : 0) + ${FIND_END};
+  }
+}
+`,
+    },
+    expression: "m.f({ a = 3 })",
+    expected: "31",
+  },
+  {
+    name: "a closure over a `select` parameter beside an inner block `const select`",
+    files: {
+      "main.ts": `export function f(select: number): number {
+  const read = () => select;
+  let inner = 0;
+  {
+    const select = 7;
+    inner = select + ${FIND_END};
+  }
+  return read() * 100 + inner;
+}
+`,
+    },
+    expression: "m.f(3)",
+    expected: "308",
+  },
+  {
+    name: "a file-level `const ____select` beside a `select` parameter",
+    files: {
+      "main.ts": `const ____select = 5;
+export function f(select: number): number {
+  return ____select * 100 + select * 10 + ${FIND_END};
+}
+`,
+    },
+    expression: "m.f(3)",
+    expected: "531",
+  },
+  {
+    name: "a materialized rest `...select`",
+    files: {
+      "main.ts": `export function f(...select: number[]): number {
+  return select.length * 10 + ${FIND_END};
+}
+`,
+    },
+    expression: "m.f(1, 2, 3)",
+    expected: "31",
+  },
+  {
+    name: "`const { select, next: [tonumber] } = o`",
+    files: {
+      "main.ts": `export function f(o: { select: number; next: number[] }): number {
+  const { select, next: [tonumber] } = o;
+  return select * 10 + tonumber + ${FIND_END};
+}
+`,
+    },
+    expression: "m.f({ select = 3, next = { 5 } })",
+    expected: "36",
+  },
+  {
+    name: "import bindings `go`, `select`, `next` and `* as tonumber`",
+    files: {
+      "m.ts": `const box = { A: 4 };
+export default box;
+export function helper(): number {
+  return 2;
+}
+export const next = 3;
+`,
+      "main.ts": `import go, { helper as select, next } from "./m";
+import * as tonumber from "./m";
+export function f(): number {
+  return go.A * 1000 + select() * 100 + next * 10 + tonumber.next + ${FIND_END};
+}
+`,
+    },
+    expression: "m.f()",
+    expected: "4234",
+  },
+];
+
+describe("a local named after a runtime global", () => {
+  test.each(RUNTIME_CASES.map((c) => [c.name, c] as const))("%s", (_name, c) => {
+    const result = emit(c.files);
+    expect(runModule(result, "main.ts", c.expression, c.setup)).toBe(c.expected);
+  });
+});
+
+// What keeps its name beside what is renamed: export keys, class `name`
+// reflection, shorthand keys, interface-only and lowered globals, and a script
+// file's top-level globals; and that a user declaration's global counts.
+const EMIT_CASES: readonly (readonly [string, Record<string, string>])[] = [
+  ["an exported class `go`", { "main.ts": "export class go { value(): number { return 1; } }\n" }],
+  [
+    "a default-exported class `go`",
+    { "main.ts": "export default class go { value(): number { return 1; } }\n" },
+  ],
+  [
+    "a namespace `go` with an inner namespace",
+    {
+      "main.ts": `namespace go {
+  export namespace inner {
+    export const x = 1;
+  }
+  export const y = inner.x;
+}
+export const z = go.y;
+`,
+    },
+  ],
+  [
+    "shorthand and export-alias keys of a local `select`",
+    {
+      "main.ts": `const select = 1;
+export const o = { select };
+export { select as sel };
+`,
+    },
+  ],
+  [
+    "a local named after a namespace a user declaration file declares",
+    {
+      "myext.d.ts": `declare namespace myext {
+  function ping(): number;
+}
+`,
+      "main.ts": `export function f(): number {
+  const myext = 2;
+  return myext;
+}
+`,
+    },
+  ],
+  [
+    "locals named after an interface-only and a lowered global",
+    {
+      "main.ts": `export function f(): number {
+  const Function = 1;
+  const onMessage = 2;
+  return Function + onMessage;
+}
+`,
+    },
+  ],
+  [
+    "a script file's top-level namespace `go`",
+    {
+      "main.ts": `namespace go {
+  export function f(select: number): number {
+    return select + ${FIND_END};
+  }
+}
+`,
+    },
+  ],
+];
+
+test.each(EMIT_CASES)("the emit of %s", (_name, files) => {
+  expect(emit(files).lua["main.ts"]).toMatchSnapshot();
+});

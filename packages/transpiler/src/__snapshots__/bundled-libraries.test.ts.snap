@@ -646,8 +646,8 @@ local function startChildren(compiled, at)
 end
 local registered = {}
 local function fillPrivate(target, root, onlyMissing)
-    local factory = root.privateCtx
-    local fields = factory and factory(target) or ({})
+    local ____factory = root.privateCtx
+    local fields = ____factory and ____factory(target) or ({})
     for name in pairs(fields) do
         if not onlyMissing or target[name] == nil then
             target[name] = fields[name]
@@ -895,10 +895,10 @@ local function createMachine(definition)
                                     end
                                 else
                                     do
-                                        local timer = 0
-                                        while timer < #before and timer < #flags do
-                                            flags[timer + 1] = before[timer + 1]
-                                            timer = timer + 1
+                                        local ____timer = 0
+                                        while ____timer < #before and ____timer < #flags do
+                                            flags[____timer + 1] = before[____timer + 1]
+                                            ____timer = ____timer + 1
                                         end
                                     end
                                 end
@@ -1132,9 +1132,9 @@ local function createMachine(definition)
                 enterDefaults(state, 0)
                 return
             end
-            local next = childToward(state, target)
+            local ____next = childToward(state, target)
             if parallel[state + 1] ~= true then
-                enterToward(next, target)
+                enterToward(____next, target)
                 return
             end
             local list = children[state + 1]
@@ -1142,7 +1142,7 @@ local function createMachine(definition)
                 local i = 0
                 while i < #list do
                     local region = list[i + 1]
-                    if region == next then
+                    if region == ____next then
                         enterToward(region, target)
                     else
                         enterState(region)

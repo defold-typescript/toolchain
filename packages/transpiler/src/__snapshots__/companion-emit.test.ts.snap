@@ -1,0 +1,60 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`companion emit — locals renamed off a runtime global the script, its companion and the closure table agree on a private \`select\` and \`enum go\` 1`] = `
+"--[[ Generated with https://github.com/TypeScriptToLua/TypeScriptToLua ]]
+local ____exports = require("main.hero")
+local ____select = ____exports.____closure.____select
+local ____go = ____exports.____closure.____go
+function init()
+    record(____select)
+    record(____go.A)
+    record(select(
+        2,
+        string.find("ab", "b")
+    ) or 0)
+end
+return ____exports
+"
+`;
+
+exports[`companion emit — locals renamed off a runtime global the script, its companion and the closure table agree on a private \`select\` and \`enum go\` 2`] = `
+"--[[ Generated with https://github.com/TypeScriptToLua/TypeScriptToLua ]]
+local ____exports = {}
+local ____select = 2
+local ____go = ____go or ({})
+____go.A = 1
+____go[____go.A] = "A"
+____exports.SPEED = ____select * 10 + ____go.A
+____exports.____closure = {____select = ____select, ____go = ____go}
+return ____exports
+"
+`;
+
+exports[`companion emit — locals renamed off a runtime global the companion's copied require prelude binds an import renamed off \`select\` 1`] = `
+"--[[ Generated with https://github.com/TypeScriptToLua/TypeScriptToLua ]]
+local ____lib = require("main.lib")
+local ____exports = require("main.hero")
+local ____select = ____exports.____closure.____select
+local ____select = ____lib.helper
+function init()
+    record(____exports.SPEED)
+    record(____select())
+    record(select(
+        2,
+        string.find("ab", "b")
+    ) or 0)
+end
+return ____exports
+"
+`;
+
+exports[`companion emit — locals renamed off a runtime global the companion's copied require prelude binds an import renamed off \`select\` 2`] = `
+"--[[ Generated with https://github.com/TypeScriptToLua/TypeScriptToLua ]]
+local ____exports = {}
+local ____lib = require("main.lib")
+local ____select = ____lib.helper
+____exports.SPEED = ____select() * 10
+____exports.____closure = {____select = ____select}
+return ____exports
+"
+`;

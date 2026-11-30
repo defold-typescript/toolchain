@@ -81,8 +81,8 @@ exports[`each authored receiver shape emits the call form its declaration produc
 "--[[ Generated with https://github.com/TypeScriptToLua/TypeScriptToLua ]]
 local ____exports = {}
 local tale = require("tale.story")
-function ____exports.play(json)
-    local story = tale.create(json)
+function ____exports.play(____json)
+    local story = tale.create(____json)
     local lines, choices = story.continue(1)
     story.jump("knot")
     print(#lines, #choices)
@@ -167,6 +167,70 @@ return ____exports
 "
 `;
 
+exports[`each shipped authored declaration emits the receiver form its expectation records asobi.api.auth: a consumer transpiles with the call forms the declaration produces: asobi.api.auth 1`] = `
+"--[[ Generated with https://github.com/TypeScriptToLua/TypeScriptToLua ]]
+local ____exports = {}
+local asobi = require("asobi.client")
+function ____exports.init()
+    local client = asobi.create("localhost")
+    client.auth.guest_device(
+        client,
+        function(data, err)
+        end
+    )
+    client.leaderboards.submit_score(client, "weekly", 10)
+end
+return ____exports
+"
+`;
+
+exports[`each shipped authored declaration emits the receiver form its expectation records asobi.client: a consumer transpiles with the call forms the declaration produces: asobi.client 1`] = `
+"--[[ Generated with https://github.com/TypeScriptToLua/TypeScriptToLua ]]
+local ____exports = {}
+local asobi = require("asobi.client")
+function ____exports.init()
+    local client = asobi.create("localhost")
+    client.set_tokens("a", "b")
+    local rt = client.realtime
+    rt:on(
+        "connected",
+        function() return rt:quick_play("default") end
+    )
+end
+return ____exports
+"
+`;
+
+exports[`each shipped authored declaration emits the receiver form its expectation records asobi.device: a consumer transpiles with the call forms the declaration produces: asobi.device 1`] = `
+"--[[ Generated with https://github.com/TypeScriptToLua/TypeScriptToLua ]]
+local ____exports = {}
+local device = require("asobi.device")
+function ____exports.init()
+    local id, secret = device.load_or_create()
+    print(id, secret)
+end
+return ____exports
+"
+`;
+
+exports[`each shipped authored declaration emits the receiver form its expectation records asobi.http: a consumer transpiles with the call forms the declaration produces: asobi.http 1`] = `
+"--[[ Generated with https://github.com/TypeScriptToLua/TypeScriptToLua ]]
+local ____exports = {}
+local asobi = require("asobi.client")
+function ____exports.init()
+    local client = asobi.create("localhost")
+    client.http.post(
+        client,
+        "/x",
+        {a = 1},
+        function(data, err)
+        end
+    )
+end
+return ____exports
+"
+`;
+
 exports[`each shipped authored declaration emits the receiver form its expectation records colyseus: a consumer transpiles with the call forms the declaration produces: colyseus 1`] = `
 "--[[ Generated with https://github.com/TypeScriptToLua/TypeScriptToLua ]]
 local ____exports = {}
@@ -222,86 +286,18 @@ return ____exports
 "
 `;
 
-exports[`each shipped authored declaration emits the receiver form its expectation records printer: a consumer transpiles with the call forms the declaration produces: printer 1`] = `
+exports[`each shipped authored declaration emits the receiver form its expectation records def_behavior_tree: a consumer transpiles with the call forms the declaration produces: def_behavior_tree 1`] = `
 "--[[ Generated with https://github.com/TypeScriptToLua/TypeScriptToLua ]]
 local ____exports = {}
-local printer = require("printer.printer")
-function ____exports.init(____self, dt)
-    local p = printer.new(____self, "printer")
-    p:print("{red}hi", "Illidan")
-    p:update(dt)
-    printer.print(p, "again")
-    printer.add_word_style("powerful", "red")
-    printer.play_sound = function(name)
-        print(name)
-    end
-end
-return ____exports
-"
-`;
-
-exports[`each shipped authored declaration emits the receiver form its expectation records ink: a consumer transpiles with the call forms the declaration produces: ink 1`] = `
-"--[[ Generated with https://github.com/TypeScriptToLua/TypeScriptToLua ]]
-local ____exports = {}
-local ink = require("ink.story")
-function ____exports.play(json)
-    local story = ink.create(json)
-    local paragraphs, answers = story.continue(1)
-    story.jump("knot")
-    story.add_observer(
-        "x",
-        function(value) return print(value) end
-    )
-    story.bind(
-        "add",
-        function(a, b) return a + b end
-    )
-    print(#paragraphs, #answers)
-end
-return ____exports
-"
-`;
-
-exports[`each shipped authored declaration emits the receiver form its expectation records pointer_lock: a consumer transpiles with the call forms the declaration produces: pointer_lock 1`] = `
-"--[[ Generated with https://github.com/TypeScriptToLua/TypeScriptToLua ]]
-local ____exports = {}
-local pointer = require("pointer_lock.pointer")
-function ____exports.on_input(action_id, action)
-    local id, act = pointer.transform_input(action_id, action)
-    pointer.cursor_visible = true
-    pointer.update_lock_state()
-    print(id, act.x, act.y)
-end
-return ____exports
-"
-`;
-
-exports[`each shipped authored declaration emits the receiver form its expectation records operator.bezier: a consumer transpiles with the call forms the declaration produces: operator.bezier 1`] = `
-"--[[ Generated with https://github.com/TypeScriptToLua/TypeScriptToLua ]]
-local ____exports = {}
-local bezier = require("operator.bezier")
-function ____exports.follow(points, t)
-    local path = bezier.new(points)
-    local uniform = path:uniform_position(t)
-    local classic = bezier.position(path, t)
-    print(uniform, classic)
-end
-return ____exports
-"
-`;
-
-exports[`each shipped authored declaration emits the receiver form its expectation records operator.operator: a consumer transpiles with the call forms the declaration produces: operator.operator 1`] = `
-"--[[ Generated with https://github.com/TypeScriptToLua/TypeScriptToLua ]]
-local ____exports = {}
-local operator = require("operator.operator")
-function ____exports.init()
-    operator.flight_look_easing = function(x) return x end
-    local look = operator.flight_look_easing(0.5)
-    local rotation = operator.quat_from_euler(vmath.vector3(0, look, 0))
-    print(
-        rotation,
-        operator.EASING_INOUT_QUART(0.5)
-    )
+local BehaviorTree = require("def_behavior_tree.behavior_tree")
+function ____exports.init(ship, id)
+    BehaviorTree.registerTemplates({TREES = {SHIP = {main_node = {
+        type = BehaviorTree.Task,
+        run = function(task) return task.success() end
+    }}}})
+    local tree = BehaviorTree.new({tree_name = "SHIP", payload = ship})
+    tree:run()
+    tree:restart(id)
 end
 return ____exports
 "
@@ -344,23 +340,6 @@ return ____exports
 "
 `;
 
-exports[`each shipped authored declaration emits the receiver form its expectation records def_behavior_tree: a consumer transpiles with the call forms the declaration produces: def_behavior_tree 1`] = `
-"--[[ Generated with https://github.com/TypeScriptToLua/TypeScriptToLua ]]
-local ____exports = {}
-local BehaviorTree = require("def_behavior_tree.behavior_tree")
-function ____exports.init(ship, id)
-    BehaviorTree.registerTemplates({TREES = {SHIP = {main_node = {
-        type = BehaviorTree.Task,
-        run = function(task) return task.success() end
-    }}}})
-    local tree = BehaviorTree.new({tree_name = "SHIP", payload = ship})
-    tree:run()
-    tree:restart(id)
-end
-return ____exports
-"
-`;
-
 exports[`each shipped authored declaration emits the receiver form its expectation records dissolve_fx: a consumer transpiles with the call forms the declaration produces: dissolve_fx 1`] = `
 "--[[ Generated with https://github.com/TypeScriptToLua/TypeScriptToLua ]]
 local ____exports = {}
@@ -374,6 +353,104 @@ return ____exports
 "
 `;
 
+exports[`each shipped authored declaration emits the receiver form its expectation records ink: a consumer transpiles with the call forms the declaration produces: ink 1`] = `
+"--[[ Generated with https://github.com/TypeScriptToLua/TypeScriptToLua ]]
+local ____exports = {}
+local ink = require("ink.story")
+function ____exports.play(____json)
+    local story = ink.create(____json)
+    local paragraphs, answers = story.continue(1)
+    story.jump("knot")
+    story.add_observer(
+        "x",
+        function(value) return print(value) end
+    )
+    story.bind(
+        "add",
+        function(a, b) return a + b end
+    )
+    print(#paragraphs, #answers)
+end
+return ____exports
+"
+`;
+
+exports[`each shipped authored declaration emits the receiver form its expectation records minit: a consumer transpiles with the call forms the declaration produces: minit 1`] = `
+"--[[ Generated with https://github.com/TypeScriptToLua/TypeScriptToLua ]]
+local ____exports = {}
+local minit = require("minit.minit")
+function ____exports.init()
+    local off = minit.on_viewable_change(function(viewable) return print(viewable) end)
+    off()
+    minit.report_result(42, {flavor_text = "gg"})
+end
+return ____exports
+"
+`;
+
+exports[`each shipped authored declaration emits the receiver form its expectation records operator.bezier: a consumer transpiles with the call forms the declaration produces: operator.bezier 1`] = `
+"--[[ Generated with https://github.com/TypeScriptToLua/TypeScriptToLua ]]
+local ____exports = {}
+local bezier = require("operator.bezier")
+function ____exports.follow(points, t)
+    local path = bezier.new(points)
+    local uniform = path:uniform_position(t)
+    local classic = bezier.position(path, t)
+    print(uniform, classic)
+end
+return ____exports
+"
+`;
+
+exports[`each shipped authored declaration emits the receiver form its expectation records operator.operator: a consumer transpiles with the call forms the declaration produces: operator.operator 1`] = `
+"--[[ Generated with https://github.com/TypeScriptToLua/TypeScriptToLua ]]
+local ____exports = {}
+local operator = require("operator.operator")
+function ____exports.init()
+    operator.flight_look_easing = function(x) return x end
+    local look = operator.flight_look_easing(0.5)
+    local rotation = operator.quat_from_euler(vmath.vector3(0, look, 0))
+    print(
+        rotation,
+        operator.EASING_INOUT_QUART(0.5)
+    )
+end
+return ____exports
+"
+`;
+
+exports[`each shipped authored declaration emits the receiver form its expectation records pointer_lock: a consumer transpiles with the call forms the declaration produces: pointer_lock 1`] = `
+"--[[ Generated with https://github.com/TypeScriptToLua/TypeScriptToLua ]]
+local ____exports = {}
+local pointer = require("pointer_lock.pointer")
+function ____exports.on_input(action_id, action)
+    local id, act = pointer.transform_input(action_id, action)
+    pointer.cursor_visible = true
+    pointer.update_lock_state()
+    print(id, act.x, act.y)
+end
+return ____exports
+"
+`;
+
+exports[`each shipped authored declaration emits the receiver form its expectation records printer: a consumer transpiles with the call forms the declaration produces: printer 1`] = `
+"--[[ Generated with https://github.com/TypeScriptToLua/TypeScriptToLua ]]
+local ____exports = {}
+local printer = require("printer.printer")
+function ____exports.init(____self, dt)
+    local p = printer.new(____self, "printer")
+    p:print("{red}hi", "Illidan")
+    p:update(dt)
+    printer.print(p, "again")
+    printer.add_word_style("powerful", "red")
+    printer.play_sound = function(name)
+        print(name)
+    end
+end
+return ____exports
+"
+`;
+
 exports[`each shipped authored declaration emits the receiver form its expectation records water: a consumer transpiles with the call forms the declaration produces: water 1`] = `
 "--[[ Generated with https://github.com/TypeScriptToLua/TypeScriptToLua ]]
 local ____exports = {}
@@ -382,30 +459,6 @@ function ____exports.update(____self, state, predicates, draw_options)
     local direction, amplitude, wavelength, speed = water.get_wave1()
     print(direction, amplitude, wavelength, speed)
     water.render_update(____self, state, predicates, draw_options)
-end
-return ____exports
-"
-`;
-
-exports[`each shipped authored declaration emits the receiver form its expectation records wrap.node: a consumer transpiles with the call forms the declaration produces: wrap.node 1`] = `
-"--[[ Generated with https://github.com/TypeScriptToLua/TypeScriptToLua ]]
-local ____exports = {}
-local wrap_node = require("wrap.node")
-function ____exports.init()
-    local node = wrap_node.new("box")
-    node:set_alpha(0.5):set_enabled(true)
-end
-return ____exports
-"
-`;
-
-exports[`each shipped authored declaration emits the receiver form its expectation records wrap.node_list: a consumer transpiles with the call forms the declaration produces: wrap.node_list 1`] = `
-"--[[ Generated with https://github.com/TypeScriptToLua/TypeScriptToLua ]]
-local ____exports = {}
-local wrap_node_list = require("wrap.node_list")
-function ____exports.init()
-    local list = wrap_node_list.new({"title", "button"})
-    list.title:set_text("Admin")
 end
 return ____exports
 "
@@ -456,89 +509,36 @@ return ____exports
 "
 `;
 
+exports[`each shipped authored declaration emits the receiver form its expectation records wrap.node: a consumer transpiles with the call forms the declaration produces: wrap.node 1`] = `
+"--[[ Generated with https://github.com/TypeScriptToLua/TypeScriptToLua ]]
+local ____exports = {}
+local wrap_node = require("wrap.node")
+function ____exports.init()
+    local node = wrap_node.new("box")
+    node:set_alpha(0.5):set_enabled(true)
+end
+return ____exports
+"
+`;
+
+exports[`each shipped authored declaration emits the receiver form its expectation records wrap.node_list: a consumer transpiles with the call forms the declaration produces: wrap.node_list 1`] = `
+"--[[ Generated with https://github.com/TypeScriptToLua/TypeScriptToLua ]]
+local ____exports = {}
+local wrap_node_list = require("wrap.node_list")
+function ____exports.init()
+    local list = wrap_node_list.new({"title", "button"})
+    list.title:set_text("Admin")
+end
+return ____exports
+"
+`;
+
 exports[`each shipped authored declaration emits the receiver form its expectation records wrap.wrap: a consumer transpiles with the call forms the declaration produces: wrap.wrap 1`] = `
 "--[[ Generated with https://github.com/TypeScriptToLua/TypeScriptToLua ]]
 local ____exports = {}
 local wrap = require("wrap.wrap")
 function ____exports.init()
     wrap.node("box"):set_alpha(0.5):set_enabled(true)
-end
-return ____exports
-"
-`;
-
-exports[`each shipped authored declaration emits the receiver form its expectation records minit: a consumer transpiles with the call forms the declaration produces: minit 1`] = `
-"--[[ Generated with https://github.com/TypeScriptToLua/TypeScriptToLua ]]
-local ____exports = {}
-local minit = require("minit.minit")
-function ____exports.init()
-    local off = minit.on_viewable_change(function(viewable) return print(viewable) end)
-    off()
-    minit.report_result(42, {flavor_text = "gg"})
-end
-return ____exports
-"
-`;
-
-exports[`each shipped authored declaration emits the receiver form its expectation records asobi.client: a consumer transpiles with the call forms the declaration produces: asobi.client 1`] = `
-"--[[ Generated with https://github.com/TypeScriptToLua/TypeScriptToLua ]]
-local ____exports = {}
-local asobi = require("asobi.client")
-function ____exports.init()
-    local client = asobi.create("localhost")
-    client.set_tokens("a", "b")
-    local rt = client.realtime
-    rt:on(
-        "connected",
-        function() return rt:quick_play("default") end
-    )
-end
-return ____exports
-"
-`;
-
-exports[`each shipped authored declaration emits the receiver form its expectation records asobi.device: a consumer transpiles with the call forms the declaration produces: asobi.device 1`] = `
-"--[[ Generated with https://github.com/TypeScriptToLua/TypeScriptToLua ]]
-local ____exports = {}
-local device = require("asobi.device")
-function ____exports.init()
-    local id, secret = device.load_or_create()
-    print(id, secret)
-end
-return ____exports
-"
-`;
-
-exports[`each shipped authored declaration emits the receiver form its expectation records asobi.api.auth: a consumer transpiles with the call forms the declaration produces: asobi.api.auth 1`] = `
-"--[[ Generated with https://github.com/TypeScriptToLua/TypeScriptToLua ]]
-local ____exports = {}
-local asobi = require("asobi.client")
-function ____exports.init()
-    local client = asobi.create("localhost")
-    client.auth.guest_device(
-        client,
-        function(data, err)
-        end
-    )
-    client.leaderboards.submit_score(client, "weekly", 10)
-end
-return ____exports
-"
-`;
-
-exports[`each shipped authored declaration emits the receiver form its expectation records asobi.http: a consumer transpiles with the call forms the declaration produces: asobi.http 1`] = `
-"--[[ Generated with https://github.com/TypeScriptToLua/TypeScriptToLua ]]
-local ____exports = {}
-local asobi = require("asobi.client")
-function ____exports.init()
-    local client = asobi.create("localhost")
-    client.http.post(
-        client,
-        "/x",
-        {a = 1},
-        function(data, err)
-        end
-    )
 end
 return ____exports
 "
