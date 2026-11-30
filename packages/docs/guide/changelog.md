@@ -13,7 +13,7 @@ What changed in each published `defold-typescript` toolchain release.
 
 > Summary:
 >
-> - **[Stricter engine types](./typescript-gotchas.md)** reject incompatible vectors, property values named by string or hash, and Box2D shapes, and `vmath.clamp` and `vmath.normalize` return the argument's kind.
+> - **[Stricter engine types](./typescript-gotchas.md)** reject incompatible vectors, property values named by string or hash, Box2D shapes, and a `Hash` given as a component address, and `vmath.clamp` and `vmath.normalize` return the argument's kind.
 > - **[Box2D world queries](./typescript-gotchas.md#box2d-query-types-follow-the-backend-your-project-builds)** take their types from the backend your app manifest links, with no type argument.
 > - **[Transform property types](./typescript-gotchas.md#component-properties-are-catalogued-per-namespace)** need a game-object address such as `"."` or a `Hash` id.
 > - **[Build and watch](./build.md)** warn when a component address is missing its `#fragment`, and [`watch`](./watch.md#keeping-the-scene-addresses-current) checks its first build against the current scenes and app manifest and writes every script whose Lua a save changes.
@@ -35,7 +35,7 @@ What changed in each published `defold-typescript` toolchain release.
 - Hovering `b2d.body.get_linear_velocity_from_local_point` or `b2d.body.get_linear_velocity_from_world_point` warns that the call always fails under Box2D v2, [compute](/api/compute) that it exists only in an engine built with compute support, and [camera](/api/camera) that a render script names a camera by a `Url`, such as one `camera.get_cameras` returns, or by a full address string such as `"main:/camera#camera"`, never by a hash or a relative address.
 - `build` and `watch` warn when an address literal at a function that acts on one component, such as `factory.create` or `collectionproxy.get_resources`, names no `#fragment`, as `factory.create("/spawner")` does, which raises at runtime, and `--json` lists each one under `missingFragmentAddresses` ([build](./build.md)). The unknown-`#fragment` and cross-world warnings and the editor's component address completions cover these slots too.
 - `watch` regenerates the scene-address declaration before its first build, so that build checks addresses, property keys and Box2D queries against the project's current scenes and app manifest, and under `--json` the `sceneTypes` event comes before the first `build` ([watch](./watch.md#keeping-the-scene-addresses-current)).
-- **Target checks**: the [Pinning the Defold target](./pinning-defold-target.md#what-each-target-is-checked-against) guide states what each target's declarations are compared with and where each comparison stops, such as the binding comparison leaving return value types unchecked. It also lists what no check exercises (compute, HTML5, Bullet3D and on-demand targets, which add the shared corrections to their reference docs) and when a checked declaration changes.
+- **Target checks**: the [Pinning the Defold target](./pinning-defold-target.md#what-each-target-is-checked-against) guide states what each target's declarations are compared with and where each comparison stops, such as the binding comparison covering runtime namespaces only and leaving walked tables and return value types unchecked. It also lists what no check exercises (compute, HTML5, Bullet3D and on-demand targets, which add the shared corrections to their reference docs) and when a checked declaration changes.
 
 ### Fixed
 
