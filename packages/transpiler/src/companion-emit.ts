@@ -33,6 +33,7 @@ import {
 } from "typescript-to-lua";
 import { COMPANION_INTERNAL_FIELD, computeCompanionClosure } from "./companion-closure";
 import { resolvesToFactoryExport } from "./lifecycle-erasure";
+import type { LuaGlobalRename } from "./lua-global-rename";
 import { requirePathForRel } from "./output-paths";
 
 /** The table TSTL opens every module chunk with and returns from it. */
@@ -70,8 +71,10 @@ interface CompanionPlan {
   readonly bootstrapStarts: ReadonlySet<number>;
   /** Members the script reaches by bare name, which the companion must expose. */
   readonly internals: readonly string[];
+  readonly internalSymbols: readonly ts.Symbol[];
   /** Import bindings the companion needs its own `require` of. */
   readonly importBindings: readonly string[];
+  readonly importBindingSymbols: readonly ts.Symbol[];
   /** The module path the script's `require` names. */
   readonly requirePath: string;
 }
@@ -90,7 +93,9 @@ function planFor(sourceFile: ts.SourceFile, checker: ts.TypeChecker): CompanionP
     closureStarts: new Set(closure.statements.map((statement) => statement.pos)),
     bootstrapStarts: new Set(closure.bootstrap.map((statement) => statement.pos)),
     internals: closure.internals,
+    internalSymbols: closure.internalSymbols,
     importBindings: closure.importBindings,
+    importBindingSymbols: closure.importBindingSymbols,
     requirePath: requirePathForRel(sourceFile.fileName),
   };
 }
@@ -528,9 +533,12 @@ export interface CompanionEmitter {
  *
  * A factory rather than a shared constant: the captured chunks belong to one
  * transpile, and a module-level plugin would leak them between the editor
- * session's rebuilds.
+ * session's rebuilds. `rename` is the same transpile's global rename, whose Lua
+ * names the internals and import bindings take.
  */
-export function createCompanionEmitPlugin(): CompanionEmitter {
+export function createCompanionEmitPlugin(
+  rename: Pick<LuaGlobalRename, "luaNames">,
+): CompanionEmitter {
   const plans = new Map<string, CompanionPlan | undefined>();
   const owned = new Map<string, Set<Statement>>();
   const bootstraps = new Map<string, Set<Statement>>();
@@ -612,7 +620,18 @@ export function createCompanionEmitPlugin(): CompanionEmitter {
           continue;
         }
         const bootstrap = bootstraps.get(sourceFile.fileName) ?? new Set();
-        emitCompanion(program, emitHost, file, sourceFile, plan, bucket, bootstrap, companions);
+        const renamed = rename.luaNames.get(sourceFile.fileName);
+        const luaNames = (names: readonly string[], symbols: readonly ts.Symbol[]) =>
+          names.map((name, index) => {
+            const symbol = symbols[index];
+            return (symbol === undefined ? undefined : renamed?.get(symbol)) ?? name;
+          });
+        const luaPlan = {
+          ...plan,
+          internals: luaNames(plan.internals, plan.internalSymbols),
+          importBindings: luaNames(plan.importBindings, plan.importBindingSymbols),
+        };
+        emitCompanion(program, emitHost, file, sourceFile, luaPlan, bucket, bootstrap, companions);
         emitted.push(plan.requirePath);
       }
       // The companion is written by the CLI, not by TSTL's emit plan, so TSTL's

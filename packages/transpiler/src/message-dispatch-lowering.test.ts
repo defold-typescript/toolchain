@@ -443,8 +443,9 @@ describe("message dispatch lowering", () => {
     ].join("\n");
     const result = transpile(source);
     expect(result.diagnostics).toEqual([]);
-    expect(result.lua).toContain("local ____self, msg = ____engine_self, ____engine_message");
-    expect(result.lua).toContain("handle(msg.distance)");
+    // `msg` is Defold's message namespace, so the alias takes a fresh name.
+    expect(result.lua).toContain("local ____self, ____msg = ____engine_self, ____engine_message");
+    expect(result.lua).toContain("handle(____msg.distance)");
     expect(result.lua).not.toContain("onMessage");
   });
 

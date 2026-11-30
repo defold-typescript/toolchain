@@ -104,9 +104,11 @@ describe("diagnoseDefoldNamespace", () => {
     ).toEqual([]);
   });
 
-  test("global-shadows is recognized and produces no diagnostics", () => {
+  test("global-shadows gets the generic unrecognized-key message", () => {
     expect(diagnoseDefoldNamespace({ "defold-typescript": { "global-shadows": "error" } })).toEqual(
-      [],
+      [
+        'package.json "defold-typescript"."global-shadows" is not a recognized key (recognized: "defold-target", "runtime-dir" and "link-roots"); it is ignored.',
+      ],
     );
   });
 

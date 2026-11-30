@@ -31,7 +31,7 @@ The one-line version of every trap on this page. Skim it once; jump to the full 
 - [`async`/`await` work but there is no event loop](#asyncawait-work-but-there-is-no-event-loop) — a `Promise` only advances when something resolves it synchronously; the importable `@defold-typescript/types/timers` polyfills bridge Defold's `timer.delay` so `await wait(s)` resumes on a later frame.
 - [URL addressing: same-world is relative, `socket:` crosses worlds](#url-addressing-same-world-objects-are-relative-socket-crosses-worlds) — a sibling instance is `"camera"` or `"/camera"`, a sibling component is `"#name"`; `socket:` names a target world by its collection `Name` and is reserved for crossing into a collection-proxy-loaded world.
 - [A vector's size is `v.length()`, and `url.path` can be `undefined`](#a-vectors-size-is-vlength-and-urlpath-can-be-undefined) — `v.length` raises at runtime; a socket-only URL has no `path`, so check it before use.
-- [A file-level name can hide a Lua or Defold global](#a-file-level-name-can-hide-a-lua-or-defold-global) — a non-exported `select`, `next` or `enum go` is a Lua `local` that also catches the Lua the build generates in its scope; the build warns on file-level names, `"global-shadows": "error"` fails it on names at any scope, and the fix is a rename.
+- [A local named after a Lua or Defold global is renamed](#a-local-named-after-a-lua-or-defold-global-is-renamed) — a local `select` or `enum go` compiles as `____select` or `____go`, so the Lua the build generates still reaches the real global; exported names keep theirs.
 - [JavaScript globals Defold's Lua lacks fail the build](#javascript-globals-defolds-lua-lacks-fail-the-build) — `JSON`, `Date`, `RegExp` and `encodeURIComponent` type-check but compile to a `nil` Lua global; use `json.encode`, `os.time` or Lua patterns instead.
 - [npm packages do not resolve](#npm-packages-do-not-resolve--vendor-the-source-instead) — the build compiles only your `include`-matched files, so `node_modules` is never read; copy the source into `src/`[^src-root] and import it relatively.
 
@@ -794,43 +794,25 @@ Destructuring and `...` pass the values on, and an index picks one. Any other us
 
 **Typed alternative.** Destructure the call where you make it, or spread it straight into the next call. Store it only when you want the values as one table.
 
-## A file-level name can hide a Lua or Defold global
+## A local named after a Lua or Defold global is renamed
 
-**Symptom.** A file declares a top-level helper named after a Lua global and uses it as intended, yet other code in the same file breaks at runtime:
+**Symptom.** A parameter, `local`, loop variable, inner function or non-exported top-level name that shares its name with a Lua or Defold global, such as `select`, `next`, `go` or `timer`, shows up under a new name in the Lua and in the debugger:
 
 ```ts
-function select(items: string[]): string | undefined {
-  return items[0];
+export function pick(select: number): number {
+  return select + (string.find("hello", "l")[1] ?? 0);
 }
-
-export const first = select(["a", "b"]);
-export const stop = string.find("hello", "l")[1];
 ```
 
-The second line compiles to `select(2, string.find("hello", "l"))`, which calls the helper above instead of Lua's `select`.
+compiles to `function ____exports.pick(____select)`, and `string.find(...)[1]` still compiles to a call of the real `select`.
 
-**Why.** A name you declare and do not export compiles to a Lua `local`. At the top of a file, that local covers the whole file: a function, a `const` or `let` (destructured names included), a class, an `enum`, a namespace, or an import binding the file reads as a value. Inside a function, block or namespace, it covers that scope: a parameter, a `catch` or loop binding, an inner function, class or `enum`. TypeScriptToLua renames a declared name only when it is on a short list of its own, and it decides by name alone, at every position.
+**Why.** A name you declare and do not export compiles to a Lua `local`, which would hide the global in its scope, including the Lua the build writes there: `select(2, ...)` for a multi-return index, `next(t)` for a `LuaTable` emptiness check, `hash(...)` for message guards. So the build gives each such local the name `____<name>`, or `____<name>_<n>` when that one is taken in the file. An `enum go` then gets a table of its own instead of writing its members into the engine's `go`.
 
-TypeScriptToLua renames these globals wherever you declare them: `_G`, `assert`, `bit`, `coroutine`, `debug`, `error`, `ipairs`, `math`, `pairs`, `pcall`, `print`, `rawget`, `require`, `string`, `table`, `tostring`, `type`, `unpack`.
+**What keeps its name.** An exported name stays on the module table under its own key, and so do object keys, shorthand keys and a class's `name`. A top-level name in a file with no `import` or `export` is a global, not a local, so it assigns the global itself.
 
-Every other global keeps its name at every position, such as `next`, `select`, `tonumber`, `setmetatable` and every Defold namespace (`go`, `timer`, `label`, ...). The local then hides the global in its scope, including the Lua the build generates there. An `enum go` emits `local go = go or ({})`, which picks up the engine's `go` table and writes the enum's members into it.
+**What to do instead.** Nothing. A runtime error and the debugger show the new name; the source map maps it back to your name and position.
 
-**Why inner names count.** A name inside a function hides the global only inside that function, as it does in TypeScript, but the build writes Lua there too. With a parameter named `select`, `string.find("hello", "l")[1]` in the same function compiles to `select(2, string.find("hello", "l"))`, which calls the parameter. TypeScriptToLua also writes `next(t) == nil` for a `LuaTable` emptiness check and `setmetatable(...)` for a function that has properties, and the toolchain writes bare `hash(...)` calls for message and physics event guards and `go.property(...)` calls for script properties.
-
-**What warns.** By default, [`build`](./build.md) and [`watch`](./watch.md) warn on file-level names only: the warning names the file, line, column and name, the editor marks the name, and the build still succeeds. With [`"global-shadows": "error"`](./build.md#make-a-hidden-global-fail-the-build) in `package.json`, a name at any scope is an error that fails the build, and so is an exported class or namespace, which keeps a local alias of its export. Neither mode reports:
-
-- an exported function, `const`, `let` or `enum`, which TypeScriptToLua keeps on the module or namespace table;
-- a parameter of a signature with no body: an overload, an interface method, a function type or a `declare function`;
-- an object or class property, or a method name;
-- a named function expression that never calls itself, which compiles to an anonymous function;
-- a rest parameter the function never reads, or only spreads into a call or an array literal, which TypeScriptToLua passes on as Lua's `...` without naming it; a spread inside a nested function, a `try` or `catch` or an `async` function, or one TypeScriptToLua reaches after reading a function declared further down, still names it, and a constructor always does. That order is TypeScriptToLua's, not the source's: it reads an assignment's right side before its left and a call's arguments before the function it calls, so `later(...args)` still passes `...` on, though it reads `x` first for `x.hasOwnProperty(...)` and, unless called through `?.`, for a `LuaTable`, `LuaMap` or `LuaSet` method or an operator method such as `x.add(...)`, whose computed name, such as `key()` in a call to `x[key()]`, it never reads;
-- a `const enum` or a `declare`, which emit nothing;
-- an import the build drops: one the file never reads as a value, or a `defineScript`-style factory import, which the build erases;
-- a top-level name in a file with no `import` or `export`, which is a global rather than a local.
-
-**What to do instead.** Rename the declaration: `pick` instead of `select`, `Mode` instead of `go`.
-
-**How we pin this.** `packages/transpiler/src/lua-global-shadows.test.ts` builds each declaration form at every scope and each exempt case, and checks the rename list above against TypeScriptToLua's own list; `packages/transpiler/src/lua-global-shadows-emit.test.ts` snapshots which names TypeScriptToLua renames, the `select(2, ...)` call, and which rest parameters get a named local; `packages/cli/src/build.test.ts` and `packages/cli/src/build-session.test.ts` check the warning line `build` and `watch` print, and the failures under `"global-shadows": "error"`.
+**How we pin this.** `packages/transpiler/src/lua-global-rename.test.ts` runs each binding form in a Lua 5.1 VM beside a generated `select(2, ...)` call and snapshots what keeps its name; `packages/transpiler/src/companion-emit.test.ts` runs a script whose companion carries renamed locals; `packages/cli/src/console-source-map.test.ts` decodes the map of a renamed parameter.
 
 ## JavaScript globals Defold's Lua lacks fail the build
 

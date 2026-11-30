@@ -149,10 +149,10 @@ return ____exports
   "main.ts": 
 "--[[ Generated with https://github.com/TypeScriptToLua/TypeScriptToLua ]]
 local ____exports = {}
-local b2d = require("b2d")
+local ____b2d = require("b2d")
 local _____40NoResolution_3A_40defold_2Dtypescript_3Aglobal_2Dtable_3Ab2d_2Ebody = _G.b2d.body
 local mass = _____40NoResolution_3A_40defold_2Dtypescript_3Aglobal_2Dtable_3Ab2d_2Ebody.mass
-b2d.hello()
+____b2d.hello()
 print(mass())
 return ____exports
 "

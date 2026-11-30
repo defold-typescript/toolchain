@@ -1,0 +1,97 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`the emit of an exported class \`go\` 1`] = `
+"local ____lualib = require("lualib_bundle")
+local __TS__Class = ____lualib.__TS__Class
+local ____exports = {}
+____exports.go = __TS__Class()
+local ____go = ____exports.go
+____go.name = "go"
+function ____go.prototype.____constructor(self)
+end
+function ____go.prototype.value(self)
+    return 1
+end
+return ____exports
+"
+`;
+
+exports[`the emit of a default-exported class \`go\` 1`] = `
+"local ____lualib = require("lualib_bundle")
+local __TS__Class = ____lualib.__TS__Class
+local ____exports = {}
+____exports.default = __TS__Class()
+local ____go = ____exports.default
+____go.name = "go"
+function ____go.prototype.____constructor(self)
+end
+function ____go.prototype.value(self)
+    return 1
+end
+return ____exports
+"
+`;
+
+exports[`the emit of a namespace \`go\` with an inner namespace 1`] = `
+"--[[ Generated with https://github.com/TypeScriptToLua/TypeScriptToLua ]]
+local ____exports = {}
+local ____go = {}
+do
+    ____go.inner = {}
+    local inner = ____go.inner
+    do
+        inner.x = 1
+    end
+    ____go.y = ____go.inner.x
+end
+____exports.z = ____go.y
+return ____exports
+"
+`;
+
+exports[`the emit of shorthand and export-alias keys of a local \`select\` 1`] = `
+"--[[ Generated with https://github.com/TypeScriptToLua/TypeScriptToLua ]]
+local ____exports = {}
+local ____select = 1
+____exports.o = {select = ____select}
+____exports.sel = ____select
+return ____exports
+"
+`;
+
+exports[`the emit of a local named after a namespace a user declaration file declares 1`] = `
+"--[[ Generated with https://github.com/TypeScriptToLua/TypeScriptToLua ]]
+local ____exports = {}
+function ____exports.f()
+    local ____myext = 2
+    return ____myext
+end
+return ____exports
+"
+`;
+
+exports[`the emit of locals named after an interface-only and a lowered global 1`] = `
+"--[[ Generated with https://github.com/TypeScriptToLua/TypeScriptToLua ]]
+local ____exports = {}
+function ____exports.f()
+    local Function = 1
+    local onMessage = 2
+    return Function + onMessage
+end
+return ____exports
+"
+`;
+
+exports[`the emit of a script file's top-level namespace \`go\` 1`] = `
+"--[[ Generated with https://github.com/TypeScriptToLua/TypeScriptToLua ]]
+go = go or ({})
+do
+    function go.f(____select)
+        return ____select + (select(
+            2,
+            string.find("a", "a")
+        ) or 0)
+    end
+end
+"
+`;

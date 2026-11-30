@@ -18,8 +18,8 @@ import {
   bundledModules,
   computeOutputRel,
   ECS_LIBRARY,
+  GO_PROPERTY_DIRECT_CALL_MESSAGE,
   HSM_LIBRARY,
-  luaGlobalShadowMessage,
   requirePathForRel,
   type SceneComponentIndex,
 } from "@defold-typescript/transpiler";
@@ -94,15 +94,12 @@ const MAIN =
 const MAIN_NO_IMPORT =
   'import { defineScript } from "@defold-typescript/types";\nexport default defineScript({ init() { vmath.vector3(0, 0, 0); } });\n';
 
-// `next` sits at line 3, column 10.
-const SHADOWING_SCRIPT = [
+const ADVISORY_SCRIPT = [
   'import { defineScript } from "@defold-typescript/types";',
   "",
-  "function next(): number {",
-  "  return 1;",
-  "}",
+  'go.property("speed", 450);',
   "",
-  "export default defineScript({ init: () => ({ n: next() }) });",
+  "export default defineScript({ init: () => ({ n: 1 }) });",
   "",
 ].join("\n");
 
@@ -135,22 +132,22 @@ describe("createBuildSession", () => {
   test("buildAll and an applyEvents rebuild warn on transpile advisories as runBuild does", () => {
     for (const root of [cwd, other]) {
       writeIn(root, "tsconfig.json", DEFAULT_TSCONFIG);
-      writeIn(root, "src/main.ts", SHADOWING_SCRIPT);
+      writeIn(root, "src/main.ts", ADVISORY_SCRIPT);
     }
-    const shadowLine = `src/main.ts:3:10: ${luaGlobalShadowMessage("next")}`;
+    const advisoryLine = `src/main.ts: ${GO_PROPERTY_DIRECT_CALL_MESSAGE}`;
 
     const reference = runBuild({ cwd: other });
     const session = createBuildSession({ cwd });
     const built = session.buildAll();
 
-    expect(reference.warnings).toEqual([shadowLine]);
+    expect(reference.warnings).toEqual([advisoryLine]);
     expect(built.warnings).toEqual(reference.warnings);
 
-    writeIn(cwd, "src/main.ts", SHADOWING_SCRIPT.replace("n: next()", "n: next() + 1"));
+    writeIn(cwd, "src/main.ts", ADVISORY_SCRIPT.replace("n: 1", "n: 2"));
     const rebuilt = session.applyEvents(["src/main.ts"], []);
 
     expect(rebuilt.written).toEqual(["src/main.ts.script"]);
-    expect(rebuilt.warnings).toEqual([shadowLine]);
+    expect(rebuilt.warnings).toEqual([advisoryLine]);
   });
 
   test("buildAll writes the same global-alias Lua as runBuild for a @globalTable module", () => {
@@ -560,34 +557,6 @@ describe("createBuildSession", () => {
     // The re-emitted export lives in the companion now, which is where the
     // rebuild has to land for the script's require to see the new value.
     expect(readFileSync(path.join(cwd, "src/main.lua"), "utf8")).toContain("2");
-  });
-
-  test('under "global-shadows": "error" the first build fails at the shadow and the session stays usable', () => {
-    writeIn(cwd, "tsconfig.json", DEFAULT_TSCONFIG);
-    writeIn(
-      cwd,
-      "package.json",
-      JSON.stringify({ "defold-typescript": { "global-shadows": "error" } }),
-    );
-    writeIn(cwd, "src/main.ts", SHADOWING_SCRIPT);
-
-    const session = createBuildSession({ cwd });
-    let thrown: unknown;
-    try {
-      session.buildAll();
-    } catch (error) {
-      thrown = error;
-    }
-    expect(thrown).toBeInstanceOf(BuildFailureError);
-    expect((thrown as BuildFailureError).entries).toEqual([
-      { file: "src/main.ts", line: 3, column: 10, message: luaGlobalShadowMessage("next") },
-    ]);
-    expect(existsSync(path.join(cwd, "src/main.ts.script"))).toBe(false);
-
-    writeIn(cwd, "src/main.ts", SHADOWING_SCRIPT.replaceAll("next", "step"));
-    const result = session.applyEvents(["src/main.ts"], []);
-    expect(result.written).toEqual(["src/main.ts.script"]);
-    expect(result.warnings).toEqual([]);
   });
 
   test("a type error in a changed file throws the build-shaped error and the session stays usable", () => {
@@ -1062,6 +1031,40 @@ describe("createBuildSession (companion module emit)", () => {
 
     expect(rebuilt.written).toEqual(["src/door.ts.script"]);
     expect(existsSync(path.join(cwd, "src/door.lua"))).toBe(false);
+  });
+});
+
+describe("createBuildSession (locals renamed off a runtime global)", () => {
+  const PLAIN =
+    'export function f(n: number): number {\n  return n + (string.find("a", "a")[1] ?? 0);\n}\n';
+  const SHADOWING = PLAIN.replaceAll("n:", "select:").replace("return n", "return select");
+
+  test("a rebuild renames exactly as a fresh build of the same files does", () => {
+    writeIn(cwd, "tsconfig.json", DEFAULT_TSCONFIG);
+    writeIn(cwd, "src/util.ts", PLAIN);
+    const session = createBuildSession({ cwd });
+    session.buildAll();
+
+    for (const source of [SHADOWING, PLAIN, SHADOWING]) {
+      writeIn(cwd, "src/util.ts", source);
+      const rebuilt = session.applyEvents(["src/util.ts"], []);
+
+      const fresh = mkdtempSync(path.join(os.tmpdir(), "defold-typescript-session-fresh-"));
+      try {
+        writeIn(fresh, "tsconfig.json", DEFAULT_TSCONFIG);
+        writeIn(fresh, "src/util.ts", source);
+        runBuild({ cwd: fresh });
+        expect(rebuilt.written).toEqual(["src/util.lua"]);
+        for (const rel of ["src/util.lua", "src/util.lua.map"]) {
+          expect(readFileSync(path.join(cwd, rel), "utf8")).toBe(
+            readFileSync(path.join(fresh, rel), "utf8"),
+          );
+        }
+      } finally {
+        rmSync(fresh, { recursive: true, force: true });
+      }
+    }
+    expect(readFileSync(path.join(cwd, "src/util.lua"), "utf8")).toContain("____select");
   });
 });
 

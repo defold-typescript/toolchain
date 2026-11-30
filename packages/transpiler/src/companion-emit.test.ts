@@ -6,6 +6,7 @@ import { findEmittedRequires } from "./emitted-requires";
 import { scanEmittedRequires } from "./lua-require-scan";
 import { requirePathForRel } from "./output-paths";
 import type { TranspileProjectResult } from "./project-output";
+import { runCallback } from "./run-emitted-script.test-support";
 import { createTranspileSession } from "./session";
 
 const FACTORY_IMPORT = 'import { defineScript } from "@defold-typescript/types";';
@@ -596,5 +597,64 @@ describe("companion emit — the setup-debug managed block", () => {
 
   test("a release engine skips the debugger and still loads the companion", () => {
     expect(runScriptChunk(emit(SOURCES), false)).toEqual(["companion"]);
+  });
+});
+
+describe("companion emit — locals renamed off a runtime global", () => {
+  const SCRIPT_REL = "main/hero.ts";
+  const RECORD = "declare function record(tag: number): void;";
+
+  function runInit(result: TranspileProjectResult): string[] {
+    return runCallback(result, SCRIPT_REL, "init", "init({}) record(tostring(go.A))", "go = {}");
+  }
+
+  test("the script, its companion and the closure table agree on a private `select` and `enum go`", () => {
+    const result = emit({
+      [SCRIPT_REL]: lines(
+        FACTORY_IMPORT,
+        RECORD,
+        "",
+        "const select = 2;",
+        "enum go { A = 1 }",
+        "export const SPEED = select * 10 + go.A;",
+        "",
+        "defineScript({",
+        "  init() {",
+        "    record(select);",
+        "    record(go.A);",
+        '    record(string.find("ab", "b")[1] ?? 0);',
+        "  },",
+        "});",
+      ),
+    });
+
+    expect(runInit(result)).toEqual(["2", "1", "2", "nil"]);
+    expect(chunkFor(result, SCRIPT_REL)).toMatchSnapshot();
+    expect(companionFor(result, SCRIPT_REL)).toMatchSnapshot();
+  });
+
+  test("the companion's copied require prelude binds an import renamed off `select`", () => {
+    const result = emit({
+      "main/lib.ts": lines("export function helper(): number {", "  return 2;", "}"),
+      [SCRIPT_REL]: lines(
+        FACTORY_IMPORT,
+        'import { helper as select } from "./lib";',
+        RECORD,
+        "",
+        "export const SPEED = select() * 10;",
+        "",
+        "defineScript({",
+        "  init() {",
+        "    record(SPEED);",
+        "    record(select());",
+        '    record(string.find("ab", "b")[1] ?? 0);',
+        "  },",
+        "});",
+      ),
+    });
+
+    expect(runInit(result)).toEqual(["20", "2", "2", "nil"]);
+    expect(chunkFor(result, SCRIPT_REL)).toMatchSnapshot();
+    expect(companionFor(result, SCRIPT_REL)).toMatchSnapshot();
   });
 });

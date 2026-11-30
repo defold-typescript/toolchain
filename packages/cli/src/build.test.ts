@@ -23,8 +23,6 @@ import {
   findEmittedRequires,
   GO_PROPERTY_DIRECT_CALL_MESSAGE,
   HSM_LIBRARY,
-  luaGlobalShadowMessage,
-  luaLocalShadowMessage,
   requirePathForRel,
   resolveLibrarySourceDir,
   type SceneComponentIndex,
@@ -115,18 +113,6 @@ const MAIN_SCRIPT =
 
 const EMPTY_SCRIPT =
   'import { defineScript } from "@defold-typescript/types";\nexport default defineScript({});\n';
-
-// `next` sits at line 3, column 10.
-const SHADOWING_SCRIPT = [
-  'import { defineScript } from "@defold-typescript/types";',
-  "",
-  "function next(): number {",
-  "  return 1;",
-  "}",
-  "",
-  "export default defineScript({ init: () => ({ n: next() }) });",
-  "",
-].join("\n");
 
 const GLOBAL_TABLE_DTS = [
   "/**",
@@ -2998,113 +2984,33 @@ describe("runBuild reports component literals naming no fragment", () => {
 });
 
 describe('package.json "global-shadows"', () => {
-  // One file-level shadow (`next`, line 1 column 10) beside names that hide a
-  // global only inside a function or sit on the module table.
-  const PROBE = [
-    "function next(n: number): number { return n + 1; }",
-    "export function select(n: number): number { return n + 2; }",
-    "export function withParam(rawget: number): number { return rawget + next(1); }",
-    "export function withLocal(): number { const unpack = 3; return unpack; }",
-    "export function paramNext(next: number): number { return next + 1; }",
-    "export function innerSelect(): number {",
-    "  const select = 4;",
-    "  function pairs(n: number): number { return n; }",
-    "  return select + pairs(1);",
-    "}",
-    'export function paramSelectFind(select: number): number { const at = string.find("hello", "l")[1]; return select + (at ?? 0); }',
-    "",
-  ].join("\n");
-
-  // The located error for `name` where it first follows `before` in PROBE.
-  function probeError(
-    before: string,
-    name: string,
-    message: (name: string) => string,
-  ): { file: string; line: number; column: number; message: string } {
-    const offset = PROBE.indexOf(`${before}${name}`) + before.length;
-    const lines = PROBE.slice(0, offset).split("\n");
-    return {
-      file: "src/probe.ts",
-      line: lines.length,
-      column: (lines.at(-1)?.length ?? 0) + 1,
-      message: message(name),
-    };
-  }
-
-  function scaffold(setting?: unknown): void {
+  test("a former shadow builds clean and the stale key gets the unrecognized-key warning", async () => {
     writeFile("tsconfig.json", DEFAULT_TSCONFIG);
-    writeFile("src/probe.ts", PROBE);
-    if (setting !== undefined) {
-      writeFile(
-        "package.json",
-        JSON.stringify({ "defold-typescript": { "global-shadows": setting } }),
-      );
-    }
-  }
-
-  async function buildJson(): Promise<{ code: number; payload: Record<string, unknown> }> {
+    writeFile(
+      "src/probe.ts",
+      'export function f(select: number): number {\n  return select + (string.find("a", "a")[1] ?? 0);\n}\n',
+    );
+    writeFile(
+      "package.json",
+      JSON.stringify({ "defold-typescript": { "global-shadows": "error" } }),
+    );
     const { io, out } = captureStreams();
+
     const code = await dispatch(["build", "--json", cwd], io, {
       editorClient: makeBuildEditor(null).client,
     });
-    return { code, payload: JSON.parse(out()) as Record<string, unknown> };
-  }
 
-  test.each([
-    ["no setting", undefined],
-    ['"warn"', "warn"],
-  ])("%s warns at the shadow and writes the output", async (_case, setting) => {
-    scaffold(setting);
-
-    const { code, payload } = await buildJson();
-
+    const payload = JSON.parse(out()) as Record<string, unknown>;
     expect(code).toBe(0);
     expect(payload.ok).toBe(true);
-    expect(payload.warnings).toEqual([`src/probe.ts:1:10: ${luaGlobalShadowMessage("next")}`]);
-    expect(existsSync(path.join(cwd, "src/probe.lua"))).toBe(true);
-  });
-
-  test('"error" fails at every shadow, lists each in `errors`, and writes nothing', async () => {
-    scaffold("error");
-
-    const { code, payload } = await buildJson();
-
-    expect(code).toBe(1);
-    expect(payload.ok).toBe(false);
-    expect(payload.errors).toEqual([
-      probeError("function ", "next", luaGlobalShadowMessage),
-      probeError("paramNext(", "next", luaLocalShadowMessage),
-      probeError("  const ", "select", luaLocalShadowMessage),
-      probeError("paramSelectFind(", "select", luaLocalShadowMessage),
+    expect(payload.warnings).toEqual([
+      'package.json "defold-typescript"."global-shadows" is not a recognized key (recognized: "defold-target", "runtime-dir" and "link-roots"); it is ignored.',
     ]);
-    expect(existsSync(path.join(cwd, "src/probe.lua"))).toBe(false);
-  });
-
-  test('"error" without --json prints the located failure and exits 1', async () => {
-    scaffold("error");
-    const { io, err } = captureStreams();
-
-    const code = await dispatch(["build", cwd], io, {
-      editorClient: makeBuildEditor(null).client,
-    });
-
-    expect(code).toBe(1);
-    expect(err()).toContain(`src/probe.ts:1:10: ${luaGlobalShadowMessage("next")}`);
-    expect(existsSync(path.join(cwd, "src/probe.lua"))).toBe(false);
+    expect(readFileSync(path.join(cwd, "src/probe.lua"), "utf8")).toContain("____select");
   });
 });
 
 describe("runBuild reports transpile advisories", () => {
-  test("a file-level local that hides a Lua global warns at its name and still builds", () => {
-    writeFile("tsconfig.json", DEFAULT_TSCONFIG);
-    writeFile("src/main.ts", SHADOWING_SCRIPT);
-
-    const result = runBuild({ cwd });
-
-    expect(result.written).toEqual(["src/main.ts.script"]);
-    expect(result.warnings).toEqual([`src/main.ts:3:10: ${luaGlobalShadowMessage("next")}`]);
-  });
-
   test("a direct go.property call warns, naming the file", () => {
     writeFile("tsconfig.json", DEFAULT_TSCONFIG);
     writeFile(

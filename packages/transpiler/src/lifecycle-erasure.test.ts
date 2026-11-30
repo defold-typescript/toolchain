@@ -4,7 +4,6 @@ import { createRequire } from "node:module";
 import * as path from "node:path";
 import * as ts from "typescript";
 import { isFactoryOnlyImport, RESOURCE_PROPERTY_MARKERS } from "./lifecycle-erasure";
-import { luaGlobalShadowMessage } from "./lua-global-shadows";
 import type { TranspileProjectResult } from "./project-output";
 import { runCallback, scriptChunk } from "./run-emitted-script.test-support";
 import { transpile, transpileProject } from "./transpile";
@@ -1481,17 +1480,7 @@ describe("resource property markers", () => {
       "",
     ].join("\n");
     const result = transpileProject({ files: { "main.ts": source } });
-    // The local hides Defold's `resource`, which the shadow scan reports; no
-    // marker diagnostic joins it.
-    expect(result.diagnostics).toEqual([
-      {
-        file: "main.ts",
-        line: 3,
-        column: 7,
-        message: luaGlobalShadowMessage("resource"),
-        category: "warning",
-      },
-    ]);
+    expect(result.diagnostics).toEqual([]);
   });
 
   const asConst = (call: string): string => `export const a = ${call};`;

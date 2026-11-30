@@ -6,11 +6,9 @@ import {
   bundledModuleOfRequire,
   bundledModules,
   computeOutputRel,
-  type GlobalShadowsMode,
   HSM_LIBRARY,
   isBunTestSource,
   parseBuildConfig,
-  readGlobalShadowsSetting,
   requirePathForRel,
   type ScriptKind,
   type SourceOutputKind,
@@ -101,15 +99,6 @@ export function readRuntimeDir(cwd: string): string | undefined {
     );
   }
   return value;
-}
-
-/**
- * The `package.json` `"defold-typescript"."global-shadows"` setting, `"warn"`
- * when there is no `package.json` or it does not parse. Throws on a value that
- * is neither `"warn"` nor `"error"`.
- */
-export function readGlobalShadows(cwd: string): GlobalShadowsMode {
-  return readGlobalShadowsSetting(readPackageJson(cwd));
 }
 
 // Checked on the first folder only: `src/build` is an ordinary resource folder.
