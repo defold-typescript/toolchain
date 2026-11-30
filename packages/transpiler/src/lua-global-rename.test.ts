@@ -171,6 +171,26 @@ export function g(go?: () => void): void {
     expected: "2",
   },
   {
+    name: "nested optional method calls `go?.read?.()` on a parameter `go`",
+    files: {
+      "main.ts": `interface Box {
+  value: number;
+  read?(this: Box): number;
+}
+export function f(go?: Box): number {
+  return go?.read?.() ?? 0;
+}
+export function g(go?: Box): void {
+  go?.read?.();
+}
+`,
+    },
+    setup: "go = { value = 9, read = function(self) hit = self.value return self.value end }",
+    expression:
+      'm.f({ value = 5, read = function(self) return self.value end }) .. "," .. m.f() .. "," .. tostring(m.g({ value = 7, read = function(self) hit = self.value end }) or hit)',
+    expected: "5,0,7",
+  },
+  {
     name: "a `for...of` variable `select`",
     files: {
       "main.ts": `export function f(xs: number[]): number {
