@@ -13,11 +13,11 @@ What changed in each published `defold-typescript` toolchain release.
 
 > Summary:
 >
-> - **[Stricter engine types](./typescript-gotchas.md)** reject incompatible vectors, property values named by string or hash, Box2D shapes, and a `Hash` given as a component address, and `vmath.clamp` and `vmath.normalize` return the argument's kind.
-> - **[Box2D world queries](./typescript-gotchas.md#box2d-query-types-follow-the-backend-your-project-builds)** take their types from the backend your app manifest links, with no type argument.
-> - **[Transform property types](./typescript-gotchas.md#component-properties-are-catalogued-per-namespace)** need a game-object address such as `"."` or a `Hash` id.
-> - **[Locals named after a Lua or Defold global](./typescript-gotchas.md#a-local-named-after-a-lua-or-defold-global-is-renamed)**, such as a parameter `select` or an `enum go`, compile under a new name, so the Lua the build generates reaches the real global, and the `global-shadows` setting is gone.
-> - **[Build and watch](./build.md)** warn when a component address is missing its `#fragment` and prune only a file's own stale generated outputs, keeping hand-written Lua and the other include root's files, and [`watch`](./watch.md#keeping-the-scene-addresses-current) checks its first build against the current scenes and app manifest and writes every script whose Lua a save changes.
+> - **[Engine types](./typescript-gotchas.md)** reject mismatched vectors, invalid property values, unsupported Box2D shapes, and hashes used as component addresses, while `vmath.clamp` and `vmath.normalize` return the argument's kind.
+> - **[Box2D world queries](./typescript-gotchas.md#box2d-query-types-follow-the-backend-your-project-builds)** follow the backend your app manifest links and take no type argument.
+> - **[Game-object transform properties](./typescript-gotchas.md#component-properties-are-catalogued-per-namespace)** require a game-object address such as `"."` or a `Hash` id.
+> - **[Local names that shadow globals](./typescript-gotchas.md#a-local-named-after-a-lua-or-defold-global-is-renamed)** compile under a new name so calls reach the real global; remove `global-shadows` from your settings.
+> - **[Build and watch](./build.md)** warn about missing `#fragment` addresses and keep hand-written Lua and live outputs when pruning stale files, while [`watch`](./watch.md#keeping-the-scene-addresses-current) loads current scenes and the app manifest before its first build and writes every script whose Lua a save changes.
 
 ### Breaking
 
@@ -47,7 +47,7 @@ What changed in each published `defold-typescript` toolchain release.
   - **Two include roots**: with two include roots under one `outDir`, a file that changes kind or is removed loses only its own obsolete output and map, so a same-named file's output and map in the other root stay, including on a disk that ignores letter case. A file that fails to compile, including after changing kind, keeps its last output, map and companion, while the other root's stale output goes, even at the path the failing file would now write ([build](./build.md)).
   - **Companion maps**: a module that becomes an exporting script's companion, when it gains a factory or when an exporting script in another include root takes over its path, no longer leaves its old `.lua.map` beside the companion ([build](./build.md)).
   - **Moves between roots**: moving a file unchanged to the other include root while `watch` runs repoints its map and no longer deletes and rewrites its `.lua`. A rebuild that stops before writing, such as on a contested output path, deletes no output, and a file removed in it keeps its outputs until a later rebuild, which deletes only the generated files it left ([watch](./watch.md)).
-  - **Hand-written Lua**: a `.lua` you wrote at the path a script's module would take, such as `out/gone.lua` beside `out/gone.ts.script`, stays when `build` or `watch` prunes that script's other outputs, and the stale map beside it goes. The prune deletes only regular files, so a named pipe at any of those paths stays too ([build](./build.md)).
+  - **Alternative output paths**: when pruning a script's unused output paths, `build` and `watch` keep hand-written Lua and named pipes and remove stale generated Lua and maps. A symbolic link at one of those paths fails the build, even if it points to a live output ([build](./build.md)).
 - Lua and TypeScript code blocks show language icons on badges and tabs again. The docs use one-pixel dotted outlines for keyboard focus, separate from the selected tab's underline.
 
 ## v0.71.0

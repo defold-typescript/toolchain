@@ -3891,6 +3891,30 @@ describe("runBuild writes only inside the project", () => {
     },
   );
 
+  test.skipIf(!canLinkFiles)(
+    "a link at a script's module path to its built output fails the next build and leaves both unchanged",
+    () => {
+      writeProjectFile("tsconfig.json", tsconfigWithOutDir("out"));
+      writeProjectFile("src/gone.ts", EMPTY_SCRIPT);
+      expect(runBuild({ cwd: proj }).written).toEqual(["out/gone.ts.script"]);
+      const script = readFileSync(path.join(proj, "out/gone.ts.script"), "utf8");
+      linkFile("gone.ts.script", path.join(proj, "out/gone.lua"));
+      const linkBefore = linkText("out/gone.lua");
+
+      let message = "runBuild succeeded";
+      try {
+        runBuild({ cwd: proj });
+      } catch (error) {
+        message = error instanceof Error ? error.message : String(error);
+      }
+
+      expect(message).toContain("out/gone.lua");
+      expect(message).toContain(linkBefore);
+      expect(linkText("out/gone.lua")).toBe(linkBefore);
+      expect(readFileSync(path.join(proj, "out/gone.ts.script"), "utf8")).toBe(script);
+    },
+  );
+
   test("an outDir that is a folder link leading outside fails the build", () => {
     writeProjectFile("tsconfig.json", tsconfigWithOutDir("out"));
     writeProjectFile("src/main.ts", "export const main = 1;\n");

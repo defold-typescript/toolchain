@@ -516,9 +516,15 @@ function addRuntimeDependencies(
   }
 }
 
-/** The outputs one prune pass keeps: each live path and its map, under any spelling. */
+/**
+ * The outputs one prune pass keeps: each live path and its map, under any
+ * spelling. `hasPath` compares text alone, while `has` also matches the file a
+ * path reaches and follows a link to do so, so a caller that must refuse a link
+ * checks containment between the two.
+ */
 export interface LiveOutputs {
   has(rel: string): boolean;
+  hasPath(rel: string): boolean;
 }
 
 // A live path matches by string or by the file it reaches: a disk that ignores
@@ -541,6 +547,9 @@ export function liveOutputs(cwd: string, rels: readonly string[]): LiveOutputs {
       }
       identities ??= identitiesOf(cwd, paths);
       return identities.has(identity);
+    },
+    hasPath(rel) {
+      return paths.has(rel);
     },
   };
 }
@@ -647,18 +656,19 @@ export function pruneLegacyRuntimeOutputs(
 // `live` holds every output a held source maps to, not only the pruned
 // source's: two include roots under one `outDir` give two sources the same
 // alternative paths, so one source's output is among the other's alternatives.
-// A live path matches by string or by the file it reaches, and one lookup
-// serves every prune of a pass. Every other generated path the source could
-// produce is stale, so a kind switch never leaves the prior artifact behind. A
-// file there without the generated banner is hand-written and stays, while a
-// map there goes, since only the build writes maps. A set rather than one rel:
-// a script-kind source that exports values writes both its component resource
-// and its companion module, and the module-kind path is one of its own
-// alternatives. With no `live`, removes the source's generated outputs and
-// every map. Containment is checked before anything there is read, so a link at
-// an alternative path fails the build as at a written path; and only a regular
-// file is read or removed, since the build writes nothing else and a named pipe
-// there would block the read.
+// A live path matches by string first, and every other path is checked for
+// containment before it is matched by the file it reaches, since that match
+// follows a link; one lookup serves every prune of a pass. Every other generated
+// path the source could produce is stale, so a kind switch never leaves the prior
+// artifact behind. A file there without the generated banner is hand-written
+// and stays, while a map there goes, since only the build writes maps. A set
+// rather than one rel: a script-kind source that exports values writes both its
+// component resource and its companion module, and the module-kind path is one
+// of its own alternatives. With no `live`, removes the source's generated
+// outputs and every map. Containment is checked before anything there is read,
+// so a link at an alternative path fails the build as at a written path; and
+// only a regular file is read or removed, since the build writes nothing else
+// and a named pipe there would block the read.
 export function pruneAlternativeOutputs(
   cwd: string,
   rel: string,
@@ -666,11 +676,11 @@ export function pruneAlternativeOutputs(
   live?: LiveOutputs,
 ): void {
   for (const outputRel of outputRelsForSource(rel, config)) {
-    if (live?.has(outputRel)) {
+    if (live?.hasPath(outputRel)) {
       continue;
     }
     const abs = assertContained(cwd, outputRel);
-    if (!lstatSync(abs, { throwIfNoEntry: false })?.isFile()) {
+    if (live?.has(outputRel) || !lstatSync(abs, { throwIfNoEntry: false })?.isFile()) {
       continue;
     }
     if (outputRel.endsWith(".map") || hasGeneratedBanner(cwd, outputRel)) {
