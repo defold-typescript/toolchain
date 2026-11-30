@@ -3833,6 +3833,64 @@ describe("runBuild writes only inside the project", () => {
     expect(readFileSync(path.join(outside, "victim.txt"), "utf8")).toBe("precious\n");
   });
 
+  // Windows keeps named pipes outside the file system.
+  test.skipIf(process.platform === "win32")(
+    "a named pipe at a script's module path and at its map stays, and the build writes the script",
+    () => {
+      writeProjectFile("tsconfig.json", tsconfigWithOutDir("out"));
+      writeProjectFile("src/gone.ts", EMPTY_SCRIPT);
+      mkdirSync(path.join(proj, "out"));
+      Bun.spawnSync([
+        "mkfifo",
+        path.join(proj, "out/gone.lua"),
+        path.join(proj, "out/gone.lua.map"),
+      ]);
+
+      // In a child: a read blocked on the pipe cannot be interrupted in-process,
+      // so only the child's timeout bounds the case.
+      const script = `const { runBuild } = await import(${JSON.stringify(path.join(import.meta.dir, "build.ts"))}); console.log(JSON.stringify(runBuild({ cwd: process.cwd() }).written));`;
+      const proc = Bun.spawnSync([process.execPath, "-e", script], {
+        cwd: proj,
+        timeout: 15_000,
+        stdout: "pipe",
+        stderr: "pipe",
+      });
+
+      expect({ exitCode: proc.exitCode, written: proc.stdout.toString().trim() }).toEqual({
+        exitCode: 0,
+        written: JSON.stringify(["out/gone.ts.script"]),
+      });
+      expect(lstatSync(path.join(proj, "out/gone.lua")).isFIFO()).toBe(true);
+      expect(lstatSync(path.join(proj, "out/gone.lua.map")).isFIFO()).toBe(true);
+    },
+    30_000,
+  );
+
+  test.skipIf(!canLinkFiles)(
+    "a link at a script's module path fails the build and leaves its target unchanged",
+    () => {
+      writeFileSync(path.join(outside, "victim.txt"), "precious\n");
+      writeProjectFile("tsconfig.json", tsconfigWithOutDir("out"));
+      writeProjectFile("src/gone.ts", EMPTY_SCRIPT);
+      mkdirSync(path.join(proj, "out"));
+      linkFile("../../outside/victim.txt", path.join(proj, "out/gone.lua"));
+      const linkBefore = linkText("out/gone.lua");
+
+      let message = "runBuild succeeded";
+      try {
+        runBuild({ cwd: proj });
+      } catch (error) {
+        message = error instanceof Error ? error.message : String(error);
+      }
+
+      expect(message).toContain("out/gone.lua");
+      expect(message).toContain(linkBefore);
+      expect(linkText("out/gone.lua")).toBe(linkBefore);
+      expect(readFileSync(path.join(outside, "victim.txt"), "utf8")).toBe("precious\n");
+      expect(existsSync(path.join(proj, "out/gone.ts.script"))).toBe(false);
+    },
+  );
+
   test("an outDir that is a folder link leading outside fails the build", () => {
     writeProjectFile("tsconfig.json", tsconfigWithOutDir("out"));
     writeProjectFile("src/main.ts", "export const main = 1;\n");
