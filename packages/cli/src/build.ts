@@ -310,6 +310,10 @@ export function runBuild(opts: RunBuildOptions): RunBuildResult {
     }
   }
 
+  // Every source's output, failing or not, and every companion: a failing
+  // source keeps the output an earlier build wrote, and two include roots under
+  // one `outDir` put one source's output among another's alternatives.
+  const mappedOutputRels = [...Object.values(outputBySource), ...Object.values(companionBySource)];
   const written: string[] = [];
   for (const rel of writable) {
     const lua = luaBySource[rel];
@@ -319,12 +323,7 @@ export function runBuild(opts: RunBuildOptions): RunBuildResult {
     }
     const companionRel = companionBySource[rel];
     const companion = companionLuaBySource[rel];
-    pruneAlternativeOutputs(
-      cwd,
-      rel,
-      config,
-      companionRel === undefined ? [outputRel] : [outputRel, companionRel],
-    );
+    pruneAlternativeOutputs(cwd, rel, config, mappedOutputRels);
     if (
       writeScriptFile(
         cwd,

@@ -3545,6 +3545,55 @@ describe("runBuild (companion module emit)", () => {
   });
 });
 
+describe("runBuild (two include roots under one outDir)", () => {
+  // The script sorts after the module, so its prune runs after the module's
+  // write, and each has the other's output among its other-kind rels.
+  function scaffold(): void {
+    writeFile(
+      "tsconfig.json",
+      JSON.stringify({
+        compilerOptions: { target: "ES2022", module: "ESNext", strict: true, outDir: "out" },
+        include: ["src/**/*.ts", "vendor/**/*.ts"],
+      }),
+    );
+    writeFile("src/shared.ts", "export const VALUE = 2;\n");
+    writeFile(
+      "vendor/shared.ts",
+      'import { defineScript } from "@defold-typescript/types";\nexport default defineScript({ init() {} });\n',
+    );
+  }
+
+  const OUTPUTS_AND_MAPS = [
+    "out/shared.lua",
+    "out/shared.lua.map",
+    "out/shared.ts.script",
+    "out/shared.ts.script.map",
+  ];
+
+  function readModuleAndMap(): string[] {
+    return ["out/shared.lua", "out/shared.lua.map"].map((rel) =>
+      readFileSync(path.join(cwd, rel), "utf8"),
+    );
+  }
+
+  test("each build keeps both roots' outputs, and a failing root's module", () => {
+    scaffold();
+
+    const first = runBuild({ cwd });
+    expect(first.written).toEqual(["out/shared.lua", "out/shared.ts.script"]);
+    expect(first.written.filter((rel) => !existsSync(path.join(cwd, rel)))).toEqual([]);
+
+    const second = runBuild({ cwd });
+    expect(second.written).toEqual([]);
+    expect(OUTPUTS_AND_MAPS.filter((rel) => !existsSync(path.join(cwd, rel)))).toEqual([]);
+    const moduleBytes = readModuleAndMap();
+
+    writeFile("src/shared.ts", 'export const VALUE: number = "two";\n');
+    expect(() => runBuild({ cwd })).toThrow(BuildFailureError);
+    expect(readModuleAndMap()).toEqual(moduleBytes);
+  });
+});
+
 describe("runBuild writes only inside the project", () => {
   let tmp: string;
   let proj: string;
