@@ -1358,6 +1358,54 @@ describe("createBuildSession — the incremental claim inventory", () => {
     expectGone(["out/gone.lua.map", "out/stale.lua", "out/stale.lua.map"]);
   });
 
+  test("a retried removal keeps a hand-written replacement while a same-named script in the other root prunes its alternatives", () => {
+    writeIn(cwd, "tsconfig.json", SHARED_TSCONFIG);
+    writeIn(cwd, "vendor/gone.ts", "export const GONE = 1;\n");
+
+    const session = createBuildSession({ cwd });
+    expect(session.buildAll().written).toEqual(["out/gone.lua"]);
+
+    rmSync(path.join(cwd, "vendor/gone.ts"));
+    addCollidingModules();
+    expect(
+      failedFiles(() => session.applyEvents(["src/dup.ts", "vendor/dup.ts"], ["vendor/gone.ts"])),
+    ).toEqual(["vendor/dup.ts"]);
+    expectOnDisk(["out/gone.lua", "out/gone.lua.map"]);
+
+    const handWritten = "return { hand = true }\n";
+    writeIn(cwd, "out/gone.lua", handWritten);
+    rmSync(path.join(cwd, "vendor/dup.ts"));
+    writeIn(cwd, "src/gone.ts", SHARED_SCRIPT);
+    expect(session.applyEvents(["src/gone.ts"], ["vendor/dup.ts"]).written).toEqual([
+      "out/dup.lua",
+      "out/gone.ts.script",
+    ]);
+    expect(readFileSync(path.join(cwd, "out/gone.lua"), "utf8")).toBe(handWritten);
+    expectGone(["out/gone.lua.map"]);
+  });
+
+  test("a retried removal keeps a hand-written replacement of a removed exporting script's companion", () => {
+    writeIn(cwd, "tsconfig.json", SHARED_TSCONFIG);
+    writeIn(cwd, "vendor/gone.ts", EXPORTING_SCRIPT);
+
+    const session = createBuildSession({ cwd });
+    expect(session.buildAll().written).toEqual(["out/gone.lua", "out/gone.ts.script"]);
+
+    rmSync(path.join(cwd, "vendor/gone.ts"));
+    addCollidingModules();
+    expect(
+      failedFiles(() => session.applyEvents(["src/dup.ts", "vendor/dup.ts"], ["vendor/gone.ts"])),
+    ).toEqual(["vendor/dup.ts"]);
+    expectOnDisk(["out/gone.lua", "out/gone.ts.script", "out/gone.ts.script.map"]);
+
+    const handWritten = "return { hand = true }\n";
+    writeIn(cwd, "out/gone.lua", handWritten);
+    rmSync(path.join(cwd, "vendor/dup.ts"));
+    expect(session.applyEvents([], ["vendor/dup.ts"]).written).toEqual(["out/dup.lua"]);
+    expect(readFileSync(path.join(cwd, "out/gone.lua"), "utf8")).toBe(handWritten);
+    expectGone(["out/gone.ts.script", "out/gone.ts.script.map"]);
+  });
+
   test("a removed source that returns failing keeps its last module and map while the other root writes its script", () => {
     writeIn(cwd, "tsconfig.json", SHARED_TSCONFIG);
     writeIn(cwd, "vendor/shared.ts", "export const VALUE = 2;\n");
