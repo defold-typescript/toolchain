@@ -474,18 +474,20 @@ on one that is not.
   them, and how many values it returns. A table the binding walks rather than
   reading by field name, such as the one `compute.set_constants` takes, is
   skipped: its fields are neither compared nor flagged. The return count read
-  from the binding is the largest number among its `return` statements that
-  do not raise an error: `sys.set_error_handler` returns nothing on one path
-  and one value on another, so it is compared as returning one. The count is
-  skipped, neither compared nor flagged, when one of those `return`
-  statements gives a value computed at run time rather than a fixed number,
-  as `gui.new_box_node` does by returning a helper's result, or when the
-  engine binds the function in more than one place and the bindings return
-  different counts. The comparison also flags a function or constant that
-  exists on only one side. An argument whose type the binding picks at run
-  time or does not check is flagged for review instead of compared, and so is
-  the argument count of a function that reads an argument at a computed
-  position. Return value types are not compared.
+  from the binding is the largest number among its `return` statements,
+  leaving out those that return a recognized error call such as `luaL_error`:
+  `sys.set_error_handler` returns nothing on one path and one value on
+  another, so it is compared as returning one. The count is skipped, neither
+  compared nor flagged, when any other `return` statement gives anything but
+  an integer literal such as `1`, as `gui.new_box_node` does by returning a
+  helper's result, or when the engine binds the function in more than one
+  place and the bindings return different counts. The comparison also flags a
+  function or constant that exists on only one side. An argument detail the
+  comparison cannot infer from the binding is flagged for review instead of
+  compared: an argument whose type the binding picks at run time, that it
+  never reads, or whose reads show no type, and the argument count of a
+  function that reads an argument at a computed position. Return value types
+  are not compared.
 - **The default target** is also compared with the LuaLS annotations its
   Defold release ships. The runtime probe then calls its surface in a running
   engine on macOS twice: once on Box2D v2 with the stock engine, and once on
