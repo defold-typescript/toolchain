@@ -4,6 +4,7 @@ import {
   type File,
   type Identifier,
   isBinaryExpression,
+  isCallExpression,
   isForInStatement,
   isForStatement,
   isFunctionExpression,
@@ -138,7 +139,10 @@ function forEachChild(node: Node, visit: (child: Node) => void): void {
 // id (`transformOptionalChainWithCapture`). A continuation therefore takes the
 // final text of the identifier its own chain nil-checks: the nearest such check
 // above it, since call arguments and index keys, where another chain can sit,
-// are siblings of the path down to the continuation.
+// are siblings of the path down to the continuation. TypeScript-to-Lua also
+// places the same continuation node as the `self` argument of the call it makes
+// on the chain's result (`go?.read?.()`), and a visit that reaches the
+// continuation through a call's arguments is that reuse, so it pairs nothing.
 function nilCheckedIdentifier(
   continuation: Identifier,
   ancestors: readonly Node[],
@@ -146,6 +150,9 @@ function nilCheckedIdentifier(
   let child: Node = continuation;
   for (let i = ancestors.length - 1; i >= 0; i--) {
     const ancestor = ancestors[i] as Node;
+    if (isCallExpression(ancestor) && ancestor.params.includes(child as Expression)) {
+      return undefined;
+    }
     if (
       isBinaryExpression(ancestor) &&
       ancestor.operator === SyntaxKind.AndOperator &&
