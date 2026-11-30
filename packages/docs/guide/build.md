@@ -139,9 +139,11 @@ reverse). `build` and [`watch`](./watch.md) prune the stale alternative for you,
 a kind switch never leaves the previous output behind. A script's companion is a
 live output, not a stale alternative: it survives the prune while the source still
 exports a value, and is deleted on the build after the last one goes. Another
-source's output is never a stale alternative either: when two include roots put
-`src/shared.ts` and `vendor/shared.ts` under one `outDir`, `out/shared.lua` and
-`out/shared.ts.script` both stay, through a kind switch or removal of either. Adding a
+source's output is never a stale alternative either, including under a spelling
+that differs only in letter case on a disk that ignores case. When two include
+roots put `src/shared.ts` and `vendor/shared.ts` under one `outDir`, switching
+`vendor/shared.ts` to a GUI script or removing it deletes `out/shared.ts.script`
+and its map, and `out/shared.lua` and its map stay. Adding a
 factory to a module that other sources import keeps its `.lua` at the same path,
 so every `require` that names it keeps resolving across the switch. Every generated file
 carries a trailing `--# defold-typescript:generated` marker; on a full build the

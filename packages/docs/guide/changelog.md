@@ -41,7 +41,7 @@ What changed in each published `defold-typescript` toolchain release.
 
 - **vmath kinds**: `vmath.clamp` and `vmath.normalize` return the argument's kind, `number`, `Vector3`, `Vector4` or `Quaternion`, so `vmath.clamp(100, 0, 1)` is typed `number`, not `100`, and a refined vector argument returns the plain vector type.
 - `watch` writes every script whose Lua a save changes, without a save of the script itself, such as one that failed the build until a scene save made it type-check or one that reads an enum value another file changed ([watch](./watch.md#keeping-the-scene-addresses-current)).
-- With two include roots under one `outDir`, `build` and `watch` keep the outputs and maps of both same-named files, such as `src/shared.ts` and `vendor/shared.ts`, on every build and when either one changes kind or is removed ([build](./build.md)).
+- With two include roots under one `outDir`, `build` and `watch` delete only a file's own obsolete output and map when it changes kind or is removed. A same-named file's output and map in the other root stay, including on a disk that ignores letter case and, under `watch`, when that file fails to compile after changing kind ([build](./build.md)).
 - Lua and TypeScript code blocks show language icons on badges and tabs again. The docs use one-pixel dotted outlines for keyboard focus, separate from the selected tab's underline.
 
 ## v0.71.0

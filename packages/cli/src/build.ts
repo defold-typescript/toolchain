@@ -17,6 +17,7 @@ import {
   formatTranspileWarnings,
   LUALIB_BUNDLE_LABEL,
   libraryModuleRels,
+  liveOutputs,
   lualibBundleRel,
   producedRuntimeRels,
   pruneAlternativeOutputs,
@@ -313,7 +314,14 @@ export function runBuild(opts: RunBuildOptions): RunBuildResult {
   // Every source's output, failing or not, and every companion: a failing
   // source keeps the output an earlier build wrote, and two include roots under
   // one `outDir` put one source's output among another's alternatives.
-  const mappedOutputRels = [...Object.values(outputBySource), ...Object.values(companionBySource)];
+  const live = liveOutputs(cwd, [
+    ...Object.values(outputBySource),
+    ...Object.values(companionBySource),
+  ]);
+  // Every prune precedes every write, so the lookup's identities cover each file a prune reaches.
+  for (const rel of writable) {
+    pruneAlternativeOutputs(cwd, rel, config, live);
+  }
   const written: string[] = [];
   for (const rel of writable) {
     const lua = luaBySource[rel];
@@ -323,7 +331,6 @@ export function runBuild(opts: RunBuildOptions): RunBuildResult {
     }
     const companionRel = companionBySource[rel];
     const companion = companionLuaBySource[rel];
-    pruneAlternativeOutputs(cwd, rel, config, mappedOutputRels);
     if (
       writeScriptFile(
         cwd,

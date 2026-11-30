@@ -29,6 +29,7 @@ import {
   isFileIncluded,
   isTranspilerSource,
   libraryModuleRel,
+  liveOutputs,
   lualibBundleRel,
   outputRelsForSource,
   parseBuildConfig,
@@ -676,7 +677,7 @@ describe("pruneAlternativeOutputs", () => {
     }
     const keepRel = computeOutputRel(rel, config, "render-script");
 
-    pruneAlternativeOutputs(cwd, rel, config, [keepRel]);
+    pruneAlternativeOutputs(cwd, rel, config, liveOutputs(cwd, [keepRel]));
 
     expect(existsSync(path.join(cwd, keepRel))).toBe(true);
     expect(existsSync(path.join(cwd, `${keepRel}.map`))).toBe(true);

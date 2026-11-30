@@ -19,8 +19,10 @@ import {
   detectSourceOutputKind,
   formatTranspileWarnings,
   isTranspilerSource,
+  type LiveOutputs,
   LUALIB_BUNDLE_LABEL,
   libraryModuleRels,
+  liveOutputs,
   lualibBundleRel,
   outputRelsForSource,
   producedRuntimeRels,
@@ -159,12 +161,16 @@ export function createBuildSession(opts: CreateBuildSessionOptions): BuildSessio
   // Only grows: a removed source's pruned outputs still come back as watcher
   // events after the source is gone, and they are this session's own writes.
   const heldSources = new Set<string>();
-  // The outputs each source's other-kind outputs were last pruned against. Every
-  // prune keeps the whole mapped list, so it never deletes another source's
-  // file; pruning only once a source's outputs move, as a kind switch or a
-  // companion arriving or going moves them, keeps a rebuild from deleting files
-  // on every pass.
+  // Each source's own outputs when its other-kind outputs were last pruned.
+  // Every prune keeps each live output of its pass, by string or by the file it
+  // reaches, so it never deletes another source's file; pruning only once a
+  // source's outputs move, as a kind switch or a companion arriving or going
+  // moves them, keeps a rebuild from deleting files on every pass.
   const prunedAgainst = new Map<string, string>();
+  // The outputs each source last wrote, kept live while a pass does not write
+  // that source: a failing source that switched kind plans a path it never
+  // wrote, so its plan alone would leave its last good output unprotected.
+  const lastWrittenBySource = new Map<string, readonly string[]>();
 
   function plannedOutputBySource(): Record<string, string> {
     const outputs: Record<string, string> = {};
@@ -174,13 +180,26 @@ export function createBuildSession(opts: CreateBuildSessionOptions): BuildSessio
     return outputs;
   }
 
-  // Failing sources included: a rebuild keeps a failing source's output as an
-  // earlier build wrote it, and a kind switch beside it must not delete it.
-  function mappedOutputRels(result: TranspileProjectResult): string[] {
-    return [
+  // Every held source's planned output, failing sources included, each
+  // companion, and the last written outputs of each held source the pass does
+  // not write: a rebuild keeps a failing source's output as an earlier build
+  // wrote it, and a kind switch or removal beside it must not delete it. A
+  // source the pass writes is protected by its plan alone, so its own prune
+  // still drops the output it wrote before a kind switch.
+  function liveOutputsOf(
+    result: TranspileProjectResult,
+    writing: ReadonlySet<string>,
+  ): LiveOutputs {
+    const rels = [
       ...Object.values(plannedOutputBySource()),
       ...Object.values(companionOutputRels(result, config)),
     ];
+    for (const rel of sourceTexts.keys()) {
+      if (!writing.has(rel)) {
+        rels.push(...(lastWrittenBySource.get(rel) ?? []));
+      }
+    }
+    return liveOutputs(cwd, rels);
   }
 
   // Over the whole program rather than the rebuild's event batch, for the same
@@ -237,8 +256,8 @@ export function createBuildSession(opts: CreateBuildSessionOptions): BuildSessio
     return scanMissingComponentFragments({ program, table: loadUrlParameterTable() });
   }
 
-  function pruneOutputs(rel: string, keep: readonly string[] = []): void {
-    pruneAlternativeOutputs(cwd, rel, config, keep);
+  function pruneOutputs(rel: string, live: LiveOutputs): void {
+    pruneAlternativeOutputs(cwd, rel, config, live);
   }
 
   // Every rel is judged by its text in `sourceTexts`, which already holds the
@@ -369,13 +388,30 @@ export function createBuildSession(opts: CreateBuildSessionOptions): BuildSessio
     }
     claims.throwOnCollisions();
 
+    const keepBySource = new Map<string, readonly string[]>();
+    for (const [rel, outputRel] of outputRelBySource) {
+      const companionRel = companionBySource[rel];
+      keepBySource.set(rel, companionRel === undefined ? [outputRel] : [outputRel, companionRel]);
+    }
+    // Every prune precedes every write, so the lookup's identities cover each
+    // file a prune reaches. Built on the first prune, so a pass where no
+    // source's outputs moved reads nothing.
+    let live: LiveOutputs | undefined;
+    for (const [rel, keep] of keepBySource) {
+      const keepKey = keep.join("\n");
+      if (prunedAgainst.get(rel) !== keepKey) {
+        live ??= liveOutputsOf(result, new Set(outputRelBySource.keys()));
+        pruneOutputs(rel, live);
+        prunedAgainst.set(rel, keepKey);
+      }
+    }
+
     // Every held source that passes, not only the ones this rebuild was handed,
     // so a source is written without a save of its own when its Lua reads
     // another file's declarations, such as an inlined enum value, or when it
     // type-checks again, including after a check above threw before writing.
     // `writeScriptFile` leaves identical bytes untouched and out of `written`.
     const written: string[] = [];
-    const mapped = mappedOutputRels(result);
     for (const [rel, outputRel] of outputRelBySource) {
       const lua = luaBySource[rel];
       if (lua === undefined) {
@@ -383,12 +419,6 @@ export function createBuildSession(opts: CreateBuildSessionOptions): BuildSessio
       }
       const companionRel = companionBySource[rel];
       const companion = companionLuaBySource[rel];
-      const keep = companionRel === undefined ? [outputRel] : [outputRel, companionRel];
-      const keepKey = keep.join("\n");
-      if (prunedAgainst.get(rel) !== keepKey) {
-        pruneOutputs(rel, mapped);
-        prunedAgainst.set(rel, keepKey);
-      }
       if (
         writeScriptFile(
           cwd,
@@ -406,6 +436,7 @@ export function createBuildSession(opts: CreateBuildSessionOptions): BuildSessio
       ) {
         written.push(companionRel);
       }
+      lastWrittenBySource.set(rel, keepBySource.get(rel) ?? [outputRel]);
     }
     if (lualib !== undefined) {
       const bundleRel = lualibBundleRel(config);
@@ -476,6 +507,7 @@ export function createBuildSession(opts: CreateBuildSessionOptions): BuildSessio
     const result = session.update({ ...files, ...resolved.files });
     sourceTexts.clear();
     prunedAgainst.clear();
+    lastWrittenBySource.clear();
     for (const rel of sources) {
       sourceTexts.set(rel, files[rel] ?? "");
       heldSources.add(rel);
@@ -530,11 +562,14 @@ export function createBuildSession(opts: CreateBuildSessionOptions): BuildSessio
     for (const rel of sourceRemoved) {
       sourceTexts.delete(rel);
       prunedAgainst.delete(rel);
+      lastWrittenBySource.delete(rel);
     }
 
-    const mapped = mappedOutputRels(result);
+    // Before failures are known, so every held source's last written outputs
+    // stay live.
+    const live = liveOutputsOf(result, new Set());
     for (const rel of sourceRemoved) {
-      pruneOutputs(rel, mapped);
+      pruneOutputs(rel, live);
     }
 
     const built = writeOutputs(result);

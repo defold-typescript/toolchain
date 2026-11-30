@@ -3546,9 +3546,10 @@ describe("runBuild (companion module emit)", () => {
 });
 
 describe("runBuild (two include roots under one outDir)", () => {
-  // The script sorts after the module, so its prune runs after the module's
-  // write, and each has the other's output among its other-kind rels.
-  function scaffold(): void {
+  const VENDOR_SCRIPT =
+    'import { defineScript } from "@defold-typescript/types";\nexport default defineScript({ init() {} });\n';
+
+  function writeTsconfig(): void {
     writeFile(
       "tsconfig.json",
       JSON.stringify({
@@ -3556,11 +3557,17 @@ describe("runBuild (two include roots under one outDir)", () => {
         include: ["src/**/*.ts", "vendor/**/*.ts"],
       }),
     );
-    writeFile("src/shared.ts", "export const VALUE = 2;\n");
-    writeFile(
-      "vendor/shared.ts",
-      'import { defineScript } from "@defold-typescript/types";\nexport default defineScript({ init() {} });\n',
-    );
+  }
+
+  // Each source has the other's output among the paths it could produce.
+  function scaffold(moduleRel = "src/shared.ts"): void {
+    writeTsconfig();
+    writeFile(moduleRel, "export const VALUE = 2;\n");
+    writeFile("vendor/shared.ts", VENDOR_SCRIPT);
+  }
+
+  function readAll(rels: readonly string[]): string[] {
+    return rels.map((rel) => readFileSync(path.join(cwd, rel), "utf8"));
   }
 
   const OUTPUTS_AND_MAPS = [
@@ -3591,6 +3598,45 @@ describe("runBuild (two include roots under one outDir)", () => {
     writeFile("src/shared.ts", 'export const VALUE: number = "two";\n');
     expect(() => runBuild({ cwd })).toThrow(BuildFailureError);
     expect(readModuleAndMap()).toEqual(moduleBytes);
+  });
+
+  describe.skipIf(!TMP_FOLDS_CASE)("on a disk that ignores letter case", () => {
+    test("keeps a module whose path another root's alternative spells in lower case", () => {
+      scaffold("src/Shared.ts");
+      const outputsAndMaps = [
+        "out/Shared.lua",
+        "out/Shared.lua.map",
+        "out/shared.ts.script",
+        "out/shared.ts.script.map",
+      ];
+
+      const first = runBuild({ cwd });
+      expect(first.written).toEqual(["out/Shared.lua", "out/shared.ts.script"]);
+      expect(outputsAndMaps.filter((rel) => !existsSync(path.join(cwd, rel)))).toEqual([]);
+      const firstBytes = readAll(outputsAndMaps);
+
+      const second = runBuild({ cwd });
+      expect(second.written).toEqual([]);
+      expect(readAll(outputsAndMaps)).toEqual(firstBytes);
+    });
+  });
+
+  describe.skipIf(TMP_FOLDS_CASE)("on a case-sensitive disk", () => {
+    test("removes a stale module whose path differs from a live one only in case", () => {
+      writeTsconfig();
+      writeFile("vendor/shared.ts", "export const VALUE = 3;\n");
+      expect(runBuild({ cwd }).written).toEqual(["out/shared.lua"]);
+
+      writeFile("src/Shared.ts", "export const VALUE = 2;\n");
+      writeFile("vendor/shared.ts", VENDOR_SCRIPT);
+      const second = runBuild({ cwd });
+
+      expect(second.written).toEqual(["out/Shared.lua", "out/shared.ts.script"]);
+      expect(existsSync(path.join(cwd, "out/Shared.lua"))).toBe(true);
+      expect(existsSync(path.join(cwd, "out/Shared.lua.map"))).toBe(true);
+      expect(existsSync(path.join(cwd, "out/shared.lua"))).toBe(false);
+      expect(existsSync(path.join(cwd, "out/shared.lua.map"))).toBe(false);
+    });
   });
 });
 

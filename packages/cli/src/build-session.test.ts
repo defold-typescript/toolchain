@@ -1192,9 +1192,12 @@ describe("createBuildSession — the incremental claim inventory", () => {
   });
 
   const SHARED_GUI_SCRIPT = SHARED_SCRIPT.replaceAll("defineScript", "defineGuiScript");
+  const FAILING_GUI_SCRIPT = SHARED_GUI_SCRIPT.replace(
+    "const RATE = 1;",
+    'const RATE: number = "one";',
+  );
 
-  // The script sorts after the module, so its prune runs after the module's
-  // write.
+  // Each source has the other's output among the paths it could produce.
   function scaffoldVendorScript(): void {
     writeIn(cwd, "tsconfig.json", SHARED_TSCONFIG);
     writeIn(cwd, "src/shared.ts", "export const VALUE = 2;\n");
@@ -1268,6 +1271,56 @@ describe("createBuildSession — the incremental claim inventory", () => {
     expect(readModuleAndMap()).toEqual(moduleBytes);
     expectOnDisk(["out/shared.ts.gui_script"]);
     expectGone(["out/shared.ts.script"]);
+  });
+
+  describe.skipIf(!TMP_FOLDS_CASE)("on a disk that ignores letter case", () => {
+    test("buildAll keeps a module whose path another root's alternative spells in lower case", () => {
+      writeIn(cwd, "tsconfig.json", SHARED_TSCONFIG);
+      writeIn(cwd, "src/Shared.ts", "export const VALUE = 2;\n");
+      writeIn(cwd, "vendor/shared.ts", SHARED_SCRIPT);
+      const outputsAndMaps = [
+        "out/Shared.lua",
+        "out/Shared.lua.map",
+        "out/shared.ts.script",
+        "out/shared.ts.script.map",
+      ];
+
+      const built = createBuildSession({ cwd }).buildAll();
+      expect(built.written).toEqual(["out/Shared.lua", "out/shared.ts.script"]);
+      expectOnDisk(outputsAndMaps);
+      const bytes = outputsAndMaps.map((rel) => readFileSync(path.join(cwd, rel), "utf8"));
+
+      expect(createBuildSession({ cwd }).buildAll().written).toEqual([]);
+      expect(outputsAndMaps.map((rel) => readFileSync(path.join(cwd, rel), "utf8"))).toEqual(bytes);
+    });
+  });
+
+  test("a failed kind switch keeps its last module while a removed root's script goes", () => {
+    scaffoldVendorScript();
+
+    const session = createBuildSession({ cwd });
+    session.buildAll();
+    const moduleBytes = readModuleAndMap();
+
+    writeIn(cwd, "src/shared.ts", FAILING_GUI_SCRIPT);
+    rmSync(path.join(cwd, "vendor/shared.ts"));
+
+    expect(failedFiles(() => session.applyEvents(["src/shared.ts"], ["vendor/shared.ts"]))).toEqual(
+      ["src/shared.ts"],
+    );
+    expect(readModuleAndMap()).toEqual(moduleBytes);
+    expectGone([
+      "out/shared.ts.script",
+      "out/shared.ts.script.map",
+      "out/shared.ts.gui_script",
+      "out/shared.ts.gui_script.map",
+    ]);
+
+    writeIn(cwd, "src/shared.ts", SHARED_GUI_SCRIPT);
+    expect(session.applyEvents(["src/shared.ts"], []).written).toEqual([
+      "out/shared.ts.gui_script",
+    ]);
+    expectGone(["out/shared.lua", "out/shared.lua.map"]);
   });
 
   test("a valid rebuild still writes and reports only the changed source's outputs", () => {
