@@ -191,6 +191,31 @@ export function g(go?: Box): void {
     expected: "5,0,7",
   },
   {
+    name: "optional string indexing `go?.[0]` on a parameter `go`",
+    files: {
+      "main.ts": `export function f(go: string): string | undefined {
+  return go?.[0];
+}
+`,
+    },
+    setup: 'go = "zzz"',
+    expression: 'm.f("abc")',
+    expected: "a",
+  },
+  {
+    name: "optional `delete go?.x` on a parameter `go`",
+    files: {
+      "main.ts": `export function d(go?: { x?: number }): boolean {
+  return delete go?.x;
+}
+`,
+    },
+    setup: "go = { x = 2 }",
+    expression:
+      '(function() local t = { x = 1 } m.d(t) m.d() return tostring(t.x) .. "," .. tostring(go.x) end)()',
+    expected: "nil,2",
+  },
+  {
     name: "a `for...of` variable `select`",
     files: {
       "main.ts": `export function f(xs: number[]): number {

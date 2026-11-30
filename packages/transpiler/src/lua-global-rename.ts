@@ -140,17 +140,25 @@ function forEachChild(node: Node, visit: (child: Node) => void): void {
 // final text of the identifier its own chain nil-checks: the nearest such check
 // above it, since call arguments and index keys, where another chain can sit,
 // are siblings of the path down to the continuation. TypeScript-to-Lua also
-// places the same continuation node as the `self` argument of the call it makes
-// on the chain's result (`go?.read?.()`), and a visit that reaches the
-// continuation through a call's arguments is that reuse, so it pairs nothing.
+// places the same continuation node as the `self` argument (`params[0]`) of the
+// call it makes on a chain's result (`go?.read?.()`), a call whose callee is
+// itself a continuation, so a visit through that argument pairs nothing; a
+// continuation passed to a runtime helper (`__TS__StringAccess(go, 0)`) is not
+// shared and pairs like any other.
 function nilCheckedIdentifier(
   continuation: Identifier,
   ancestors: readonly Node[],
+  continuations: ReadonlySet<Identifier>,
 ): Identifier | undefined {
   let child: Node = continuation;
   for (let i = ancestors.length - 1; i >= 0; i--) {
     const ancestor = ancestors[i] as Node;
-    if (isCallExpression(ancestor) && ancestor.params.includes(child as Expression)) {
+    if (
+      isCallExpression(ancestor) &&
+      ancestor.params[0] === child &&
+      isIdentifier(ancestor.expression) &&
+      continuations.has(ancestor.expression)
+    ) {
       return undefined;
     }
     if (
@@ -248,7 +256,7 @@ export function createLuaGlobalRename(): LuaGlobalRename {
         used.add(node.text);
         identifiers.push(node);
         if (continuationsOfFile.has(node)) {
-          const checked = nilCheckedIdentifier(node, ancestors);
+          const checked = nilCheckedIdentifier(node, ancestors, continuationsOfFile);
           if (checked !== undefined) {
             nilChecked.set(node, checked);
           }
