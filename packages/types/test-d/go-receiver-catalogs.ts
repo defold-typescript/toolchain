@@ -5,7 +5,8 @@ import type { Equal } from "./type-assert";
 
 // Scene entries no other test declares: two scripts that disagree on `v`, a
 // script with a boolean and a number, a script whose `position` is a number, a
-// sprite, and a component whose kind could not be read.
+// key a game object also has, a sprite, and a component whose kind could not be
+// read.
 declare global {
   interface SceneComponentAddresses {
     "/rc-a#s": { properties?: { v: number } };
@@ -158,7 +159,9 @@ go.get(".", hash(typoKey));
 // and for `key` on one that is not a hashtable. gameobject.cpp `GetProperty`
 // marks a transform property an array, so `index` passes and returns the whole
 // value; `key` raises on every transform and script property. An open catalog
-// may still name a material constant array.
+// may still name a material constant array. A union takes only a form every
+// member takes, so a game object beside a linked script refuses `index`, while
+// an opaque member such as "#" takes every form and restricts nothing.
 // @ts-expect-error a transform property is not a hashtable
 go.get(".", "position", { key: "x" });
 const indexedPosition = go.get(".", "position", { index: 1 });
@@ -171,6 +174,10 @@ go.get(open, "position", { index: 1 });
 // @ts-expect-error the game object member raises for `key`
 go.get(open, "position", { key: "x" });
 go.get(".", "position", { keys: ["x"] });
+declare const objectOrScript: "." | "/rc-d#s";
+go.get(objectOrScript, "position", { keys: ["x"] });
+// @ts-expect-error the linked script member raises for `index`
+go.get(objectOrScript, "position", { index: 1 });
 go.get(url, "tint", { index: 1 });
 
 void [
