@@ -88,7 +88,7 @@ export const UNBOUND_NAMESPACES: ReadonlyMap<string, string> = new Map([
 // ---------------------------------------------------------------------------
 // Lexing and preprocessing
 
-type TokenKind = "ident" | "number" | "string" | "char" | "punct";
+type TokenKind = "ident" | "number" | "string" | "char" | "punct" | "directive";
 
 interface Token {
   readonly kind: TokenKind;
@@ -215,13 +215,20 @@ interface DirectiveToken {
 
 const NO_GUARDS: ReadonlySet<string> = new Set();
 
+const CONDITIONAL_DIRECTIVES = new Set(["if", "ifdef", "ifndef", "elif", "else", "endif"]);
+
 // Collects `#define`/`#undef` in source order and keeps only the first branch of
 // every `#if` group (the `#else` branch of `#if 0`, and of an `#ifdef` naming one
 // of `skippedGuards`), so both arms of a platform switch never land in one
-// brace-matched body.
+// brace-matched body. With `marksConditionals`, each `#if`, `#ifdef`, `#ifndef`,
+// `#elif`, `#else` and `#endif` line also leaves one `directive` token in place,
+// live or not, so a read can tell where a dropped arm sat; arm selection is
+// unchanged. Every group opens with an `#if*` and closes with `#endif`, so a
+// group whose middle arm is not recognized here is still marked.
 function readLines(
   source: string,
   skippedGuards: ReadonlySet<string> = NO_GUARDS,
+  marksConditionals = false,
 ): Array<Token[] | DirectiveToken> {
   const joined = stripComments(source).replace(/\\\r?\n/g, " ");
   const out: Array<Token[] | DirectiveToken> = [];
@@ -232,6 +239,9 @@ function readLines(
     const directive = /^#\s*(\w+)\s*(.*)$/.exec(line);
     if (directive) {
       const [, name, rest] = directive as unknown as [string, string, string];
+      if (marksConditionals && CONDITIONAL_DIRECTIVES.has(name)) {
+        out.push([{ kind: "directive", text: `#${name}` }]);
+      }
       if (name === "if" || name === "ifdef" || name === "ifndef") {
         const skipped =
           (name === "if" && rest.trim() === "0") ||
@@ -378,9 +388,13 @@ function mergeStrings(tokens: Token[]): Token[] {
   return out;
 }
 
-function preprocess(source: string, skippedGuards: ReadonlySet<string> = NO_GUARDS): Token[] {
+function preprocess(
+  source: string,
+  skippedGuards: ReadonlySet<string> = NO_GUARDS,
+  marksConditionals = false,
+): Token[] {
   const macros = new Map<string, Macro>();
-  const lines = readLines(source, skippedGuards);
+  const lines = readLines(source, skippedGuards, marksConditionals);
   const out: Token[] = [];
   let pending: Token[] = [];
   const flush = () => {
@@ -522,8 +536,13 @@ function loadSource(
   dir: string,
   file: string,
   skippedGuards: ReadonlySet<string> = NO_GUARDS,
+  marksConditionals = false,
 ): SourceFile {
-  const tokens = preprocess(readFileSync(join(dir, file), "utf8"), skippedGuards);
+  const tokens = preprocess(
+    readFileSync(join(dir, file), "utf8"),
+    skippedGuards,
+    marksConditionals,
+  );
   return {
     file,
     tokens,
@@ -2321,6 +2340,14 @@ export function cTokenKeys(source: string): string[] {
 const VENDORED_ROOTS = { bindings: bindingsDir, evidence: evidenceDir } as const;
 type VendoredRoot = keyof typeof VENDORED_ROOTS;
 
+// How a source is read for a function body: with the `#ifdef` arms of
+// `skippedGuards` skipped, and with `marksConditionals`, each conditional
+// directive left in place as a token that no snippet token equals.
+export interface FunctionReadOptions {
+  readonly skippedGuards?: ReadonlySet<string>;
+  readonly marksConditionals?: true;
+}
+
 const vendoredSourceCache = new Map<string, SourceFile>();
 
 function vendoredSource(
@@ -2328,9 +2355,11 @@ function vendoredSource(
   root: VendoredRoot,
   file: string,
   where: string,
-  skippedGuards: ReadonlySet<string> = NO_GUARDS,
+  { skippedGuards = NO_GUARDS, marksConditionals }: FunctionReadOptions = {},
 ): SourceFile {
-  const cacheKey = `${targetId}\0${root}\0${file}\0${[...skippedGuards].sort().join(" ")}`;
+  const marks = marksConditionals === true;
+  const guards = [...skippedGuards].sort().join(" ");
+  const cacheKey = `${targetId}\0${root}\0${file}\0${guards}\0${marks}`;
   let source = vendoredSourceCache.get(cacheKey);
   if (!source) {
     const target = loadApiTargets().find((t) => t.id === targetId);
@@ -2340,7 +2369,7 @@ function vendoredSource(
     }
     const dir = join(VENDORED_ROOTS[root](target), "engine");
     if (!existsSync(join(dir, file))) throw new Error(`${where}: file is not vendored`);
-    source = loadSource(dir, file, skippedGuards);
+    source = loadSource(dir, file, skippedGuards, marks);
     vendoredSourceCache.set(cacheKey, source);
   }
   return source;
@@ -2375,14 +2404,17 @@ function functionBodyTokens(
 }
 
 // The body tokens of the C function `cFunction` that the C++ `source` defines,
-// read with the `#ifdef` arms of `skippedGuards` skipped, or undefined when the
-// source so read does not define it. A name defined twice throws as ambiguous.
+// read as `options` says, or undefined when the source so read does not define
+// it. A name defined twice throws as ambiguous.
 export function sourceFunctionTokens(
   source: string,
   cFunction: string,
-  skippedGuards: ReadonlySet<string> = NO_GUARDS,
+  { skippedGuards = NO_GUARDS, marksConditionals }: FunctionReadOptions = {},
 ): string[] | undefined {
-  const functions = findFunctions("", preprocess(source, skippedGuards));
+  const functions = findFunctions(
+    "",
+    preprocess(source, skippedGuards, marksConditionals === true),
+  );
   return definedBodyTokens(functions, cFunction, cFunction);
 }
 
@@ -2404,18 +2436,17 @@ export function bindingDefinesFunction(targetId: string, file: string, cFunction
 }
 
 // The body tokens of the C function `cFunction` defined in `file` (relative to
-// the target's vendored `engine/` tree), read with the `#ifdef` arms of
-// `skippedGuards` skipped, or undefined when the file so read does not define
-// it. A missing file, or a name the file defines twice, throws: neither is
-// evidence either way.
+// the target's vendored `engine/` tree), read as `options` says, or undefined
+// when the file so read does not define it. A missing file, or a name the file
+// defines twice, throws: neither is evidence either way.
 export function vendoredFunctionTokens(
   targetId: string,
   file: string,
   cFunction: string,
-  skippedGuards: ReadonlySet<string> = NO_GUARDS,
+  options: FunctionReadOptions = {},
 ): string[] | undefined {
   const where = `${targetId}: ${file}:${cFunction}`;
-  const { functions } = vendoredSource(targetId, "bindings", file, where, skippedGuards);
+  const { functions } = vendoredSource(targetId, "bindings", file, where, options);
   return definedBodyTokens(functions, cFunction, where);
 }
 

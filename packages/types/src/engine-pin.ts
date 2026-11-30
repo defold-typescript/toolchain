@@ -12,7 +12,9 @@ export interface BindingPin {
   readonly formerFiles?: readonly string[];
   readonly cFunction: string;
   // A token snippet the function body must open with, so nothing the function
-  // runs precedes it.
+  // runs precedes it. No `#if` group may open, switch arm or close before or
+  // inside the run either: the extractor keeps one arm of each group, and a
+  // dropped arm could run first.
   readonly opensWith?: string;
   // Token snippets the function body must contain and must lack. A pin names at
   // least one of `opensWith`, `contains` and `lacks`.
