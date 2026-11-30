@@ -458,33 +458,46 @@ How the channel affects the doc-source fetch:
 
 ## What each target is checked against
 
-A target's declarations are generated from its release's reference docs, then
-compared with the engine itself. Every difference a comparison finds is
-recorded with a verdict, and CI fails on one that is not.
+A target's declarations are generated from its release's reference docs. A
+pre-baked target's declarations are then compared with the engine itself.
+Every difference a comparison finds is recorded with a verdict, and CI fails
+on one that is not.
 
 - **Every pre-baked target** — the retained set your installed package's
   `api-targets.json` lists — is compared with the engine's C++ Lua bindings at
-  that release: how many arguments each function takes, which ones may be
-  omitted or `nil`, their kinds, the table fields it reads, and how many values
-  it returns.
+  that release, in every namespace except `socket`, which is the LuaSocket C
+  library rather than an engine binding. For each function whose binding the
+  comparison can read, it checks how many arguments the function takes, which
+  ones may be omitted, which ones raise on `nil`, the kinds each argument
+  accepts, the table fields it reads when both sides name them, and how many
+  values it returns when the binding returns a fixed number. It also flags a
+  function or constant that exists on only one side. A detail the comparison
+  cannot read, such as a type chosen at run time or a table the binding walks
+  rather than reading by field name, is flagged for review instead of
+  compared. Return value types are not compared.
 - **The default target** is also compared with the LuaLS annotations its
   Defold release ships. The runtime probe then calls its surface in a running
   engine on macOS twice: once on Box2D v2 with the stock engine, and once on
   Box2D v3 with an engine built to select it. The probe runs weekly, and a
-  release is tagged only after it passes on the tagged commit.
+  release is tagged only after it passes on the tagged commit, unless the
+  maintainer skips that check with `--skip-probe-check`.
 
 What no check exercises:
 
 - **Compute in a compute-enabled build.** The probe project has no compute
-  program, so the `compute` functions and `render.set_compute` are called only
-  to confirm they reach the engine and fail its resource lookup, and
-  `render.dispatch_compute` is never called.
+  program, so the `compute` functions and `render.set_compute` with a resource
+  name are called only to confirm they reach the engine and fail its resource
+  lookup. `render.set_compute()` with no argument skips the lookup and only
+  queues clearing the active program. `render.dispatch_compute` is never
+  called, so no loaded compute program runs.
 - **HTML5 behavior.** The probe runs a desktop engine, and `html5` exists only
   in HTML5 builds.
 - **Bullet3D behavior.** The probe project runs 2D physics, so no `bullet3d`
   world exists to call.
 - **On-demand targets** such as `defold-1.9.8`. Their declarations come from
-  the reference docs alone: no binding is compared and no engine runs them.
+  that release's reference docs plus the hand-written corrections and
+  additions shared across targets: no binding from that release is compared
+  and no engine runs them.
 
 A declaration that has passed these checks changes only when:
 
