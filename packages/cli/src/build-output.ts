@@ -1,4 +1,4 @@
-import { type Dirent, lstatSync, readdirSync, readFileSync, rmdirSync } from "node:fs";
+import { type Dirent, existsSync, lstatSync, readdirSync, readFileSync, rmdirSync } from "node:fs";
 import * as path from "node:path";
 import {
   BUNDLED_LIBRARIES,
@@ -299,15 +299,67 @@ export function producedRuntimeRels(rels: RuntimeArtifactRels): string[] {
   ];
 }
 
+const SCRIPT_KINDS: readonly ScriptKind[] = [
+  "script",
+  "gui-script",
+  "render-script",
+  "editor-script",
+];
+
 export function outputRelsForSource(rel: string, config: BuildConfig): string[] {
   const outputs = [
     computeOutputRel(rel, config, "module"),
-    computeOutputRel(rel, config, "script"),
-    computeOutputRel(rel, config, "gui-script"),
-    computeOutputRel(rel, config, "render-script"),
-    computeOutputRel(rel, config, "editor-script"),
+    ...SCRIPT_KINDS.map((kind) => computeOutputRel(rel, config, kind)),
   ];
   return outputs.flatMap((output) => [output, `${output}.map`]);
+}
+
+// The source an output's map names: its first `sources` entry under its
+// `sourceRoot`, resolved against the map's folder, as a debugger reads it.
+function mapSourceOf(cwd: string, outputRel: string): string | undefined {
+  const text = readTextFile(path.join(cwd, `${outputRel}.map`));
+  if (text === undefined) {
+    return undefined;
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+  if (typeof parsed !== "object" || parsed === null) {
+    return undefined;
+  }
+  const { sourceRoot, sources } = parsed as Record<string, unknown>;
+  const [source] = Array.isArray(sources) ? sources : [];
+  if (typeof source !== "string" || (sourceRoot !== undefined && typeof sourceRoot !== "string")) {
+    return undefined;
+  }
+  return path.posix.join(path.posix.dirname(toPosix(outputRel)), sourceRoot ?? "", source);
+}
+
+/**
+ * The outputs on disk that `rel` wrote, without their maps, read back from the
+ * maps beside them: a failing source plans the path its current text would
+ * produce, which after a kind switch is not the path it wrote. An output belongs
+ * to `rel` when its map names `rel`. The module-kind path, when it has no map,
+ * belongs to `rel` as a companion once one of `rel`'s script-kind outputs does.
+ * A missing, unreadable or malformed map attributes nothing.
+ */
+export function writtenOutputsOnDisk(cwd: string, rel: string, config: BuildConfig): string[] {
+  const source = path.posix.normalize(toPosix(rel));
+  const moduleRel = computeOutputRel(rel, config, "module");
+  const scripts = SCRIPT_KINDS.map((kind) => computeOutputRel(rel, config, kind)).filter(
+    (output) => mapSourceOf(cwd, output) === source,
+  );
+  if (mapSourceOf(cwd, moduleRel) === source) {
+    return [moduleRel, ...scripts];
+  }
+  const companion =
+    scripts.length > 0 &&
+    existsSync(path.join(cwd, moduleRel)) &&
+    !existsSync(path.join(cwd, `${moduleRel}.map`));
+  return companion ? [...scripts, moduleRel] : scripts;
 }
 
 // A trailer banner stamped on every generated artifact so the orphan scan can

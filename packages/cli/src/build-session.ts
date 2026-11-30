@@ -37,6 +37,7 @@ import {
   throwOnLinkedAlongsideSources,
   timersModuleRel,
   writeScriptFile,
+  writtenOutputsOnDisk,
 } from "./build-output";
 import { findCompanionExports, throwOnCompanionViolations } from "./companion-violations";
 import { scanOrphanOutputs } from "./orphan-scan";
@@ -169,7 +170,8 @@ export function createBuildSession(opts: CreateBuildSessionOptions): BuildSessio
   // switched kind plans a path it never wrote, so its plan alone would leave its
   // last good output unprotected. A path another source writes, by string or by
   // the file it reaches, leaves the record, so the new owner's output goes when
-  // the new owner does.
+  // the new owner does. `buildAll` seeds it from the outputs each source's maps
+  // name on disk.
   const lastWrittenBySource = new Map<string, readonly string[]>();
 
   function plannedOutputBySource(): Record<string, string> {
@@ -528,6 +530,10 @@ export function createBuildSession(opts: CreateBuildSessionOptions): BuildSessio
     for (const rel of sources) {
       sourceTexts.set(rel, files[rel] ?? "");
       heldSources.add(rel);
+      const onDisk = writtenOutputsOnDisk(cwd, rel, config);
+      if (onDisk.length > 0) {
+        lastWrittenBySource.set(rel, onDisk);
+      }
     }
     const built = writeOutputs(result);
     pruneLegacyRuntimeOutputs(cwd, config, sources);

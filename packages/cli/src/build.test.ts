@@ -3517,6 +3517,104 @@ describe("runBuild (two include roots under one outDir)", () => {
     expect(readModuleAndMap()).toEqual(moduleBytes);
   });
 
+  const GUI_SCRIPT =
+    'import { defineGuiScript } from "@defold-typescript/types";\n' +
+    "const RATE = 1;\n" +
+    "export default defineGuiScript({ init() { print(RATE); } });\n";
+  const FAILING_GUI_SCRIPT = GUI_SCRIPT.replace("const RATE = 1;", 'const RATE: number = "one";');
+  const RENDER_SCRIPT =
+    'import { defineRenderScript } from "@defold-typescript/types";\nexport default defineRenderScript({});\n';
+  const FAILING_RENDER_SCRIPT =
+    'import { defineRenderScript } from "@defold-typescript/types";\n' +
+    'const RATE: number = "one";\n' +
+    "export default defineRenderScript({ init() { print(RATE); } });\n";
+  const EXPORTING_SCRIPT =
+    'import { defineScript } from "@defold-typescript/types";\n' +
+    "export const DOOR_SPEED = 3;\n" +
+    "export default defineScript({ init() { print(DOOR_SPEED); } });\n";
+
+  function failedFiles(): string[] {
+    try {
+      runBuild({ cwd });
+    } catch (error) {
+      expect(error).toBeInstanceOf(BuildFailureError);
+      return (error as BuildFailureError).entries.map((entry) => entry.file);
+    }
+    throw new Error("runBuild succeeded");
+  }
+
+  function existing(rels: readonly string[]): string[] {
+    return rels.filter((rel) => existsSync(path.join(cwd, rel)));
+  }
+
+  test("a failing root that switches kind keeps its last module while the other root's old script goes", () => {
+    scaffold();
+    runBuild({ cwd });
+    const moduleBytes = readModuleAndMap();
+
+    writeFile("src/shared.ts", FAILING_GUI_SCRIPT);
+    writeFile("vendor/shared.ts", RENDER_SCRIPT);
+
+    expect(failedFiles()).toEqual(["src/shared.ts"]);
+    expect(readModuleAndMap()).toEqual(moduleBytes);
+    expect(
+      existing([
+        "out/shared.ts.script",
+        "out/shared.ts.script.map",
+        "out/shared.ts.render_script",
+        "out/shared.ts.gui_script",
+      ]),
+    ).toEqual(["out/shared.ts.render_script"]);
+  });
+
+  test("a failing root keeps its last script and companion", () => {
+    writeTsconfig();
+    writeFile("src/shared.ts", EXPORTING_SCRIPT);
+    writeFile("vendor/shared.ts", VENDOR_SCRIPT.replaceAll("defineScript", "defineGuiScript"));
+    expect(runBuild({ cwd }).written).toEqual([
+      "out/shared.lua",
+      "out/shared.ts.gui_script",
+      "out/shared.ts.script",
+    ]);
+    const kept = ["out/shared.ts.script", "out/shared.ts.script.map", "out/shared.lua"];
+    const keptBytes = readAll(kept);
+
+    writeFile("src/shared.ts", FAILING_RENDER_SCRIPT);
+
+    expect(failedFiles()).toEqual(["src/shared.ts"]);
+    expect(readAll(kept)).toEqual(keptBytes);
+  });
+
+  test("the next clean build drops a recovered root's old outputs", () => {
+    scaffold();
+    runBuild({ cwd });
+    writeFile("src/shared.ts", FAILING_GUI_SCRIPT);
+    writeFile("vendor/shared.ts", RENDER_SCRIPT);
+    expect(failedFiles()).toEqual(["src/shared.ts"]);
+
+    writeFile("src/shared.ts", GUI_SCRIPT);
+
+    expect(runBuild({ cwd }).written).toEqual(["out/shared.ts.gui_script"]);
+    expect(
+      existing([
+        "out/shared.lua",
+        "out/shared.lua.map",
+        "out/shared.ts.gui_script",
+        "out/shared.ts.render_script",
+      ]),
+    ).toEqual(["out/shared.ts.gui_script", "out/shared.ts.render_script"]);
+  });
+
+  test("a failing root with an unreadable module map fails on its type error", () => {
+    scaffold();
+    runBuild({ cwd });
+    writeFile("out/shared.lua.map", "not json");
+    writeFile("src/shared.ts", FAILING_GUI_SCRIPT);
+    writeFile("vendor/shared.ts", RENDER_SCRIPT);
+
+    expect(failedFiles()).toEqual(["src/shared.ts"]);
+  });
+
   describe.skipIf(!TMP_FOLDS_CASE)("on a disk that ignores letter case", () => {
     test("keeps a module whose path another root's alternative spells in lower case", () => {
       scaffold("src/Shared.ts");
