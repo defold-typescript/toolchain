@@ -536,13 +536,15 @@ export function pruneLegacyRuntimeOutputs(
   removeFolderIfEmpty(cwd, path.posix.join(outDir ?? "", HSM_LIBRARY.requireRoot));
 }
 
-// Delete every output a source could have produced except the ones it currently
-// does (each `keep` rel and its `.map`). With a source on disk, its non-current
-// outputs are provably stale, so a kind switch never leaves the prior artifact
-// behind. A set rather than one rel: a script-kind source that exports values
-// writes both its component resource and its companion module, and the
-// module-kind path is one of its own alternatives. With no `keep`, removes all
-// of the source's outputs.
+// Delete every output a source could have produced except each `keep` rel and
+// its `.map`. `keep` holds every output a held source maps to, not only the
+// pruned source's: two include roots under one `outDir` give two sources the
+// same alternative paths, so one source's output is among the other's
+// alternatives. Every other path the source could produce is provably stale, so
+// a kind switch never leaves the prior artifact behind. A set rather than one
+// rel: a script-kind source that exports values writes both its component
+// resource and its companion module, and the module-kind path is one of its own
+// alternatives. With no `keep`, removes all of the source's outputs.
 export function pruneAlternativeOutputs(
   cwd: string,
   rel: string,

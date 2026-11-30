@@ -159,10 +159,11 @@ export function createBuildSession(opts: CreateBuildSessionOptions): BuildSessio
   // Only grows: a removed source's pruned outputs still come back as watcher
   // events after the source is gone, and they are this session's own writes.
   const heldSources = new Set<string>();
-  // The outputs each source's other-kind outputs were last pruned against. A
-  // source is pruned again only once its outputs move, as a kind switch or a
-  // companion arriving or going moves them, so a rebuild that writes every
-  // source never deletes a file another source lands beside it.
+  // The outputs each source's other-kind outputs were last pruned against. Every
+  // prune keeps the whole mapped list, so it never deletes another source's
+  // file; pruning only once a source's outputs move, as a kind switch or a
+  // companion arriving or going moves them, keeps a rebuild from deleting files
+  // on every pass.
   const prunedAgainst = new Map<string, string>();
 
   function plannedOutputBySource(): Record<string, string> {
@@ -171,6 +172,15 @@ export function createBuildSession(opts: CreateBuildSessionOptions): BuildSessio
       outputs[rel] = computeOutputRel(rel, config, detectSourceOutputKind(text));
     }
     return outputs;
+  }
+
+  // Failing sources included: a rebuild keeps a failing source's output as an
+  // earlier build wrote it, and a kind switch beside it must not delete it.
+  function mappedOutputRels(result: TranspileProjectResult): string[] {
+    return [
+      ...Object.values(plannedOutputBySource()),
+      ...Object.values(companionOutputRels(result, config)),
+    ];
   }
 
   // Over the whole program rather than the rebuild's event batch, for the same
@@ -365,6 +375,7 @@ export function createBuildSession(opts: CreateBuildSessionOptions): BuildSessio
     // type-checks again, including after a check above threw before writing.
     // `writeScriptFile` leaves identical bytes untouched and out of `written`.
     const written: string[] = [];
+    const mapped = mappedOutputRels(result);
     for (const [rel, outputRel] of outputRelBySource) {
       const lua = luaBySource[rel];
       if (lua === undefined) {
@@ -375,7 +386,7 @@ export function createBuildSession(opts: CreateBuildSessionOptions): BuildSessio
       const keep = companionRel === undefined ? [outputRel] : [outputRel, companionRel];
       const keepKey = keep.join("\n");
       if (prunedAgainst.get(rel) !== keepKey) {
-        pruneOutputs(rel, keep);
+        pruneOutputs(rel, mapped);
         prunedAgainst.set(rel, keepKey);
       }
       if (
@@ -521,8 +532,9 @@ export function createBuildSession(opts: CreateBuildSessionOptions): BuildSessio
       prunedAgainst.delete(rel);
     }
 
+    const mapped = mappedOutputRels(result);
     for (const rel of sourceRemoved) {
-      pruneOutputs(rel);
+      pruneOutputs(rel, mapped);
     }
 
     const built = writeOutputs(result);

@@ -1176,7 +1176,8 @@ describe("createBuildSession — the incremental claim inventory", () => {
   });
 
   // Each root's `shared.ts` has the other's output among its other-kind rels, so
-  // a rebuild that pruned every source it writes would delete one of them.
+  // a prune that kept only the pruned source's own outputs would delete one of
+  // them.
   test("a rebuild of an unrelated source leaves both roots' outputs in place", () => {
     scaffoldTwoRoots();
     writeIn(cwd, "src/other.ts", "export const other = 1;\n");
@@ -1188,6 +1189,85 @@ describe("createBuildSession — the incremental claim inventory", () => {
     session.applyEvents(["src/other.ts"], []);
     expect(existsSync(path.join(cwd, "out/shared.lua"))).toBe(true);
     expect(existsSync(path.join(cwd, "out/shared.ts.script"))).toBe(true);
+  });
+
+  const SHARED_GUI_SCRIPT = SHARED_SCRIPT.replaceAll("defineScript", "defineGuiScript");
+
+  // The script sorts after the module, so its prune runs after the module's
+  // write.
+  function scaffoldVendorScript(): void {
+    writeIn(cwd, "tsconfig.json", SHARED_TSCONFIG);
+    writeIn(cwd, "src/shared.ts", "export const VALUE = 2;\n");
+    writeIn(cwd, "vendor/shared.ts", SHARED_SCRIPT);
+  }
+
+  function readModuleAndMap(): string[] {
+    return ["out/shared.lua", "out/shared.lua.map"].map((rel) =>
+      readFileSync(path.join(cwd, rel), "utf8"),
+    );
+  }
+
+  function expectOnDisk(rels: readonly string[]): void {
+    for (const rel of rels) {
+      expect({ rel, exists: existsSync(path.join(cwd, rel)) }).toEqual({ rel, exists: true });
+    }
+  }
+
+  function expectGone(rels: readonly string[]): void {
+    for (const rel of rels) {
+      expect({ rel, exists: existsSync(path.join(cwd, rel)) }).toEqual({ rel, exists: false });
+    }
+  }
+
+  test("a kind switch in one root keeps the other root's module and drops its own script", () => {
+    scaffoldVendorScript();
+
+    const session = createBuildSession({ cwd });
+    const built = session.buildAll();
+    expect(built.written).toEqual(["out/shared.lua", "out/shared.ts.script"]);
+    expectOnDisk([...built.written, ...built.written.map((rel) => `${rel}.map`)]);
+    const moduleBytes = readModuleAndMap();
+
+    writeIn(cwd, "vendor/shared.ts", SHARED_GUI_SCRIPT);
+    const rebuilt = session.applyEvents(["vendor/shared.ts"], []);
+
+    expect(rebuilt.written).toEqual(["out/shared.ts.gui_script"]);
+    expectOnDisk(rebuilt.written);
+    expect(readModuleAndMap()).toEqual(moduleBytes);
+    expectGone(["out/shared.ts.script", "out/shared.ts.script.map"]);
+  });
+
+  test("removing one root's source leaves the other root's module untouched", () => {
+    scaffoldVendorScript();
+
+    const session = createBuildSession({ cwd });
+    session.buildAll();
+    const moduleBytes = readModuleAndMap();
+
+    rmSync(path.join(cwd, "vendor/shared.ts"));
+    const rebuilt = session.applyEvents([], ["vendor/shared.ts"]);
+
+    expect(rebuilt.written).toEqual([]);
+    expect(readModuleAndMap()).toEqual(moduleBytes);
+    expectGone(["out/shared.ts.script", "out/shared.ts.script.map"]);
+  });
+
+  test("a kind switch beside a failing root keeps the failing root's module", () => {
+    scaffoldVendorScript();
+
+    const session = createBuildSession({ cwd });
+    session.buildAll();
+    const moduleBytes = readModuleAndMap();
+
+    writeIn(cwd, "src/shared.ts", 'export const VALUE: number = "two";\n');
+    writeIn(cwd, "vendor/shared.ts", SHARED_GUI_SCRIPT);
+
+    expect(
+      failedFiles(() => session.applyEvents(["src/shared.ts", "vendor/shared.ts"], [])),
+    ).toEqual(["src/shared.ts"]);
+    expect(readModuleAndMap()).toEqual(moduleBytes);
+    expectOnDisk(["out/shared.ts.gui_script"]);
+    expectGone(["out/shared.ts.script"]);
   });
 
   test("a valid rebuild still writes and reports only the changed source's outputs", () => {
