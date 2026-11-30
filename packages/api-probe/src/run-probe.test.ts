@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { preparePassProject } from "./run-probe";
 import { probeTarget } from "./witness";
 
@@ -31,41 +31,60 @@ const OVERLAPS_V3_CAPSULE = `export function overlapCapsule(): void {
 }
 `;
 
-function passProjects(): Set<string> {
-  return new Set(readdirSync(tmpdir()).filter((name) => name.startsWith("defold-api-probe-")));
+let root: string;
+
+function removePassRoot(dir: string): void {
+  rmSync(dir, { recursive: true, force: true });
 }
 
-let before: Set<string>;
-
 beforeEach(() => {
-  before = passProjects();
+  root = mkdtempSync(join(tmpdir(), "run-probe-test-"));
 });
 
-// By directory listing rather than by the returned path, so a pass whose build
-// throws leaves nothing behind either.
+// Bun runs it after a test that throws, so a pass whose build fails is removed
+// as well, and nothing outside this test's own root is touched.
 afterEach(() => {
-  for (const name of passProjects()) {
-    if (!before.has(name)) rmSync(join(tmpdir(), name), { recursive: true, force: true });
-  }
+  removePassRoot(root);
 });
 
 describe("preparePassProject", () => {
   test(
-    "the v2 pass type-checks a ray hit's fixture, which only v2 writes",
+    "the v2 pass builds a ray hit's fixture read, which only v2 writes",
     () => {
-      expect(() =>
-        preparePassProject(probeTarget(), "v2", { "backend_check.ts": READS_V2_FIXTURE }),
-      ).not.toThrow();
+      const cwd = preparePassProject(
+        probeTarget(),
+        "v2",
+        { "backend_check.ts": READS_V2_FIXTURE },
+        root,
+      );
+      expect(readdirSync(root)).toEqual([basename(cwd)]);
+      expect(existsSync(join(cwd, "main", "backend_check.lua"))).toBe(true);
     },
     PASS_TIMEOUT_MS,
   );
 
   test(
-    "the v3 pass type-checks a capsule overlap, which only v3 builds",
+    "the v3 pass builds a capsule overlap, which only v3 builds",
+    () => {
+      const cwd = preparePassProject(
+        probeTarget(),
+        "v3",
+        { "backend_check.ts": OVERLAPS_V3_CAPSULE },
+        root,
+      );
+      expect(readdirSync(root)).toEqual([basename(cwd)]);
+      expect(existsSync(join(cwd, "main", "backend_check.lua"))).toBe(true);
+    },
+    PASS_TIMEOUT_MS,
+  );
+
+  test(
+    "the v3 pass refuses a ray hit's fixture and leaves its project under the root",
     () => {
       expect(() =>
-        preparePassProject(probeTarget(), "v3", { "backend_check.ts": OVERLAPS_V3_CAPSULE }),
-      ).not.toThrow();
+        preparePassProject(probeTarget(), "v3", { "backend_check.ts": READS_V2_FIXTURE }, root),
+      ).toThrow(/fixture/);
+      expect(readdirSync(root)).toEqual([expect.stringMatching(/^defold-api-probe-v3-/)]);
     },
     PASS_TIMEOUT_MS,
   );

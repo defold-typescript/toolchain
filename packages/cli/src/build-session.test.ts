@@ -8,6 +8,7 @@ import {
   realpathSync,
   rmSync,
   statSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import * as os from "node:os";
@@ -66,6 +67,16 @@ function writeIn(root: string, rel: string, contents: string): void {
   const abs = path.join(root, rel);
   mkdirSync(path.dirname(abs), { recursive: true });
   writeFileSync(abs, contents);
+}
+
+function failedFiles(run: () => unknown): string[] {
+  try {
+    run();
+  } catch (error) {
+    expect(error).toBeInstanceOf(BuildFailureError);
+    return (error as BuildFailureError).entries.map((entry) => entry.file);
+  }
+  throw new Error("the build succeeded");
 }
 
 const UTIL =
@@ -590,16 +601,6 @@ describe("createBuildSession", () => {
     compilerOptions: { target: "ES2022", module: "ESNext", strict: true, outDir: "src/build" },
     include: ["src/**/*.ts"],
   });
-
-  function failedFiles(run: () => unknown): string[] {
-    try {
-      run();
-    } catch (error) {
-      expect(error).toBeInstanceOf(BuildFailureError);
-      return (error as BuildFailureError).entries.map((entry) => entry.file);
-    }
-    throw new Error("the build succeeded");
-  }
 
   test("a source inside outDir fails every rebuild until it leaves", () => {
     writeIn(cwd, "tsconfig.json", SRC_BUILD_TSCONFIG);
@@ -1174,6 +1175,21 @@ describe("createBuildSession — the incremental claim inventory", () => {
     expect(() => session.applyEvents(["src/shared.ts"], [])).toThrow(/vendor\/shared\.ts/);
   });
 
+  // Each root's `shared.ts` has the other's output among its other-kind rels, so
+  // a rebuild that pruned every source it writes would delete one of them.
+  test("a rebuild of an unrelated source leaves both roots' outputs in place", () => {
+    scaffoldTwoRoots();
+    writeIn(cwd, "src/other.ts", "export const other = 1;\n");
+
+    const session = createBuildSession({ cwd });
+    session.buildAll();
+
+    writeIn(cwd, "src/other.ts", "export const other = 2;\n");
+    session.applyEvents(["src/other.ts"], []);
+    expect(existsSync(path.join(cwd, "out/shared.lua"))).toBe(true);
+    expect(existsSync(path.join(cwd, "out/shared.ts.script"))).toBe(true);
+  });
+
   test("a valid rebuild still writes and reports only the changed source's outputs", () => {
     writeIn(cwd, "tsconfig.json", DEFAULT_TSCONFIG);
     writeIn(cwd, "src/door.ts", EXPORTING_SCRIPT);
@@ -1189,14 +1205,103 @@ describe("createBuildSession — the incremental claim inventory", () => {
     writeIn(cwd, "src/door.ts", EXPORTING_SCRIPT.replace("= 3;", "= 7;"));
     const rebuilt = session.applyEvents(["src/door.ts"], []);
 
-    // Claiming over the whole program must not widen what the rebuild writes:
-    // `src/util.lua` is claimed but not rewritten, and stays out of `written`.
-    // The new value lands in the companion; the script that requires it is
-    // re-emitted byte for byte, so it is not listed either.
+    // The rebuild claims and writes over the whole program, but an output whose
+    // bytes did not change is left alone: `src/util.lua` is not rewritten and
+    // stays out of `written`. The new value lands in the companion; the script
+    // that requires it is re-emitted byte for byte, so it is not listed either.
     expect(rebuilt.written).toEqual(["src/door.lua"]);
     expect(readFileSync(path.join(cwd, "src/door.ts.script"), "utf8")).toBe(doorScript);
     expect(readFileSync(path.join(cwd, "src/util.lua"), "utf8")).toBe(utilLua);
     expect(statSync(path.join(cwd, "src/util.lua")).mtimeMs).toBe(utilMtime);
+  });
+});
+
+describe("createBuildSession — a rebuild writes every changed emit", () => {
+  const SPEED = "export const enum Speed { Slow = 1, Fast = 2 }\n";
+  const SPEED_FAST_5 = "export const enum Speed { Slow = 1, Fast = 5 }\n";
+  const SPEED_NO_FAST = "export const enum Speed { Slow = 1 }\n";
+  const RUNNER = 'import { Speed } from "./speed";\nexport const pace = Speed.Fast;\n';
+  const UNRELATED = "export const other = 1;\n";
+
+  function scaffold(root: string, speed: string): void {
+    writeIn(root, "tsconfig.json", DEFAULT_TSCONFIG);
+    writeIn(root, "src/speed.ts", speed);
+    writeIn(root, "src/runner.ts", RUNNER);
+    writeIn(root, "src/other.ts", UNRELATED);
+  }
+
+  function referenceRunnerLua(speed: string): string {
+    scaffold(other, speed);
+    runBuild({ cwd: other });
+    return readFileSync(path.join(other, "src/runner.lua"), "utf8");
+  }
+
+  // Set in the past, so a rewrite within the same clock tick still moves it.
+  function pinMtime(rel: string): number {
+    const abs = path.join(cwd, rel);
+    const past = new Date("2001-01-01T00:00:00Z");
+    utimesSync(abs, past, past);
+    return statSync(abs).mtimeMs;
+  }
+
+  test("a rebuild writes an unsaved importer whose inlined enum value changed", () => {
+    scaffold(cwd, SPEED);
+    const expected = referenceRunnerLua(SPEED_FAST_5);
+    const session = createBuildSession({ cwd });
+    session.buildAll();
+    expect(readFileSync(path.join(cwd, "src/runner.lua"), "utf8")).not.toBe(expected);
+    const unrelatedLua = readFileSync(path.join(cwd, "src/other.lua"), "utf8");
+    const unrelatedMtime = pinMtime("src/other.lua");
+
+    writeIn(cwd, "src/speed.ts", SPEED_FAST_5);
+    const rebuilt = session.applyEvents(["src/speed.ts"], []);
+
+    expect(readFileSync(path.join(cwd, "src/runner.lua"), "utf8")).toBe(expected);
+    expect(rebuilt.written).toContain("src/runner.lua");
+    expect(rebuilt.written).not.toContain("src/other.lua");
+    expect(readFileSync(path.join(cwd, "src/other.lua"), "utf8")).toBe(unrelatedLua);
+    expect(statSync(path.join(cwd, "src/other.lua")).mtimeMs).toBe(unrelatedMtime);
+  });
+
+  test("a rebuild writes an importer that failed and now passes with a new value", () => {
+    scaffold(cwd, SPEED);
+    const expected = referenceRunnerLua(SPEED_FAST_5);
+    const session = createBuildSession({ cwd });
+    session.buildAll();
+    const unrelatedLua = readFileSync(path.join(cwd, "src/other.lua"), "utf8");
+    const unrelatedMtime = pinMtime("src/other.lua");
+
+    writeIn(cwd, "src/speed.ts", SPEED_NO_FAST);
+    expect(failedFiles(() => session.applyEvents(["src/speed.ts"], []))).toEqual(["src/runner.ts"]);
+
+    writeIn(cwd, "src/speed.ts", SPEED_FAST_5);
+    session.applyEvents(["src/speed.ts"], []);
+
+    expect(readFileSync(path.join(cwd, "src/runner.lua"), "utf8")).toBe(expected);
+    expect(readFileSync(path.join(cwd, "src/other.lua"), "utf8")).toBe(unrelatedLua);
+    expect(statSync(path.join(cwd, "src/other.lua")).mtimeMs).toBe(unrelatedMtime);
+  });
+
+  test("a source that became a script while failing loses its module output once it passes unsaved", () => {
+    writeIn(cwd, "tsconfig.json", DEFAULT_TSCONFIG);
+    writeIn(cwd, "src/gate.ts", "export const gate = 1;\n");
+    writeIn(cwd, "src/value.ts", "export const other = 1;\n");
+    const session = createBuildSession({ cwd });
+    session.buildAll();
+    expect(existsSync(path.join(cwd, "src/gate.lua"))).toBe(true);
+
+    writeIn(
+      cwd,
+      "src/gate.ts",
+      'import { defineScript } from "@defold-typescript/types";\nimport { value } from "./value";\nexport default defineScript({ init() { print(value); } });\n',
+    );
+    expect(failedFiles(() => session.applyEvents(["src/gate.ts"], []))).toEqual(["src/gate.ts"]);
+
+    writeIn(cwd, "src/value.ts", "export const value = 1;\n");
+    session.applyEvents(["src/value.ts"], []);
+
+    expect(existsSync(path.join(cwd, "src/gate.ts.script"))).toBe(true);
+    expect(existsSync(path.join(cwd, "src/gate.lua"))).toBe(false);
   });
 });
 
