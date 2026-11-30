@@ -167,9 +167,12 @@ export function createBuildSession(opts: CreateBuildSessionOptions): BuildSessio
   // source's outputs move, as a kind switch or a companion arriving or going
   // moves them, keeps a rebuild from deleting files on every pass.
   const prunedAgainst = new Map<string, string>();
-  // The outputs each source last wrote, kept live while a pass does not write
-  // that source: a failing source that switched kind plans a path it never
-  // wrote, so its plan alone would leave its last good output unprotected.
+  // The outputs each source last wrote and no other source has written since,
+  // kept live while a pass does not write that source: a failing source that
+  // switched kind plans a path it never wrote, so its plan alone would leave its
+  // last good output unprotected. A path another source writes, by string or by
+  // the file it reaches, leaves the record, so the new owner's output goes when
+  // the new owner does.
   const lastWrittenBySource = new Map<string, readonly string[]>();
 
   function plannedOutputBySource(): Record<string, string> {
@@ -437,6 +440,23 @@ export function createBuildSession(opts: CreateBuildSessionOptions): BuildSessio
         written.push(companionRel);
       }
       lastWrittenBySource.set(rel, keepBySource.get(rel) ?? [outputRel]);
+    }
+    // Every source the loop handled counts, changed bytes or not: the claim moves
+    // the path. Built after every write, so its identities are the files as
+    // written, and only once a source outside the write set has a record.
+    let taken: LiveOutputs | undefined;
+    for (const [rel, record] of lastWrittenBySource) {
+      if (outputRelBySource.has(rel)) {
+        continue;
+      }
+      taken ??= liveOutputs(cwd, [...keepBySource.values()].flat());
+      const lookup = taken;
+      const kept = record.filter((outputRel) => !lookup.has(outputRel));
+      if (kept.length === 0) {
+        lastWrittenBySource.delete(rel);
+      } else if (kept.length !== record.length) {
+        lastWrittenBySource.set(rel, kept);
+      }
     }
     if (lualib !== undefined) {
       const bundleRel = lualibBundleRel(config);

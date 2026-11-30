@@ -10,6 +10,7 @@ import {
   realpathSync,
   rmSync,
   statSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import * as os from "node:os";
@@ -3570,6 +3571,16 @@ describe("runBuild (two include roots under one outDir)", () => {
     return rels.map((rel) => readFileSync(path.join(cwd, rel), "utf8"));
   }
 
+  // Set in the past, so a rewrite within the same clock tick still moves them.
+  function pinMtimes(rels: readonly string[]): number[] {
+    const past = new Date("2001-01-01T00:00:00Z");
+    return rels.map((rel) => {
+      const abs = path.join(cwd, rel);
+      utimesSync(abs, past, past);
+      return statSync(abs).mtimeMs;
+    });
+  }
+
   const OUTPUTS_AND_MAPS = [
     "out/shared.lua",
     "out/shared.lua.map",
@@ -3614,10 +3625,12 @@ describe("runBuild (two include roots under one outDir)", () => {
       expect(first.written).toEqual(["out/Shared.lua", "out/shared.ts.script"]);
       expect(outputsAndMaps.filter((rel) => !existsSync(path.join(cwd, rel)))).toEqual([]);
       const firstBytes = readAll(outputsAndMaps);
+      const mtimes = pinMtimes(outputsAndMaps);
 
       const second = runBuild({ cwd });
       expect(second.written).toEqual([]);
       expect(readAll(outputsAndMaps)).toEqual(firstBytes);
+      expect(outputsAndMaps.map((rel) => statSync(path.join(cwd, rel)).mtimeMs)).toEqual(mtimes);
     });
   });
 
