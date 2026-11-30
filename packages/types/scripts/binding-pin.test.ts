@@ -169,6 +169,21 @@ describe("bindingPinHolds", () => {
       false,
     );
   });
+
+  test("contains reads the vendored body without conditional markers", () => {
+    const MARSHMALLOW = {
+      file: "script/src/script_sys.cpp",
+      cFunction: "IsAndroidMarshmallowOrAbove",
+    };
+    // The two returns sit on either side of `#endif`, so only a read with no marker between them matches.
+    expect(
+      bindingPinHolds(TARGET, {
+        ...MARSHMALLOW,
+        contains:
+          "return android_get_device_api_level() >= android_marshmallow_api_level; return false;",
+      }),
+    ).toBe(true);
+  });
 });
 
 function apiTarget(id: string): ApiTarget {
@@ -676,7 +691,7 @@ describe("keyNilSlots", () => {
     }
   });
 
-  test("the gui.get pin refuses a conditional whose directive name touches a block comment", () => {
+  test("the gui.get pin refuses a conditional whose directive name touches a block comment or a parenthesis", () => {
     const pin = KEYED_NIL_SLOTS.get("gui.get:3")?.binding;
     if (!pin) throw new Error("KEYED_NIL_SLOTS: no gui.get:3 entry");
     const run = pin.opensWith;
@@ -686,10 +701,12 @@ describe("keyNilSlots", () => {
       expect(text.match(at)).toHaveLength(1);
       return text.replace(at, (matched) => `${matched}${insert}`);
     };
+    const elseArm = "if (lua_gettop(L) >= 3) { luaL_checktype(L, 3, LUA_TTABLE); }";
     for (const opening of [
       "#if defined(DM_PLATFORM_WEB)",
       "#if/**/defined(DM_PLATFORM_WEB)",
       "#ifdef/**/DM_PLATFORM_WEB",
+      "#if(defined(DM_PLATFORM_WEB))",
     ]) {
       const opened = replaceOnce(
         source,
@@ -699,19 +716,29 @@ describe("keyNilSlots", () => {
       const changed = replaceOnce(
         opened,
         /dmGameObject::LuaToPropertyOptions\(L, 3, &options_result\);\s*\}/g,
-        `\n#else\n    if (lua_gettop(L) >= 3) { luaL_checktype(L, 3, LUA_TTABLE); }\n${run}\n#endif\n`,
+        `\n#else\n    ${elseArm}\n${run}\n#endif\n`,
       );
       expect({ opening, holds: bindingPinHoldsInSource(changed, pin) }).toEqual({
         opening,
         holds: false,
       });
-      expect(
-        bindingPinHoldsInSource(changed, {
+      expect({
+        opening,
+        holds: bindingPinHoldsInSource(changed, {
           file: pin.file,
           cFunction: pin.cFunction,
           contains: run,
         }),
-      ).toBe(true);
+      }).toEqual({ opening, holds: true });
+      // The read drops the `#else` arm only when the opening line starts a group.
+      expect({
+        opening,
+        holds: bindingPinHoldsInSource(changed, {
+          file: pin.file,
+          cFunction: pin.cFunction,
+          lacks: elseArm,
+        }),
+      }).toEqual({ opening, holds: true });
     }
   });
 });
