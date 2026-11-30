@@ -480,7 +480,9 @@ on one that is not.
   another, so it is compared as returning one. A binding whose whole body is
   `return Other(L);`, passing only its Lua state to another binding, is read
   through that binding for its arguments and its returns, so the Box2D v3
-  binding of `b2d.body.get_local_center` is compared as returning one. The
+  binding of `b2d.body.get_local_center` is compared as returning one. At most
+  three forwards in a row are followed; when the third reaches a binding that
+  forwards again, that binding's own `return Other(L);` skips the count. The
   count is skipped, neither compared nor flagged, when any other `return`
   statement gives anything but an integer literal such as `1`, as
   `gui.new_box_node` does by returning a helper's result, or when the engine
