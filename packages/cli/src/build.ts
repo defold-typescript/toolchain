@@ -31,6 +31,7 @@ import {
   throwOnLinkedAlongsideSources,
   timersModuleRel,
   writeScriptFile,
+  writtenOutputsOnDisk,
 } from "./build-output";
 import { findCompanionExports, throwOnCompanionViolations } from "./companion-violations";
 import { scanOrphanOutputs } from "./orphan-scan";
@@ -308,12 +309,18 @@ export function runBuild(opts: RunBuildOptions): RunBuildResult {
     }
   }
 
-  // Every source's output, failing or not, and every companion: a failing
-  // source keeps the output an earlier build wrote, and two include roots under
-  // one `outDir` put one source's output among another's alternatives.
+  // Every source's planned output, failing or not, every companion, and the
+  // outputs on disk that each source this build does not write produced: a
+  // failing source keeps the output an earlier build wrote, even after a kind
+  // switch moved its plan, and two include roots under one `outDir` put one
+  // source's output among another's alternatives.
+  const writing = new Set(writable);
   const live = liveOutputs(cwd, [
     ...Object.values(outputBySource),
     ...Object.values(companionBySource),
+    ...sources
+      .filter((rel) => !writing.has(rel))
+      .flatMap((rel) => writtenOutputsOnDisk(cwd, rel, config)),
   ]);
   // Every prune precedes every write, so the lookup's identities cover each file a prune reaches.
   for (const rel of writable) {

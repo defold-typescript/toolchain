@@ -1284,6 +1284,25 @@ describe("createBuildSession — the incremental claim inventory", () => {
     expectGone(["out/shared.ts.script"]);
   });
 
+  test("buildAll keeps a failing root's last module while the other root's old script goes", () => {
+    scaffoldVendorScript();
+    createBuildSession({ cwd }).buildAll();
+    const moduleBytes = readModuleAndMap();
+
+    writeIn(cwd, "src/shared.ts", FAILING_GUI_SCRIPT);
+    writeIn(
+      cwd,
+      "vendor/shared.ts",
+      'import { defineRenderScript } from "@defold-typescript/types";\nexport default defineRenderScript({});\n',
+    );
+    const session = createBuildSession({ cwd });
+
+    expect(failedFiles(() => session.buildAll())).toEqual(["src/shared.ts"]);
+    expect(readModuleAndMap()).toEqual(moduleBytes);
+    expectGone(["out/shared.ts.script", "out/shared.ts.script.map"]);
+    expectOnDisk(["out/shared.ts.render_script"]);
+  });
+
   describe.skipIf(!TMP_FOLDS_CASE)("on a disk that ignores letter case", () => {
     test("buildAll keeps a module whose path another root's alternative spells in lower case", () => {
       writeIn(cwd, "tsconfig.json", SHARED_TSCONFIG);
