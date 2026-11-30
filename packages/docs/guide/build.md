@@ -143,7 +143,9 @@ source's output is never a stale alternative either, including under a spelling
 that differs only in letter case on a disk that ignores case. When two include
 roots put `src/shared.ts` and `vendor/shared.ts` under one `outDir`, switching
 `vendor/shared.ts` to a GUI script or removing it deletes `out/shared.ts.script`
-and its map, and `out/shared.lua` and its map stay. A source that fails to compile,
+and its map, and `out/shared.lua` and its map stay. Moving a module unchanged from
+`vendor/util.ts` to `src/util.ts` while `watch` runs leaves `out/util.lua`
+untouched and points its map at `src/util.ts`. A source that fails to compile,
 including after a kind switch, keeps the output, map and companion its last
 successful build wrote, and the other root's stale output still goes, even at the
 path the failing source would now write. Adding a
