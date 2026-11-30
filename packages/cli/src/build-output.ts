@@ -655,7 +655,10 @@ export function pruneLegacyRuntimeOutputs(
 // a script-kind source that exports values writes both its component resource
 // and its companion module, and the module-kind path is one of its own
 // alternatives. With no `live`, removes the source's generated outputs and
-// every map.
+// every map. Containment is checked before anything there is read, so a link at
+// an alternative path fails the build as at a written path; and only a regular
+// file is read or removed, since the build writes nothing else and a named pipe
+// there would block the read.
 export function pruneAlternativeOutputs(
   cwd: string,
   rel: string,
@@ -664,6 +667,10 @@ export function pruneAlternativeOutputs(
 ): void {
   for (const outputRel of outputRelsForSource(rel, config)) {
     if (live?.has(outputRel)) {
+      continue;
+    }
+    const abs = assertContained(cwd, outputRel);
+    if (!lstatSync(abs, { throwIfNoEntry: false })?.isFile()) {
       continue;
     }
     if (outputRel.endsWith(".map") || hasGeneratedBanner(cwd, outputRel)) {

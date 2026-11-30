@@ -136,7 +136,8 @@ because the timer runtime that import pulls in requires the bundle itself.
 Because the output kind is the factory a source calls, adding or removing a
 factory switches the artifact (`src/main.lua` becomes `src/main.ts.script`, or the
 reverse). `build` and [`watch`](./watch.md) prune the stale alternative for you, so
-a kind switch never leaves the previous output behind. A script's companion is a
+a kind switch never leaves the previous output behind. The prune removes only
+regular files, so a named pipe at a stale alternative's path stays. A script's companion is a
 live output, not a stale alternative: it survives the prune while the source still
 exports a value, and is deleted on the build after the last one goes. Another
 source's output is never a stale alternative either, including under a spelling
