@@ -11,6 +11,8 @@ declare const q: Quaternion;
 declare const nv: number | Vector3;
 declare const tagged: Vector3 & { readonly tag: "pos" };
 declare const vq: Vector3 | Quaternion;
+declare const refinedV4: Vector4 & { readonly x: 100 };
+declare const refinedQ: Quaternion & { readonly w: 1 };
 
 const clampLiteral = vmath.clamp(100, 0, 1);
 const clampV3 = vmath.clamp(v3, 0, 1);
@@ -21,6 +23,8 @@ const normalizeTagged = vmath.normalize(tagged);
 const normalizeQ = vmath.normalize(q);
 const normalizeV4 = vmath.normalize(v4);
 const normalizeUnion = vmath.normalize(vq);
+const clampRefinedV4 = vmath.clamp(refinedV4, 0, 1);
+const normalizeRefinedQ = vmath.normalize(refinedQ);
 
 const _clampLiteral: Equal<typeof clampLiteral, number> = true;
 const _clampV3: Equal<typeof clampV3, Vector3> = true;
@@ -31,6 +35,8 @@ const _normalizeTagged: Equal<typeof normalizeTagged, Vector3> = true;
 const _normalizeQ: Equal<typeof normalizeQ, Quaternion> = true;
 const _normalizeV4: Equal<typeof normalizeV4, Vector4> = true;
 const _normalizeUnion: Equal<typeof normalizeUnion, Vector3 | Quaternion> = true;
+const _clampRefinedV4: Equal<typeof clampRefinedV4, Vector4> = true;
+const _normalizeRefinedQ: Equal<typeof normalizeRefinedQ, Quaternion> = true;
 
 // biome-ignore lint/suspicious/noExplicitAny: an untyped argument keeps its untyped return
 declare const untyped: any;
