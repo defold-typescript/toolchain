@@ -666,15 +666,20 @@ describe("pruneAlternativeOutputs", () => {
     rmSync(cwd, { recursive: true, force: true });
   });
 
+  // As the build writes them: the banner on each output, none on a map.
+  function writeGeneratedOutputs(outputs: readonly string[]): void {
+    for (const out of outputs) {
+      const abs = path.join(cwd, out);
+      mkdirSync(path.dirname(abs), { recursive: true });
+      writeFileSync(abs, out.endsWith(".map") ? "x" : `x\n${GENERATED_BANNER}\n`);
+    }
+  }
+
   test("deletes every non-kept output of a source and leaves keepRel and its map", () => {
     const config = { outDir: undefined, include: ["src/**/*.ts"] };
     const rel = "src/main.ts";
     const all = outputRelsForSource(rel, config);
-    for (const out of all) {
-      const abs = path.join(cwd, out);
-      mkdirSync(path.dirname(abs), { recursive: true });
-      writeFileSync(abs, "x");
-    }
+    writeGeneratedOutputs(all);
     const keepRel = computeOutputRel(rel, config, "render-script");
 
     pruneAlternativeOutputs(cwd, rel, config, liveOutputs(cwd, [keepRel]));
@@ -693,16 +698,35 @@ describe("pruneAlternativeOutputs", () => {
     const config = { outDir: undefined, include: ["src/**/*.ts"] };
     const rel = "src/main.ts";
     const all = outputRelsForSource(rel, config);
-    for (const out of all) {
-      const abs = path.join(cwd, out);
-      mkdirSync(path.dirname(abs), { recursive: true });
-      writeFileSync(abs, "x");
-    }
+    writeGeneratedOutputs(all);
 
     pruneAlternativeOutputs(cwd, rel, config);
 
     for (const out of all) {
       expect(existsSync(path.join(cwd, out))).toBe(false);
+    }
+  });
+
+  test("keeps an alternative output without the generated banner and deletes its map", () => {
+    const config = { outDir: undefined, include: ["src/**/*.ts"] };
+    const rel = "src/main.ts";
+    const all = outputRelsForSource(rel, config);
+    writeGeneratedOutputs(all);
+    const handWritten = "return { hand = true }\n";
+    writeFileSync(path.join(cwd, "src/main.lua"), handWritten);
+    const keepRel = computeOutputRel(rel, config, "render-script");
+
+    pruneAlternativeOutputs(cwd, rel, config, liveOutputs(cwd, [keepRel]));
+
+    expect(readFileSync(path.join(cwd, "src/main.lua"), "utf8")).toBe(handWritten);
+    expect(existsSync(path.join(cwd, "src/main.lua.map"))).toBe(false);
+    expect(existsSync(path.join(cwd, keepRel))).toBe(true);
+    expect(existsSync(path.join(cwd, `${keepRel}.map`))).toBe(true);
+    for (const out of all) {
+      if (["src/main.lua", keepRel, `${keepRel}.map`].includes(out)) {
+        continue;
+      }
+      expect({ out, exists: existsSync(path.join(cwd, out)) }).toEqual({ out, exists: false });
     }
   });
 });

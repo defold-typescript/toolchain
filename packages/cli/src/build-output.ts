@@ -648,12 +648,14 @@ export function pruneLegacyRuntimeOutputs(
 // source's: two include roots under one `outDir` give two sources the same
 // alternative paths, so one source's output is among the other's alternatives.
 // A live path matches by string or by the file it reaches, and one lookup
-// serves every prune of a pass. Every other path the source could produce is
-// provably stale, so a kind switch never leaves the prior artifact behind. A
-// set rather than one rel: a script-kind source that exports values writes both
-// its component resource and its companion module, and the module-kind path is
-// one of its own alternatives. With no `live`, removes all of the source's
-// outputs.
+// serves every prune of a pass. Every other generated path the source could
+// produce is stale, so a kind switch never leaves the prior artifact behind. A
+// file there without the generated banner is hand-written and stays, while a
+// map there goes, since only the build writes maps. A set rather than one rel:
+// a script-kind source that exports values writes both its component resource
+// and its companion module, and the module-kind path is one of its own
+// alternatives. With no `live`, removes the source's generated outputs and
+// every map.
 export function pruneAlternativeOutputs(
   cwd: string,
   rel: string,
@@ -661,7 +663,10 @@ export function pruneAlternativeOutputs(
   live?: LiveOutputs,
 ): void {
   for (const outputRel of outputRelsForSource(rel, config)) {
-    if (live === undefined || !live.has(outputRel)) {
+    if (live?.has(outputRel)) {
+      continue;
+    }
+    if (outputRel.endsWith(".map") || hasGeneratedBanner(cwd, outputRel)) {
       removeContained(cwd, outputRel);
     }
   }
