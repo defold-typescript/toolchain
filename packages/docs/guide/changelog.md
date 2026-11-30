@@ -16,7 +16,7 @@ What changed in each published `defold-typescript` toolchain release.
 > - **[Stricter engine types](./typescript-gotchas.md)** reject incompatible vectors, property values named by string or hash, and Box2D shapes, and `vmath.clamp` and `vmath.normalize` return the argument's kind.
 > - **[Box2D world queries](./typescript-gotchas.md#box2d-query-types-follow-the-backend-your-project-builds)** take their types from the backend your app manifest links, with no type argument.
 > - **[Transform property types](./typescript-gotchas.md#component-properties-are-catalogued-per-namespace)** need a game-object address such as `"."` or a `Hash` id.
-> - **[Build and watch](./build.md)** warn when a component address is missing its `#fragment`, and [`watch`](./watch.md#keeping-the-scene-addresses-current) checks its first build against the current scenes and app manifest.
+> - **[Build and watch](./build.md)** warn when a component address is missing its `#fragment`, and [`watch`](./watch.md#keeping-the-scene-addresses-current) checks its first build against the current scenes and app manifest and writes every script whose Lua a save changes.
 > - **[Target checks](./pinning-defold-target.md#what-each-target-is-checked-against)** lists what each Defold target's declarations are compared with and what no check exercises.
 
 ### Breaking
@@ -40,7 +40,7 @@ What changed in each published `defold-typescript` toolchain release.
 ### Fixed
 
 - **vmath kinds**: `vmath.clamp` and `vmath.normalize` return the argument's kind, `number`, `Vector3`, `Vector4` or `Quaternion`, so `vmath.clamp(100, 0, 1)` is typed `number`, not `100`, and a refined vector argument returns the plain vector type.
-- `watch` writes a script that failed the build once a scene save makes it type-check, without a save of the script itself.
+- `watch` writes every script whose Lua a save changes, without a save of the script itself, such as one that failed the build until a scene save made it type-check or one that reads an enum value another file changed ([watch](./watch.md#keeping-the-scene-addresses-current)).
 - Lua and TypeScript code blocks show language icons on badges and tabs again. The docs use one-pixel dotted outlines for keyboard focus, separate from the selected tab's underline.
 
 ## v0.71.0

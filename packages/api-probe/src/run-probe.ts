@@ -126,17 +126,18 @@ export function builtEngine(cwd: string): string {
   );
 }
 
-// A temporary copy of the probe project with `files` written under `main/` and,
-// for v3, the manifest that selects it named, built into Lua. The build
-// type-checks every call against the backend that manifest selects, as a
-// user's `build` does.
+// A temporary copy of the probe project, made under `root`, with `files` written
+// under `main/` and, for v3, the manifest that selects it named, built into
+// Lua. The build type-checks every call against the backend that manifest
+// selects, as a user's `build` does.
 export function preparePassProject(
   target: ApiTarget,
   backend: Box2DBackend,
   files: Readonly<Record<string, string>>,
+  root: string,
 ): string {
   const { version } = engineHead(target);
-  const cwd = mkdtempSync(join(tmpdir(), `defold-api-probe-${backend}-`));
+  const cwd = mkdtempSync(join(root, `defold-api-probe-${backend}-`));
   cpSync(PROJECT_DIR, cwd, { recursive: true });
   for (const [file, source] of Object.entries(files)) {
     writeFileSync(join(cwd, "main", file), source);
@@ -162,7 +163,7 @@ async function runPass(
   const members = memberCalls(program, engineSurface(program, target));
   const generation = generateProbes(target, backend, program, members);
   const head = engineHead(target);
-  const cwd = preparePassProject(target, backend, generation.files);
+  const cwd = preparePassProject(target, backend, generation.files, tmpdir());
 
   const bob = await runBobCommand({
     cwd,

@@ -159,10 +159,11 @@ export function createBuildSession(opts: CreateBuildSessionOptions): BuildSessio
   // Only grows: a removed source's pruned outputs still come back as watcher
   // events after the source is gone, and they are this session's own writes.
   const heldSources = new Set<string>();
-  // The held sources the last build failed. A rebuild writes them beside the
-  // changed ones, so a source that type-checks once a declaration or another
-  // source changes is written without being saved itself.
-  let failedSources = new Set<string>();
+  // The outputs each source's other-kind outputs were last pruned against. A
+  // source is pruned again only once its outputs move, as a kind switch or a
+  // companion arriving or going moves them, so a rebuild that writes every
+  // source never deletes a file another source lands beside it.
+  const prunedAgainst = new Map<string, string>();
 
   function plannedOutputBySource(): Record<string, string> {
     const outputs: Record<string, string> = {};
@@ -230,24 +231,17 @@ export function createBuildSession(opts: CreateBuildSessionOptions): BuildSessio
     pruneAlternativeOutputs(cwd, rel, config, keep);
   }
 
-  // `keys` is what this pass writes; the text every rel is judged by comes from
-  // `sourceTexts`, which already holds the standing program and is what the
-  // claim inventory below walks.
-  function writeOutputs(
-    result: TranspileProjectResult,
-    keys: readonly string[],
-    pruneAlternatives = false,
-  ): {
+  // Every rel is judged by its text in `sourceTexts`, which already holds the
+  // standing program and is what the claim inventory and the write loop below
+  // walk.
+  function writeOutputs(result: TranspileProjectResult): {
     readonly written: string[];
     readonly runtimeRels: RuntimeArtifactRels;
     readonly sourceOutputs: string[];
   } {
-    // Every key until the write loop has run: a check that throws before it
-    // writes none of them.
-    failedSources = new Set(keys);
     const failures = collectFailures(result.diagnostics);
-    // Every held source, not only `keys`: a source left inside `outDir` fails
-    // each rebuild until it moves.
+    // Every held source, not only the ones this rebuild was handed: a source
+    // left inside `outDir` fails each rebuild until it moves.
     addSourcesInsideOutDir(failures, sourceTexts.keys(), config);
     const companionBySource = companionOutputRels(result, config);
     const scriptSources = scriptKindSources();
@@ -324,7 +318,6 @@ export function createBuildSession(opts: CreateBuildSessionOptions): BuildSessio
 
     // Claimed before anything is written, for the reason `runBuild` claims
     // first: a contested path must fail with its own file byte-unchanged.
-    const writable = keys.filter((rel) => !failures.has(rel) && luaBySource[rel] !== undefined);
     const claims = createOutputClaimRegistry(cwd);
     const claimProgram = session.getProgram();
     const exportsBySource = claimProgram
@@ -350,7 +343,7 @@ export function createBuildSession(opts: CreateBuildSessionOptions): BuildSessio
     // for the same reason the reachability scan is: another source's output is
     // contested by what this rebuild compiles, and `session.update` re-emits
     // every source, so `result` already carries the Lua to judge it by. The
-    // write set below stays on `keys`, so claiming more never writes more.
+    // write loop below walks the same sources.
     const outputRelBySource = new Map<string, string>();
     for (const [rel, text] of sourceTexts) {
       if (failures.has(rel) || luaBySource[rel] === undefined) {
@@ -366,17 +359,24 @@ export function createBuildSession(opts: CreateBuildSessionOptions): BuildSessio
     }
     claims.throwOnCollisions();
 
+    // Every held source that passes, not only the ones this rebuild was handed,
+    // so a source is written without a save of its own when its Lua reads
+    // another file's declarations, such as an inlined enum value, or when it
+    // type-checks again, including after a check above threw before writing.
+    // `writeScriptFile` leaves identical bytes untouched and out of `written`.
     const written: string[] = [];
-    for (const rel of writable) {
+    for (const [rel, outputRel] of outputRelBySource) {
       const lua = luaBySource[rel];
-      const outputRel = outputRelBySource.get(rel);
-      if (lua === undefined || outputRel === undefined) {
+      if (lua === undefined) {
         continue;
       }
       const companionRel = companionBySource[rel];
       const companion = companionLuaBySource[rel];
-      if (pruneAlternatives) {
-        pruneOutputs(rel, companionRel === undefined ? [outputRel] : [outputRel, companionRel]);
+      const keep = companionRel === undefined ? [outputRel] : [outputRel, companionRel];
+      const keepKey = keep.join("\n");
+      if (prunedAgainst.get(rel) !== keepKey) {
+        pruneOutputs(rel, keep);
+        prunedAgainst.set(rel, keepKey);
       }
       if (
         writeScriptFile(
@@ -432,7 +432,6 @@ export function createBuildSession(opts: CreateBuildSessionOptions): BuildSessio
       }
     }
     written.sort();
-    failedSources = new Set(keys.filter((rel) => failures.has(rel)));
     throwIfFailures(failures, written);
     const sourceOutputs = [...outputRelBySource].flatMap(([rel, outputRel]) => {
       const companionRel = companionBySource[rel];
@@ -465,15 +464,16 @@ export function createBuildSession(opts: CreateBuildSessionOptions): BuildSessio
     runtimeOnly = resolved.runtimeOnly;
     const result = session.update({ ...files, ...resolved.files });
     sourceTexts.clear();
+    prunedAgainst.clear();
     for (const rel of sources) {
       sourceTexts.set(rel, files[rel] ?? "");
       heldSources.add(rel);
     }
-    const built = writeOutputs(result, sources, true);
+    const built = writeOutputs(result);
     pruneLegacyRuntimeOutputs(cwd, config, sources);
-    // Here and not in `writeOutputs`, which a rebuild also runs: a rebuild writes
-    // only the changed sources, so an unchanged source's output on disk may be
-    // older than the program and still require a file this one does not.
+    // Here and not in `writeOutputs`, which a rebuild also runs: a rebuild keeps
+    // a failing source's output as an earlier build wrote it, so that output may
+    // be older than the program and still require a file this one does not.
     // `writeOutputs` has already thrown on any failure.
     const removed = pruneUnusedRuntimeOutputs(cwd, config, [
       ...producedRuntimeRels(built.runtimeRels),
@@ -518,15 +518,14 @@ export function createBuildSession(opts: CreateBuildSessionOptions): BuildSessio
     }
     for (const rel of sourceRemoved) {
       sourceTexts.delete(rel);
-      failedSources.delete(rel);
+      prunedAgainst.delete(rel);
     }
 
     for (const rel of sourceRemoved) {
       pruneOutputs(rel);
     }
 
-    const keys = [...new Set([...sourceChanged, ...failedSources])];
-    const built = writeOutputs(result, keys, true);
+    const built = writeOutputs(result);
     const reachability = scanReachability();
     const crossWorld = scanCrossWorld();
     const missingFragment = scanMissingFragment();

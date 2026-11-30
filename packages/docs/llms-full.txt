@@ -7781,9 +7781,10 @@ bunx @defold-typescript/cli watch
 
 #### What it does
 
-`watch` holds one long-lived transpile session and re-reads and rewrites only the
-files you actually edit, skipping the re-glob and re-read of unchanged sources, so
-a rebuild after a save is near-instant. Each source under `src/`[^src-root] becomes exactly
+`watch` holds one long-lived transpile session that re-reads only the files you
+actually edit and rewrites only the outputs whose Lua changed, skipping the
+re-glob and re-read of unchanged sources, so a rebuild after a save is
+near-instant. Each source under `src/`[^src-root] becomes exactly
 one output, the same mapping [`build`](./build.md) uses: a lifecycle-factory file
 becomes a Defold component (`src/main.ts` -> `src/main.ts.script`), a plain module
 becomes a Lua module (`src/util.ts` -> `src/util.lua`). Adding or removing a
@@ -7814,10 +7815,11 @@ or `.collectionfactory`, the `.appmanifest` that `game.project` names, and
 `game.project`. Unlike the extension surface this needs no bootstrap run — that
 startup pass writes it.
 
-The rebuild that follows a regeneration also writes every script that failed the
-build before and now type-checks, even though you did not save it: switching the
-app manifest to Box2D v2, for example, writes a script that reads a ray hit's
-`fixture` without a save of its own.
+Every rebuild, including the one that follows a regeneration, writes each script
+whose Lua changed, whether or not you saved it: one that failed the build before
+and now type-checks, or one that reads an enum value another file changed.
+Switching the app manifest to Box2D v2, for example, writes a script that reads a
+ray hit's `fixture` without a save of its own.
 
 The reference documents are there because they are what says *which world* a
 collection is, and the two say different things. A `.collectionproxy` opens a
