@@ -141,7 +141,10 @@ Four things are worth knowing about how it behaves:
   reloaded with the next successful rebuild, even one that writes nothing new.
   A rebuild stopped by an unreachable `require`, an unsplittable script or a
   contested output path writes and deletes no output, so a file removed in that
-  rebuild keeps its outputs until a later rebuild gets past those checks.
+  rebuild keeps its outputs until a later rebuild gets past those checks. That
+  rebuild deletes only the generated files the removed file left, so a
+  hand-written `.lua` put in place of one stays, and a file restored before then
+  that fails to compile keeps its last good output.
 - **The editor may come and go.** The port is re-read on every reload, and while
   no editor is attached `watch` looks for one about once a second, so an editor
   opened at any time after the loop started is attached without a save. One that quits is reported once and leaves the loop rebuilding until it

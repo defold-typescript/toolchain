@@ -28,6 +28,7 @@ import {
   producedRuntimeRels,
   pruneAlternativeOutputs,
   pruneLegacyRuntimeOutputs,
+  pruneRemovedSourceOutputs,
   pruneUnusedRuntimeOutputs,
   readBuildConfig,
   retargetLibrarySourceMap,
@@ -168,7 +169,10 @@ export function createBuildSession(opts: CreateBuildSessionOptions): BuildSessio
   const prunedAgainst = new Map<string, string>();
   // Removed sources whose outputs no pass has pruned yet. The prune waits for
   // the pass's write set, so a surviving source's planned path stays live, and a
-  // pass that throws before its prune leaves them for the next one.
+  // pass that throws before its prune leaves them for the next one. It deletes
+  // only the files in the source's `lastWrittenBySource` record that are still
+  // the source's, so a hand-written file put in place of one while the removal
+  // waited stays.
   const unprunedRemovals = new Set<string>();
   // The outputs each source last wrote and no other source has written since,
   // kept live while a pass does not write that source: a failing source that
@@ -176,7 +180,11 @@ export function createBuildSession(opts: CreateBuildSessionOptions): BuildSessio
   // last good output unprotected. A path another source writes, by string or by
   // the file it reaches, leaves the record, so the new owner's output goes when
   // the new owner does. `buildAll` seeds it from the outputs each source's maps
-  // name on disk.
+  // name on disk. A removed source keeps its record until a pass prunes its
+  // removal, which reads it; one that returns first keeps it as a failing source
+  // does, so its last good outputs stay protected while it fails. Only held
+  // sources' records shield anything, so a removed source's record keeps no
+  // file live.
   const lastWrittenBySource = new Map<string, readonly string[]>();
 
   function plannedOutputBySource(): Record<string, string> {
@@ -416,7 +424,8 @@ export function createBuildSession(opts: CreateBuildSessionOptions): BuildSessio
     for (const rel of unprunedRemovals) {
       if (!sourceTexts.has(rel)) {
         live ??= liveOutputsOf(result, new Set(outputRelBySource.keys()));
-        pruneOutputs(rel, live);
+        pruneRemovedSourceOutputs(cwd, rel, config, lastWrittenBySource.get(rel) ?? [], live);
+        lastWrittenBySource.delete(rel);
       }
     }
     unprunedRemovals.clear();
@@ -607,7 +616,6 @@ export function createBuildSession(opts: CreateBuildSessionOptions): BuildSessio
     for (const rel of sourceRemoved) {
       sourceTexts.delete(rel);
       prunedAgainst.delete(rel);
-      lastWrittenBySource.delete(rel);
       unprunedRemovals.add(rel);
     }
 
