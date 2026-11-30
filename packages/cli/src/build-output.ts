@@ -328,15 +328,11 @@ function referencesMap(cwd: string, outputRel: string): boolean {
   return lines[lines.length - 1]?.startsWith(SOURCE_MAPPING_URL_PREFIX) ?? false;
 }
 
-// The source the map an output references names: its first `sources` entry
-// under its `sourceRoot`, resolved against the map's folder, as a debugger reads
-// it. A map the output does not reference names nothing: an earlier release left
-// it beside a companion that replaced the output it was written for.
-function mapSourceOf(cwd: string, outputRel: string): string | undefined {
-  if (!referencesMap(cwd, outputRel)) {
-    return undefined;
-  }
-  const text = readTextFile(path.join(cwd, `${outputRel}.map`));
+// The source a map names: its first `sources` entry under its `sourceRoot`,
+// resolved against the map's folder, as a debugger reads it. A missing,
+// unreadable or malformed map names nothing.
+function sourceNamedByMap(cwd: string, mapRel: string): string | undefined {
+  const text = readTextFile(path.join(cwd, mapRel));
   if (text === undefined) {
     return undefined;
   }
@@ -354,7 +350,14 @@ function mapSourceOf(cwd: string, outputRel: string): string | undefined {
   if (typeof source !== "string" || (sourceRoot !== undefined && typeof sourceRoot !== "string")) {
     return undefined;
   }
-  return path.posix.join(path.posix.dirname(toPosix(outputRel)), sourceRoot ?? "", source);
+  return path.posix.join(path.posix.dirname(toPosix(mapRel)), sourceRoot ?? "", source);
+}
+
+// The source the map an output references names. A map the output does not
+// reference names nothing: an earlier release left it beside a companion that
+// replaced the output it was written for.
+function mapSourceOf(cwd: string, outputRel: string): string | undefined {
+  return referencesMap(cwd, outputRel) ? sourceNamedByMap(cwd, `${outputRel}.map`) : undefined;
 }
 
 /**
@@ -661,6 +664,41 @@ export function pruneAlternativeOutputs(
     if (live === undefined || !live.has(outputRel)) {
       removeContained(cwd, outputRel);
     }
+  }
+}
+
+/**
+ * The removal counterpart of `pruneAlternativeOutputs`: delete the files that
+ * removed source `rel` left, out of `outputs`, the outputs it last wrote. A path
+ * `live` holds stays. An output goes only while `writtenOutputsOnDisk` still
+ * lists it as `rel`'s and it carries the generated banner, since the companion
+ * rule alone would claim a hand-written file beside a script output that
+ * references no map. An output's map goes while it names `rel`, whoever owns
+ * the output, so a hand-written replacement keeps no stale map. Every path is
+ * decided before any is removed, because the companion rule reads a script
+ * output's map.
+ */
+export function pruneRemovedSourceOutputs(
+  cwd: string,
+  rel: string,
+  config: BuildConfig,
+  outputs: readonly string[],
+  live: LiveOutputs,
+): void {
+  const source = path.posix.normalize(toPosix(rel));
+  const owned = new Set(writtenOutputsOnDisk(cwd, rel, config));
+  const stale: string[] = [];
+  for (const outputRel of outputs) {
+    if (!live.has(outputRel) && owned.has(outputRel) && hasGeneratedBanner(cwd, outputRel)) {
+      stale.push(outputRel);
+    }
+    const mapRel = `${outputRel}.map`;
+    if (!live.has(mapRel) && sourceNamedByMap(cwd, mapRel) === source) {
+      stale.push(mapRel);
+    }
+  }
+  for (const staleRel of stale) {
+    removeContained(cwd, staleRel);
   }
 }
 

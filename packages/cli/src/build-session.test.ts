@@ -1325,6 +1325,71 @@ describe("createBuildSession — the incremental claim inventory", () => {
     expect(mappedSource("out/shared.lua")).toBe(path.join(cwd, "src/shared.ts"));
   });
 
+  // `src/dup.ts` and `vendor/dup.ts` both plan `out/dup.lua`, so the batch that
+  // adds them stops before writing and the removals in it wait for a later pass.
+  function addCollidingModules(): void {
+    writeIn(cwd, "src/dup.ts", "export const A = 1;\n");
+    writeIn(cwd, "vendor/dup.ts", "export const B = 1;\n");
+  }
+
+  test("a retried removal keeps a hand-written replacement and prunes the generated files the removed sources left", () => {
+    writeIn(cwd, "tsconfig.json", SHARED_TSCONFIG);
+    writeIn(cwd, "vendor/gone.ts", "export const GONE = 1;\n");
+    writeIn(cwd, "vendor/stale.ts", "export const STALE = 1;\n");
+
+    const session = createBuildSession({ cwd });
+    expect(session.buildAll().written).toEqual(["out/gone.lua", "out/stale.lua"]);
+
+    rmSync(path.join(cwd, "vendor/gone.ts"));
+    rmSync(path.join(cwd, "vendor/stale.ts"));
+    addCollidingModules();
+    expect(
+      failedFiles(() =>
+        session.applyEvents(["src/dup.ts", "vendor/dup.ts"], ["vendor/gone.ts", "vendor/stale.ts"]),
+      ),
+    ).toEqual(["vendor/dup.ts"]);
+    expectOnDisk(["out/gone.lua", "out/gone.lua.map", "out/stale.lua", "out/stale.lua.map"]);
+
+    const handWritten = "return { hand = true }\n";
+    writeIn(cwd, "out/gone.lua", handWritten);
+    rmSync(path.join(cwd, "vendor/dup.ts"));
+    expect(session.applyEvents([], ["vendor/dup.ts"]).written).toEqual(["out/dup.lua"]);
+    expect(readFileSync(path.join(cwd, "out/gone.lua"), "utf8")).toBe(handWritten);
+    expectGone(["out/gone.lua.map", "out/stale.lua", "out/stale.lua.map"]);
+  });
+
+  test("a removed source that returns failing keeps its last module and map while the other root writes its script", () => {
+    writeIn(cwd, "tsconfig.json", SHARED_TSCONFIG);
+    writeIn(cwd, "vendor/shared.ts", "export const VALUE = 2;\n");
+
+    const session = createBuildSession({ cwd });
+    expect(session.buildAll().written).toEqual(["out/shared.lua"]);
+    const moduleBytes = readModuleAndMap();
+
+    rmSync(path.join(cwd, "vendor/shared.ts"));
+    addCollidingModules();
+    expect(
+      failedFiles(() => session.applyEvents(["src/dup.ts", "vendor/dup.ts"], ["vendor/shared.ts"])),
+    ).toEqual(["vendor/dup.ts"]);
+
+    writeIn(cwd, "vendor/shared.ts", FAILING_GUI_SCRIPT);
+    writeIn(cwd, "src/shared.ts", SHARED_SCRIPT);
+    rmSync(path.join(cwd, "vendor/dup.ts"));
+    expect(
+      failedFiles(() =>
+        session.applyEvents(["vendor/shared.ts", "src/shared.ts"], ["vendor/dup.ts"]),
+      ),
+    ).toEqual(["vendor/shared.ts"]);
+    expect(readModuleAndMap()).toEqual(moduleBytes);
+    expectOnDisk(["out/shared.ts.script", "out/dup.lua"]);
+
+    writeIn(cwd, "vendor/shared.ts", SHARED_GUI_SCRIPT);
+    expect(session.applyEvents(["vendor/shared.ts"], []).written).toEqual([
+      "out/shared.ts.gui_script",
+    ]);
+    expectGone(["out/shared.lua", "out/shared.lua.map"]);
+  });
+
   test("a kind switch beside a failing root keeps the failing root's module", () => {
     scaffoldVendorScript();
 
