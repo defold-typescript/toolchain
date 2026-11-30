@@ -122,5 +122,17 @@ declare const nodeOnly: Hash<"position" | "scale">;
 const nodeOnlyUndefined = gui.get(node, nodeOnly, undefined);
 const _nodeOnlyUndefined: Equal<typeof nodeOnlyUndefined, Vector4> = true;
 
+// A hash that may name a node property or a material constant takes neither form.
+declare const positionOrTint: Hash<"position" | "tint">;
+// @ts-expect-error a hash that may name a node property or a material constant takes neither form
+gui.set(node, positionOrTint, vmath.vector4());
+// @ts-expect-error a hash that may name a node property or a material constant takes neither form
+gui.animate(node, positionOrTint, vmath.vector4(), gui.EASING_LINEAR, 1);
+// @ts-expect-error a hash that may name a node property or a material constant takes neither form
+gui.set(node, maybeConstant, vmath.vector4());
+// Only the wide overload takes a Matrix4, so a hash of material-constant names writes one.
+declare const constantsOnly: Hash<"tint" | "tint_array">;
+gui.set(node, constantsOnly, vmath.matrix4());
+
 const tintWithIndex = gui.get(node, hash("tint"), { index: 1 });
 const _tintWithIndex: Equal<typeof tintWithIndex, WideRead> = true;

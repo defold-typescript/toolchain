@@ -146,6 +146,18 @@ describe("bindingPinHolds", () => {
   test("contains still matches a run anywhere in the body", () => {
     expect(bindingPinHoldsInSource(PROBE_SOURCE, { ...PROBE, contains: "return a;" })).toBe(true);
   });
+
+  test("opensWith refuses a run a preprocessor conditional splits", () => {
+    const conditional =
+      "static int Probe(lua_State* L) { int a = 1;\n#ifdef X\n#else\nint b = 2;\n#endif\nreturn a; }";
+    expect(
+      bindingPinHoldsInSource(conditional, { ...PROBE, opensWith: "int a = 1; return a;" }),
+    ).toBe(false);
+    expect(
+      bindingPinHoldsInSource(conditional, { ...PROBE, contains: "int a = 1; return a;" }),
+    ).toBe(true);
+    expect(bindingPinHoldsInSource(conditional, { ...PROBE, opensWith: "int a = 1;" })).toBe(true);
+  });
 });
 
 function apiTarget(id: string): ApiTarget {
@@ -623,5 +635,33 @@ describe("keyNilSlots", () => {
         contains: run,
       }),
     ).toBe(true);
+  });
+
+  test("the gui.get pin refuses a conditional before or inside its run", () => {
+    const pin = KEYED_NIL_SLOTS.get("gui.get:3")?.binding;
+    if (!pin) throw new Error("KEYED_NIL_SLOTS: no gui.get:3 entry");
+    const run = pin.opensWith;
+    if (run === undefined) throw new Error("KEYED_NIL_SLOTS: gui.get:3 pin has no opensWith");
+    const source = vendoredBindingText(defaultTarget(), pin.file);
+    const conditional =
+      "\n#if defined(DM_PLATFORM_WEB)\n#else\n    if (lua_gettop(L) >= 3) { luaL_checktype(L, 3, LUA_TTABLE); }\n#endif\n";
+    const insertAfter = (at: RegExp): string => {
+      expect(source.match(at)).toHaveLength(1);
+      return source.replace(at, (opening) => `${opening}${conditional}`);
+    };
+    const before = insertAfter(/static int LuaGet\(lua_State\* L\)\s*\{/g);
+    const inside = insertAfter(
+      /static int LuaGet\(lua_State\* L\)\s*\{\s*DM_LUA_STACK_CHECK\(L, 1\);/g,
+    );
+    for (const changed of [before, inside]) {
+      expect(bindingPinHoldsInSource(changed, pin)).toBe(false);
+      expect(
+        bindingPinHoldsInSource(changed, {
+          file: pin.file,
+          cFunction: pin.cFunction,
+          contains: run,
+        }),
+      ).toBe(true);
+    }
   });
 });
