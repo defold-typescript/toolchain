@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { keyTargetNilSlots } from "./binding-pin";
 import {
   type BindingExtraction,
   type BindingFunction,
@@ -290,7 +291,12 @@ export function diffAll(): BindingDiff {
     const namespaces = comparedNamespaces(target);
     const surface = readDeclaredSurface(surfaceProgram(target), namespaces);
     unmapped.push(...surface.unmapped.map((entry) => `${target.id}: ${entry}`));
-    const found = diffTarget(readBindingsForTarget(target.id), surface, namespaces);
+    const bindings = readBindingsForTarget(target.id);
+    const found = diffTarget(
+      { ...bindings, functions: keyTargetNilSlots(target.id, bindings.functions) },
+      surface,
+      namespaces,
+    );
     perTarget.set(target.id, new Map(found.map((m) => [mismatchKey(m), m])));
   }
 

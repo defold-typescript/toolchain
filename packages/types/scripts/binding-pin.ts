@@ -12,6 +12,7 @@ import {
 } from "../src/engine-pin";
 import {
   type BindingFunction,
+  type BindingSlot,
   bindingDefinesFunction,
   bindingVendorsFile,
   cTokenKeys,
@@ -187,6 +188,61 @@ export function nilRaisingSlotsOf(
     if (raising.length > 0) slots.set(`${fn.namespace}.${fn.name}`, raising);
   }
   return slots;
+}
+
+// A slot whose explicit nil raises only for some values of the argument at
+// `keyedBy`, held while `binding` shows the early return that skips the slot.
+export interface KeyedNilSlot {
+  readonly keyedBy: number;
+  readonly reason: string;
+  readonly binding: BindingPin;
+}
+
+// Keyed `<namespace>.<name>:<slot>`. The extractor reads each binding's nil
+// handling per function, so it records these slots as raising.
+export const KEYED_NIL_SLOTS: ReadonlyMap<string, KeyedNilSlot> = new Map([
+  [
+    "gui.get:3",
+    {
+      keyedBy: 2,
+      reason:
+        "gui_script.cpp:LuaGet returns a node property before it reads argument 3, so nil there is ignored; for a material constant LuaToPropertyOptions raises on nil",
+      binding: {
+        file: "gui/src/gui_script.cpp",
+        cFunction: "LuaGet",
+        contains:
+          "DM_LUA_STACK_CHECK(L, 1); Scene* scene = GuiScriptInstance_Check(L); HNode hnode; LuaCheckNodeInternal(L, 1, &hnode); dmhash_t property_id = dmScript::CheckHashOrString(L, 2); dmGui::PropDesc* pd = dmGui::GetPropertyDesc(property_id); if (pd) { Vector4 base_value = dmGui::GetNodeProperty(scene, hnode, pd->m_Property); if (pd->m_Component == 0xff) { if (pd->m_Property == PROPERTY_ROTATION) { dmVMath::Quat r = dmVMath::Quat(base_value); dmScript::PushQuat(L, r); } else { dmScript::PushVector4(L, base_value); } } else { lua_pushnumber(L, base_value.getElem(pd->m_Component)); } return 1; } dmGameObject::LuaToPropertyOptionsResult options_result = {}; if (lua_gettop(L) >= 3) { dmGameObject::LuaToPropertyOptions(L, 3, &options_result); }",
+      },
+    },
+  ],
+]);
+
+// `functions` with each slot that `slots` names, whose binding raises on nil
+// and whose pin `holds`, keyed by its argument instead of raising.
+export function keyNilSlots(
+  functions: readonly BindingFunction[],
+  holds: (pin: BindingPin) => boolean,
+  slots: ReadonlyMap<string, KeyedNilSlot> = KEYED_NIL_SLOTS,
+): BindingFunction[] {
+  return functions.map((fn) => {
+    let changed = false;
+    const keyed = fn.slots.map((slot): BindingSlot => {
+      const entry = slots.get(`${fn.namespace}.${fn.name}:${slot.index}`);
+      if (entry === undefined || slot.nilRaises !== true || !holds(entry.binding)) return slot;
+      changed = true;
+      const { nilRaises: _, ...rest } = slot;
+      return { ...rest, nilKeyedBy: entry.keyedBy };
+    });
+    return changed ? { ...fn, slots: keyed } : fn;
+  });
+}
+
+// `keyNilSlots` over `targetId`'s vendored bindings, each pin read there.
+export function keyTargetNilSlots(
+  targetId: string,
+  functions: readonly BindingFunction[],
+): BindingFunction[] {
+  return keyNilSlots(functions, (pin) => definedPinHolds(targetId, pin));
 }
 
 const nilRaisingSlotCache = new Map<string, ReadonlyMap<string, readonly number[]>>();

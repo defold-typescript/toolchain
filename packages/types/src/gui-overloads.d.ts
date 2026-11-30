@@ -150,7 +150,7 @@ declare global {
      * Getting `"rotation"` returns a vmath.quat, another vector property a
      * vmath.vector4, and a component or a scalar property a single number. To get
      * a material constant, pass its name as a hash. A node property also takes
-     * an options table, which the engine ignores.
+     * an options table or `undefined`, which the engine ignores.
      *
      * @param node - node to get the property for
      * @param property - the property to retrieve; each `gui.PROP_*` constant equals its corresponding property name string
@@ -166,7 +166,7 @@ declare global {
     function get<K extends NodePropertyKey>(
       node: Opaque<"node">,
       property: K & NamesNodeProperties<K>,
-      ...options: [] | [gui.PropertyOptions]
+      options?: gui.PropertyOptions,
     ): gui.NodeProperties[NodePropertyName<K>];
     /**
      * Gets a material constant of a node, or a property named by a hash whose name

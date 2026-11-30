@@ -378,6 +378,10 @@ describe("widening findings on the shipped surface", () => {
     expect(nilHandling?.("physics.raycast", 4)).toBe("accepts");
     expect(nilHandling?.("physics.raycast", 1)).toBe("raises");
     expect(nilHandling?.("sys.get_config_int", 2)).toBe("raises");
+    // `LuaGet` ignores a nil options argument on a node property and raises on
+    // a material constant; `LuaSet` reads it before either branch.
+    expect(nilHandling?.("gui.get", 3)).toBeUndefined();
+    expect(nilHandling?.("gui.set", 4)).toBe("raises");
     expect(nilHandling?.("physics.raycast", 9)).toBeUndefined();
     expect(nilHandling?.("sys.no_such_function", 1)).toBeUndefined();
   });
