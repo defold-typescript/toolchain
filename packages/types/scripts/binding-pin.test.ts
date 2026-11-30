@@ -158,6 +158,17 @@ describe("bindingPinHolds", () => {
     ).toBe(true);
     expect(bindingPinHoldsInSource(conditional, { ...PROBE, opensWith: "int a = 1;" })).toBe(true);
   });
+
+  test("opensWith reads the vendored body with its conditionals marked", () => {
+    const LUASOCKET = { file: "script/src/script_luasocket.cpp", cFunction: "InitializeLuasocket" };
+    // The body opens with `#if !defined(DM_LUASOCKET_UNSUPPORTED)`, which only the marked read shows.
+    expect(bindingPinHolds(TARGET, { ...LUASOCKET, contains: "luaopen_socket_core(L);" })).toBe(
+      true,
+    );
+    expect(bindingPinHolds(TARGET, { ...LUASOCKET, opensWith: "luaopen_socket_core(L);" })).toBe(
+      false,
+    );
+  });
 });
 
 function apiTarget(id: string): ApiTarget {
@@ -655,6 +666,45 @@ describe("keyNilSlots", () => {
     );
     for (const changed of [before, inside]) {
       expect(bindingPinHoldsInSource(changed, pin)).toBe(false);
+      expect(
+        bindingPinHoldsInSource(changed, {
+          file: pin.file,
+          cFunction: pin.cFunction,
+          contains: run,
+        }),
+      ).toBe(true);
+    }
+  });
+
+  test("the gui.get pin refuses a conditional whose directive name touches a block comment", () => {
+    const pin = KEYED_NIL_SLOTS.get("gui.get:3")?.binding;
+    if (!pin) throw new Error("KEYED_NIL_SLOTS: no gui.get:3 entry");
+    const run = pin.opensWith;
+    if (run === undefined) throw new Error("KEYED_NIL_SLOTS: gui.get:3 pin has no opensWith");
+    const source = vendoredBindingText(defaultTarget(), pin.file);
+    const replaceOnce = (text: string, at: RegExp, insert: string): string => {
+      expect(text.match(at)).toHaveLength(1);
+      return text.replace(at, (matched) => `${matched}${insert}`);
+    };
+    for (const opening of [
+      "#if defined(DM_PLATFORM_WEB)",
+      "#if/**/defined(DM_PLATFORM_WEB)",
+      "#ifdef/**/DM_PLATFORM_WEB",
+    ]) {
+      const opened = replaceOnce(
+        source,
+        /static int LuaGet\(lua_State\* L\)\s*\{/g,
+        `\n${opening}\n`,
+      );
+      const changed = replaceOnce(
+        opened,
+        /dmGameObject::LuaToPropertyOptions\(L, 3, &options_result\);\s*\}/g,
+        `\n#else\n    if (lua_gettop(L) >= 3) { luaL_checktype(L, 3, LUA_TTABLE); }\n${run}\n#endif\n`,
+      );
+      expect({ opening, holds: bindingPinHoldsInSource(changed, pin) }).toEqual({
+        opening,
+        holds: false,
+      });
       expect(
         bindingPinHoldsInSource(changed, {
           file: pin.file,

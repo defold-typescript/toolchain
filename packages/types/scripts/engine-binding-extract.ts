@@ -111,7 +111,10 @@ function stripComments(source: string): string {
     } else if (c === "/" && next === "*") {
       const end = source.indexOf("*/", i + 2);
       const stop = end === -1 ? source.length : end + 2;
-      out += source.slice(i, stop).replace(/[^\n]/g, "");
+      // A block comment becomes a space, as in C, so it never joins the tokens on
+      // either side (`#if/**/defined(X)` stays an `#if`); its newlines stay so
+      // directives are still read line by line.
+      out += ` ${source.slice(i, stop).replace(/[^\n]/g, "")}`;
       i = stop;
     } else if (c === '"' || c === "'") {
       let j = i + 1;
