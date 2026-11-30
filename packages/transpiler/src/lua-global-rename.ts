@@ -8,6 +8,8 @@ import {
   isForStatement,
   isFunctionExpression,
   isIdentifier,
+  isIfStatement,
+  isNilLiteral,
   isTableExpression,
   isVariableDeclarationStatement,
   type Node,
@@ -16,10 +18,7 @@ import {
   SyntaxKind,
   type TransformationContext,
 } from "typescript-to-lua";
-import {
-  getSymbolIdOfSymbol,
-  getSymbolInfo,
-} from "typescript-to-lua/dist/transformation/utils/symbols.js";
+import { getSymbolInfo } from "typescript-to-lua/dist/transformation/utils/symbols.js";
 import { isOptionalContinuation } from "typescript-to-lua/dist/transformation/visitors/optional-chaining.js";
 import { DISPATCH_NAME } from "./message-dispatch-lowering";
 import { GUARD_NAME as MESSAGE_GUARD_NAME } from "./message-guard-lowering";
@@ -74,9 +73,17 @@ function isLuaNode(value: unknown): value is Node {
   return typeof value === "object" && value !== null && typeof (value as Node).kind === "number";
 }
 
-function forEachLuaNode(root: Node, visit: (node: Node) => void): void {
-  visit(root);
-  forEachChild(root, (child) => forEachLuaNode(child, visit));
+// `ancestors` runs from the root to the node's parent and is only valid during
+// the call.
+function forEachLuaNode(root: Node, visit: (node: Node, ancestors: readonly Node[]) => void): void {
+  const ancestors: Node[] = [];
+  const walk = (node: Node): void => {
+    visit(node, ancestors);
+    ancestors.push(node);
+    forEachChild(node, walk);
+    ancestors.pop();
+  };
+  walk(root);
 }
 
 // Every position that introduces a Lua local: `local` declarations (a `local
@@ -124,31 +131,43 @@ function forEachChild(node: Node, visit: (child: Node) => void): void {
   }
 }
 
-// TypeScript-to-Lua reuses a plain reference on the left of an optional chain
-// by copying its text onto the chain's continuation identifiers, which keep the
-// temporary symbol id rather than the binding's
-// (`transformOptionalChainWithCapture`). Each continuation identifier is
-// recorded with its receiver and the text it was created with; one whose text
-// later differs is such a copy, and it takes the binding TypeScript resolves the
-// receiver to. One that keeps its text reads a captured temporary instead.
-interface ContinuationRecord {
-  readonly receiver: ts.Node;
-  readonly text: string;
-}
-
-function skipOuterExpressions(node: ts.Node): ts.Node {
-  let current = node;
-  while (
-    ts.isParenthesizedExpression(current) ||
-    ts.isAsExpression(current) ||
-    ts.isTypeAssertionExpression(current) ||
-    ts.isNonNullExpression(current) ||
-    ts.isSatisfiesExpression(current) ||
-    ts.isPartiallyEmittedExpression(current)
-  ) {
-    current = current.expression;
+// TypeScript-to-Lua nil-checks the Lua identifier an optional chain reuses from
+// its receiver or captures in a temporary, as `left and <continuation>` or `if
+// left ~= nil then <continuation> end`, and a reused identifier lends only its
+// text to the chain's continuation identifiers, which keep the temporary symbol
+// id (`transformOptionalChainWithCapture`). A continuation therefore takes the
+// final text of the identifier its own chain nil-checks: the nearest such check
+// above it, since call arguments and index keys, where another chain can sit,
+// are siblings of the path down to the continuation.
+function nilCheckedIdentifier(
+  continuation: Identifier,
+  ancestors: readonly Node[],
+): Identifier | undefined {
+  let child: Node = continuation;
+  for (let i = ancestors.length - 1; i >= 0; i--) {
+    const ancestor = ancestors[i] as Node;
+    if (
+      isBinaryExpression(ancestor) &&
+      ancestor.operator === SyntaxKind.AndOperator &&
+      ancestor.right === child &&
+      isIdentifier(ancestor.left)
+    ) {
+      return ancestor.left;
+    }
+    if (isIfStatement(ancestor) && ancestor.ifBlock === child) {
+      const condition = ancestor.condition;
+      if (
+        isBinaryExpression(condition) &&
+        condition.operator === SyntaxKind.InequalityOperator &&
+        isIdentifier(condition.left) &&
+        isNilLiteral(condition.right)
+      ) {
+        return condition.left;
+      }
+    }
+    child = ancestor;
   }
-  return current;
+  return undefined;
 }
 
 // TypeScript-to-Lua declares an enum's table as `local E = E or ({})`. A Lua
@@ -181,19 +200,6 @@ function selfDefaultedTable(node: Node): SelfDefaultedTable | undefined {
   return { right: node.right, symbolId: binder.symbolId, table: value.right };
 }
 
-function bindingOf(
-  identifier: Identifier,
-  recorded: ReadonlyMap<Identifier, ContinuationRecord>,
-  context: TransformationContext,
-): SymbolId | undefined {
-  const record = recorded.get(identifier);
-  if (record === undefined || record.text === identifier.text) {
-    return identifier.symbolId;
-  }
-  const symbol = context.checker.getSymbolAtLocation(skipOuterExpressions(record.receiver));
-  return symbol === undefined ? undefined : getSymbolIdOfSymbol(context, symbol);
-}
-
 export interface LuaGlobalRename {
   readonly plugin: Plugin;
   /**
@@ -217,22 +223,29 @@ export interface LuaGlobalRename {
 export function createLuaGlobalRename(): LuaGlobalRename {
   const luaNames = new Map<string, Map<ts.Symbol, string>>();
 
-  let continuations: Map<Identifier, ContinuationRecord> | undefined;
+  let continuations: Set<Identifier> | undefined;
 
   function rename(
     file: File,
     sourceFile: ts.SourceFile,
     context: TransformationContext,
-    recorded: ReadonlyMap<Identifier, ContinuationRecord>,
+    continuationsOfFile: ReadonlySet<Identifier>,
   ): void {
     const used = new Set([LUALIB_LOCAL]);
     const identifiers: Identifier[] = [];
+    const nilChecked = new Map<Identifier, Identifier>();
     const bound = new Map<SymbolId, string>();
     const tableDefaults: SelfDefaultedTable[] = [];
-    forEachLuaNode(file, (node) => {
+    forEachLuaNode(file, (node, ancestors) => {
       if (isIdentifier(node)) {
         used.add(node.text);
         identifiers.push(node);
+        if (continuationsOfFile.has(node)) {
+          const checked = nilCheckedIdentifier(node, ancestors);
+          if (checked !== undefined) {
+            nilChecked.set(node, checked);
+          }
+        }
       }
       const tableDefault = selfDefaultedTable(node);
       if (tableDefault !== undefined) {
@@ -271,11 +284,13 @@ export function createLuaGlobalRename(): LuaGlobalRename {
       }
     }
     for (const identifier of identifiers) {
-      const symbolId = bindingOf(identifier, recorded, context);
-      const name = symbolId === undefined ? undefined : renamed.get(symbolId);
+      const name = identifier.symbolId === undefined ? undefined : renamed.get(identifier.symbolId);
       if (name !== undefined) {
         identifier.text = name;
       }
+    }
+    for (const [continuation, checked] of nilChecked) {
+      continuation.text = checked.text;
     }
     const names = new Map<ts.Symbol, string>();
     for (const [symbolId, name] of renamed) {
@@ -290,17 +305,17 @@ export function createLuaGlobalRename(): LuaGlobalRename {
   const plugin: Plugin = {
     visitors: {
       [ts.SyntaxKind.SourceFile]: (node, context) => {
-        const recorded = new Map<Identifier, ContinuationRecord>();
-        continuations = recorded;
+        const continuationsOfFile = new Set<Identifier>();
+        continuations = continuationsOfFile;
         const file = context.superTransformNode(node)[0] as File;
         continuations = undefined;
-        rename(file, node, context, recorded);
+        rename(file, node, context, continuationsOfFile);
         return file;
       },
       [ts.SyntaxKind.Identifier]: (node, context) => {
         const result = context.superTransformExpression(node);
         if (isOptionalContinuation(node) && isIdentifier(result)) {
-          continuations?.set(result, { receiver: ts.getOriginalNode(node), text: result.text });
+          continuations?.add(result);
         }
         return result;
       },
