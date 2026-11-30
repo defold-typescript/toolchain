@@ -1,4 +1,7 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
   COMPARED_TARGETS,
   changedEvidence,
@@ -10,8 +13,11 @@ import {
   mergeBindings,
   mismatchKey,
   readVerdicts,
+  SHARED_SCOPE,
+  scopedKey,
   seedVerdicts,
   type Verdict,
+  writeVerdicts,
 } from "./engine-binding-diff";
 import type { BindingFunction, BindingSlot } from "./engine-binding-extract";
 import { readBindingsForTarget } from "./engine-binding-extract";
@@ -328,31 +334,34 @@ describe("diffTarget", () => {
   });
 });
 
+const narrow: Mismatch = {
+  name: "test.fn",
+  rule: "too-narrow",
+  slot: "1",
+  extracted: "hash|string",
+  declared: "string",
+};
+const manual: Mismatch = {
+  name: "test.fn",
+  rule: "manual",
+  slot: "2",
+  extracted: "lua_type switch",
+  declared: "string",
+};
+const found = (...mismatches: Mismatch[]) =>
+  new Map(mismatches.map((m) => [scopedKey(SHARED_SCOPE, m), m]));
+
 describe("seedVerdicts", () => {
-  const narrow: Mismatch = {
-    name: "test.fn",
-    rule: "too-narrow",
-    slot: "1",
-    extracted: "hash|string",
-    declared: "string",
-  };
-  const manual: Mismatch = {
-    name: "test.fn",
-    rule: "manual",
-    slot: "2",
-    extracted: "lua_type switch",
-    declared: "string",
-  };
-  const found = (...mismatches: Mismatch[]) =>
-    new Map(mismatches.map((m) => [`*:${mismatchKey(m)}`, m]));
-  const judged = (verdict: "accepted" | "manual", m: Mismatch): Record<string, Verdict> => ({
-    [`*:${mismatchKey(m)}`]: {
+  const judgedAs = (scope: string, verdict: "accepted" | "manual", m: Mismatch) => ({
+    [scopedKey(scope, m)]: {
       verdict,
       reason: "judged",
       extracted: m.extracted,
       declared: m.declared,
-    },
+    } satisfies Verdict,
   });
+  const judged = (verdict: "accepted" | "manual", m: Mismatch): Record<string, Verdict> =>
+    judgedAs(SHARED_SCOPE, verdict, m);
 
   test.each([
     ["accepted", narrow],
@@ -370,7 +379,7 @@ describe("seedVerdicts", () => {
   ] as const)(
     "reopens %s verdict whose %s changed, recording the new finding",
     (verdict, _field, now) => {
-      const key = `*:${mismatchKey(now)}`;
+      const key = scopedKey(SHARED_SCOPE, now);
       const prior = judged(verdict, now.rule === "manual" ? manual : narrow);
       expect(seedVerdicts(found(now), prior)).toEqual({
         [key]: { verdict: "open", extracted: now.extracted, declared: now.declared },
@@ -382,20 +391,96 @@ describe("seedVerdicts", () => {
     const now = { ...manual, extracted: "lua_type switch; luaL_checkinteger" };
     const reopened = seedVerdicts(found(now), judged("manual", manual));
     expect(seedVerdicts(found(now), reopened)).toEqual(reopened);
-    expect(reopened[`*:${mismatchKey(now)}`]?.verdict).toBe("open");
+    expect(reopened[scopedKey(SHARED_SCOPE, now)]?.verdict).toBe("open");
   });
 
   test("a new finding records its evidence: manual for an unread slot, open otherwise", () => {
     expect(seedVerdicts(found(narrow, manual), {})).toEqual({
-      "*:test.fn:manual:2": {
+      [scopedKey(SHARED_SCOPE, manual)]: {
         verdict: "manual",
         reason: "lua_type switch",
         extracted: "lua_type switch",
         declared: "string",
       },
-      "*:test.fn:too-narrow:1": { verdict: "open", extracted: "hash|string", declared: "string" },
+      [scopedKey(SHARED_SCOPE, narrow)]: {
+        verdict: "open",
+        extracted: "hash|string",
+        declared: "string",
+      },
     });
   });
+
+  test.each([
+    ["accepted", narrow, { ...narrow, extracted: "number|string" }],
+    ["manual", manual, { ...manual, extracted: "lua_type switch; luaL_checkinteger" }],
+  ] as const)(
+    "a shared %s verdict split by one target's change keeps the unchanged target and reopens the changed one",
+    (verdict, m, changed) => {
+      const prior = judged(verdict, m);
+      const findings = new Map([
+        [scopedKey("defold-1.13.0", m), m],
+        [scopedKey("defold-1.14.1", changed), changed],
+      ]);
+      const seeded = seedVerdicts(findings, prior);
+      expect(seeded).toEqual({
+        ...judgedAs("defold-1.13.0", verdict, m),
+        [scopedKey("defold-1.14.1", changed)]: {
+          verdict: "open",
+          extracted: changed.extracted,
+          declared: changed.declared,
+        },
+      });
+      expect(seedVerdicts(findings, seeded)).toEqual(seeded);
+    },
+  );
+
+  test("per-target verdicts merging into a shared key reopen when one was judged on other values", () => {
+    const other = { ...manual, extracted: "lua_type switch; luaL_checkinteger" };
+    const prior = {
+      ...judgedAs("defold-1.13.0", "manual", manual),
+      ...judgedAs("defold-1.14.1", "manual", other),
+    };
+    expect(seedVerdicts(found(manual), prior)).toEqual({
+      [scopedKey(SHARED_SCOPE, manual)]: {
+        verdict: "open",
+        extracted: manual.extracted,
+        declared: manual.declared,
+      },
+    });
+  });
+});
+
+describe("writeVerdicts", () => {
+  const dir = mkdtempSync(join(tmpdir(), "engine-binding-verdicts-"));
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+  test.each([
+    [
+      "an entry fails validation",
+      JSON.stringify({
+        "*:test.fn:too-narrow:1": { verdict: "accepted", reason: "r", extracted: "hash|string" },
+        "*:test.fn:manual:2": {
+          verdict: "manual",
+          reason: "judged",
+          extracted: "lua_type switch",
+          declared: "string",
+        },
+      }),
+      /\*:test\.fn:too-narrow:1 records no declared/,
+    ],
+    ["the file is not valid JSON", '{ "*:test.fn:manual:2": ', SyntaxError],
+  ] as const)("refuses to write when %s, leaving the file as it was", async (name, text, error) => {
+    const path = join(dir, `${name.replaceAll(" ", "-")}.json`);
+    writeFileSync(path, text);
+    await expect(writeVerdicts(found(narrow, manual), path)).rejects.toThrow(error);
+    expect(readFileSync(path, "utf8")).toBe(text);
+  });
+
+  test("writes the seeded verdicts when no file exists", async () => {
+    const path = join(dir, "absent.json");
+    expect(await writeVerdicts(found(narrow, manual), path)).toBe(2);
+    expect(JSON.parse(readFileSync(path, "utf8"))).toEqual(seedVerdicts(found(narrow, manual), {}));
+  }, 30_000);
 });
 
 describe("changedEvidence", () => {
