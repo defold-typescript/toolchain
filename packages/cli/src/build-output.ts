@@ -436,24 +436,51 @@ function addRuntimeDependencies(
   }
 }
 
-// `rels` without each path that reaches the same file as a path in `live`: a
-// disk that ignores case or normalizes Unicode reads two spellings as one file,
-// so a string compare alone would delete a live output through another name.
-function withoutLiveFiles(cwd: string, rels: readonly string[], live: readonly string[]): string[] {
-  if (rels.length === 0) {
-    return [];
-  }
-  const liveIdentities = new Set<string>();
-  for (const rel of live) {
+/** The outputs one prune pass keeps: each live path and its map, under any spelling. */
+export interface LiveOutputs {
+  has(rel: string): boolean;
+}
+
+// A live path matches by string or by the file it reaches: a disk that ignores
+// case or normalizes Unicode reads two spellings as one file, so a string
+// compare alone would delete a live output through another name. The live
+// paths' identities are read once, on the first candidate that exists and
+// misses the strings, so one lookup serves a whole pass only while the pass
+// writes nothing between its first prune and its last.
+export function liveOutputs(cwd: string, rels: readonly string[]): LiveOutputs {
+  const paths = new Set(rels.flatMap((rel) => [rel, `${rel}.map`]));
+  let identities: ReadonlySet<string> | undefined;
+  return {
+    has(rel) {
+      if (paths.has(rel)) {
+        return true;
+      }
+      const identity = fileIdentity(path.join(cwd, rel));
+      if (identity === undefined) {
+        return false;
+      }
+      identities ??= identitiesOf(cwd, paths);
+      return identities.has(identity);
+    },
+  };
+}
+
+function identitiesOf(cwd: string, rels: Iterable<string>): Set<string> {
+  const identities = new Set<string>();
+  for (const rel of rels) {
     const identity = fileIdentity(path.join(cwd, rel));
     if (identity !== undefined) {
-      liveIdentities.add(identity);
+      identities.add(identity);
     }
   }
-  return rels.filter((rel) => {
-    const identity = fileIdentity(path.join(cwd, rel));
-    return identity === undefined || !liveIdentities.has(identity);
-  });
+  return identities;
+}
+
+// `rels` without each path `live` holds, by string or by the file it reaches,
+// through the same lookup every other prune uses.
+function withoutLiveFiles(cwd: string, rels: readonly string[], live: readonly string[]): string[] {
+  const lookup = liveOutputs(cwd, live);
+  return rels.filter((rel) => !lookup.has(rel));
 }
 
 /**
@@ -536,24 +563,25 @@ export function pruneLegacyRuntimeOutputs(
   removeFolderIfEmpty(cwd, path.posix.join(outDir ?? "", HSM_LIBRARY.requireRoot));
 }
 
-// Delete every output a source could have produced except each `keep` rel and
-// its `.map`. `keep` holds every output a held source maps to, not only the
-// pruned source's: two include roots under one `outDir` give two sources the
-// same alternative paths, so one source's output is among the other's
-// alternatives. Every other path the source could produce is provably stale, so
-// a kind switch never leaves the prior artifact behind. A set rather than one
-// rel: a script-kind source that exports values writes both its component
-// resource and its companion module, and the module-kind path is one of its own
-// alternatives. With no `keep`, removes all of the source's outputs.
+// Delete every output a source could have produced that `live` does not hold.
+// `live` holds every output a held source maps to, not only the pruned
+// source's: two include roots under one `outDir` give two sources the same
+// alternative paths, so one source's output is among the other's alternatives.
+// A live path matches by string or by the file it reaches, and one lookup
+// serves every prune of a pass. Every other path the source could produce is
+// provably stale, so a kind switch never leaves the prior artifact behind. A
+// set rather than one rel: a script-kind source that exports values writes both
+// its component resource and its companion module, and the module-kind path is
+// one of its own alternatives. With no `live`, removes all of the source's
+// outputs.
 export function pruneAlternativeOutputs(
   cwd: string,
   rel: string,
   config: BuildConfig,
-  keep: readonly string[] = [],
+  live?: LiveOutputs,
 ): void {
-  const live = new Set(keep.flatMap((keepRel) => [keepRel, `${keepRel}.map`]));
   for (const outputRel of outputRelsForSource(rel, config)) {
-    if (!live.has(outputRel)) {
+    if (live === undefined || !live.has(outputRel)) {
       removeContained(cwd, outputRel);
     }
   }
