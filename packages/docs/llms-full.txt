@@ -13502,17 +13502,23 @@ on one that is not.
   from the binding is the largest number among its `return` statements,
   leaving out those that return a recognized error call such as `luaL_error`:
   `sys.set_error_handler` returns nothing on one path and one value on
-  another, so it is compared as returning one. The count is skipped, neither
-  compared nor flagged, when any other `return` statement gives anything but
-  an integer literal such as `1`, as `gui.new_box_node` does by returning a
-  helper's result, or when the engine binds the function in more than one
-  place and the bindings return different counts. The comparison also flags a
-  function or constant that exists on only one side. An argument detail the
-  comparison cannot infer from the binding is flagged for review instead of
-  compared: an argument whose type the binding picks at run time, that it
-  never reads, or whose reads show no type, and the argument count of a
-  function that reads an argument at a computed position. Return value types
-  are not compared.
+  another, so it is compared as returning one. A binding whose whole body is
+  `return Other(L);`, passing only its Lua state to another binding, is read
+  through that binding for its arguments and its returns, so the Box2D v3
+  binding of `b2d.body.get_local_center` is compared as returning one. The
+  count is skipped, neither compared nor flagged, when any other `return`
+  statement gives anything but an integer literal such as `1`, as
+  `gui.new_box_node` does by returning a helper's result, or when the engine
+  binds the function in more than one place and the bindings return different
+  counts. The comparison also flags a function or constant that exists on
+  only one side. An argument detail the comparison cannot infer from the
+  binding is flagged for review instead of compared: an argument whose type
+  the binding picks at run time, that it skips while reading a later one, or
+  whose reads show no type, and the argument count of a function that reads
+  an argument at a computed position. A declared argument after the last one
+  the binding reads is not flagged but compared as part of the argument
+  count, as with `stream_name` in `buffer.get_bytes`, which the engine
+  ignores. Return value types are not compared.
 - **The default target** is also compared with the LuaLS annotations its
   Defold release ships. The runtime probe then calls its surface in a running
   engine on macOS twice: once on Box2D v2 with the stock engine, and once on
