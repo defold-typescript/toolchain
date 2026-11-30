@@ -3615,6 +3615,86 @@ describe("runBuild (two include roots under one outDir)", () => {
     expect(failedFiles()).toEqual(["src/shared.ts"]);
   });
 
+  // The vendor root's exporting script takes over `out/shared.lua` with its
+  // companion. Returns the module map the first build wrote there.
+  function takeOverModule(): string {
+    scaffold();
+    runBuild({ cwd });
+    const moduleMap = readFileSync(path.join(cwd, "out/shared.lua.map"), "utf8");
+    writeFile("src/shared.ts", GUI_SCRIPT);
+    writeFile("vendor/shared.ts", EXPORTING_SCRIPT);
+    runBuild({ cwd });
+    return moduleMap;
+  }
+
+  test("a companion that takes over the other root's module removes its map and outlives its own root's failure", () => {
+    takeOverModule();
+    expect(existing(["out/shared.lua", "out/shared.lua.map"])).toEqual(["out/shared.lua"]);
+    const kept = ["out/shared.lua", "out/shared.ts.script", "out/shared.ts.script.map"];
+    const keptBytes = readAll(kept);
+
+    writeFile("vendor/shared.ts", FAILING_RENDER_SCRIPT);
+
+    expect(failedFiles()).toEqual(["vendor/shared.ts"]);
+    expect(readAll(kept)).toEqual(keptBytes);
+    expect(existing(["out/shared.ts.gui_script"])).toEqual(["out/shared.ts.gui_script"]);
+  });
+
+  test("a module map left beside the other root's companion does not claim it", () => {
+    writeFile("out/shared.lua.map", takeOverModule());
+    const companionBytes = readAll(["out/shared.lua"]);
+
+    writeFile("vendor/shared.ts", FAILING_RENDER_SCRIPT);
+
+    expect(failedFiles()).toEqual(["vendor/shared.ts"]);
+    expect(existing(["out/shared.lua"])).toEqual(["out/shared.lua"]);
+    expect(readAll(["out/shared.lua"])).toEqual(companionBytes);
+  });
+
+  test("a module map left beside a dropped companion does not keep it for the module's returning root", () => {
+    scaffold();
+    runBuild({ cwd });
+    const moduleMap = readFileSync(path.join(cwd, "out/shared.lua.map"), "utf8");
+    rmSync(path.join(cwd, "src/shared.ts"));
+    writeFile("vendor/shared.ts", EXPORTING_SCRIPT);
+    runBuild({ cwd });
+    writeFile("out/shared.lua.map", moduleMap);
+
+    writeFile("src/shared.ts", FAILING_GUI_SCRIPT);
+    writeFile("vendor/shared.ts", RENDER_SCRIPT);
+
+    expect(failedFiles()).toEqual(["src/shared.ts"]);
+    expect(
+      existing([
+        "out/shared.lua",
+        "out/shared.lua.map",
+        "out/shared.ts.script",
+        "out/shared.ts.render_script",
+      ]),
+    ).toEqual(["out/shared.ts.render_script"]);
+  });
+
+  test("a failing root keeps its module while the other root's old output at its planned path goes", () => {
+    writeTsconfig();
+    writeFile("src/shared.ts", "export const VALUE = 2;\n");
+    writeFile("vendor/shared.ts", GUI_SCRIPT);
+    expect(runBuild({ cwd }).written).toEqual(["out/shared.lua", "out/shared.ts.gui_script"]);
+    const moduleBytes = readModuleAndMap();
+
+    writeFile("src/shared.ts", FAILING_GUI_SCRIPT);
+    writeFile("vendor/shared.ts", RENDER_SCRIPT);
+
+    expect(failedFiles()).toEqual(["src/shared.ts"]);
+    expect(readModuleAndMap()).toEqual(moduleBytes);
+    expect(
+      existing([
+        "out/shared.ts.gui_script",
+        "out/shared.ts.gui_script.map",
+        "out/shared.ts.render_script",
+      ]),
+    ).toEqual(["out/shared.ts.render_script"]);
+  });
+
   describe.skipIf(!TMP_FOLDS_CASE)("on a disk that ignores letter case", () => {
     test("keeps a module whose path another root's alternative spells in lower case", () => {
       scaffold("src/Shared.ts");

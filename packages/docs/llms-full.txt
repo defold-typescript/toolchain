@@ -8255,10 +8255,12 @@ that differs only in letter case on a disk that ignores case. When two include
 roots put `src/shared.ts` and `vendor/shared.ts` under one `outDir`, switching
 `vendor/shared.ts` to a GUI script or removing it deletes `out/shared.ts.script`
 and its map, and `out/shared.lua` and its map stay. A source that fails to compile,
-including after a kind switch, keeps the output and map its last successful build
-wrote, and the other root's stale alternative still goes. Adding a
+including after a kind switch, keeps the output, map and companion its last
+successful build wrote, and the other root's stale output still goes, even at the
+path the failing source would now write. Adding a
 factory to a module that other sources import keeps its `.lua` at the same path,
-so every `require` that names it keeps resolving across the switch. Every generated file
+so every `require` that names it keeps resolving across the switch; the module's
+`.lua.map` goes, since a companion carries no map. Every generated file
 carries a trailing `--# defold-typescript:generated` marker; on a full build the
 tool **warns, never deletes** about any marked `.lua` or `.ts.*` output whose
 TypeScript source no longer exists, so a deleted or renamed source's orphaned Lua

@@ -36,6 +36,7 @@ import {
   throwIfFailures,
   throwOnLinkedAlongsideSources,
   timersModuleRel,
+  withoutOtherSourcesOutputs,
   writeScriptFile,
   writtenOutputsOnDisk,
 } from "./build-output";
@@ -182,23 +183,32 @@ export function createBuildSession(opts: CreateBuildSessionOptions): BuildSessio
     return outputs;
   }
 
-  // Every held source's planned output, failing sources included, each
-  // companion, and the last written outputs of each held source the pass does
-  // not write: a rebuild keeps a failing source's output as an earlier build
-  // wrote it, and a kind switch or removal beside it must not delete it. A
-  // source the pass writes is protected by its plan alone, so its own prune
-  // still drops the output it wrote before a kind switch.
+  // Each written source's planned output and companion, and for each held
+  // source the pass does not write, its planned paths that hold no other
+  // source's output plus its last written outputs: a rebuild keeps a failing
+  // source's output as an earlier build wrote it, and a kind switch or removal
+  // beside it must not delete it, while another root's stale output at its
+  // planned path still goes. A source the pass writes is protected by its plan
+  // alone, so its own prune still drops the output it wrote before a kind
+  // switch.
   function liveOutputsOf(
     result: TranspileProjectResult,
     writing: ReadonlySet<string>,
   ): LiveOutputs {
-    const rels = [
-      ...Object.values(plannedOutputBySource()),
-      ...Object.values(companionOutputRels(result, config)),
-    ];
+    const planned = plannedOutputBySource();
+    const companions = companionOutputRels(result, config);
+    const rels: string[] = [];
     for (const rel of sourceTexts.keys()) {
-      if (!writing.has(rel)) {
-        rels.push(...(lastWrittenBySource.get(rel) ?? []));
+      const paths = [planned[rel], companions[rel]].filter(
+        (output): output is string => output !== undefined,
+      );
+      if (writing.has(rel)) {
+        rels.push(...paths);
+      } else {
+        rels.push(
+          ...withoutOtherSourcesOutputs(cwd, rel, paths),
+          ...(lastWrittenBySource.get(rel) ?? []),
+        );
       }
     }
     return liveOutputs(cwd, rels);

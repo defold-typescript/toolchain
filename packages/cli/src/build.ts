@@ -30,6 +30,7 @@ import {
   throwIfFailures,
   throwOnLinkedAlongsideSources,
   timersModuleRel,
+  withoutOtherSourcesOutputs,
   writeScriptFile,
   writtenOutputsOnDisk,
 } from "./build-output";
@@ -126,6 +127,16 @@ export interface RunBuildResult {
   readonly lualibRequiredBy: string[];
   /** The runtime files this build deleted, sorted, because nothing requires them. */
   readonly removed: string[];
+}
+
+function plannedPaths(
+  rel: string,
+  outputBySource: Readonly<Record<string, string>>,
+  companionBySource: Readonly<Record<string, string>>,
+): string[] {
+  return [outputBySource[rel], companionBySource[rel]].filter(
+    (output): output is string => output !== undefined,
+  );
 }
 
 export function runBuild(opts: RunBuildOptions): RunBuildResult {
@@ -309,18 +320,25 @@ export function runBuild(opts: RunBuildOptions): RunBuildResult {
     }
   }
 
-  // Every source's planned output, failing or not, every companion, and the
-  // outputs on disk that each source this build does not write produced: a
-  // failing source keeps the output an earlier build wrote, even after a kind
-  // switch moved its plan, and two include roots under one `outDir` put one
-  // source's output among another's alternatives.
+  // Each written source's planned output and companion, and for each source this
+  // build does not write, its planned paths that hold no other source's output
+  // plus the outputs on disk it produced: a failing source keeps the output an
+  // earlier build wrote, even after a kind switch moved its plan, and two include
+  // roots under one `outDir` put one source's output among another's
+  // alternatives, so on-disk ownership decides whose plan keeps a path.
   const writing = new Set(writable);
   const live = liveOutputs(cwd, [
-    ...Object.values(outputBySource),
-    ...Object.values(companionBySource),
+    ...writable.flatMap((rel) => plannedPaths(rel, outputBySource, companionBySource)),
     ...sources
       .filter((rel) => !writing.has(rel))
-      .flatMap((rel) => writtenOutputsOnDisk(cwd, rel, config)),
+      .flatMap((rel) => [
+        ...withoutOtherSourcesOutputs(
+          cwd,
+          rel,
+          plannedPaths(rel, outputBySource, companionBySource),
+        ),
+        ...writtenOutputsOnDisk(cwd, rel, config),
+      ]),
   ]);
   // Every prune precedes every write, so the lookup's identities cover each file a prune reaches.
   for (const rel of writable) {
