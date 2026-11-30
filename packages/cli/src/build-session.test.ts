@@ -1284,22 +1284,41 @@ describe("createBuildSession — the incremental claim inventory", () => {
     expectGone(["out/shared.ts.script"]);
   });
 
+  const RENDER_SCRIPT =
+    'import { defineRenderScript } from "@defold-typescript/types";\nexport default defineRenderScript({});\n';
+
   test("buildAll keeps a failing root's last module while the other root's old script goes", () => {
     scaffoldVendorScript();
     createBuildSession({ cwd }).buildAll();
     const moduleBytes = readModuleAndMap();
 
     writeIn(cwd, "src/shared.ts", FAILING_GUI_SCRIPT);
-    writeIn(
-      cwd,
-      "vendor/shared.ts",
-      'import { defineRenderScript } from "@defold-typescript/types";\nexport default defineRenderScript({});\n',
-    );
+    writeIn(cwd, "vendor/shared.ts", RENDER_SCRIPT);
     const session = createBuildSession({ cwd });
 
     expect(failedFiles(() => session.buildAll())).toEqual(["src/shared.ts"]);
     expect(readModuleAndMap()).toEqual(moduleBytes);
     expectGone(["out/shared.ts.script", "out/shared.ts.script.map"]);
+    expectOnDisk(["out/shared.ts.render_script"]);
+  });
+
+  test("buildAll keeps a failing root's module and drops the other root's old output at its planned path", () => {
+    writeIn(cwd, "tsconfig.json", SHARED_TSCONFIG);
+    writeIn(cwd, "src/shared.ts", "export const VALUE = 2;\n");
+    writeIn(cwd, "vendor/shared.ts", SHARED_GUI_SCRIPT);
+    expect(createBuildSession({ cwd }).buildAll().written).toEqual([
+      "out/shared.lua",
+      "out/shared.ts.gui_script",
+    ]);
+    const moduleBytes = readModuleAndMap();
+
+    writeIn(cwd, "src/shared.ts", FAILING_GUI_SCRIPT);
+    writeIn(cwd, "vendor/shared.ts", RENDER_SCRIPT);
+    const session = createBuildSession({ cwd });
+
+    expect(failedFiles(() => session.buildAll())).toEqual(["src/shared.ts"]);
+    expect(readModuleAndMap()).toEqual(moduleBytes);
+    expectGone(["out/shared.ts.gui_script", "out/shared.ts.gui_script.map"]);
     expectOnDisk(["out/shared.ts.render_script"]);
   });
 

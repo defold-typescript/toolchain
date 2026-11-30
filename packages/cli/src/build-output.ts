@@ -314,9 +314,28 @@ export function outputRelsForSource(rel: string, config: BuildConfig): string[] 
   return outputs.flatMap((output) => [output, `${output}.map`]);
 }
 
-// The source an output's map names: its first `sources` entry under its
-// `sourceRoot`, resolved against the map's folder, as a debugger reads it.
+const SOURCE_MAPPING_URL_PREFIX = "--# sourceMappingURL=";
+
+// Whether the output ends with the trailer that references a map. Only the
+// trailer's presence counts, not the map name it carries: on a disk that ignores
+// case, a path's spelling differs from the name another root's write put there.
+function referencesMap(cwd: string, outputRel: string): boolean {
+  const text = readTextFile(path.join(cwd, outputRel));
+  if (text === undefined) {
+    return false;
+  }
+  const lines = text.replace(/\n$/, "").split("\n");
+  return lines[lines.length - 1]?.startsWith(SOURCE_MAPPING_URL_PREFIX) ?? false;
+}
+
+// The source the map an output references names: its first `sources` entry
+// under its `sourceRoot`, resolved against the map's folder, as a debugger reads
+// it. A map the output does not reference names nothing: an earlier release left
+// it beside a companion that replaced the output it was written for.
 function mapSourceOf(cwd: string, outputRel: string): string | undefined {
+  if (!referencesMap(cwd, outputRel)) {
+    return undefined;
+  }
   const text = readTextFile(path.join(cwd, `${outputRel}.map`));
   if (text === undefined) {
     return undefined;
@@ -340,11 +359,12 @@ function mapSourceOf(cwd: string, outputRel: string): string | undefined {
 
 /**
  * The outputs on disk that `rel` wrote, without their maps, read back from the
- * maps beside them: a failing source plans the path its current text would
+ * maps they reference: a failing source plans the path its current text would
  * produce, which after a kind switch is not the path it wrote. An output belongs
- * to `rel` when its map names `rel`. The module-kind path, when it has no map,
- * belongs to `rel` as a companion once one of `rel`'s script-kind outputs does.
- * A missing, unreadable or malformed map attributes nothing.
+ * to `rel` when it references its map and the map names `rel`. A module-kind
+ * file that references no map belongs to `rel` as a companion once one of
+ * `rel`'s script-kind outputs does. A missing, unreadable or malformed map
+ * attributes nothing.
  */
 export function writtenOutputsOnDisk(cwd: string, rel: string, config: BuildConfig): string[] {
   const source = path.posix.normalize(toPosix(rel));
@@ -356,10 +376,26 @@ export function writtenOutputsOnDisk(cwd: string, rel: string, config: BuildConf
     return [moduleRel, ...scripts];
   }
   const companion =
-    scripts.length > 0 &&
-    existsSync(path.join(cwd, moduleRel)) &&
-    !existsSync(path.join(cwd, `${moduleRel}.map`));
+    scripts.length > 0 && existsSync(path.join(cwd, moduleRel)) && !referencesMap(cwd, moduleRel);
   return companion ? [...scripts, moduleRel] : scripts;
+}
+
+/**
+ * `outputs`, the paths a source the build does not write plans, without each
+ * one whose output on disk references a map naming another source: that file is
+ * the other source's, so the plan must not keep it from that source's prune. A
+ * path with no file, no trailer, or no readable map stays.
+ */
+export function withoutOtherSourcesOutputs(
+  cwd: string,
+  rel: string,
+  outputs: readonly string[],
+): string[] {
+  const source = path.posix.normalize(toPosix(rel));
+  return outputs.filter((output) => {
+    const owner = mapSourceOf(cwd, output);
+    return owner === undefined || owner === source;
+  });
 }
 
 // A trailer banner stamped on every generated artifact so the orphan scan can
@@ -863,7 +899,8 @@ function withSourceRoot(map: string, sourceRoot: string): string {
 /**
  * Writes the script and its map, and resolves whether the script itself was
  * created or changed. A map-only change does not count: `written` never lists
- * maps.
+ * maps. With no map, removes the map an earlier write left beside the script,
+ * which the script no longer references.
  */
 export function writeScriptFile(
   cwd: string,
@@ -880,8 +917,10 @@ export function writeScriptFile(
     return writeContainedFile(
       cwd,
       scriptRel,
-      `${lua}\n${GENERATED_BANNER}\n--# sourceMappingURL=${mapBasename}\n`,
+      `${lua}\n${GENERATED_BANNER}\n${SOURCE_MAPPING_URL_PREFIX}${mapBasename}\n`,
     );
   }
-  return writeContainedFile(cwd, scriptRel, `${lua}\n${GENERATED_BANNER}\n`);
+  const changed = writeContainedFile(cwd, scriptRel, `${lua}\n${GENERATED_BANNER}\n`);
+  removeContained(cwd, `${scriptRel}.map`);
+  return changed;
 }
