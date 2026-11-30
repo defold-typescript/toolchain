@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import {
   type BindingExtraction,
   type BindingFunction,
@@ -55,6 +56,14 @@ export interface Mismatch {
 export function mismatchKey(mismatch: Mismatch): string {
   const slot = mismatch.slot === undefined ? "" : `:${mismatch.slot}`;
   return `${mismatch.name}:${mismatch.rule}${slot}`;
+}
+
+export const SHARED_SCOPE = "*";
+
+// `scope` is a target id, or `SHARED_SCOPE` for a finding every compared target
+// reports with the same evidence.
+export function scopedKey(scope: string, mismatch: Mismatch): string {
+  return `${scope}:${mismatchKey(mismatch)}`;
 }
 
 export function comparedNamespaces(target: ApiTarget): string[] {
@@ -294,19 +303,22 @@ export function diffAll(): BindingDiff {
       first !== undefined &&
       seen.every((m) => m?.extracted === first.extracted && m?.declared === first.declared);
     if (shared) {
-      entries.push([`*:${key}`, first]);
+      entries.push([scopedKey(SHARED_SCOPE, first), first]);
       continue;
     }
     COMPARED_TARGETS.forEach((target, i) => {
       const m = seen[i];
-      if (m) entries.push([`${target.id}:${key}`, m]);
+      if (m) entries.push([scopedKey(target.id, m), m]);
     });
   }
+  const unvendored: Mismatch = {
+    name: "*",
+    rule: "missing-binding",
+    extracted: "not vendored",
+    declared: "ref-doc target",
+  };
   for (const target of UNVENDORED_TARGETS) {
-    entries.push([
-      `${target.id}:*:missing-binding`,
-      { name: "*", rule: "missing-binding", extracted: "not vendored", declared: "ref-doc target" },
-    ]);
+    entries.push([scopedKey(target.id, unvendored), unvendored]);
   }
   entries.sort(([a], [b]) => a.localeCompare(b));
   return { mismatches: new Map(entries), unmapped };
@@ -318,23 +330,56 @@ function sameEvidence(verdict: Verdict, m: Mismatch): boolean {
   return verdict.extracted === m.extracted && verdict.declared === m.declared;
 }
 
+// Target ids hold no `:`, so a key's scope ends at its first one.
+function splitScope(key: string): { scope: string; rest: string } {
+  const at = key.indexOf(":");
+  return { scope: key.slice(0, at), rest: key.slice(at + 1) };
+}
+
 // Keeps every accepted and manual verdict whose mismatch remains with the
 // evidence it was judged on, reopens one whose mismatch now shows other values,
 // records a new mismatch as open (manual for a slot the extractor could not
 // read, accepted for an unvendored target), and drops verdicts whose mismatch
-// is gone. A verdict already on file never seeds as manual, so a reopened one
-// stays open until it is judged again.
+// is gone. A mismatch changes key scope when one target's evidence starts or
+// stops differing from the others', so a per-target key with no verdict of its
+// own is judged by the shared verdict it split from, and a shared key by the
+// per-target verdicts it merged from; those carry over only when they agree on
+// verdict and reason and all hold for the current evidence. A verdict already
+// on file never seeds as manual, so a reopened one stays open until it is
+// judged again.
 export function seedVerdicts(
   mismatches: ReadonlyMap<string, Mismatch>,
   prior: Readonly<Record<string, Verdict>>,
 ): Record<string, Verdict> {
+  const perTarget = new Map<string, Verdict[]>();
+  for (const [key, verdict] of Object.entries(prior)) {
+    const { scope, rest } = splitScope(key);
+    if (scope === SHARED_SCOPE) continue;
+    const verdicts = perTarget.get(rest);
+    if (verdicts) verdicts.push(verdict);
+    else perTarget.set(rest, [verdict]);
+  }
+  const covering = (key: string): Verdict[] => {
+    const exact = prior[key];
+    if (exact) return [exact];
+    const { scope, rest } = splitScope(key);
+    if (scope === SHARED_SCOPE) return perTarget.get(rest) ?? [];
+    const shared = prior[`${SHARED_SCOPE}:${rest}`];
+    return shared ? [shared] : [];
+  };
+
   const next: Record<string, Verdict> = {};
   for (const [key, m] of mismatches) {
-    const kept = prior[key];
+    const priors = covering(key);
+    const kept = priors[0];
     const evidence = { extracted: m.extracted, declared: m.declared };
     if (kept) {
-      next[key] =
-        kept.verdict !== "open" && sameEvidence(kept, m) ? kept : { verdict: "open", ...evidence };
+      const holds =
+        kept.verdict !== "open" &&
+        priors.every(
+          (v) => v.verdict === kept.verdict && v.reason === kept.reason && sameEvidence(v, m),
+        );
+      next[key] = holds ? kept : { verdict: "open", ...evidence };
     } else if (m.rule === "manual") {
       next[key] = { verdict: "manual", reason: m.extracted, ...evidence };
     } else if (m.name === "*") {
@@ -342,6 +387,23 @@ export function seedVerdicts(
     } else next[key] = { verdict: "open", ...evidence };
   }
   return next;
+}
+
+// Starts from no verdicts only when the file is absent: a file that fails to
+// read or validate raises before anything is written, so its judgments survive.
+export async function writeVerdicts(
+  mismatches: ReadonlyMap<string, Mismatch>,
+  path: string = VERDICTS_FILE,
+): Promise<number> {
+  const prior = existsSync(path) ? readVerdicts(path) : {};
+  const next = seedVerdicts(mismatches, prior);
+  const formatted = Bun.spawnSync(
+    ["bunx", "biome", "format", "--stdin-file-path=engine-binding-verdicts.json"],
+    { stdin: Buffer.from(JSON.stringify(next)) },
+  );
+  if (formatted.exitCode !== 0) throw new Error(formatted.stderr.toString());
+  await Bun.write(path, formatted.stdout.toString());
+  return Object.keys(next).length;
 }
 
 // Each verdict whose mismatch now shows other values than the ones it records.
@@ -363,20 +425,13 @@ if (import.meta.main) {
     process.exit(1);
   }
   if (process.argv.includes("--write")) {
-    let prior: Record<string, Verdict> = {};
     try {
-      prior = readVerdicts();
-    } catch {
-      prior = {};
+      const count = await writeVerdicts(mismatches);
+      console.log(`wrote ${count} verdicts to ${VERDICTS_FILE}`);
+    } catch (error) {
+      console.error(error instanceof Error ? error.message : String(error));
+      process.exit(1);
     }
-    const next = seedVerdicts(mismatches, prior);
-    const formatted = Bun.spawnSync(
-      ["bunx", "biome", "format", "--stdin-file-path=engine-binding-verdicts.json"],
-      { stdin: Buffer.from(JSON.stringify(next)) },
-    );
-    if (formatted.exitCode !== 0) throw new Error(formatted.stderr.toString());
-    await Bun.write(VERDICTS_FILE, formatted.stdout.toString());
-    console.log(`wrote ${Object.keys(next).length} verdicts to ${VERDICTS_FILE}`);
   } else {
     for (const [key, m] of mismatches) console.log(`${key}\t${m.extracted}\t${m.declared}`);
   }
