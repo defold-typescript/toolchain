@@ -27,7 +27,11 @@ type NodePropertyName<K> = K extends keyof gui.NodeProperties
   : K extends Hash<infer S>
     ? string extends S
       ? never
-      : Extract<S, keyof gui.NodeProperties>
+      : // A hash any of whose names is not a node property may name a
+        // material constant, so it names no node property.
+        [Exclude<S, keyof gui.NodeProperties>] extends [never]
+        ? S
+        : never
     : Extract<PropName<K>, keyof gui.NodeProperties>;
 
 // A named overload's key: a property name, a `gui.PROP_*` constant, or a hash
@@ -37,7 +41,10 @@ type NodePropertyKey = keyof gui.NodeProperties | gui.Prop | Hash<keyof gui.Node
 // `unknown` when every member of key union `K` names a node property, and
 // `never` when one does not. The key constraint admits a bare `Hash`, since
 // `Hash` and `Hash<"position">` are assignable to each other, so intersected
-// into `property` it sends such a key to the hash overloads.
+// into `property` it sends such a key to the hash overloads. It also admits a
+// hash whose names include every node property's, such as
+// `Hash<keyof gui.NodeProperties | "tint">`, which this sends to the mixed
+// `gui.get` overload.
 type NamesNodeProperties<K> = [
   K extends unknown ? ([NodePropertyName<K>] extends [never] ? K : never) : never,
 ] extends [never]

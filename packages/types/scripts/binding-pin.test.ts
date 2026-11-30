@@ -20,6 +20,7 @@ import {
   bindingPinHolds,
   bindingPinHoldsInSource,
   enginePinHolds,
+  KEYED_NIL_SLOTS,
   type KeyedNilSlot,
   keyNilSlots,
   keyTargetNilSlots,
@@ -132,6 +133,18 @@ describe("bindingPinHolds", () => {
 
   test("a target with no vendored bindings throws", () => {
     expect(() => bindingPinHolds("defold-1.9.8", NIL_PUSH)).toThrow(/defold-1\.9\.8/);
+  });
+
+  const PROBE_SOURCE = "static int Probe(lua_State* L) { int a = 1; return a; }";
+  const PROBE = { file: "probe.cpp", cFunction: "Probe" } as const;
+
+  test("opensWith holds only for a run the body opens with", () => {
+    expect(bindingPinHoldsInSource(PROBE_SOURCE, { ...PROBE, opensWith: "int a = 1;" })).toBe(true);
+    expect(bindingPinHoldsInSource(PROBE_SOURCE, { ...PROBE, opensWith: "return a;" })).toBe(false);
+  });
+
+  test("contains still matches a run anywhere in the body", () => {
+    expect(bindingPinHoldsInSource(PROBE_SOURCE, { ...PROBE, contains: "return a;" })).toBe(true);
   });
 });
 
@@ -587,4 +600,28 @@ describe("keyNilSlots", () => {
       expect(slotOf("set", 4)?.nilKeyedBy).toBeUndefined();
     },
   );
+
+  test("the gui.get pin holds only while its run opens LuaGet's body", () => {
+    const pin = KEYED_NIL_SLOTS.get("gui.get:3")?.binding;
+    if (!pin) throw new Error("KEYED_NIL_SLOTS: no gui.get:3 entry");
+    const source = vendoredBindingText(defaultTarget(), pin.file);
+    expect(bindingPinHoldsInSource(source, pin)).toBe(true);
+
+    const header = /static int LuaGet\(lua_State\* L\)\s*\{/g;
+    expect(source.match(header)).toHaveLength(1);
+    const readsSlotFirst = source.replace(
+      header,
+      (opening) => `${opening}\n    if (lua_gettop(L) >= 3) { luaL_checktype(L, 3, LUA_TTABLE); }`,
+    );
+    expect(bindingPinHoldsInSource(readsSlotFirst, pin)).toBe(false);
+    const run = pin.opensWith;
+    if (run === undefined) throw new Error("KEYED_NIL_SLOTS: gui.get:3 pin has no opensWith");
+    expect(
+      bindingPinHoldsInSource(readsSlotFirst, {
+        file: pin.file,
+        cFunction: pin.cFunction,
+        contains: run,
+      }),
+    ).toBe(true);
+  });
 });

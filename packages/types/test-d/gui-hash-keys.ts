@@ -111,6 +111,16 @@ gui.get(node, hash("tint"), undefined);
 gui.get(node, mixed, undefined);
 const mixedReadWithOptions = gui.get(node, mixed, {});
 const _mixedWithOptions: Equal<typeof mixedReadWithOptions, WideRead> = true;
+declare const maybeConstant: Hash<keyof gui.NodeProperties | "tint">;
+// @ts-expect-error a hash that may name a material constant takes a table, when passed
+gui.get(node, maybeConstant, undefined);
+const maybeConstantRead = gui.get(node, maybeConstant);
+const _maybeConstant: Equal<typeof maybeConstantRead, WideRead> = true;
+const maybeConstantReadWithOptions = gui.get(node, maybeConstant, {});
+const _maybeConstantWithOptions: Equal<typeof maybeConstantReadWithOptions, WideRead> = true;
+declare const nodeOnly: Hash<"position" | "scale">;
+const nodeOnlyUndefined = gui.get(node, nodeOnly, undefined);
+const _nodeOnlyUndefined: Equal<typeof nodeOnlyUndefined, Vector4> = true;
 
 const tintWithIndex = gui.get(node, hash("tint"), { index: 1 });
 const _tintWithIndex: Equal<typeof tintWithIndex, WideRead> = true;
