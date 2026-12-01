@@ -8,7 +8,7 @@
     {
       "type": "FUNCTION",
       "name": "messagepack.decode",
-      "description": "Decode exactly one complete MessagePack value. Malformed, truncated,\ntrailing or unsupported data raises a Lua error.\n\nNil becomes Lua nil by default. Use `decode_null_as_userdata` to retain\nnull fields and array entries as `messagepack.null`. Arrays become\ntables indexed from 1; maps become tables. Duplicate keys use the last\nvalue. Keys must be representable in Lua; nil and NaN keys are rejected.\nThe null option also permits a MessagePack nil key as the sentinel.\n\nAll integer and floating formats become Lua numbers. Lua's double\nprecision representation can round integers beyond its exact integer\nrange. String and binary formats both become binary-safe Lua strings.\nEmpty arrays and maps both become empty tables. Extension types,\nincluding timestamps, are unsupported.",
+      "description": "Decode exactly one complete MessagePack value. Malformed, truncated,\ntrailing or unsupported data raises a Lua error.\n\nNil becomes Lua nil by default. Use `decode_null_as_userdata` to retain\nnull fields and array entries as `messagepack.null`. Arrays become\ntables indexed from 1; maps become tables. Duplicate keys use the last\nvalue. Keys must be representable in Lua; nil and NaN keys are rejected.\nThe null option also permits a MessagePack nil key as the sentinel.\n\nAll integer and floating formats become Lua numbers. Lua's double\nprecision representation can round integers beyond its exact integer\nrange. String and binary formats both become binary-safe Lua strings.\nEmpty arrays and maps both become empty tables. Extension values,\nincluding timestamps (type -1), raise an error unless `ext` has a\nhandler for their type.",
       "parameters": [
         {
           "name": "bytes",
@@ -31,6 +31,14 @@
                 "boolean"
               ],
               "is_optional": "True"
+            },
+            {
+              "name": "ext",
+              "doc": "Handler functions keyed by extension type (-128 to 127), each\ncalled as `handler(data, type)` with the raw payload string.\nThe result replaces the extension value; nil drops the entry\nlike a MessagePack nil. Types without a handler raise an error.",
+              "types": [
+                "table"
+              ],
+              "is_optional": "True"
             }
           ],
           "is_optional": "True"
@@ -50,7 +58,7 @@
           ]
         }
       ],
-      "examples": "<div class=\"codehilite\"><pre><code class=\"language-lua\">local bytes = assert(sys.load_resource(\"/data/config.msgpack\"))\nlocal config = messagepack.decode(bytes)</code></pre></div><div class=\"codehilite\"><pre><code class=\"language-lua\">local bytes = messagepack.encode({1, messagepack.null, 3})\nlocal values = messagepack.decode(bytes, {\n    decode_null_as_userdata = true\n})\nassert(values[2] == messagepack.null)</code></pre></div>"
+      "examples": "<div class=\"codehilite\"><pre><code class=\"language-lua\">local bytes = assert(sys.load_resource(\"/data/config.msgpack\"))\nlocal config = messagepack.decode(bytes)</code></pre></div><div class=\"codehilite\"><pre><code class=\"language-lua\">local bytes = messagepack.encode({1, messagepack.null, 3})\nlocal values = messagepack.decode(bytes, {\n    decode_null_as_userdata = true\n})\nassert(values[2] == messagepack.null)</code></pre></div><div class=\"codehilite\"><pre><code class=\"language-lua\">-- msgpackr (JavaScript) writes undefined as extension type 0\nlocal UNDEFINED = setmetatable({}, {\n    __tostring = function() return \"undefined\" end\n})\nlocal options = {ext = {[0] = function() return UNDEFINED end}}\nlocal value = messagepack.decode(bytes, options)</code></pre></div>"
     },
     {
       "type": "FUNCTION",
