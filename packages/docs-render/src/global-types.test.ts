@@ -46,10 +46,14 @@ declare global {
  * the {@link NonTable} brand and are rejected.
  *
  * @remarks
- * The \`Record\` arm stays because an object literal checked against the
- * intersection alone fails the excess-property check.
+ * Both arms exclude the brand, because \`Readonly<T>\` or \`Partial<T>\` of a
+ * branded type keeps the brand but gains the implicit index signature the
+ * \`Record\` arm matches. The \`Record\` arm stays because an object literal checked
+ * against the intersection alone fails the excess-property check.
  */
-export type PlainTable = Record<string, unknown> | (object & { readonly [NonTableBrand]?: never });
+export type PlainTable =
+  | (Record<string, unknown> & { readonly [NonTableBrand]?: never })
+  | (object & { readonly [NonTableBrand]?: never });
 
 export type SocketHandleReceiver = keyof typeof SOCKET_HANDLE_NAMES;
 
