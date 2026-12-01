@@ -1,5 +1,5 @@
 {
-  "ref": "1.3.1",
+  "ref": "1.4.0",
   "reviews": [
     {
       "version": 1,
@@ -11,6 +11,19 @@
       "source": "8e2a2ff494eec77dc9aeeec648b68ce62dd642a7f83e61953dddb032e289904d",
       "members": {
         "sentinel/sentry.lua": "70aeed82c37eec5d",
+        "sentinel/src/ext.cpp": "873edf20798dce4d"
+      }
+    },
+    {
+      "version": 1,
+      "commits": [
+        "9b9493e97c33789c849485a071ee60197a88422e"
+      ],
+      "api": "2b771e188e2402fbb1a08b444882fbbf69aa0134505491f144ff6bde8f16d248",
+      "doc": "71930a470184c88dd9f686db46025ec33d3cfbeb6f783de7ed71edaa7491e60f",
+      "source": "14344b0e0b32bc690574212b3378a57428ac9b0c87489d9781aa2bc9ddcd68e5",
+      "members": {
+        "sentinel/sentry.lua": "da51a80d2a19a057",
         "sentinel/src/ext.cpp": "873edf20798dce4d"
       }
     }
