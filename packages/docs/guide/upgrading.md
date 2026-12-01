@@ -42,7 +42,9 @@ mise run defold-typescript:upgrade
 The re-scaffold refreshes the **managed** files: it re-pins the managed
 `@defold-typescript/types` and `@defold-typescript/cli` devDependencies to the new
 CLI's version, refreshes the managed `mise.toml` task block and the managed
-`AGENTS.md` block, and reconciles `tsconfig.json`. It also refreshes an existing
+`AGENTS.md` block, and reconciles `tsconfig.json`. It moves a `lua-types` range an
+earlier scaffold wrote to the one `@defold-typescript/types` requires; a range you
+chose yourself stays as it is. It also refreshes an existing
 `.vscode/defold-debug.ts` when its normalized checksum proves it is generated,
 including an unmodified legacy launcher with Windows CRLF line endings. An absent
 launcher stays absent.

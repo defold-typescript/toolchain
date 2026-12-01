@@ -302,6 +302,41 @@ describe("runInit (add-TS mode)", () => {
     expect(SCAFFOLD_DEV_DEPS["lua-types"]).toBe(typesPkg.dependencies["lua-types"]);
   });
 
+  function seedLuaTypes(spec: string): void {
+    touch("game.project", "[project]\n");
+    touch(
+      "package.json",
+      `${JSON.stringify({ name: "user-project", devDependencies: { "lua-types": spec } }, null, 2)}\n`,
+    );
+  }
+
+  function luaTypesAfterInit(force: boolean): string {
+    runInit({ cwd, force });
+    const pkg = JSON.parse(readFileSync(path.join(cwd, "package.json"), "utf8")) as {
+      devDependencies: Record<string, string>;
+    };
+    return pkg.devDependencies["lua-types"] as string;
+  }
+
+  // The ranges released scaffolds wrote: `^2.13.1` from v0.16.2, `^2.14.1` from
+  // v0.66.0.
+  for (const released of ["^2.13.1", "^2.14.1"]) {
+    test(`--force moves the scaffold-written lua-types range ${released} forward`, () => {
+      seedLuaTypes(released);
+      expect(luaTypesAfterInit(true)).toBe(LUA_TYPES_SPEC);
+    });
+  }
+
+  test("without --force a scaffold-written lua-types range stays", () => {
+    seedLuaTypes("^2.14.1");
+    expect(luaTypesAfterInit(false)).toBe("^2.14.1");
+  });
+
+  test("--force leaves a lua-types pin the user chose", () => {
+    seedLuaTypes("2.14.1");
+    expect(luaTypesAfterInit(true)).toBe("2.14.1");
+  });
+
   test("scaffold pins typescript to the concrete version tstl's peer requires", () => {
     runInit({ cwd });
 

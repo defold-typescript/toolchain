@@ -84,6 +84,4 @@ _ptTakesTable(_ptInternalField);
 _ptTakesTable(_ptOptionalInternalField);
 _ptTakesTable({ __internal__: 1, level: 2 });
 _ptTakesTable({ __internal__: undefined });
-
-// @ts-expect-error a symbol-typed __internal__ marks a lua-types alias, not a table
 _ptTakesTable(_ptSymbolInternalField);

@@ -13,8 +13,8 @@ const SRC = `
 declare const NonTableBrand: unique symbol;
 /**
  * The phantom brand of a value Lua does not hold as a plain table: engine
- * userdata (vectors, matrices, hashes, URLs, handles), Lua file handles and
- * functions.
+ * userdata (vectors, matrices, hashes, URLs, handles), Lua userdata, coroutine
+ * threads, Lua file handles and functions.
  *
  * @remarks
  * The brand is an optional \`unique symbol\` property that exists only in the type
@@ -24,24 +24,32 @@ export interface NonTable {
   readonly [NonTableBrand]?: true;
 }
 
-type NotSymbol = string | number | boolean | object | null | undefined;
+declare global {
+  interface Function {
+    readonly [NonTableBrand]?: true;
+  }
+  interface LuaFile {
+    readonly [NonTableBrand]?: true;
+  }
+  interface LuaThread {
+    readonly [NonTableBrand]?: true;
+  }
+  interface LuaUserdata {
+    readonly [NonTableBrand]?: true;
+  }
+}
 
 /**
  * Any value Lua holds as a plain table: an object literal, a value typed by an
  * interface or a type alias, a \`LuaMap\`, a \`LuaTable\` or an array. Engine
- * userdata, Lua file handles and functions carry the {@link NonTable} brand and
- * are rejected.
+ * userdata, Lua userdata, coroutine threads, Lua file handles and functions carry
+ * the {@link NonTable} brand and are rejected.
  *
  * @remarks
  * The \`Record\` arm stays because an object literal checked against the
- * intersection alone fails the excess-property check. \`LuaThread\` and
- * \`LuaUserdata\` cannot take the brand, so both arms reject a symbol-typed
- * \`__internal__\` member, the one lua-types gives them; a table whose
- * \`__internal__\` holds any other value passes.
+ * intersection alone fails the excess-property check.
  */
-export type PlainTable =
-  | (Record<string, unknown> & { readonly __internal__?: NotSymbol })
-  | (object & { readonly [NonTableBrand]?: never; readonly __internal__?: NotSymbol });
+export type PlainTable = Record<string, unknown> | (object & { readonly [NonTableBrand]?: never });
 
 export type SocketHandleReceiver = keyof typeof SOCKET_HANDLE_NAMES;
 

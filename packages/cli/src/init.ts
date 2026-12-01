@@ -178,6 +178,10 @@ const DEFOLD_TYPES_IGNORE = "!.defold-types";
 // and the folder negation Biome 2.2+ reports. Scaffolds that pin Biome exactly
 // need no entry here: `readScaffoldBiomePair` recognizes an exact pin plus the
 // schema naming the same older version, and both move together.
+//
+// The `lua-types` ranges are the ones earlier scaffolds wrote (`^2.13.1` from
+// v0.16.2, `^2.14.1` from v0.66.0), each brought forward to `LUA_TYPES_SPEC` on
+// its own. Any other value is the user's own choice.
 export const RETIRED_MANAGED_ENTRIES = {
   gitignore: [
     "src/**/*.ts.script",
@@ -197,6 +201,7 @@ export const RETIRED_MANAGED_ENTRIES = {
   ],
   biomeDevDeps: ["^2.2.0", "^2.5.0"],
   biomeIgnoreFolder: "!.defold-types/**",
+  luaTypesDevDeps: ["^2.13.1", "^2.14.1"],
 } as const;
 
 // `include` answers two different questions, and conflating them is what these
@@ -573,7 +578,7 @@ function typesVersionSpec(): string {
 // resolvable copy even when the transitive one is absent or unhoisted. Kept in
 // lockstep with the range `packages/types` requires — `init.test.ts`'s drift
 // guard fails loud if the two diverge.
-export const LUA_TYPES_SPEC = "^2.14.1";
+export const LUA_TYPES_SPEC = "^2.15.0";
 
 // The exact `typescript` pin `typescript-to-lua`'s peer and `packages/types`
 // require. An unbounded range lets `bun install` resolve the TS7 native port,
@@ -656,6 +661,14 @@ function repairManagedDevDeps(
     (biomePair || isOneOf(biome, RETIRED_MANAGED_ENTRIES.biomeDevDeps))
   ) {
     devDeps["@biomejs/biome"] = BIOME_VERSION;
+  }
+  const luaTypes = devDeps["lua-types"];
+  if (
+    force &&
+    luaTypes !== undefined &&
+    isOneOf(luaTypes, RETIRED_MANAGED_ENTRIES.luaTypesDevDeps)
+  ) {
+    devDeps["lua-types"] = LUA_TYPES_SPEC;
   }
 }
 
