@@ -14,10 +14,15 @@ What changed in each published `defold-typescript` toolchain release.
 > Summary:
 >
 > - **[`lua-types` 2.15.0](./upgrading.md)** is required.
+> - **`PlainTable`** rejects read-only engine values.
 
 ### Breaking
 
 - `@defold-typescript/types` requires `lua-types` 2.15.0 or later, whose `LuaThread` and `LuaUserdata` it extends to keep coroutine threads and userdata out of `PlainTable`. [upgrade](./upgrading.md) moves the `lua-types` range an earlier scaffold wrote; a project that pins its own older range must raise it, or type checking fails with `Duplicate identifier 'LuaThread'`.
+
+### Fixed
+
+- `sys.save`, `sys.serialize`, `json.encode` and every other `PlainTable` slot reject a read-only or partial copy of an engine value or file handle, such as `Readonly<Vector3>`, `Readonly<Hash>` or `Readonly<LuaFile>`, which Lua does not hold as a table.
 
 ## v0.72.0
 

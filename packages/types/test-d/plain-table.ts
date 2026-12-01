@@ -2,7 +2,8 @@
 
 // `PlainTable` is any value Lua holds as a plain table: an object literal, a
 // value typed by an interface or a type alias, a Lua table or an array. Engine
-// userdata and functions are not tables, so each is rejected.
+// userdata and functions are not tables, so each is rejected, and a read-only
+// copy of a non-table is not a table either.
 declare function _ptTakesTable(t: PlainTable): void;
 
 interface PlainTableInterfaceValue {
@@ -64,6 +65,19 @@ _ptTakesTable(_ptThread);
 _ptTakesTable(_ptUserdata);
 // @ts-expect-error a coroutine is not a table
 _ptTakesTable(coroutine.create(() => {}));
+
+declare const _ptReadonlyThread: Readonly<LuaThread>;
+declare const _ptReadonlyUserdata: Readonly<LuaUserdata>;
+declare const _ptReadonlyVector3: Readonly<Vector3>;
+
+// @ts-expect-error a Readonly<LuaThread> is not a table
+_ptTakesTable(_ptReadonlyThread);
+// @ts-expect-error a Readonly<LuaUserdata> is not a table
+_ptTakesTable(_ptReadonlyUserdata);
+// @ts-expect-error a Readonly<Vector3> is not a table
+_ptTakesTable(_ptReadonlyVector3);
+// @ts-expect-error sys.serialize takes no Readonly<LuaThread>
+sys.serialize(_ptReadonlyThread);
 
 interface PlainTableInternalField {
   __internal__: string;
