@@ -124,8 +124,8 @@ it is hand-authored Lua, reporting the file it found when it skips. A generated
 `compilerOptions.outDir` to keep build artifacts out of the tree. Re-running
 `init` retires the older `src`-shaped rules from a project that still carries the
 complete set, leaving every entry you added in place. `init --force` likewise
-updates a Biome schema URL, a Biome dependency range and the `.defold-types`
-ignore that an earlier scaffold wrote. An exact Biome pin older than the CLI's,
+updates a Biome schema URL, a Biome dependency range, the `.defold-types`
+ignore and a `lua-types` range that an earlier scaffold wrote. An exact Biome pin older than the CLI's,
 with a `biome.json` schema naming the same version, moves to the CLI's Biome
 together with that schema; any other Biome version or schema stays as you chose
 it. The one exception is a `biome.json` you have hand-edited to hold comments: it
@@ -156,7 +156,8 @@ starter itself, `["src/main.ts"]`, seeds one normally.
 - `--force` — re-scaffold in place: repin the managed `@defold-typescript/types`
   and `@defold-typescript/cli` dependencies to the CLI's own version, migrate a
   deprecated Biome `recommended` key, bring forward the Biome schema, pin and
-  `.defold-types` ignore an earlier scaffold wrote, re-sync the managed
+  `.defold-types` ignore and the `lua-types` range an earlier scaffold wrote,
+  re-sync the managed
   `AGENTS.md` block, and
   refresh an existing `.vscode/defold-debug.ts` only when its normalized checksum
   proves it is generated. An absent launcher stays absent; a customized one stays

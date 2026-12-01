@@ -9,6 +9,16 @@ What changed in each published `defold-typescript` toolchain release.
 > [!TIP]
 > [Upgrading the toolchain](./upgrade.md) and upgrading your [pinned Defold target](./pinning-defold-target.md) are independent moves.
 
+## v0.73.0
+
+> Summary:
+>
+> - **[`lua-types` 2.15.0](./upgrading.md)** is required.
+
+### Breaking
+
+- `@defold-typescript/types` requires `lua-types` 2.15.0 or later, whose `LuaThread` and `LuaUserdata` it extends to keep coroutine threads and userdata out of `PlainTable`. [upgrade](./upgrading.md) moves the `lua-types` range an earlier scaffold wrote; a project that pins its own older range must raise it, or type checking fails with `Duplicate identifier 'LuaThread'`.
+
 ## v0.72.0
 
 > Summary:

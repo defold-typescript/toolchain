@@ -229,7 +229,7 @@
       "name": "@defold-typescript/types",
       "version": "0.0.0",
       "dependencies": {
-        "lua-types": "^2.14.1",
+        "lua-types": "^2.15.0",
         "yaml": "^2.9.1",
       },
       "devDependencies": {
@@ -959,7 +959,7 @@
 
     "longest-streak": ["longest-streak@3.1.0", "", {}, "sha512-9Ri+o0JYgehTaVBBDoMqIl8GXtbWg711O3srftcHhZ0dqnETqLaoIK0x17fUw9rFSlK/0NlsKe0Ahhyl5pXE2g=="],
 
-    "lua-types": ["lua-types@2.14.1", "", {}, "sha512-+EbnTjF+Bbfp5xmpfT0O9AZgC5J6Oq6jRnZei3HLb0pbWuCRHmdnIVRPIgEpUncWvHq21DHB2qTHhA4xGceHHg=="],
+    "lua-types": ["lua-types@2.15.0", "", {}, "sha512-+4nl/uctF00RGx4+q2GFz5W0zzzrsxwMhZlg6NAPIQKlISKIFo7jSXkISgTgmUtSAb3s937tVw2xSsrRXLt/cw=="],
 
     "lua-wasm-bindings": ["lua-wasm-bindings@0.5.3", "", { "dependencies": { "@types/semver": "^7.3.9", "semver": "^7.3.7" } }, "sha512-GnGSkZmYA2VzkNV/xkwOSoxwNsqEk/EcX6uvRLKQw0pCAxCauTymRO2KmJUIrG/psV3cloaS4Cjsr39iCRkrpQ=="],
 
