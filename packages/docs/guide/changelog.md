@@ -22,7 +22,7 @@ What changed in each published `defold-typescript` toolchain release.
 
 ### Fixed
 
-- `sys.save`, `sys.serialize`, `json.encode` and every other `PlainTable` slot reject a read-only or partial copy of an engine value or file handle, such as `Readonly<Vector3>`, `Readonly<Hash>` or `Readonly<LuaFile>`, which Lua does not hold as a table.
+- `sys.save`, `sys.serialize` and every other `PlainTable` slot reject a read-only or partial copy of an engine value or file handle, such as `Readonly<Vector3>`, `Readonly<Hash>` or `Readonly<LuaFile>`, which Lua does not hold as a table.
 
 ## v0.72.0
 
