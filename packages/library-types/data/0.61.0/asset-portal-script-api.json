@@ -274,7 +274,7 @@
     {
       "id": "message-pack",
       "repo": "https://github.com/defold/extension-messagepack",
-      "ref": "dc2d0b16b2f04c7a20037a6368ecbab348a30c12",
+      "ref": "1f6c64cb28fcca126dac15e783887337fd725726",
       "refKind": "commit",
       "license": "MIT",
       "description": "A native MessagePack encoder and decoder for Defold. Convert Lua values and tables to compact binary strings and decode MessagePack data back into Lua for storage or network communication.",
