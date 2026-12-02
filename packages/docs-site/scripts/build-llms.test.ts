@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { withBase } from "@defold-typescript/docs-render/base";
+import { LIBRARY_DOCS_URL, withBase } from "@defold-typescript/docs-render/base";
 import {
   compactAvailability,
   llmsSignaturesForEntry,
@@ -13,6 +13,8 @@ import {
 } from "@defold-typescript/docs-render/toolchain-surface-loader";
 import { availabilityLabel, symbolIdentityKey } from "@defold-typescript/types";
 import { toHtml } from "hast-util-to-html";
+import { newestDataFolder } from "../../cli/src/library/data-folder";
+import { readLibraryData } from "../../cli/src/library/library-data";
 import { OVERLOAD_COVERED_SKIPS } from "../../types/src/emit-dts";
 import { renderGuidePage } from "../app/lib/content";
 import { listGuidePages } from "../app/lib/guide-loader";
@@ -22,12 +24,16 @@ import {
   buildLlmsTxt,
   DOCS_DIR,
   GUIDE_DIR,
+  LIBRARY_DATA_EXAMPLES,
+  LIBRARY_DATA_PARAGRAPH,
   PACKAGE_TARGET,
   SITE_TARGET,
   stripGuideChrome,
 } from "./build-llms";
 
 const TYPES_DIR = join(import.meta.dir, "..", "..", "types");
+const LIBRARY_TYPES_DIR = join(import.meta.dir, "..", "..", "library-types");
+const LIBRARY_GUIDES_DIR = join(import.meta.dir, "..", "..", "library-docs", "guides");
 // Newest-first tracked versions, from the registry the builder itself reads.
 const TRACKED_VERSIONS = versionsWithDiskFixtures(TYPES_DIR).map((v) =>
   v.id.replace(/^defold-/, ""),
@@ -195,11 +201,16 @@ describe("package target — repo-local, cat-able links", () => {
     expect(named).toContain(declaring[0] as string);
   });
 
-  test("every guide anchor the preamble links resolves", async () => {
-    const links = [...packagePreamble().matchAll(/\]\(guide\/([a-z0-9-]+\.md)#([^)\s]+)\)/g)].map(
-      (match) => ({ file: match[1] as string, anchor: match[2] as string }),
+  test("every guide anchor the preamble and the library data section link resolves", async () => {
+    const linked = [packagePreamble(), section(buildLlmsTxt(PACKAGE_TARGET), "## Library data")];
+    const links = linked.flatMap((text) =>
+      [...text.matchAll(/\]\(guide\/([a-z0-9-]+\.md)#([^)\s]+)\)/g)].map((match) => ({
+        file: match[1] as string,
+        anchor: match[2] as string,
+      })),
     );
     expect(links.length).toBeGreaterThan(0);
+    expect(links).toContainEqual({ file: "resolve.md", anchor: "library-data" });
     const pages = new Map(listGuidePages(GUIDE_DIR).map((page) => [page.file, page]));
     for (const { file, anchor } of links) {
       const page = pages.get(file);
@@ -225,6 +236,63 @@ describe("package target — repo-local, cat-able links", () => {
     expect(keyDocs).not.toContain("guide/build.md");
     // ...but still present in the full `## Guide` dump.
     expect(section(txt, "## Guide")).toContain("](guide/build.md)");
+  });
+});
+
+describe("library data block", () => {
+  test("both llms.txt copies carry the paragraph in their header and the section before `## Guide`", () => {
+    const site = buildLlmsTxt(SITE_TARGET);
+    const pkg = buildLlmsTxt(PACKAGE_TARGET);
+    for (const txt of [site, pkg]) {
+      const paragraph = txt.indexOf(`\n${LIBRARY_DATA_PARAGRAPH}\n`);
+      const heading = txt.indexOf("\n## Library data\n");
+      expect(paragraph).toBeGreaterThan(0);
+      expect(heading).toBeGreaterThan(paragraph);
+      expect(txt.indexOf("\n## Guide\n")).toBeGreaterThan(heading);
+    }
+    expect(site.indexOf(LIBRARY_DATA_PARAGRAPH)).toBeGreaterThan(site.indexOf("\n> "));
+    const keyDocs = pkg.indexOf("\n## Key docs for agents\n");
+    expect(pkg.indexOf(LIBRARY_DATA_PARAGRAPH)).toBeLessThan(keyDocs);
+    expect(pkg.indexOf("\n## Library data\n")).toBeGreaterThan(keyDocs);
+  });
+
+  test("both llms-full.txt copies carry the paragraph before `## Guide`", () => {
+    for (const target of [SITE_TARGET, PACKAGE_TARGET]) {
+      const full = buildLlmsFull(target);
+      const paragraph = full.indexOf(`\n${LIBRARY_DATA_PARAGRAPH}\n`);
+      expect(paragraph).toBeGreaterThan(0);
+      expect(full.indexOf("\n## Guide\n")).toBeGreaterThan(paragraph);
+    }
+  });
+
+  test("every library the paragraph names is in library data, typed the way the list says", () => {
+    const libraries = new Map(
+      readLibraryData(newestDataFolder(LIBRARY_TYPES_DIR)).map((library) => [library.dir, library]),
+    );
+    expect(LIBRARY_DATA_EXAMPLES.length).toBeGreaterThan(0);
+    for (const example of LIBRARY_DATA_EXAMPLES) {
+      const library = libraries.get(example.repo);
+      expect(library, example.repo).toBeDefined();
+      const targets = example.kind === "luals" ? library?.luals : library?.authored;
+      expect(targets?.length ?? 0, `${example.repo} as ${example.kind}`).toBeGreaterThan(0);
+      expect(LIBRARY_DATA_PARAGRAPH).toContain(`\`${example.name}\``);
+    }
+  });
+
+  test("every library data guide link names a guide the library docs site builds", () => {
+    const guideLink = new RegExp(
+      `${LIBRARY_DOCS_URL.replace(/\./g, "\\.")}/guides/([^)\\s#]+)`,
+      "g",
+    );
+    for (const target of [SITE_TARGET, PACKAGE_TARGET]) {
+      const slugs = [...buildLlmsTxt(target).matchAll(guideLink)].map(
+        (match) => match[1] as string,
+      );
+      expect(slugs.length).toBeGreaterThan(0);
+      for (const slug of slugs) {
+        expect(existsSync(join(LIBRARY_GUIDES_DIR, `${slug}.md`)), slug).toBe(true);
+      }
+    }
   });
 });
 

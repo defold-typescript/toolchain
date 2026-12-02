@@ -2,6 +2,8 @@
 
 This is the offline knowledge pack for the defold-typescript toolchain — write Defold game scripts in TypeScript and transpile them to Lua. Link convention: paths under `guide/` are relative to this file; paths starting `@defold-typescript/` or `lua-types/` are package specifiers resolved under `node_modules/`. The `.d.ts`/`.ts` targets are the authoritative typed API surface.
 
+`resolve` types a `game.project` dependency from the `.d.ts` files it ships, from [library data](https://defold-typescript.github.io/library-data/) (pure-Lua libraries and curated native extensions, each pinned to a reviewed upstream tag or commit), or from its `.script_api` docs, and skips an asset-only one with a note. Library data types a pure-Lua library from its own LuaLS annotations, as for `druid`, or from declarations written for it, as for `monarch`, `orthographic`, `gooey`, `platypus`, `defsave` and `nakama`.
+
 For the Defold engine's own machine docs, see https://defold.com/llms.txt.
 
 Beyond the per-namespace links below, the hand-authored typed API lives in `@defold-typescript/types/src/core-types.ts` (value types such as `Vector3` and `Hash`), `@defold-typescript/types/src/engine-globals.d.ts` (engine globals) and `@defold-typescript/types/src/lifecycle.ts` (script callbacks and their payloads, such as `InputAction`).
@@ -17,6 +19,14 @@ Only guide pages are inlined into `llms-full.txt`; pages marked `llms-full: fals
 - [Script lifecycle](guide/script-lifecycle.md)
 - [Messages](guide/messages.md)
 - [Vector math](guide/vector-math.md)
+
+## Library data
+
+- [Library data catalog](https://defold-typescript.github.io/library-data/)
+- [Authoring LuaLS library types](https://defold-typescript.github.io/library-data/guides/authoring-luals-library-types)
+- [Authoring forked library types](https://defold-typescript.github.io/library-data/guides/authoring-forked-library-types)
+- [Refreshing library pins](https://defold-typescript.github.io/library-data/guides/refreshing-library-pins)
+- [How resolve uses library data](guide/resolve.md#library-data)
 
 ## Guide
 
