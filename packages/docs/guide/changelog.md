@@ -20,6 +20,10 @@ What changed in each published `defold-typescript` toolchain release.
 
 - `@defold-typescript/types` requires `lua-types` 2.15.0 or later, whose `LuaThread` and `LuaUserdata` it extends to keep coroutine threads and userdata out of `PlainTable`. [upgrade](./upgrading.md) moves the `lua-types` range an earlier scaffold wrote; a project that pins its own older range must raise it, or type checking fails with `Duplicate identifier 'LuaThread'`.
 
+### Improved
+
+- The agent knowledge pack (`llms.txt`, `llms-full.txt`) and the README say that [resolve](./resolve.md#library-data) types pure-Lua libraries such as `druid` and `monarch` from library data as well as native extensions, and `llms.txt` links the library data catalog and authoring guides.
+
 ### Fixed
 
 - `sys.save`, `sys.serialize` and every other `PlainTable` slot reject a read-only or partial copy of an engine value or file handle, such as `Readonly<Vector3>`, `Readonly<Hash>` or `Readonly<LuaFile>`, which Lua does not hold as a table.

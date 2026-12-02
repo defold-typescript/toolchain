@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type ApiPage, apiModuleSymbols } from "@defold-typescript/docs-render/api-surface";
-import { withBase } from "@defold-typescript/docs-render/base";
+import { LIBRARY_DOCS_URL, withBase } from "@defold-typescript/docs-render/base";
 import {
   compactArmAvailability,
   compactAvailability,
@@ -131,6 +131,62 @@ const PACKAGE_PREAMBLE = [
   "",
   "Only guide pages are inlined into `llms-full.txt`; pages marked `llms-full: false` (long tutorials) are linked here but omitted from that full-text pack.",
 ];
+const [PACKAGE_INTRO, ...PACKAGE_NOTES] = PACKAGE_PREAMBLE;
+
+export interface LibraryDataExample {
+  name: string;
+  // The library's folder in library data, `host/owner/repo`.
+  repo: string;
+  kind: "luals" | "fork";
+}
+
+// The libraries the library data paragraph names. The test checks each against
+// the library data `resolve` reads, so a dropped library or a wrong kind fails there.
+export const LIBRARY_DATA_EXAMPLES: readonly LibraryDataExample[] = [
+  { name: "druid", repo: "github.com/insality/druid", kind: "luals" },
+  { name: "monarch", repo: "github.com/britzl/monarch", kind: "fork" },
+  { name: "orthographic", repo: "github.com/britzl/defold-orthographic", kind: "fork" },
+  { name: "gooey", repo: "github.com/britzl/gooey", kind: "fork" },
+  { name: "platypus", repo: "github.com/britzl/platypus", kind: "fork" },
+  { name: "defsave", repo: "github.com/subsoap/defsave", kind: "fork" },
+  { name: "nakama", repo: "github.com/heroiclabs/nakama-defold", kind: "fork" },
+];
+
+function codeList(names: readonly string[]): string {
+  const spans = names.map((name) => `\`${name}\``);
+  if (spans.length < 2) return spans.join("");
+  return `${spans.slice(0, -1).join(", ")} and ${spans.at(-1)}`;
+}
+
+function examplesOf(kind: LibraryDataExample["kind"]): string {
+  return codeList(LIBRARY_DATA_EXAMPLES.filter((e) => e.kind === kind).map((e) => e.name));
+}
+
+export const LIBRARY_DATA_PARAGRAPH = `\`resolve\` types a \`game.project\` dependency from the \`.d.ts\` files it ships, from [library data](${LIBRARY_DOCS_URL}/) (pure-Lua libraries and curated native extensions, each pinned to a reviewed upstream tag or commit), or from its \`.script_api\` docs, and skips an asset-only one with a note. Library data types a pure-Lua library from its own LuaLS annotations, as for ${examplesOf("luals")}, or from declarations written for it, as for ${examplesOf("fork")}.`;
+
+const LIBRARY_DATA_GUIDES = [
+  ["Authoring LuaLS library types", "authoring-luals-library-types"],
+  ["Authoring forked library types", "authoring-forked-library-types"],
+  ["Refreshing library pins", "refreshing-library-pins"],
+] as const;
+
+// Lives in `llms.txt` alone: the full pack's header runs on into the agent
+// contract, which this heading would claim, and its inlined README already links
+// the same guides.
+function libraryDataSection(target: LlmsTarget, pages: GuidePage[]): string[] {
+  const resolvePage = pages.find((page) => page.slug === "resolve");
+  if (!resolvePage) throw new Error("no `resolve` guide page to link library data from");
+  return [
+    "## Library data",
+    "",
+    `- [Library data catalog](${LIBRARY_DOCS_URL}/)`,
+    ...LIBRARY_DATA_GUIDES.map(
+      ([label, slug]) => `- [${label}](${LIBRARY_DOCS_URL}/guides/${slug})`,
+    ),
+    `- [How resolve uses library data](${target.guideHref(resolvePage)}#library-data)`,
+    "",
+  ];
+}
 
 // Agent-priority guide pages, lowest `agentEntry` first; ties keep nav order
 // (`pages` arrives nav-ordered and the sort is stable). Pages with no
@@ -148,7 +204,7 @@ export const SITE_TARGET: LlmsTarget = {
   guideHref: (page) => withBase(page.route),
   apiHref: (page) => withBase(page.route),
   combinedApiHref: (namespace) => withBase(`/api/${namespace}`),
-  header: () => SITE_HEADER,
+  header: () => [...SITE_HEADER, LIBRARY_DATA_PARAGRAPH, ""],
 };
 
 export const PACKAGE_TARGET: LlmsTarget = {
@@ -158,7 +214,10 @@ export const PACKAGE_TARGET: LlmsTarget = {
   header: (pages) => [
     `# ${PRODUCT}`,
     "",
-    ...PACKAGE_PREAMBLE,
+    PACKAGE_INTRO as string,
+    "",
+    LIBRARY_DATA_PARAGRAPH,
+    ...PACKAGE_NOTES,
     "",
     "## Key docs for agents",
     "",
@@ -185,6 +244,7 @@ export function buildLlmsTxt(target: LlmsTarget = SITE_TARGET): string {
   const apiLinks = [...engineLinks, ...otherLinks];
   return [
     ...target.header(pages),
+    ...libraryDataSection(target, pages),
     "## Guide",
     "",
     ...guideLinks,
