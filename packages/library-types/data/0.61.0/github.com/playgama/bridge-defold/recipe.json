@@ -13,6 +13,11 @@
           "evidence": "Optional. The game's own string for this one post [...] May be omitted, the callbacks then follow id."
         },
         {
+          "element": "bridge.leaderboards.get_entries",
+          "slot": "period",
+          "evidence": "Optional. The standings to read [...] May be omitted, the callbacks then follow id."
+        },
+        {
           "element": "bridge.analytics.send",
           "slot": "data",
           "evidence": "Optional event payload (may be omitted)."

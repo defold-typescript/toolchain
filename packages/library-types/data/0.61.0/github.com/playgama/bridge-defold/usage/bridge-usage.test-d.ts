@@ -29,6 +29,11 @@ const _required: string = bridge.platform.payload();
 bridge.social.create_post("post-entry", cb, cb);
 bridge.social.create_post("post-entry", "seed", cb, cb);
 
+// `get_entries` gained an interior `period` that upstream lets a caller leave out,
+// so a call written before it existed still compiles beside one that names it.
+bridge.leaderboards.get_entries("board", cb, cb);
+bridge.leaderboards.get_entries("board", "weekly", cb, cb);
+
 // The social calls take the id of a config entry in their first slot: a string is
 // accepted, and a table or a number is not, so the slot is not `unknown`.
 bridge.social.share("share-entry", cb, cb);
