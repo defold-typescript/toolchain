@@ -100,19 +100,92 @@ function folderNamespacesByRepo(dataDir: string): Map<string, Set<string>> {
 }
 
 /**
+ * An upstream example a page leaves out while it is wrong: each code block in
+ * `element`'s examples whose Lua is exactly `code`. A sync that finds no such
+ * block throws, so the drop is deleted once upstream changes the example.
+ */
+export interface ExampleDrop {
+  /** The Asset Portal entry id. */
+  id: string;
+  /** The ref-doc element name, namespace included. */
+  element: string;
+  /** The example's Lua exactly as its `.script_api` fence holds it. */
+  code: string;
+  /** What is wrong with it, with the upstream issue. */
+  reason: string;
+}
+
+export const EXAMPLE_DROPS: readonly ExampleDrop[] = [
+  {
+    id: "message-pack",
+    element: "messagepack.decode",
+    code: [
+      "-- msgpackr (JavaScript) writes undefined as extension type 0",
+      "local UNDEFINED = setmetatable({}, {",
+      '    __tostring = function() return "undefined" end',
+      "})",
+      "local options = {ext = {[0] = function() return UNDEFINED end}}",
+      "local value = messagepack.decode(bytes, options)",
+    ].join("\n"),
+    reason:
+      "decodes `bytes` without defining it: https://github.com/defold/extension-messagepack/issues/2",
+  },
+];
+
+const CODE_BLOCK =
+  /<div class="codehilite"><pre><code(?: class="[^"]*")?>([\s\S]*?)<\/code><\/pre><\/div>/g;
+
+function unescapeHtml(text: string): string {
+  return text.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+}
+
+/** The Lua of each code block in a page's examples HTML. */
+export function exampleCodeBlocks(html: string): string[] {
+  return [...html.matchAll(CODE_BLOCK)].map((match) => unescapeHtml(match[1] ?? ""));
+}
+
+type PageElements = { elements?: { name?: unknown; examples?: unknown }[] };
+
+function applyExampleDrops(id: string, docs: ApiDocJson[], drops: readonly ExampleDrop[]): void {
+  for (const drop of drops) {
+    if (drop.id !== id) continue;
+    let dropped = 0;
+    for (const doc of docs) {
+      for (const element of (doc as ApiDocJson & PageElements).elements ?? []) {
+        if (element.name !== drop.element || typeof element.examples !== "string") continue;
+        const kept = element.examples.replace(CODE_BLOCK, (block, body: string) => {
+          if (unescapeHtml(body) !== drop.code) return block;
+          dropped += 1;
+          return "";
+        });
+        if (kept === "") Reflect.deleteProperty(element, "examples");
+        else element.examples = kept;
+      }
+    }
+    if (dropped === 0) {
+      throw new Error(
+        `${LABEL}: ${id}: no ${drop.element} example matches its drop; upstream changed it, so delete the drop`,
+      );
+    }
+  }
+}
+
+/**
  * Convert the docs of every `script-api` candidate, and of every entry only
  * library folders pin, through `source`, then write `asset-portal-script-api.json`
  * (sorted by id) and recreate `asset-portal-script-api/api-doc/<page>.json` in the
  * data folder. A pinned entry skips each doc whose namespace its repo's folder
- * publishes, and is left out when no doc remains. Candidacy is computed with the
+ * publishes, and is left out when no doc remains. Each of `drops` naming a paged
+ * entry removes its example from that entry's pages. Candidacy is computed with the
  * portal lane emptied, so a re-sync does not read its own pages as tracked and
  * drop them. A gone repo, a doc the converter rejects, a candidate left with no
- * doc, or a page key that still collides or is no safe file name throws, the last
- * two before any file is deleted or written.
+ * doc, a drop that matches no example, or a page key that still collides or is no
+ * safe file name throws, the last three before any file is deleted or written.
  */
 export async function syncAssetPortalScriptApi(
   dataDir: string,
   source: ScriptApiSource,
+  drops: readonly ExampleDrop[] = EXAMPLE_DROPS,
 ): Promise<AssetPortalScriptApiManifest> {
   const manifest = readAssetPortalManifest(dataDir);
   const coverage = portalCoverage(
@@ -149,6 +222,7 @@ export async function syncAssetPortalScriptApi(
     const meta = await source.repo(repo.replace(/^https:\/\/github\.com\//, ""));
     if (!meta) throw new Error(`${LABEL}: ${repo} is gone; re-sync asset-portal.json first`);
     const docs: { path: string; namespace: string }[] = [];
+    const converted: ApiDocJson[] = [];
     const paths = includedScriptApiPaths(await source.tree(meta.full_name, ref), entry.includeDirs);
     for (const path of paths) {
       const url = rawUrl(meta.full_name, ref, path);
@@ -156,6 +230,7 @@ export async function syncAssetPortalScriptApi(
       for (const doc of convertChunks(text, url, scriptApiToFixtureJson, LABEL)) {
         if (selection.published.has(doc.info.namespace)) continue;
         docs.push({ path, namespace: doc.info.namespace });
+        converted.push(doc);
         docJson.set(docKey(entry.id, path, doc.info.namespace), doc);
       }
     }
@@ -163,6 +238,7 @@ export async function syncAssetPortalScriptApi(
       if (selection.pinned) continue;
       throw new Error(`${LABEL}: ${repo}@${ref} declares no .script_api table under include_dirs`);
     }
+    applyExampleDrops(entry.id, converted, drops);
     surveyed.push({
       id: entry.id,
       repo,
