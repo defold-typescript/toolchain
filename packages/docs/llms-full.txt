@@ -8498,8 +8498,9 @@ renamed, and hot-reloading as it does for any other source.
 
 `build`, [`watch`](./watch.md) and [`view`](./view.md) resolve the
 `compilerOptions.paths` aliases in `tsconfig.json` as `tsc` and the editor do.
-An aliased import compiles to the same Lua as the relative import that names the
-same file:
+An aliased import loads the same module as the relative import that names the
+same file. The Lua differs only in the local name the compiler gives the import,
+which it takes from the import's last segment:
 
 ```json
 {
@@ -8517,7 +8518,9 @@ same file:
   replaces the `*` in each target.
 - A key without `*` matches that one import. A target may name a file without
   its `.ts`, or a folder holding `index.ts`.
-- A key with several targets takes the first one that holds a file.
+- When several keys match an import, a key without `*` wins, then the `*` key
+  with the longest part before the `*`. That key's targets are tried in order,
+  and the first one that holds a file is used.
 
 Targets are relative to the `tsconfig.json` that declares them, including one
 reached through `extends`. Point them at files inside the project, or inside a
@@ -10303,7 +10306,7 @@ The CLI compiles the file with TypeScript and runs it in Node. `@defold-typescri
 - **Engine globals.** `hash`, `print`, `pprint` and `tostring` work: `hash("walk")` is the string `hash: [walk]`, and `print` writes to the log.
 - **Simulated engine values.** Lua 5.1's `math` works, and `math.random` draws the same numbers each time the command starts or the run restarts. `os.clock` counts seconds. `vmath.vector3` and `vmath.vector4` build plain `x`/`y`/`z`/`w` objects. `go.get_position` and `go.get_world_position` return zero vectors, `msg.url` returns an empty table, `sys.get_engine_info().is_debug` is `true`, and `sys.get_config_string` returns its default. `factory.create` returns `hash: [instance 1]`, then `hash: [instance 2]`, and is logged, since nothing spawns.
 - **Stubs.** Every other engine global or member a file names (`sprite`, `msg.post`, `go.set_position`) is a stub. A call returns `undefined` and is logged as not simulated, and a constant read returns its own name. Lua's own `select` is not an engine global and is `undefined` here, so ecs's filters reject a bad token as they do in a game.
-- **Imports.** A relative import loads the project file it names. `defineScript`, `defineGuiScript` and `defineRenderScript` from `@defold-typescript/types` return the table they are given. Any other `@defold-typescript/types` path is empty, since it holds declarations only. Any other import stops the load with an error naming it and the file that imports it.
+- **Imports.** A relative import loads the project file it names. An import that matches one of your [`paths` aliases](./build.md#path-aliases) loads the project file the alias resolves to. `defineScript`, `defineGuiScript` and `defineRenderScript` from `@defold-typescript/types` return the table they are given. Any other `@defold-typescript/types` path is empty, since it holds declarations only. Any other import, including a bare import no alias declares, stops the load with an error naming it and the file that imports it.
 
 #### Live reload
 
@@ -13438,7 +13441,10 @@ without taking package exports away from the code that imports them.
 Your own `paths` aliases are preserved: build keeps them beside its entry, and
 removes only what it wrote when there is no surface to point at. `build`,
 `watch`, `view` and the editor resolve them alike (see
-[Path aliases](./build.md#path-aliases)). An alias you declare for
+[Path aliases](./build.md#path-aliases)). When your `tsconfig.json` declares no
+`paths` of its own and inherits them through `extends`, the build copies each
+inherited alias into it beside its entry, rebased to the root folder, so the
+entry does not hide them; removing the pin removes the copies. An alias you declare for
 `@defold-typescript/types` yourself is left alone — and then owns resolution in
 the editor, so the pin no longer binds that specifier there. The build keeps
 serving its own surface for that specifier.

@@ -432,6 +432,24 @@ function aliasResolutionOptions(
   };
 }
 
+// An alias map opens only its own keys: handing any other bare specifier to the
+// resolver would reach its package lookup and run a dependency's sources.
+function matchesAliasKey(aliases: PathAliases, specifier: string): boolean {
+  return Object.keys(aliases).some((key) => {
+    const star = key.indexOf("*");
+    if (star === -1) {
+      return key === specifier;
+    }
+    const prefix = key.slice(0, star);
+    const suffix = key.slice(star + 1);
+    return (
+      specifier.length >= prefix.length + suffix.length &&
+      specifier.startsWith(prefix) &&
+      specifier.endsWith(suffix)
+    );
+  });
+}
+
 /**
  * Runs `entry` and the project files it imports with Defold globals stubbed, against the given
  * library sources. A library module runs once per runner, so a second `run` rebinds what the
@@ -540,11 +558,15 @@ export function createProjectRunner(entry: string, options: ProjectRunnerOptions
       const base = path.resolve(path.dirname(importer), specifier);
       return [`${base}.ts`, path.join(base, "index.ts")].find(isFile);
     }
-    if (aliasOptions === undefined) {
+    if (
+      aliasOptions === undefined ||
+      options.pathAliases === undefined ||
+      !matchesAliasKey(options.pathAliases.aliases, specifier)
+    ) {
       return undefined;
     }
     const { resolvedModule } = ts.resolveModuleName(specifier, importer, aliasOptions, ts.sys);
-    return resolvedModule?.extension === ts.Extension.Ts
+    return resolvedModule?.extension === ts.Extension.Ts && !resolvedModule.isExternalLibraryImport
       ? path.resolve(resolvedModule.resolvedFileName)
       : undefined;
   };

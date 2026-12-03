@@ -280,4 +280,18 @@ describe("createProjectRunner with path aliases", () => {
     expect(error).toBeInstanceOf(ViewLoadError);
     expect((error as Error).message).toContain('"@machines/nope"');
   });
+
+  test("refuses a bare import no alias declares, though a package resolves it", () => {
+    write("node_modules/helper-pkg/package.json", JSON.stringify({ name: "helper-pkg" }));
+    write("node_modules/helper-pkg/index.ts", "export const helped = 1;\n");
+    const entry = write(
+      "src/door.ts",
+      'import { helped } from "helper-pkg";\nexport const value = helped;\n',
+    );
+
+    const error = thrown(() => runner(entry, { pathAliases: aliasedProject() }).run());
+
+    expect(error).toBeInstanceOf(ViewLoadError);
+    expect((error as Error).message).toContain('"helper-pkg"');
+  });
 });

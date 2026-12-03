@@ -14,7 +14,7 @@ What changed in each published `defold-typescript` toolchain release.
 > Summary:
 >
 > - **[`lua-types` 2.15.0](./upgrading.md)** is required.
-> - **[Path aliases](./build.md#path-aliases)** resolve in `build`, `watch` and `view`.
+> - **[Path aliases](./build.md#path-aliases)** resolve in `build`, `watch` and `view` as `tsc` resolves them.
 > - **`PlainTable`** rejects read-only engine values.
 
 ### Breaking
@@ -27,7 +27,7 @@ What changed in each published `defold-typescript` toolchain release.
 
 ### Fixed
 
-- `build`, `watch` and `view` resolve the `paths` aliases in `tsconfig.json` as `tsc` and the editor do, so an aliased import builds like a relative import of the same file and one that resolves nowhere reports a single error at its line. `watch` applies a `paths` edit without a restart ([Path aliases](./build.md#path-aliases)).
+- `build`, `watch` and `view` resolve the `paths` aliases in `tsconfig.json` as `tsc` and the editor do: the Lua requires the file TypeScript checked when several keys match, aliases inherited through `extends` keep resolving under a pinned target, and an import that resolves nowhere reports a single error at its line ([Path aliases](./build.md#path-aliases)). `watch` applies a `paths` edit without a restart, and `view` loads a bare import only through a declared alias.
 - `sys.save`, `sys.serialize` and every other `PlainTable` slot reject a read-only or partial copy of an engine value or file handle, such as `Readonly<Vector3>`, `Readonly<Hash>` or `Readonly<LuaFile>`, which Lua does not hold as a table.
 - The docs site's `llms.txt` links its guide and API pages under the site's path, so an agent that follows them reaches the page instead of a 404.
 

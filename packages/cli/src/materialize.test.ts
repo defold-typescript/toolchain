@@ -1454,6 +1454,68 @@ describe("pinned root paths", () => {
     expect(readFileSync(path.join(cwd, "tsconfig.json"), "utf8")).toBe(first);
   });
 
+  // A root that declares any `paths` hides the ones it inherits, so the pinned
+  // redirect alone would shadow an alias declared only in the base config.
+  function writeInheritedAliasConfigs(
+    base: Record<string, unknown>,
+    ownPaths?: Record<string, string[]>,
+  ): void {
+    mkdirSync(path.join(cwd, "configs"), { recursive: true });
+    writeFileSync(
+      path.join(cwd, "configs", "base.json"),
+      `${JSON.stringify({ compilerOptions: base }, null, 2)}\n`,
+    );
+    writeFileSync(
+      path.join(cwd, "tsconfig.json"),
+      `${JSON.stringify(
+        {
+          extends: "./configs/base.json",
+          compilerOptions: ownPaths === undefined ? { strict: true } : { paths: ownPaths },
+          include: ["src/**/*.ts"],
+        },
+        null,
+        2,
+      )}\n`,
+    );
+  }
+
+  test("mirrors an inherited alias beside the redirect, rebased to the root, once", () => {
+    writeInheritedAliasConfigs({ paths: { "@lib/*": ["../src/lib/*"] } });
+    pin();
+
+    expect(readPaths()).toEqual({
+      [MANAGED]: [`./.defold-types/${surfaceDir("defold-1.12.4")}/root/index.d.ts`],
+      "@lib/*": ["./src/lib/*"],
+    });
+    const first = readFileSync(path.join(cwd, "tsconfig.json"), "utf8");
+
+    ensureMaterializedReference(cwd, `.defold-types/${surfaceDir("defold-1.12.4")}`);
+    expect(readFileSync(path.join(cwd, "tsconfig.json"), "utf8")).toBe(first);
+
+    ensureMaterializedReference(cwd, null);
+    expect(readPaths()).toBeUndefined();
+  });
+
+  test("mirrors an inherited alias verbatim when a baseUrl resolves it", () => {
+    writeInheritedAliasConfigs({ baseUrl: "..", paths: { "@lib/*": ["src/lib/*"] } });
+    pin();
+
+    expect(readPaths()?.["@lib/*"]).toEqual(["src/lib/*"]);
+  });
+
+  test("a root with aliases of its own gets no mirror of the inherited ones", () => {
+    writeInheritedAliasConfigs(
+      { paths: { "@lib/*": ["../src/lib/*"] } },
+      { "@app/*": ["./src/app/*"] },
+    );
+    pin();
+
+    expect(readPaths()).toEqual({
+      "@app/*": ["./src/app/*"],
+      [MANAGED]: [`./.defold-types/${surfaceDir("defold-1.12.4")}/root/index.d.ts`],
+    });
+  });
+
   test("an unpinned project with no managed entries is left byte-identical", () => {
     writeTsconfig({ strict: true, paths: { "@game/*": ["src/*"] } });
     const before = readFileSync(path.join(cwd, "tsconfig.json"), "utf8");
