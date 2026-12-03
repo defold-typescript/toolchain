@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type ApiPage, apiModuleSymbols } from "@defold-typescript/docs-render/api-surface";
-import { LIBRARY_DOCS_URL, withBase } from "@defold-typescript/docs-render/base";
+import { joinBase, LIBRARY_DOCS_URL, withBase } from "@defold-typescript/docs-render/base";
 import {
   compactArmAvailability,
   compactAvailability,
@@ -162,7 +162,15 @@ function examplesOf(kind: LibraryDataExample["kind"]): string {
   return codeList(LIBRARY_DATA_EXAMPLES.filter((e) => e.kind === kind).map((e) => e.name));
 }
 
-export const LIBRARY_DATA_PARAGRAPH = `\`resolve\` types a \`game.project\` dependency from the \`.d.ts\` files it ships, from [library data](${LIBRARY_DOCS_URL}/) (pure-Lua libraries and curated native extensions, each pinned to a reviewed upstream tag or commit), or from its \`.script_api\` docs, and skips an asset-only one with a note. Library data types a pure-Lua library from its own LuaLS annotations, as for ${examplesOf("luals")}, or from declarations written for it, as for ${examplesOf("fork")}.`;
+// How library data types each kind of library, as the paragraph words it. The
+// test splits the paragraph on these phrases to check each example sits in its
+// own kind's clause.
+export const LIBRARY_DATA_SOURCES: Record<LibraryDataExample["kind"], string> = {
+  luals: "from its own LuaLS annotations",
+  fork: "from declarations written for it",
+};
+
+export const LIBRARY_DATA_PARAGRAPH = `\`resolve\` types a \`game.project\` dependency from the \`.d.ts\` files it ships, from [library data](${LIBRARY_DOCS_URL}/) (pure-Lua libraries and curated native extensions, each pinned to a reviewed upstream tag or commit), or from its \`.script_api\` docs, and skips an asset-only one with a note. Library data types a pure-Lua library ${LIBRARY_DATA_SOURCES.luals}, as for ${examplesOf("luals")}, or ${LIBRARY_DATA_SOURCES.fork}, as for ${examplesOf("fork")}.`;
 
 const LIBRARY_DATA_GUIDES = [
   ["Authoring LuaLS library types", "authoring-luals-library-types"],
@@ -200,12 +208,19 @@ function keyDocsForAgents(pages: GuidePage[]): string[] {
 
 const SITE_HEADER = [`# ${PRODUCT}`, "", `> ${SUMMARY}`, ""];
 
-export const SITE_TARGET: LlmsTarget = {
-  guideHref: (page) => withBase(page.route),
-  apiHref: (page) => withBase(page.route),
-  combinedApiHref: (namespace) => withBase(`/api/${namespace}`),
-  header: () => [...SITE_HEADER, LIBRARY_DATA_PARAGRAPH, ""],
-};
+// This script runs under plain Bun, never Vite, so `withBase` always resolves
+// to `/` here; the deploy base reaches the site copy through `DOCS_BASE`
+// instead (see `llmsArtifacts`).
+export function siteTarget(base: string): LlmsTarget {
+  return {
+    guideHref: (page) => joinBase(base, page.route),
+    apiHref: (page) => joinBase(base, page.route),
+    combinedApiHref: (namespace) => joinBase(base, `/api/${namespace}`),
+    header: () => [...SITE_HEADER, LIBRARY_DATA_PARAGRAPH, ""],
+  };
+}
+
+export const SITE_TARGET: LlmsTarget = siteTarget("/");
 
 export const PACKAGE_TARGET: LlmsTarget = {
   guideHref: packageGuideHref,
@@ -431,12 +446,20 @@ export function buildLlmsFull(target: LlmsTarget = SITE_TARGET): string {
   return lines.join("\n");
 }
 
-if (import.meta.main) {
-  const artifacts: [string, LlmsTarget][] = [
+// Where each copy is written, and with which links. The deploy workflow sets
+// `DOCS_BASE` when the site is served from a subpath; the package copy links by
+// repo-local path and never takes it.
+export function llmsArtifacts(
+  env: Record<string, string | undefined> = process.env,
+): [string, LlmsTarget][] {
+  return [
     [DOCS_DIR, PACKAGE_TARGET],
-    [PUBLIC_DIR, SITE_TARGET],
+    [PUBLIC_DIR, siteTarget(env.DOCS_BASE ?? "/")],
   ];
-  for (const [dir, target] of artifacts) {
+}
+
+if (import.meta.main) {
+  for (const [dir, target] of llmsArtifacts()) {
     mkdirSync(dir, { recursive: true });
     const llmsTxt = buildLlmsTxt(target);
     const llmsFull = buildLlmsFull(target);

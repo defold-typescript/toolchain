@@ -11,8 +11,12 @@
 // (the Bun test runner) the token is undefined, so `typeof` keeps it safe and
 // the base resolves to `/`: every `withBase` call is then an identity on an
 // already root-absolute path.
+//
+// A script that runs outside Vite but still emits site URLs (the `llms.txt`
+// builder) never sees the token, so it reads the base itself and calls
+// `joinBase` with it.
 declare const __DOCS_BASE__: string;
-const BASE = (typeof __DOCS_BASE__ !== "undefined" ? __DOCS_BASE__ : "/").replace(/\/$/, "");
+const DOCS_BASE = typeof __DOCS_BASE__ !== "undefined" ? __DOCS_BASE__ : "/";
 
 export const LIBRARY_DOCS_URL = "https://defold-typescript.github.io/library-data";
 
@@ -20,9 +24,13 @@ export function isExternalUrl(url: string): boolean {
   return /^https?:\/\//.test(url);
 }
 
-export function withBase(path: string): string {
+export function joinBase(base: string, path: string): string {
   // A link into the other docs site, or any other URL with a scheme, is already whole.
   if (/^[a-z][a-z0-9+.-]*:/i.test(path)) return path;
   const rel = path.startsWith("/") ? path : `/${path}`;
-  return `${BASE}${rel}`;
+  return `${base.replace(/\/$/, "")}${rel}`;
+}
+
+export function withBase(path: string): string {
+  return joinBase(DOCS_BASE, path);
 }

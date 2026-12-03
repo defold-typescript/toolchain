@@ -15,6 +15,7 @@ import { availabilityLabel, symbolIdentityKey } from "@defold-typescript/types";
 import { toHtml } from "hast-util-to-html";
 import { newestDataFolder } from "../../cli/src/library/data-folder";
 import { readLibraryData } from "../../cli/src/library/library-data";
+import { guides } from "../../library-docs/app/lib/guides";
 import { OVERLOAD_COVERED_SKIPS } from "../../types/src/emit-dts";
 import { renderGuidePage } from "../app/lib/content";
 import { listGuidePages } from "../app/lib/guide-loader";
@@ -26,7 +27,11 @@ import {
   GUIDE_DIR,
   LIBRARY_DATA_EXAMPLES,
   LIBRARY_DATA_PARAGRAPH,
+  LIBRARY_DATA_SOURCES,
+  type LibraryDataExample,
+  llmsArtifacts,
   PACKAGE_TARGET,
+  PUBLIC_DIR,
   SITE_TARGET,
   stripGuideChrome,
 } from "./build-llms";
@@ -59,6 +64,18 @@ function section(text: string, heading: string): string {
 }
 
 const LINK = /^- \[.*\]\(.*\)$/gm;
+
+// Every markdown link target in a string, in order.
+function linkTargets(text: string): string[] {
+  return [...text.matchAll(/\]\(([^)\s]+)\)/g)].map((match) => match[1] as string);
+}
+
+// The target the script's entry point writes into `dir` under the given environment.
+function artifactTarget(env: Record<string, string | undefined>, dir: string) {
+  const entry = llmsArtifacts(env).find(([artifactDir]) => artifactDir === dir);
+  if (!entry) throw new Error(`no llms artifact for ${dir}`);
+  return entry[1];
+}
 
 // The package copy's hand-authored head: everything before the curated list.
 function packagePreamble(): string {
@@ -265,7 +282,7 @@ describe("library data block", () => {
     }
   });
 
-  test("every library the paragraph names is in library data, typed the way the list says", () => {
+  test("every library the paragraph names is in library data and sits in its own kind's clause", () => {
     const libraries = new Map(
       readLibraryData(newestDataFolder(LIBRARY_TYPES_DIR)).map((library) => [library.dir, library]),
     );
@@ -275,24 +292,79 @@ describe("library data block", () => {
       expect(library, example.repo).toBeDefined();
       const targets = example.kind === "luals" ? library?.luals : library?.authored;
       expect(targets?.length ?? 0, `${example.repo} as ${example.kind}`).toBeGreaterThan(0);
-      expect(LIBRARY_DATA_PARAGRAPH).toContain(`\`${example.name}\``);
+    }
+
+    // A kind's clause runs from its phrase to the next kind's phrase, or to the paragraph's end.
+    const kinds = Object.keys(LIBRARY_DATA_SOURCES) as LibraryDataExample["kind"][];
+    const starts = kinds
+      .map((kind) => {
+        const phrase = LIBRARY_DATA_SOURCES[kind];
+        const at = LIBRARY_DATA_PARAGRAPH.indexOf(phrase);
+        expect(at, phrase).toBeGreaterThanOrEqual(0);
+        expect(LIBRARY_DATA_PARAGRAPH.indexOf(phrase, at + 1), phrase).toBe(-1);
+        return { kind, at };
+      })
+      .sort((a, b) => a.at - b.at);
+    const clauses = starts.map(({ kind, at }, index) => ({
+      kind,
+      text: LIBRARY_DATA_PARAGRAPH.slice(at, starts[index + 1]?.at),
+    }));
+    for (const kind of kinds) {
+      expect(
+        LIBRARY_DATA_EXAMPLES.some((example) => example.kind === kind),
+        kind,
+      ).toBe(true);
+    }
+    for (const example of LIBRARY_DATA_EXAMPLES) {
+      for (const clause of clauses) {
+        expect(
+          clause.text.includes(`\`${example.name}\``),
+          `${example.name} (${example.kind}) in the ${clause.kind} clause`,
+        ).toBe(clause.kind === example.kind);
+      }
     }
   });
 
-  test("every library data guide link names a guide the library docs site builds", () => {
-    const guideLink = new RegExp(
-      `${LIBRARY_DOCS_URL.replace(/\./g, "\\.")}/guides/([^)\\s#]+)`,
-      "g",
-    );
-    for (const target of [SITE_TARGET, PACKAGE_TARGET]) {
-      const slugs = [...buildLlmsTxt(target).matchAll(guideLink)].map(
-        (match) => match[1] as string,
-      );
-      expect(slugs.length).toBeGreaterThan(0);
-      for (const slug of slugs) {
-        expect(existsSync(join(LIBRARY_GUIDES_DIR, `${slug}.md`)), slug).toBe(true);
-      }
+  test("each library data section links the catalog, every library site guide and the resolve section", () => {
+    const libraryGuides = guides(LIBRARY_GUIDES_DIR);
+    expect(libraryGuides.length).toBeGreaterThan(0);
+    const libraryLinks = [
+      `${LIBRARY_DOCS_URL}/`,
+      ...libraryGuides.map((guide) => `${LIBRARY_DOCS_URL}${guide.route}`),
+    ];
+    const cases = [
+      [SITE_TARGET, "/resolve#library-data"],
+      [PACKAGE_TARGET, "guide/resolve.md#library-data"],
+    ] as const;
+    for (const [target, resolveLink] of cases) {
+      const linked = linkTargets(section(buildLlmsTxt(target), "## Library data")).sort();
+      expect(linked).toEqual([...libraryLinks, resolveLink].sort());
     }
+  });
+});
+
+describe("site target honors DOCS_BASE", () => {
+  test("under a deploy base, every site-absolute link sits under it exactly once", () => {
+    const txt = buildLlmsTxt(artifactTarget({ DOCS_BASE: "/toolchain/" }, PUBLIC_DIR));
+    const rooted = linkTargets(txt).filter((target) => target.startsWith("/"));
+    expect(rooted.length).toBeGreaterThan(0);
+    for (const target of rooted) {
+      expect(target.startsWith("/toolchain/"), target).toBe(true);
+      expect(target.startsWith("/toolchain/toolchain/"), target).toBe(false);
+    }
+    expect(txt).toContain("](/toolchain/resolve#library-data)");
+  });
+
+  test("with no deploy base, the site copy links from the domain root", () => {
+    const txt = buildLlmsTxt(artifactTarget({}, PUBLIC_DIR));
+    expect(txt).toBe(buildLlmsTxt(SITE_TARGET));
+    expect(txt).toContain("](/resolve#library-data)");
+  });
+
+  test("the package copy ignores the deploy base", () => {
+    const txt = buildLlmsTxt(artifactTarget({ DOCS_BASE: "/toolchain/" }, DOCS_DIR));
+    expect(txt).toBe(buildLlmsTxt(PACKAGE_TARGET));
+    expect(txt).toContain("](guide/resolve.md#library-data)");
   });
 });
 
