@@ -67,23 +67,60 @@ function section(text: string, heading: string): string {
 
 const LINK = /^- \[.*\]\(.*\)$/gm;
 
+// Every node under `nodes`, depth-first.
+function flatten(nodes: Nodes[]): Nodes[] {
+  const flat: Nodes[] = [];
+  const visit = (node: Nodes): void => {
+    flat.push(node);
+    if ("children" in node) for (const child of node.children) visit(child);
+  };
+  for (const node of nodes) visit(node);
+  return flat;
+}
+
 // Every node of a Markdown string, depth-first, parsed by the docs pipeline's own
 // parser so any link or code span form the site would render counts.
 function markdownNodes(markdown: string): Nodes[] {
-  const nodes: Nodes[] = [];
-  const visit = (node: Nodes): void => {
-    nodes.push(node);
-    if ("children" in node) for (const child of node.children) visit(child);
-  };
-  for (const node of parseMarkdownFragment(markdown)) visit(node);
-  return nodes;
+  return flatten(parseMarkdownFragment(markdown));
 }
 
-// The destination of every link and link definition, in document order.
-function linkDestinations(markdown: string): string[] {
-  return markdownNodes(markdown).flatMap((node) =>
-    node.type === "link" || node.type === "definition" ? [node.url] : [],
-  );
+// The destination of every link a reader can follow, in document order: each
+// inline link, and each reference link through its definition. The whole string
+// is parsed at once, so a reference resolves wherever its definition sits; with a
+// `heading`, only the links under that one `## ` heading are returned.
+function linkDestinations(markdown: string, heading?: string): string[] {
+  const root = parseMarkdownFragment(markdown);
+  const definitions = new Map<string, string>();
+  for (const node of flatten(root)) {
+    if (node.type === "definition" && !definitions.has(node.identifier)) {
+      definitions.set(node.identifier, node.url);
+    }
+  }
+  let scope: Nodes[] = root;
+  if (heading !== undefined) {
+    const text = (node: Nodes) =>
+      flatten([node])
+        .map((child) => (child.type === "text" ? child.value : ""))
+        .join("");
+    const starts = root.flatMap((node, index) =>
+      node.type === "heading" && node.depth === 2 && text(node) === heading ? [index] : [],
+    );
+    if (starts.length !== 1) {
+      throw new Error(`expected one \`## ${heading}\` heading, found ${starts.length}`);
+    }
+    const start = (starts[0] as number) + 1;
+    const end = root.findIndex(
+      (node, index) => index >= start && node.type === "heading" && node.depth <= 2,
+    );
+    scope = root.slice(start, end === -1 ? undefined : end);
+  }
+  return flatten(scope).flatMap((node) => {
+    if (node.type === "link") return [node.url];
+    if (node.type !== "linkReference") return [];
+    const url = definitions.get(node.identifier);
+    if (url === undefined) throw new Error(`no definition for [${node.identifier}]`);
+    return [url];
+  });
 }
 
 function codeSpans(markdown: string): string[] {
@@ -358,7 +395,7 @@ describe("library data block", () => {
       [PACKAGE_TARGET, "guide/resolve.md#library-data"],
     ] as const;
     for (const [target, resolveLink] of cases) {
-      const linked = linkDestinations(section(buildLlmsTxt(target), "## Library data")).sort();
+      const linked = linkDestinations(buildLlmsTxt(target), "Library data").sort();
       expect(linked).toEqual([...libraryLinks, resolveLink].sort());
     }
   });
@@ -366,10 +403,13 @@ describe("library data block", () => {
 
 describe("site target honors DOCS_BASE", () => {
   test("under a deploy base, every link is its root-hosted link with the base prefixed", () => {
+    // The deploy contract (`deploy-docs.yml` serves under `/<repo>/`), written out
+    // rather than through `joinBase`, the function under test.
+    const DEPLOY_PREFIX = "/toolchain";
     const rootTxt = buildLlmsTxt(SITE_TARGET);
-    const txt = buildLlmsTxt(artifactTarget({ DOCS_BASE: "/toolchain/" }, PUBLIC_DIR));
-    for (const heading of ["## Guide", "## API"]) {
-      expect(linkDestinations(section(rootTxt, heading)).length, heading).toBeGreaterThan(0);
+    const txt = buildLlmsTxt(artifactTarget({ DOCS_BASE: `${DEPLOY_PREFIX}/` }, PUBLIC_DIR));
+    for (const heading of ["Guide", "API"]) {
+      expect(linkDestinations(rootTxt, heading).length, heading).toBeGreaterThan(0);
     }
     const root = linkDestinations(rootTxt);
     const siteAbsolute = (destination: string) => /^\/(?!\/)/.test(destination);
@@ -378,15 +418,20 @@ describe("site target honors DOCS_BASE", () => {
         siteAbsolute(destination) || /^[a-z][a-z0-9+.-]*:/i.test(destination),
         destination,
       ).toBe(true);
+      // A root link that already starts with the prefix segment would pass the
+      // mapping below with the prefix doubled in the deployed copy.
+      const prefixed =
+        destination === DEPLOY_PREFIX ||
+        (destination.startsWith(DEPLOY_PREFIX) &&
+          ["/", "?", "#"].includes(destination.charAt(DEPLOY_PREFIX.length)));
+      expect(prefixed, destination).toBe(false);
     }
-    // The deploy contract (`deploy-docs.yml` serves under `/<repo>/`), written out
-    // rather than through `joinBase`, the function under test.
     expect(linkDestinations(txt)).toEqual(
       root.map((destination) =>
-        siteAbsolute(destination) ? `/toolchain${destination}` : destination,
+        siteAbsolute(destination) ? `${DEPLOY_PREFIX}${destination}` : destination,
       ),
     );
-    expect(txt).toContain("](/toolchain/resolve#library-data)");
+    expect(txt).toContain(`](${DEPLOY_PREFIX}/resolve#library-data)`);
   });
 
   test("with no deploy base, the site copy links from the domain root", () => {
