@@ -9,6 +9,7 @@ import {
   locationOf,
   type ProjectRun,
   type ProjectRunner,
+  type ProjectRunnerOptions,
   type RunEngine,
   type SourceLocation,
   setLocation,
@@ -61,6 +62,7 @@ export interface ProjectLoad {
 export interface LoadProjectOptions {
   readonly hsmSourceDir: string;
   readonly ecsSourceDir: string;
+  readonly pathAliases?: ProjectRunnerOptions["pathAliases"];
   /** Sees each machine config before hsm does; what it returns is what hsm defines. */
   readonly onDefine?: (key: string | undefined, config: unknown) => unknown;
 }
@@ -377,6 +379,7 @@ export function loadProject(file: string, options: LoadProjectOptions): ProjectL
       builtins: viewBuiltins(forward),
       typesRoot: TYPES_ROOT,
       tagLiterals: true,
+      ...(options.pathAliases !== undefined ? { pathAliases: options.pathAliases } : {}),
       onLibraryModule: (library, name, exports) => {
         if (library.id === HSM_LIBRARY.id && name === "index") {
           wrapDefine(exports, instances);

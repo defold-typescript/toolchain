@@ -5,7 +5,12 @@ import {
   ruleIds,
   timerEntries,
 } from "./hsm-view-index";
-import { type LoadedInstance, type LoadedMachine, loadProject } from "./view-load";
+import {
+  type LoadedInstance,
+  type LoadedMachine,
+  type LoadProjectOptions,
+  loadProject,
+} from "./view-load";
 import type { EngineEntry as LoadedEngineEntry } from "./view-run";
 import { type EntityView, type SystemView, trackWorlds } from "./view-worlds";
 
@@ -168,6 +173,7 @@ export interface CreateSessionOptions {
   readonly file: string;
   readonly hsmSourceDir: string;
   readonly ecsSourceDir: string;
+  readonly pathAliases?: LoadProjectOptions["pathAliases"];
 }
 
 function childPath(parent: string, name: string): string {
@@ -492,6 +498,7 @@ export function createSession(options: CreateSessionOptions): HsmViewSession {
   const loaded = loadProject(options.file, {
     hsmSourceDir: options.hsmSourceDir,
     ecsSourceDir: options.ecsSourceDir,
+    ...(options.pathAliases !== undefined ? { pathAliases: options.pathAliases } : {}),
     onDefine: (_key, config) => instrument(config),
   });
 

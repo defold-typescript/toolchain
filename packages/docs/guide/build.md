@@ -374,6 +374,49 @@ These fail the build, before anything is written:
 link that reaches the edited file, also after a folder holding a link is
 renamed, and hot-reloading as it does for any other source.
 
+## Path aliases
+
+`build`, [`watch`](./watch.md) and [`view`](./view.md) resolve the
+`compilerOptions.paths` aliases in `tsconfig.json` as `tsc` and the editor do.
+An aliased import compiles to the same Lua as the relative import that names the
+same file:
+
+```json
+{
+  "compilerOptions": {
+    "paths": {
+      "@lib/*": ["./src/lib/*"],
+      "@config": ["./src/config/index"],
+      "@shared/*": ["./src/local/*", "./src/core/*"]
+    }
+  }
+}
+```
+
+- A key ending in `*` matches any import with its prefix, and the matched part
+  replaces the `*` in each target.
+- A key without `*` matches that one import. A target may name a file without
+  its `.ts`, or a folder holding `index.ts`.
+- A key with several targets takes the first one that holds a file.
+
+Targets are relative to the `tsconfig.json` that declares them, including one
+reached through `extends`. Point them at files inside the project, or inside a
+[linked folder](#linked-source-folders) by its link path (`./src/core/*`), never
+at the link's target.
+
+An import that matches no file fails the build with one error at the import,
+the same error `tsc` reports there.
+
+The `@defold-typescript/types` keys belong to the toolchain: the build writes
+them when it
+[materializes the pinned surface](./pinning-defold-target.md#materializing-the-pinned-surface),
+and keeps serving its own declarations for that specifier. Package `imports`
+(`#lib/*` in `package.json`) are not supported.
+
+`watch` applies an edit to `paths` in the project's own `tsconfig.json` without
+a restart and rebuilds every source. An edit to a config it `extends` takes
+effect on the next start.
+
 ## Flags
 
 - `--editor-compile` — after the Lua is written, ask the attached Defold 1.13.2+

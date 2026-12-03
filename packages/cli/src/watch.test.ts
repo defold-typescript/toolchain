@@ -5190,3 +5190,81 @@ describe("runWatch with symlinked source folders", () => {
     await handle.done;
   });
 });
+
+describe("runWatch path aliases", () => {
+  const ALIASED_TSCONFIG = JSON.stringify(
+    {
+      compilerOptions: {
+        target: "ES2022",
+        module: "ESNext",
+        strict: true,
+        paths: { "@lib/*": ["./src/lib/*"] },
+      },
+      include: ["src/**/*.ts"],
+    },
+    null,
+    2,
+  );
+
+  function scriptReading(specifier: string, name: string, expression: string): string {
+    return [
+      'import { defineScript } from "@defold-typescript/types";',
+      `import { ${name} } from "${specifier}";`,
+      `export default defineScript({ init() { vmath.vector3(${expression}, 0, 0); } });`,
+      "",
+    ].join("\n");
+  }
+
+  test("an alias written into tsconfig.json applies on the next pass, with no restart", async () => {
+    writeProjectFile("tsconfig.json", DEFAULT_TSCONFIG);
+    writeProjectFile(
+      "src/lib/math.ts",
+      "export function double(n: number): number {\n  return n * 2;\n}\n",
+    );
+    writeProjectFile("src/main.ts", scriptReading("@lib/math", "double", "double(2)"));
+    const { stdout, stderr, err } = captureStreams();
+    const factory = makeFactory();
+
+    const handle = runWatch({ cwd, stdout, stderr, watcherFactory: factory.factory });
+    await handle.waitForIdle();
+
+    expect(failureOutput(err())).toContain("Cannot find module '@lib/math'");
+    expect(existsSync(path.join(cwd, "src/main.ts.script"))).toBe(false);
+
+    writeProjectFile("tsconfig.json", ALIASED_TSCONFIG);
+    factory.trigger("change", "tsconfig.json");
+    await handle.waitForIdle();
+
+    expect(readFileSync(path.join(cwd, "src/main.ts.script"), "utf8")).toContain(
+      'require("src.lib.math")',
+    );
+
+    handle.stop();
+    await handle.done;
+  });
+
+  test("a const enum edit behind an alias rewrites the script that reads it", async () => {
+    const modeSource = (fast: number): string => `export const enum Mode {\n  Fast = ${fast},\n}\n`;
+    writeProjectFile("tsconfig.json", ALIASED_TSCONFIG);
+    writeProjectFile("src/lib/mode.ts", modeSource(3));
+    writeProjectFile("src/main.ts", scriptReading("@lib/mode", "Mode", "Mode.Fast"));
+    const { stdout, stderr, err } = captureStreams();
+    const factory = makeFactory();
+
+    const handle = runWatch({ cwd, stdout, stderr, watcherFactory: factory.factory });
+    await handle.waitForIdle();
+
+    const script = path.join(cwd, "src/main.ts.script");
+    expect(readFileSync(script, "utf8")).toContain("vmath.vector3(3, 0, 0)");
+
+    writeProjectFile("src/lib/mode.ts", modeSource(7));
+    factory.trigger("change", "src/lib/mode.ts");
+    await handle.waitForIdle();
+
+    expect(failureOutput(err())).toBe("");
+    expect(readFileSync(script, "utf8")).toContain("vmath.vector3(7, 0, 0)");
+
+    handle.stop();
+    await handle.done;
+  });
+});

@@ -866,6 +866,20 @@ export function runWatch(opts: RunWatchOptions): RunWatchHandle {
       if (opts.editorCompile) defignoreLines = readDefignoreLines(cwd);
       return;
     }
+    // Only `paths` applies live; any other tsconfig edit still needs a restart.
+    if (key === "tsconfig.json") {
+      let aliasesChanged = false;
+      try {
+        aliasesChanged = session.reloadPathAliases();
+      } catch (err) {
+        reportFailure(err, "rebuild");
+      }
+      if (aliasesChanged) {
+        rebuildBusy = true;
+        if (scheduled) clearTimeout(scheduled);
+        scheduled = setTimeout(rebuild, debounceMs);
+      }
+    }
     if (!isTranspilerSource(e.path)) {
       if (opts.editorCompile && changeTriggersCompile(key)) scheduleCompile();
       return;

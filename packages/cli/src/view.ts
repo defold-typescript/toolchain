@@ -12,6 +12,7 @@ import {
 } from "./hsm-view-server";
 import { createSession, type HsmViewSession } from "./hsm-view-session";
 import { renderResult } from "./json-output";
+import { readProjectPathAliases } from "./path-aliases";
 
 export const VIEW_USAGE = "defold-typescript view <file> [name]";
 
@@ -133,10 +134,12 @@ export async function runView(options: RunViewOptions): Promise<number> {
   let session: ReturnType<typeof createSession>;
   let client: ClientAssets;
   try {
+    const aliases = readProjectPathAliases(options.cwd);
     session = createSession({
       file,
       hsmSourceDir: requireLibrarySourceDir(HSM_LIBRARY),
       ecsSourceDir: requireLibrarySourceDir(ECS_LIBRARY),
+      ...(aliases !== undefined ? { pathAliases: { projectDir: options.cwd, aliases } } : {}),
     });
     client = (options.client ?? loadClientAssets)();
   } catch (thrown) {

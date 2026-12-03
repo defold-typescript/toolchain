@@ -42,6 +42,7 @@ import {
   createOutputClaimRegistry,
   runtimeArtifactClaimant,
 } from "./output-claims";
+import { readProjectPathAliases } from "./path-aliases";
 import {
   type RuntimeArtifactRels,
   requireRewrites,
@@ -171,8 +172,10 @@ export function runBuild(opts: RunBuildOptions): RunBuildResult {
   // declarations `resolve` installed join the program only: `sources` never
   // names them, so nothing below checks or writes them.
   const resolved = collectResolvedDeclarations(cwd);
+  const aliases = readProjectPathAliases(cwd);
   const session = createTranspileSession({
     isRuntimeOnly: (name) => resolved.runtimeOnly.has(name),
+    pathAliases: () => aliases,
   });
   const result = session.update({ ...files, ...resolved.files });
   const failures = collectFailures(result.diagnostics);
