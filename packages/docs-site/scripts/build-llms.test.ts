@@ -6,6 +6,7 @@ import {
   compactAvailability,
   llmsSignaturesForEntry,
 } from "@defold-typescript/docs-render/combined-surface";
+import { parseMarkdownFragment } from "@defold-typescript/docs-render/docs-markdown";
 import {
   loadCombinedSurface,
   loadSignaturesArtifact,
@@ -13,6 +14,7 @@ import {
 } from "@defold-typescript/docs-render/toolchain-surface-loader";
 import { availabilityLabel, symbolIdentityKey } from "@defold-typescript/types";
 import { toHtml } from "hast-util-to-html";
+import type { Nodes } from "mdast";
 import { newestDataFolder } from "../../cli/src/library/data-folder";
 import { readLibraryData } from "../../cli/src/library/library-data";
 import { guides } from "../../library-docs/app/lib/guides";
@@ -65,9 +67,29 @@ function section(text: string, heading: string): string {
 
 const LINK = /^- \[.*\]\(.*\)$/gm;
 
-// Every markdown link target in a string, in order.
-function linkTargets(text: string): string[] {
-  return [...text.matchAll(/\]\(([^)\s]+)\)/g)].map((match) => match[1] as string);
+// Every node of a Markdown string, depth-first, parsed by the docs pipeline's own
+// parser so any link or code span form the site would render counts.
+function markdownNodes(markdown: string): Nodes[] {
+  const nodes: Nodes[] = [];
+  const visit = (node: Nodes): void => {
+    nodes.push(node);
+    if ("children" in node) for (const child of node.children) visit(child);
+  };
+  for (const node of parseMarkdownFragment(markdown)) visit(node);
+  return nodes;
+}
+
+// The destination of every link and link definition, in document order.
+function linkDestinations(markdown: string): string[] {
+  return markdownNodes(markdown).flatMap((node) =>
+    node.type === "link" || node.type === "definition" ? [node.url] : [],
+  );
+}
+
+function codeSpans(markdown: string): string[] {
+  return markdownNodes(markdown).flatMap((node) =>
+    node.type === "inlineCode" ? [node.value] : [],
+  );
 }
 
 // The target the script's entry point writes into `dir` under the given environment.
@@ -315,13 +337,12 @@ describe("library data block", () => {
         kind,
       ).toBe(true);
     }
-    for (const example of LIBRARY_DATA_EXAMPLES) {
-      for (const clause of clauses) {
-        expect(
-          clause.text.includes(`\`${example.name}\``),
-          `${example.name} (${example.kind}) in the ${clause.kind} clause`,
-        ).toBe(clause.kind === example.kind);
-      }
+    for (const clause of clauses) {
+      expect(codeSpans(clause.text).sort(), `the ${clause.kind} clause`).toEqual(
+        LIBRARY_DATA_EXAMPLES.filter((example) => example.kind === clause.kind)
+          .map((example) => example.name)
+          .sort(),
+      );
     }
   });
 
@@ -337,21 +358,34 @@ describe("library data block", () => {
       [PACKAGE_TARGET, "guide/resolve.md#library-data"],
     ] as const;
     for (const [target, resolveLink] of cases) {
-      const linked = linkTargets(section(buildLlmsTxt(target), "## Library data")).sort();
+      const linked = linkDestinations(section(buildLlmsTxt(target), "## Library data")).sort();
       expect(linked).toEqual([...libraryLinks, resolveLink].sort());
     }
   });
 });
 
 describe("site target honors DOCS_BASE", () => {
-  test("under a deploy base, every site-absolute link sits under it exactly once", () => {
+  test("under a deploy base, every link is its root-hosted link with the base prefixed", () => {
+    const rootTxt = buildLlmsTxt(SITE_TARGET);
     const txt = buildLlmsTxt(artifactTarget({ DOCS_BASE: "/toolchain/" }, PUBLIC_DIR));
-    const rooted = linkTargets(txt).filter((target) => target.startsWith("/"));
-    expect(rooted.length).toBeGreaterThan(0);
-    for (const target of rooted) {
-      expect(target.startsWith("/toolchain/"), target).toBe(true);
-      expect(target.startsWith("/toolchain/toolchain/"), target).toBe(false);
+    for (const heading of ["## Guide", "## API"]) {
+      expect(linkDestinations(section(rootTxt, heading)).length, heading).toBeGreaterThan(0);
     }
+    const root = linkDestinations(rootTxt);
+    const siteAbsolute = (destination: string) => /^\/(?!\/)/.test(destination);
+    for (const destination of root) {
+      expect(
+        siteAbsolute(destination) || /^[a-z][a-z0-9+.-]*:/i.test(destination),
+        destination,
+      ).toBe(true);
+    }
+    // The deploy contract (`deploy-docs.yml` serves under `/<repo>/`), written out
+    // rather than through `joinBase`, the function under test.
+    expect(linkDestinations(txt)).toEqual(
+      root.map((destination) =>
+        siteAbsolute(destination) ? `/toolchain${destination}` : destination,
+      ),
+    );
     expect(txt).toContain("](/toolchain/resolve#library-data)");
   });
 
