@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { findEmittedRequires } from "./emitted-requires";
 import { createTranspileSession } from "./session";
 import { transpileProject } from "./transpile";
 
@@ -157,5 +158,169 @@ describe("createTranspileSession", () => {
     expect(result.diagnostics).toHaveLength(1);
     expect(result.diagnostics[0]).toMatchObject({ file: "src/bad.ts", line: 1, column: 34 });
     expect(result.diagnostics[0]?.message).toContain("'target' does not exist in type");
+  });
+});
+
+describe("path aliases", () => {
+  type Aliases = Record<string, string[]>;
+
+  // Object spread, so the helper registers a lualib feature and the bundle is emitted.
+  const MATH = [
+    "export function double(n: number): number {",
+    "  const pair = { ...{ a: n }, b: n };",
+    "  return pair.a + pair.b;",
+    "}",
+    "",
+  ].join("\n");
+
+  // The exported value splits the script into a companion.
+  function scriptImporting(specifier: string): string {
+    return [
+      'import { defineScript } from "@defold-typescript/types";',
+      `import { double } from "${specifier}";`,
+      "",
+      "export const SCALE = double(2);",
+      "",
+      "defineScript({",
+      "  init() {",
+      "    print(double(SCALE));",
+      "  },",
+      "});",
+      "",
+    ].join("\n");
+  }
+
+  function compile(files: Record<string, string>, aliases?: Aliases) {
+    return createTranspileSession({ pathAliases: () => aliases }).update(files);
+  }
+
+  // TSTL names an import's local after the specifier's last segment, so each
+  // alias ends in the segment its relative twin ends in.
+  function expectSameEmit(
+    aliased: Record<string, string>,
+    aliases: Aliases,
+    relative: Record<string, string>,
+  ): void {
+    const viaAlias = compile(aliased, aliases);
+    const viaRelative = compile(relative);
+
+    expect(viaRelative.diagnostics).toEqual([]);
+    expect(viaAlias.diagnostics).toEqual([]);
+    expect(viaRelative.companions?.["src/main.ts"]).toBeDefined();
+    expect(viaRelative.lualib).toBeDefined();
+    expect(viaAlias.lua).toEqual(viaRelative.lua);
+    expect(viaAlias.companions).toEqual(viaRelative.companions);
+    expect(viaAlias.lualib).toBe(viaRelative.lualib);
+  }
+
+  test("a wildcard alias emits what the relative import emits", () => {
+    expectSameEmit(
+      { "src/main.ts": scriptImporting("@lib/math"), "src/lib/math.ts": MATH },
+      { "@lib/*": ["./src/lib/*"] },
+      { "src/main.ts": scriptImporting("./lib/math"), "src/lib/math.ts": MATH },
+    );
+  });
+
+  test("an exact alias emits what the relative import emits", () => {
+    expectSameEmit(
+      { "src/main.ts": scriptImporting("@app/math"), "src/lib/math.ts": MATH },
+      { "@app/math": ["./src/lib/math"] },
+      { "src/main.ts": scriptImporting("./lib/math"), "src/lib/math.ts": MATH },
+    );
+  });
+
+  test("an alias with two targets resolves to the one that exists", () => {
+    expectSameEmit(
+      { "src/main.ts": scriptImporting("@lib/math"), "src/lib/math.ts": MATH },
+      { "@lib/*": ["./src/missing/*", "./src/lib/*"] },
+      { "src/main.ts": scriptImporting("./lib/math"), "src/lib/math.ts": MATH },
+    );
+  });
+
+  test("a folder target resolves to its index", () => {
+    expectSameEmit(
+      { "src/main.ts": scriptImporting("@app/lib"), "src/lib/index.ts": MATH },
+      { "@app/lib": ["./src/lib"] },
+      { "src/main.ts": scriptImporting("./lib"), "src/lib/index.ts": MATH },
+    );
+  });
+
+  test("a type-only aliased import checks and emits no require", () => {
+    const result = compile(
+      {
+        "src/main.ts": [
+          'import type { Shape } from "@lib/shapes";',
+          "",
+          "export const unit: Shape = { side: 1 };",
+          "",
+        ].join("\n"),
+        "src/lib/shapes.ts": "export interface Shape {\n  side: number;\n}\n",
+      },
+      { "@lib/*": ["./src/lib/*"] },
+    );
+
+    expect(result.diagnostics).toEqual([]);
+    expect(findEmittedRequires(result.lua["src/main.ts"] ?? "")).not.toContain("src.lib.shapes");
+  });
+
+  test("an editor script reaches its aliased helper as it reaches a relative one", () => {
+    const editorScript = (specifier: string): string =>
+      [
+        'import { defineEditorScript } from "@defold-typescript/types/editor-script";',
+        `import { hostPlatform } from "${specifier}";`,
+        "",
+        "export default defineEditorScript({",
+        "  get_commands: () => [",
+        '    { label: "Platform", locations: ["Edit"], run: () => print(hostPlatform()) },',
+        "  ],",
+        "});",
+        "",
+      ].join("\n");
+    const helper = "export function hostPlatform(): string {\n  return editor.platform;\n}\n";
+
+    const viaRelative = compile({
+      "src/tools.ts": editorScript("./lib/editor-help"),
+      "src/lib/editor-help.ts": helper,
+    });
+    const viaAlias = compile(
+      { "src/tools.ts": editorScript("@lib/editor-help"), "src/lib/editor-help.ts": helper },
+      { "@lib/*": ["./src/lib/*"] },
+    );
+
+    expect(viaRelative.diagnostics).toEqual([]);
+    expect(viaAlias.diagnostics).toEqual([]);
+    expect(viaAlias.lua).toEqual(viaRelative.lua);
+  });
+
+  for (const specifier of ["@lib/nope", "./nope"]) {
+    test(`an import of ${specifier} that resolves nowhere reports one located error`, () => {
+      const source = [
+        'import { double } from "./lib/math";',
+        `import { triple } from "${specifier}";`,
+        "",
+        "export const x = double(triple(1));",
+        "",
+      ].join("\n");
+      const result = compile(
+        { "src/main.ts": source, "src/lib/math.ts": MATH },
+        { "@lib/*": ["./src/lib/*"] },
+      );
+
+      expect(result.diagnostics).toHaveLength(1);
+      expect(result.diagnostics[0]).toMatchObject({
+        file: "src/main.ts",
+        line: 2,
+        column: (source.split("\n")[1] ?? "").indexOf(`"${specifier}"`) + 1,
+      });
+      expect(result.diagnostics[0]?.message).toContain(`Cannot find module '${specifier}'`);
+    });
+  }
+
+  test("a session with no aliases, or an empty map, compiles as one without the option", () => {
+    const files = { "src/main.ts": scriptImporting("./lib/math"), "src/lib/math.ts": MATH };
+    const plain = createTranspileSession().update(files);
+
+    expect(compile(files, {})).toEqual(plain);
+    expect(compile(files, undefined)).toEqual(plain);
   });
 });

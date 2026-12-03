@@ -49,6 +49,7 @@ import {
   createOutputClaimRegistry,
   runtimeArtifactClaimant,
 } from "./output-claims";
+import { readProjectPathAliases } from "./path-aliases";
 import {
   type RuntimeArtifactRels,
   requireRewrites,
@@ -140,6 +141,12 @@ export interface BuildSession {
    * and `outDir` relocates the latter.
    */
   isOwnOutput(rel: string): boolean;
+  /**
+   * Re-read the project's tsconfig `paths` aliases for the next pass, and say
+   * whether they changed. A changed map changes what every import resolves to,
+   * so the caller rebuilds the whole program.
+   */
+  reloadPathAliases(): boolean;
 }
 
 export function createBuildSession(opts: CreateBuildSessionOptions): BuildSession {
@@ -148,8 +155,10 @@ export function createBuildSession(opts: CreateBuildSessionOptions): BuildSessio
   // Replaced on every full rebuild, before the session reads it. `applyEvents`
   // never re-reads the resolved declarations, so it keeps the last marks.
   let runtimeOnly: ReadonlySet<string> = new Set();
+  let pathAliases = readProjectPathAliases(cwd);
   const session: TranspileSession = createTranspileSession({
     isRuntimeOnly: (name) => runtimeOnly.has(name),
+    pathAliases: () => pathAliases,
   });
 
   // The whole program's source text, carried across rebuilds. `applyEvents`
@@ -663,5 +672,12 @@ export function createBuildSession(opts: CreateBuildSessionOptions): BuildSessio
     return false;
   }
 
-  return { buildAll, applyEvents, rescanReachability, isOwnOutput };
+  function reloadPathAliases(): boolean {
+    const next = readProjectPathAliases(cwd);
+    const changed = JSON.stringify(next) !== JSON.stringify(pathAliases);
+    pathAliases = next;
+    return changed;
+  }
+
+  return { buildAll, applyEvents, rescanReachability, isOwnOutput, reloadPathAliases };
 }

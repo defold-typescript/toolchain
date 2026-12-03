@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import * as path from "node:path";
 import * as ts from "typescript";
 import * as tstl from "typescript-to-lua";
+import { couldNotResolveRequire } from "typescript-to-lua/dist/transpilation/diagnostics.js";
 import { bundledLibraryLoweringPlugin } from "./bundled-libraries";
 import { type CompanionEmitter, createCompanionEmitPlugin } from "./companion-emit";
 import { editorScriptErasurePlugin } from "./editor-script-erasure";
@@ -45,8 +46,23 @@ function compilerOptions(
   companionEmit: CompanionEmitter,
   erasure: LifecycleErasure,
   rename: LuaGlobalRename,
+  aliases: PathAliases | undefined,
 ): tstl.CompilerOptions {
+  // TypeScript takes `paths` against the host's empty current directory, so a
+  // `./`-led project-relative target lands on a user key; it rejects a target
+  // without the `./` while `baseUrl` is unset (TS5090). TSTL tries `paths` only
+  // with a base, which `configFilePath` gives as the same project root.
+  const aliasOptions: tstl.CompilerOptions =
+    aliases === undefined || Object.keys(aliases).length === 0
+      ? {}
+      : {
+          paths: Object.fromEntries(
+            Object.entries(aliases).map(([key, targets]) => [key, [...targets]]),
+          ),
+          configFilePath: "tsconfig.json",
+        };
   return {
+    ...aliasOptions,
     luaTarget: tstl.LuaTarget.Lua51,
     sourceMap: true,
     // The one Lua-compile lib, shared with the library compile; the Lua-bound
@@ -141,6 +157,63 @@ export interface TranspileSessionOptions {
    * Called with the forward-slash form of the name.
    */
   readonly isRuntimeOnly?: (fileName: string) => boolean;
+  /**
+   * The project's own tsconfig `paths` aliases, each target project-relative
+   * with forward slashes and a leading `./`. Read on every update, so a
+   * long-lived session follows a tsconfig edit.
+   */
+  readonly pathAliases?: () => PathAliases | undefined;
+}
+
+export type PathAliases = Readonly<Record<string, readonly string[]>>;
+
+const UNRESOLVED_MODULE_CODES: ReadonlySet<number> = new Set([2307, 2792]);
+
+function stringLiteralAt(sourceFile: ts.SourceFile, start: number): string | undefined {
+  let found: string | undefined;
+  const visit = (node: ts.Node): void => {
+    if (found !== undefined || start < node.pos || start >= node.end) {
+      return;
+    }
+    if (ts.isStringLiteralLike(node) && node.getStart(sourceFile) === start) {
+      found = node.text;
+      return;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceFile);
+  return found;
+}
+
+// TSTL reports an import it cannot resolve with no position, beside the located
+// error TypeScript gave the same import. Keep TypeScript's alone; a require only
+// TSTL failed to resolve still reports.
+function withoutDuplicateUnresolvedRequires(
+  program: ts.Program,
+  checked: readonly ts.Diagnostic[],
+  transpiled: readonly ts.Diagnostic[],
+): ts.Diagnostic[] {
+  const projectRoot = tstl.getProjectRoot(program);
+  const covered = new Set<string>();
+  for (const { code, file, start } of checked) {
+    if (!UNRESOLVED_MODULE_CODES.has(code) || file === undefined || start === undefined) {
+      continue;
+    }
+    const specifier = stringLiteralAt(file, start);
+    if (specifier === undefined) {
+      continue;
+    }
+    const duplicate = couldNotResolveRequire(
+      specifier,
+      path.relative(projectRoot, file.fileName),
+    ).messageText;
+    covered.add(normalizeSlashes(ts.flattenDiagnosticMessageText(duplicate, "\n")));
+  }
+  return transpiled.filter(
+    ({ code, messageText }) =>
+      code !== couldNotResolveRequire.code ||
+      !covered.has(normalizeSlashes(ts.flattenDiagnosticMessageText(messageText, "\n"))),
+  );
 }
 
 // Every module a file names, at any depth: `import` and `export ... from`
@@ -259,13 +332,14 @@ export function createTranspileSession(options: TranspileSessionOptions = {}): T
     side: Side,
     userRoots: readonly string[],
     userKeys: ReadonlySet<string>,
+    aliases: PathAliases | undefined,
   ): SideEmit {
     const rename = createLuaGlobalRename();
     const companionEmit = createCompanionEmitPlugin(rename);
     const erasure = createLifecycleErasure();
     const program = ts.createProgram(
       [...side.ambientKeys, ...userRoots],
-      compilerOptions(companionEmit, erasure, rename),
+      compilerOptions(companionEmit, erasure, rename, aliases),
       side.host,
       side.program,
     );
@@ -277,7 +351,10 @@ export function createTranspileSession(options: TranspileSessionOptions = {}): T
       program,
       writeFile: collector.writeFile,
     });
-    const reported = [...preEmitDiagnostics, ...transpileDiagnostics];
+    const reported = [
+      ...preEmitDiagnostics,
+      ...withoutDuplicateUnresolvedRequires(program, preEmitDiagnostics, transpileDiagnostics),
+    ];
 
     if (erasure.pending.size > 0) {
       const emitted = collectOutputs(collector.files, [], userKeys, companionEmit.companions);
@@ -353,6 +430,7 @@ export function createTranspileSession(options: TranspileSessionOptions = {}): T
       editor.forget(normalized);
     }
 
+    const aliases = options.pathAliases?.();
     const userKeys = new Set(userFiles.keys());
     const editorSide = new Set(
       [...userFiles].filter(([, text]) => isEditorSideSource(text)).map(([name]) => name),
@@ -366,7 +444,7 @@ export function createTranspileSession(options: TranspileSessionOptions = {}): T
       const editorRoots = [...userKeys].filter(
         (name) => editorSide.has(name) || (isSharedDeclaration(name) && !isRuntimeOnly(name)),
       );
-      editorEmit = emitSide(editor, editorRoots, userKeys);
+      editorEmit = emitSide(editor, editorRoots, userKeys, aliases);
       editorReached = editorReach(editorSide, userKeys, editorEmit.program);
     } else {
       editor.program = undefined;
@@ -377,7 +455,7 @@ export function createTranspileSession(options: TranspileSessionOptions = {}): T
     );
     let runtimeEmit: SideEmit | undefined;
     if (runtimeRoots.length > 0) {
-      runtimeEmit = emitSide(runtime, runtimeRoots, userKeys);
+      runtimeEmit = emitSide(runtime, runtimeRoots, userKeys, aliases);
     } else {
       runtime.program = undefined;
     }

@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { ECS_LIBRARY, HSM_LIBRARY, requireLibrarySourceDir } from "@defold-typescript/transpiler";
+import { readProjectPathAliases } from "./path-aliases";
 import {
   createProjectRunner,
   type EngineEntry,
@@ -225,5 +226,58 @@ export const y = chunk;
     expect(error).toBeInstanceOf(ViewLoadError);
     expect((error as Error).message).toContain("lodash");
     expect((error as Error).message).toContain(entry);
+  });
+});
+
+describe("createProjectRunner with path aliases", () => {
+  const SPEED = "export function speedOf(n: number): number {\n  return n * 3;\n}\n";
+
+  function aliasedProject(): NonNullable<ProjectRunnerOptions["pathAliases"]> {
+    write(
+      "tsconfig.json",
+      JSON.stringify({
+        compilerOptions: { strict: true, paths: { "@machines/*": ["./src/machines/*"] } },
+        include: ["src/**/*.ts"],
+      }),
+    );
+    const aliases = readProjectPathAliases(dir);
+    if (aliases === undefined) {
+      throw new Error("the project declares an alias");
+    }
+    return { projectDir: dir, aliases };
+  }
+
+  test("loads an aliased import as it loads its relative twin", () => {
+    const helper = write("src/machines/speed.ts", SPEED);
+    const viaAlias = write(
+      "src/door.ts",
+      'import { speedOf } from "@machines/speed";\nexport const speed = speedOf(2);\n',
+    );
+    const viaRelative = write(
+      "src/gate.ts",
+      'import { speedOf } from "./machines/speed";\nexport const speed = speedOf(2);\n',
+    );
+    const pathAliases = aliasedProject();
+
+    const aliased = runner(viaAlias, { pathAliases }).run();
+    const relative = runner(viaRelative, { pathAliases }).run();
+
+    expect(exportsOf(relative.modules, viaRelative).speed).toBe(6);
+    expect(exportsOf(aliased.modules, viaAlias)).toEqual(exportsOf(relative.modules, viaRelative));
+    expect(aliased.files.map((file) => file.path)).toEqual([viaAlias, helper]);
+    expect(relative.files.map((file) => file.path)).toEqual([viaRelative, helper]);
+  });
+
+  test("refuses an alias that matches no file", () => {
+    write("src/machines/speed.ts", SPEED);
+    const entry = write(
+      "src/door.ts",
+      'import { speedOf } from "@machines/nope";\nexport const speed = speedOf(2);\n',
+    );
+
+    const error = thrown(() => runner(entry, { pathAliases: aliasedProject() }).run());
+
+    expect(error).toBeInstanceOf(ViewLoadError);
+    expect((error as Error).message).toContain('"@machines/nope"');
   });
 });

@@ -351,10 +351,13 @@ normally serves (`defineScript`, `Hash`, `Url`, `parseDefoldApiDoc`, …), in on
 module that declares nothing ambient. So a pin narrows the engine namespaces
 without taking package exports away from the code that imports them.
 
-Your own `paths` aliases are preserved: build merges its entry beside them, and
-removes only what it wrote when there is no surface to point at. An alias you
-declare for `@defold-typescript/types` yourself is left alone — and then owns
-resolution, so the pin no longer binds that specifier.
+Your own `paths` aliases are preserved: build keeps them beside its entry, and
+removes only what it wrote when there is no surface to point at. `build`,
+`watch`, `view` and the editor resolve them alike (see
+[Path aliases](./build.md#path-aliases)). An alias you declare for
+`@defold-typescript/types` yourself is left alone — and then owns resolution in
+the editor, so the pin no longer binds that specifier there. The build keeps
+serving its own surface for that specifier.
 
 How the surface is produced depends on the resolved version:
 

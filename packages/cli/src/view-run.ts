@@ -6,6 +6,7 @@ import {
   BUNDLED_LIBRARIES,
   type BundledLibrary,
   librarySourceFiles,
+  type PathAliases,
 } from "@defold-typescript/transpiler";
 import * as ts from "typescript";
 import { freeGlobals } from "./hsm-view-free-globals";
@@ -63,6 +64,8 @@ export interface ProjectRunnerOptions {
    * each call to a method named like an hsm builder statement under `currentSite`.
    */
   readonly tagLiterals: boolean;
+  /** The project's own tsconfig `paths` aliases, with targets relative to `projectDir`. */
+  readonly pathAliases?: { readonly projectDir: string; readonly aliases: PathAliases };
 }
 
 export interface ProjectRun {
@@ -407,6 +410,28 @@ interface Run {
   readonly files: LoadedFile[];
 }
 
+// Symlinks are kept so an aliased file is the same module its relative twin
+// loads: a linked folder resolves at its link path either way.
+function aliasResolutionOptions(
+  pathAliases: ProjectRunnerOptions["pathAliases"],
+): ts.CompilerOptions | undefined {
+  if (pathAliases === undefined) {
+    return undefined;
+  }
+  const { projectDir, aliases } = pathAliases;
+  return {
+    module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    preserveSymlinks: true,
+    paths: Object.fromEntries(
+      Object.entries(aliases).map(([key, targets]) => [
+        key,
+        targets.map((target) => (path.isAbsolute(target) ? target : path.join(projectDir, target))),
+      ]),
+    ),
+  };
+}
+
 /**
  * Runs `entry` and the project files it imports with Defold globals stubbed, against the given
  * library sources. A library module runs once per runner, so a second `run` rebinds what the
@@ -493,6 +518,8 @@ export function createProjectRunner(entry: string, options: ProjectRunnerOptions
     return UNBOUND_GLOBALS.has(name) ? undefined : recordingStub(name);
   };
 
+  const aliasOptions = aliasResolutionOptions(options.pathAliases);
+
   const libraryOf = (file: string): ResolvedLibrary | undefined => {
     const dir = path.dirname(file);
     return libraries.find((library) => library.dir === dir);
@@ -513,7 +540,13 @@ export function createProjectRunner(entry: string, options: ProjectRunnerOptions
       const base = path.resolve(path.dirname(importer), specifier);
       return [`${base}.ts`, path.join(base, "index.ts")].find(isFile);
     }
-    return undefined;
+    if (aliasOptions === undefined) {
+      return undefined;
+    }
+    const { resolvedModule } = ts.resolveModuleName(specifier, importer, aliasOptions, ts.sys);
+    return resolvedModule?.extension === ts.Extension.Ts
+      ? path.resolve(resolvedModule.resolvedFileName)
+      : undefined;
   };
 
   const requireFrom = (importer: string, specifier: string): unknown => {

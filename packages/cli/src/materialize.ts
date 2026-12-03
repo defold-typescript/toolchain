@@ -318,7 +318,7 @@ export function pinnedRootPaths(
   return paths;
 }
 
-function isManagedPathsKey(key: string): boolean {
+export function isManagedPathsKey(key: string): boolean {
   return key === TYPES_PACKAGE || key.startsWith(`${TYPES_PACKAGE}/`);
 }
 
