@@ -378,8 +378,9 @@ renamed, and hot-reloading as it does for any other source.
 
 `build`, [`watch`](./watch.md) and [`view`](./view.md) resolve the
 `compilerOptions.paths` aliases in `tsconfig.json` as `tsc` and the editor do.
-An aliased import compiles to the same Lua as the relative import that names the
-same file:
+An aliased import loads the same module as the relative import that names the
+same file. The Lua differs only in the local name the compiler gives the import,
+which it takes from the import's last segment:
 
 ```json
 {
@@ -397,7 +398,9 @@ same file:
   replaces the `*` in each target.
 - A key without `*` matches that one import. A target may name a file without
   its `.ts`, or a folder holding `index.ts`.
-- A key with several targets takes the first one that holds a file.
+- When several keys match an import, a key without `*` wins, then the `*` key
+  with the longest part before the `*`. That key's targets are tried in order,
+  and the first one that holds a file is used.
 
 Targets are relative to the `tsconfig.json` that declares them, including one
 reached through `extends`. Point them at files inside the project, or inside a

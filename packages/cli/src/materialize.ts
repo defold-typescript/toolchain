@@ -1,11 +1,13 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import * as path from "node:path";
+import { readEffectiveTsconfig } from "@defold-typescript/transpiler";
 import {
   loadApiTargetsRegistry,
   type RegistryTarget,
   resolveTypesPackageRoot,
 } from "./api-registry";
 import type { SelectedApiSurface } from "./api-surface";
+import { readTextFile, rebasePathsTarget, toPosix } from "./build-output";
 import { readCliVersion } from "./cli-version";
 import {
   ContainedPathError,
@@ -325,9 +327,9 @@ export function isManagedPathsKey(key: string): boolean {
 // A redirect into the CLI-owned `.defold-types` tree is one the CLI wrote. An
 // entry on the same key pointing anywhere else is the project's own alias and
 // survives both the pinned write and the un-pin — the same replace-vs-preserve
-// rule the directory walls use, minus their `extends`-shadowing mirror, which
-// degenerates at the root config (nothing above it to inherit from, so every
-// alias would look like a mirror and be deleted on un-pin).
+// rule the directory walls use. The root's `extends`-shadowing mirror copies
+// only the `paths` the root inherits from a base config (`readInheritedPathAliases`),
+// never the root's own, so an alias the root declares is never taken for one.
 export function isManagedPathsTarget(targets: unknown): boolean {
   return (
     Array.isArray(targets) &&
@@ -340,12 +342,69 @@ export function isManagedPathsTarget(targets: unknown): boolean {
   );
 }
 
+// The `paths` the root config inherits through `extends`, spelled as the root
+// would declare them. TypeScript resolves an inherited target from the folder of
+// the config that declared it, so each is rebased onto the root, unless a
+// `baseUrl` is in effect: the root resolves against that same base. The
+// toolchain's own keys are left out.
+function readInheritedPathAliases(
+  cwd: string,
+  root: Record<string, unknown>,
+): Record<string, string[]> {
+  if (root.extends === undefined) {
+    return {};
+  }
+  const ownOptions =
+    root.compilerOptions !== null && typeof root.compilerOptions === "object"
+      ? { ...(root.compilerOptions as Record<string, unknown>) }
+      : {};
+  delete ownOptions.paths;
+  const rootWithoutPaths = JSON.stringify({ ...root, compilerOptions: ownOptions });
+  const configPath = path.join(cwd, "tsconfig.json");
+  const rootKey = toPosix(path.resolve(configPath));
+  let effective: ReturnType<typeof readEffectiveTsconfig>;
+  try {
+    effective = readEffectiveTsconfig(configPath, (filePath) =>
+      toPosix(path.resolve(filePath)) === rootKey ? rootWithoutPaths : readTextFile(filePath),
+    );
+  } catch {
+    // An unreadable chain leaves nothing to mirror; the build that reads it reports why.
+    return {};
+  }
+  const { paths, pathsBasePath, baseUrl } = effective.options;
+  const base = typeof pathsBasePath === "string" ? pathsBasePath : cwd;
+  const mirrors: Record<string, string[]> = {};
+  for (const [key, targets] of Object.entries(paths ?? {})) {
+    if (isManagedPathsKey(key)) {
+      continue;
+    }
+    mirrors[key] =
+      baseUrl === undefined
+        ? targets.map((target) => rebasePathsTarget(cwd, base, target))
+        : [...targets];
+  }
+  return mirrors;
+}
+
 // Returns `undefined` when nothing is left, which is the signal to delete the
 // key: `paths: {}` is not the same as no `paths` for a config that inherits.
+//
+// Declaring any `paths` at the root hides the object it inherits, so a root
+// holding only toolchain entries — managed redirects and entries equal to their
+// `mirrors` — gets each inherited alias copied beside the redirects, and loses
+// the copies once no redirect is left. A root with an alias of its own already
+// hides the inherited object without the pin, so it gets no copies.
 function mergePinnedRootPaths(
   existing: Record<string, string[]> | undefined,
   managed: Record<string, string[]>,
+  mirrors: Record<string, string[]>,
 ): Record<string, string[]> | undefined {
+  const isMirror = (key: string, targets: unknown): boolean =>
+    mirrors[key] !== undefined && JSON.stringify(targets) === JSON.stringify(mirrors[key]);
+  const toolchainOnly = Object.entries(existing ?? {}).every(
+    ([key, targets]) =>
+      (isManagedPathsKey(key) && isManagedPathsTarget(targets)) || isMirror(key, targets),
+  );
   const merged: Record<string, string[]> = { ...existing };
   for (const [key, targets] of Object.entries(merged)) {
     if (managed[key] === undefined && isManagedPathsKey(key) && isManagedPathsTarget(targets)) {
@@ -356,6 +415,16 @@ function mergePinnedRootPaths(
     const prior = merged[key];
     if (prior === undefined || isManagedPathsTarget(prior)) {
       merged[key] = targets;
+    }
+  }
+  if (toolchainOnly) {
+    const redirected = Object.entries(merged).some(([key, targets]) => !isMirror(key, targets));
+    for (const [key, mirror] of Object.entries(mirrors)) {
+      if (!redirected) {
+        delete merged[key];
+      } else if (merged[key] === undefined) {
+        merged[key] = mirror;
+      }
     }
   }
   return Object.keys(merged).length === 0 ? undefined : merged;
@@ -764,7 +833,11 @@ export function ensureMaterializedReference(cwd: string, materializedDir: string
             path.join(cwd, MATERIALIZED_ROOT, dirName),
             publishedSubpaths(resolveTypesPackageRoot()),
           );
-    const desiredPaths = mergePinnedRootPaths(currentPaths, managedPaths);
+    const desiredPaths = mergePinnedRootPaths(
+      currentPaths,
+      managedPaths,
+      readInheritedPathAliases(cwd, tsconfig),
+    );
 
     if (dirName === null) {
       // No surface to point at: withdraw what the CLI wrote and touch nothing

@@ -1,6 +1,6 @@
 import * as path from "node:path";
 import { type PathAliases, readEffectiveTsconfig } from "@defold-typescript/transpiler";
-import { readTextFile, toPosix } from "./build-output";
+import { readTextFile, rebasePathsTarget } from "./build-output";
 import { isManagedPathsKey } from "./materialize";
 
 /**
@@ -27,13 +27,7 @@ export function readProjectPathAliases(cwd: string): PathAliases | undefined {
     if (isManagedPathsKey(key)) {
       continue;
     }
-    aliases[key] = targets.map((target) => {
-      // A target on another drive has no relative form and stays rooted.
-      const relative = toPosix(path.relative(cwd, path.resolve(base, target)));
-      return relative === ".." || relative.startsWith("../") || path.isAbsolute(relative)
-        ? relative
-        : `./${relative}`;
-    });
+    aliases[key] = targets.map((target) => rebasePathsTarget(cwd, base, target));
   }
   return Object.keys(aliases).length === 0 ? undefined : aliases;
 }

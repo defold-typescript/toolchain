@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import * as ts from "typescript";
+import { couldNotResolveRequire } from "typescript-to-lua/dist/transpilation/diagnostics.js";
 import { findEmittedRequires } from "./emitted-requires";
 import { createTranspileSession } from "./session";
 import { transpileProject } from "./transpile";
@@ -173,6 +175,15 @@ describe("path aliases", () => {
     "",
   ].join("\n");
 
+  // A second module under the same name, so a require of the wrong one emits differently.
+  const MATH_B = [
+    "export function double(n: number): number {",
+    "  const pair = { ...{ a: n }, b: n };",
+    "  return pair.a + pair.b + 1;",
+    "}",
+    "",
+  ].join("\n");
+
   // The exported value splits the script into a companion.
   function scriptImporting(specifier: string): string {
     return [
@@ -244,6 +255,71 @@ describe("path aliases", () => {
       { "src/main.ts": scriptImporting("./lib"), "src/lib/index.ts": MATH },
     );
   });
+
+  test("an exact key wins over a wildcard declared before it, its targets tried in order", () => {
+    const modules = { "src/a/math.ts": MATH, "src/b/math.ts": MATH_B };
+    expectSameEmit(
+      { ...modules, "src/main.ts": scriptImporting("@lib/math") },
+      { "@lib/*": ["./src/a/*"], "@lib/math": ["./src/b/math", "./src/a/math"] },
+      { ...modules, "src/main.ts": scriptImporting("./b/math") },
+    );
+  });
+
+  test("the wildcard key with the longest prefix wins over one declared before it", () => {
+    const modules = { "src/a/lib/math.ts": MATH, "src/b/math.ts": MATH_B };
+    expectSameEmit(
+      { ...modules, "src/main.ts": scriptImporting("@app/lib/math") },
+      { "@app/*": ["./src/a/*"], "@app/lib/*": ["./src/b/*"] },
+      { ...modules, "src/main.ts": scriptImporting("./b/math") },
+    );
+  });
+
+  test("an alias whose last segment differs requires the module its relative twin requires", () => {
+    const viaAlias = compile(
+      { "src/main.ts": scriptImporting("@config"), "src/settings.ts": MATH },
+      { "@config": ["./src/settings"] },
+    );
+    const viaRelative = compile({
+      "src/main.ts": scriptImporting("./settings"),
+      "src/settings.ts": MATH,
+    });
+    const requires = (result: typeof viaAlias) => ({
+      chunk: findEmittedRequires(result.lua["src/main.ts"] ?? ""),
+      companion: findEmittedRequires(result.companions?.["src/main.ts"] ?? ""),
+    });
+
+    expect(viaRelative.diagnostics).toEqual([]);
+    expect(viaAlias.diagnostics).toEqual([]);
+    expect(Object.values(requires(viaRelative)).flat()).toContain("src.settings");
+    expect(requires(viaAlias)).toEqual(requires(viaRelative));
+    expect(viaRelative.lua["src/settings.ts"]).toBeDefined();
+    expect(viaAlias.lua["src/settings.ts"]).toBe(viaRelative.lua["src/settings.ts"]);
+    expect(viaRelative.lualib).toBeDefined();
+    expect(viaAlias.lualib).toBe(viaRelative.lualib);
+  });
+
+  const declarationOnly: [string, Aliases | undefined, string][] = [
+    ["./decl", undefined, "src/decl.d.ts"],
+    ["@lib/decl", { "@lib/*": ["./src/lib/*"] }, "src/lib/decl.d.ts"],
+  ];
+  for (const [specifier, aliases, declaration] of declarationOnly) {
+    test(`a value import of ${specifier}, a declaration with no source, keeps TSTL's one error`, () => {
+      const result = compile(
+        {
+          "src/main.ts": `import { value } from "${specifier}";\n\nprint(value);\n`,
+          [declaration]: "export declare const value: number;\n",
+        },
+        aliases,
+      );
+      const expected = ts.flattenDiagnosticMessageText(
+        couldNotResolveRequire(specifier, "src/main.ts").messageText,
+        "\n",
+      );
+
+      expect(result.diagnostics).toHaveLength(1);
+      expect(result.diagnostics[0]?.message.replace(/\\/g, "/")).toBe(expected);
+    });
+  }
 
   test("a type-only aliased import checks and emits no require", () => {
     const result = compile(

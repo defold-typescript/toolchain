@@ -50,6 +50,18 @@ export function toPosix(p: string, sep: string = path.sep): string {
   return p.split(sep).join("/");
 }
 
+/**
+ * A tsconfig `paths` target declared against the folder `base`, rebased onto
+ * `cwd` as a `./`-led forward-slash path; a target outside `cwd` keeps its `../`.
+ */
+export function rebasePathsTarget(cwd: string, base: string, target: string): string {
+  // A target on another drive has no relative form and stays rooted.
+  const relative = toPosix(path.relative(cwd, path.resolve(base, target)));
+  return relative === ".." || relative.startsWith("../") || path.isAbsolute(relative)
+    ? relative
+    : `./${relative}`;
+}
+
 const TRANSPILER_SOURCE_RE = /\.(ts|tsx|cts|mts)$/;
 
 export function isTranspilerSource(rel: string): boolean {

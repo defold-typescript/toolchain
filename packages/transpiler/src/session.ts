@@ -47,20 +47,21 @@ function compilerOptions(
   erasure: LifecycleErasure,
   rename: LuaGlobalRename,
   aliases: PathAliases | undefined,
+  aliasResolution: tstl.Plugin,
 ): tstl.CompilerOptions {
+  const hasAliases = aliases !== undefined && Object.keys(aliases).length > 0;
   // TypeScript takes `paths` against the host's empty current directory, so a
   // `./`-led project-relative target lands on a user key; it rejects a target
   // without the `./` while `baseUrl` is unset (TS5090). TSTL tries `paths` only
   // with a base, which `configFilePath` gives as the same project root.
-  const aliasOptions: tstl.CompilerOptions =
-    aliases === undefined || Object.keys(aliases).length === 0
-      ? {}
-      : {
-          paths: Object.fromEntries(
-            Object.entries(aliases).map(([key, targets]) => [key, [...targets]]),
-          ),
-          configFilePath: "tsconfig.json",
-        };
+  const aliasOptions: tstl.CompilerOptions = hasAliases
+    ? {
+        paths: Object.fromEntries(
+          Object.entries(aliases).map(([key, targets]) => [key, [...targets]]),
+        ),
+        configFilePath: "tsconfig.json",
+      }
+    : {};
   return {
     ...aliasOptions,
     luaTarget: tstl.LuaTarget.Lua51,
@@ -93,10 +94,44 @@ function compilerOptions(
       { plugin: bundledLibraryLoweringPlugin },
       { plugin: typeApplicationErasurePlugin },
       { plugin: companionEmit.plugin },
+      ...(hasAliases ? [{ plugin: aliasResolution }] : []),
       // Last, so its `SourceFile` visitor runs outermost and renames the
       // finished Lua of every other plugin.
       { plugin: rename.plugin },
     ],
+  };
+}
+
+const DECLARATION_EXTENSIONS: ReadonlySet<string> = new Set([
+  ts.Extension.Dts,
+  ts.Extension.Dmts,
+  ts.Extension.Dcts,
+]);
+
+// TSTL walks `paths` in declaration order and requires the first key whose
+// target holds a file, while TypeScript takes an exact key, then the `*` key
+// with the longest prefix. Handing TSTL the user file TypeScript resolved keeps
+// the require on the module the checker typed. A specifier this declines, such
+// as one TypeScript resolved to a declaration, falls back to TSTL's own `paths`.
+function checkedAliasResolution(host: ts.CompilerHost, userKeys: ReadonlySet<string>): tstl.Plugin {
+  return {
+    moduleResolution(specifier, requiringFile, options) {
+      const importer = normalizeSlashes(requiringFile);
+      if (ts.isExternalModuleNameRelative(specifier) || !userKeys.has(importer)) {
+        return undefined;
+      }
+      const { resolvedModule } = ts.resolveModuleName(specifier, importer, options, host);
+      if (resolvedModule === undefined || DECLARATION_EXTENSIONS.has(resolvedModule.extension)) {
+        return undefined;
+      }
+      const target = normalizeSlashes(resolvedModule.resolvedFileName);
+      if (!userKeys.has(target)) {
+        return undefined;
+      }
+      // TSTL joins only a `./`- or `../`-led result onto the requiring file's folder.
+      const relative = path.posix.relative(path.posix.dirname(importer), target);
+      return relative.startsWith("../") ? relative : `./${relative}`;
+    },
   };
 }
 
@@ -339,7 +374,13 @@ export function createTranspileSession(options: TranspileSessionOptions = {}): T
     const erasure = createLifecycleErasure();
     const program = ts.createProgram(
       [...side.ambientKeys, ...userRoots],
-      compilerOptions(companionEmit, erasure, rename, aliases),
+      compilerOptions(
+        companionEmit,
+        erasure,
+        rename,
+        aliases,
+        checkedAliasResolution(side.host, userKeys),
+      ),
       side.host,
       side.program,
     );
