@@ -15,6 +15,7 @@ What changed in each published `defold-typescript` toolchain release.
 >
 > - **[`lua-types` 2.15.0](./upgrading.md)** is required.
 > - **`PlainTable`** rejects read-only engine values.
+> - **The site's [`llms.txt`](./agent-runbooks.md#offline-knowledge-pack)** links resolve.
 
 ### Breaking
 
@@ -27,6 +28,7 @@ What changed in each published `defold-typescript` toolchain release.
 ### Fixed
 
 - `sys.save`, `sys.serialize` and every other `PlainTable` slot reject a read-only or partial copy of an engine value or file handle, such as `Readonly<Vector3>`, `Readonly<Hash>` or `Readonly<LuaFile>`, which Lua does not hold as a table.
+- The docs site's `llms.txt` links its guide and API pages under the site's path, so an agent that follows them reaches the page instead of a 404.
 
 ## v0.72.0
 
