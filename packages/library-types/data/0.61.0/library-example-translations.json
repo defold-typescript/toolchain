@@ -1,0 +1,26 @@
+{
+  "messagepack.decode": [
+    {
+      "sourceHash": "5c2c6ad0abb2760a",
+      "ts": "const [data, error] = sys.load_resource(\"/data/config.msgpack\");\nconst [bytes] = assert(data, error);\nconst config = messagepack.decode(bytes);"
+    },
+    {
+      "sourceHash": "7ca3a89c36d2cf10",
+      "ts": "const bytes = messagepack.encode([1, messagepack.null, 3]);\nconst values = messagepack.decode(bytes, {\n  decode_null_as_userdata: true,\n}) as Record<number, unknown>;\nassert(values[2] === messagepack.null);"
+    },
+    {
+      "sourceHash": "294f2df22ca87243",
+      "ts": "// msgpackr (JavaScript) writes undefined as extension type 0\nconst bytes = string.char(0xd4, 0x00, 0x00);\nconst UNDEFINED = setmetatable({}, {\n  __tostring: () => \"undefined\",\n});\nconst options = { ext: { [0]: () => UNDEFINED } };\nconst value = messagepack.decode(bytes, options);\nassert(value === UNDEFINED);"
+    }
+  ],
+  "messagepack.encode": [
+    {
+      "sourceHash": "c4a71c6686695f1a",
+      "ts": "const bytes = messagepack.encode({ name: \"player\", position: [1, 2, 3] });\nconst value = messagepack.decode(bytes) as { position: number[] };\nassert(value.position[1] === 2);"
+    },
+    {
+      "sourceHash": "88e939a7e2668e3b",
+      "ts": "const bytes = messagepack.encode({}, { encode_empty_table_as_map: false });\nassert(bytes === string.char(0x90));"
+    }
+  ]
+}

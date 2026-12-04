@@ -67,6 +67,8 @@ declarations.
     classification tooling keeps.
   - `library-descriptions.json`, `library-description-overrides.json` and
     `library-display-overrides.json` — the library page descriptions and names.
+  - `library-example-translations.json` — the TypeScript shown beside each
+    library page example, pinned to the Lua it translates.
 - `api-doc/` and `fidelity/` — the reports the library tools regenerate beside
   `data/`: ref-doc JSON extracted from each declaration, and each module's
   coverage.

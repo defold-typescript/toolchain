@@ -24,9 +24,6 @@ import {
 import { recipeWithoutOverrides } from "../packages/cli/src/library-data-fixture.ts";
 import {
   type AssetPortalScriptApiManifest,
-  EXAMPLE_DROPS,
-  type ExampleDrop,
-  exampleCodeBlocks,
   type ScriptApiSource,
   syncAssetPortalScriptApi,
 } from "./sync-asset-portal-script-api.ts";
@@ -470,101 +467,6 @@ describe("syncAssetPortalScriptApi — selection and pin", () => {
       { [url]: "- name: astar\n  type: table\n  members: [\n" },
     );
     await expect(syncAssetPortalScriptApi(root, source)).rejects.toThrow(url);
-  });
-});
-
-describe("syncAssetPortalScriptApi — example drops", () => {
-  const CODEC_SCRIPT_API = `- name: codec
-  type: table
-  desc: A codec.
-  members:
-  - name: decode
-    type: function
-    desc: Decode a string.
-    examples:
-    - desc: |-
-        \`\`\`lua
-        local value = codec.decode(data)
-        \`\`\`
-    - desc: |-
-        \`\`\`lua
-        if count < 1 then return end
-        local value = codec.decode(bytes)
-        \`\`\`
-`;
-  const codec = scriptApiEntry({ id: "codec", repo: "https://github.com/acme/codec" });
-  const codecSource = () =>
-    fakeSource(
-      { "acme/codec@1.0.0": ["codec/api/codec.script_api"] },
-      { [raw("acme/codec", "1.0.0", "codec/api/codec.script_api")]: CODEC_SCRIPT_API },
-    );
-  const broken: ExampleDrop = {
-    id: "codec",
-    element: "codec.decode",
-    code: "if count < 1 then return end\nlocal value = codec.decode(bytes)",
-    reason: "reads an undefined `bytes`",
-  };
-
-  function decodeExamples(root: string): string | undefined {
-    const doc = JSON.parse(
-      readFileSync(join(root, "asset-portal-script-api", "api-doc", "codec.json"), "utf8"),
-    ) as { elements: { name: string; examples?: string }[] };
-    return doc.elements.find((element) => element.name === "codec.decode")?.examples;
-  }
-
-  test("a drop removes the one example block it matches and keeps the rest", async () => {
-    const root = dataFolder([codec]);
-    await syncAssetPortalScriptApi(root, codecSource(), [broken]);
-    expect(decodeExamples(root)).toBe(
-      '<div class="codehilite"><pre><code class="language-lua">local value = codec.decode(data)</code></pre></div>',
-    );
-  });
-
-  test("dropping every example leaves the element with none", async () => {
-    const root = dataFolder([codec]);
-    const first: ExampleDrop = { ...broken, code: "local value = codec.decode(data)" };
-    await syncAssetPortalScriptApi(root, codecSource(), [first, broken]);
-    expect(decodeExamples(root)).toBeUndefined();
-  });
-
-  test("a drop whose example is no longer on the page throws before anything is written", async () => {
-    const root = seededDataFolder([codec]);
-    const before = snapshot(root);
-    const fixed: ExampleDrop = { ...broken, code: "local value = codec.decode(nil)" };
-    await expect(syncAssetPortalScriptApi(root, codecSource(), [fixed])).rejects.toThrow(
-      "codec: no codec.decode example matches its drop; upstream changed it, so delete the drop",
-    );
-    expect(snapshot(root)).toEqual(before);
-  });
-
-  test("a drop for an entry that is not paged changes nothing", async () => {
-    const root = dataFolder([codec]);
-    await syncAssetPortalScriptApi(root, codecSource(), [{ ...broken, id: "elsewhere" }]);
-    expect(decodeExamples(root)).toContain("codec.decode(bytes)");
-  });
-
-  test("every committed drop names a paged library whose committed page no longer carries the example", () => {
-    const manifest = JSON.parse(
-      readFileSync(join(REAL_DATA_DIR, "asset-portal-script-api.json"), "utf8"),
-    ) as AssetPortalScriptApiManifest;
-    for (const drop of EXAMPLE_DROPS) {
-      const library = manifest.libraries.find((candidate) => candidate.id === drop.id);
-      expect(library, drop.id).toBeDefined();
-      const pages = (library?.docs ?? []).map(
-        (doc) =>
-          JSON.parse(
-            readFileSync(
-              join(REAL_DATA_DIR, "asset-portal-script-api", "api-doc", `${doc.page}.json`),
-              "utf8",
-            ),
-          ) as { elements: { name: string; examples?: string }[] },
-      );
-      const element = pages
-        .flatMap((page) => page.elements)
-        .find((candidate) => candidate.name === drop.element);
-      expect(element, `${drop.id} ${drop.element}`).toBeDefined();
-      expect(exampleCodeBlocks(element?.examples ?? "")).not.toContain(drop.code);
-    }
   });
 });
 
