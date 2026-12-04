@@ -198,6 +198,23 @@ export function writeContainedFile(root: string, target: string, text: string): 
   return writeIfChanged(abs, text);
 }
 
+/**
+ * Replace `target` under `root` with `text` through a staged sibling renamed
+ * over it, once the path is contained: a reader sees the old file or the new
+ * one, never a partial one. A failed write leaves no staged file behind.
+ */
+export function replaceContainedFile(root: string, target: string, text: string): void {
+  assertContained(root, target);
+  const staged = `${target}.${process.pid}.tmp`;
+  try {
+    writeContainedFile(root, staged, text);
+    renameContained(root, staged, target);
+  } catch (err) {
+    removeContained(root, staged);
+    throw err;
+  }
+}
+
 /** Remove `target` under `root`, a missing path included, once the path is contained. */
 export function removeContained(
   root: string,

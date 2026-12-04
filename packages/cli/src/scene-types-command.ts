@@ -28,12 +28,7 @@ import {
   readBuildConfigIfPresent,
   toPosix,
 } from "./build-output";
-import {
-  assertContained,
-  removeContained,
-  renameContained,
-  writeContainedFile,
-} from "./contained-fs";
+import { replaceContainedFile } from "./contained-fs";
 import { MATERIALIZED_ROOT } from "./materialize";
 import { scanFilesSync } from "./scan";
 
@@ -151,15 +146,7 @@ function writeIfChanged(cwd: string, target: string, contents: string): boolean 
   }
   if (existing === contents) return false;
 
-  assertContained(cwd, target);
-  const staged = `${target}.${process.pid}.tmp`;
-  try {
-    writeContainedFile(cwd, staged, contents);
-    renameContained(cwd, staged, target);
-  } catch (err) {
-    removeContained(cwd, staged);
-    throw err;
-  }
+  replaceContainedFile(cwd, target, contents);
   return true;
 }
 
