@@ -100,6 +100,16 @@ describe("readProjectPathAliases", () => {
     });
   });
 
+  test("rebases each target from baseUrl when one is set", () => {
+    writeAt(
+      tmp,
+      "tsconfig.json",
+      tsconfigWith({ "@lib/*": ["lib/*"] }, { baseUrl: "src", ignoreDeprecations: "6.0" }),
+    );
+
+    expect(readProjectPathAliases(tmp)).toEqual({ "@lib/*": ["./src/lib/*"] });
+  });
+
   test("is undefined with no tsconfig, no paths, or only the toolchain's keys", () => {
     expect(readProjectPathAliases(tmp)).toBeUndefined();
 

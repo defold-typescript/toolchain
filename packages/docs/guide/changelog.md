@@ -14,7 +14,7 @@ What changed in each published `defold-typescript` toolchain release.
 > Summary:
 >
 > - **[`lua-types` 2.15.0](./upgrading.md)** is required.
-> - **[Path aliases](./build.md#path-aliases)** resolve in `build`, `watch` and `view` as `tsc` resolves them.
+> - **[Path aliases](./build.md#path-aliases)** resolve in `build`, `watch` and `view` as `tsc` resolves them, and a pinned target leaves the aliases you declare alone.
 > - **`PlainTable`** rejects read-only engine values.
 
 ### Breaking
@@ -27,7 +27,8 @@ What changed in each published `defold-typescript` toolchain release.
 
 ### Fixed
 
-- `build`, `watch` and `view` resolve the `paths` aliases in `tsconfig.json` as `tsc` and the editor do: the Lua requires the file TypeScript checked when several keys match, aliases inherited through `extends` keep resolving under a pinned target, and an import that resolves nowhere reports a single error at its line ([Path aliases](./build.md#path-aliases)). `watch` applies a `paths` edit without a restart, and `view` loads a bare import only through a declared alias.
+- `build`, `watch` and `view` resolve the `paths` aliases in `tsconfig.json` as `tsc` and the editor do, from `baseUrl` when one is set: the Lua requires the file TypeScript checked when several keys match, an import that resolves nowhere reports a single error at its line, and `view` loads a bare import only from a file a declared alias's targets name ([Path aliases](./build.md#path-aliases)). A pinned target keeps aliases inherited through `extends` resolving and leaves the aliases the root declares alone, and `watch` applies a `paths` edit without a restart.
+- The editor checks a pinned project against the pinned surface when the project's `baseUrl` comes from a config its `tsconfig.json` `extends`.
 - `sys.save`, `sys.serialize` and every other `PlainTable` slot reject a read-only or partial copy of an engine value or file handle, such as `Readonly<Vector3>`, `Readonly<Hash>` or `Readonly<LuaFile>`, which Lua does not hold as a table.
 - The docs site's `llms.txt` links its guide and API pages under the site's path, so an agent that follows them reaches the page instead of a 404.
 

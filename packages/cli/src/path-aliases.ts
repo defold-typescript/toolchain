@@ -19,9 +19,16 @@ export function readProjectPathAliases(cwd: string): PathAliases | undefined {
   if (options.paths === undefined) {
     return undefined;
   }
-  // TypeScript records the folder of the config that declared `paths`, which an
-  // inherited `paths` resolves against.
-  const base = typeof options.pathsBasePath === "string" ? options.pathsBasePath : cwd;
+  // A `baseUrl` in effect, in the root or a config it extends, is where every
+  // target resolves from; the parse makes it absolute. Without one, TypeScript
+  // records the folder of the config that declared `paths`, which an inherited
+  // `paths` resolves against.
+  const base =
+    typeof options.baseUrl === "string"
+      ? options.baseUrl
+      : typeof options.pathsBasePath === "string"
+        ? options.pathsBasePath
+        : cwd;
   const aliases: Record<string, string[]> = {};
   for (const [key, targets] of Object.entries(options.paths)) {
     if (isManagedPathsKey(key)) {

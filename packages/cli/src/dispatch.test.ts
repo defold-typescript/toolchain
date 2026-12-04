@@ -800,16 +800,30 @@ describe("dispatch", () => {
   // The alias lives only in the base config the root extends, so the root's own
   // `paths`, once a pinned build writes its redirect there, would shadow it.
   function scaffoldInheritedAliasProject(): void {
-    mkdirSync(path.join(cwd, "configs"), { recursive: true });
+    writeInheritedAliasSources("configs/base.json", { paths: { "@lib/*": ["../src/lib/*"] } });
+  }
+
+  // The base config sets `baseUrl` too, so the root's copy resolves from the
+  // inherited `src/` base rather than from the root that declares it.
+  function scaffoldInheritedBaseUrlAliasProject(): void {
+    writeInheritedAliasSources("src/base.json", {
+      baseUrl: ".",
+      ignoreDeprecations: "6.0",
+      paths: { "@lib/*": ["./lib/*"] },
+    });
+  }
+
+  function writeInheritedAliasSources(baseRel: string, baseOptions: Record<string, unknown>): void {
+    mkdirSync(path.dirname(path.join(cwd, baseRel)), { recursive: true });
     writeFileSync(
-      path.join(cwd, "configs", "base.json"),
-      `${JSON.stringify({ compilerOptions: { paths: { "@lib/*": ["../src/lib/*"] } } }, null, 2)}\n`,
+      path.join(cwd, baseRel),
+      `${JSON.stringify({ compilerOptions: baseOptions }, null, 2)}\n`,
     );
     writeFileSync(
       path.join(cwd, "tsconfig.json"),
       `${JSON.stringify(
         {
-          extends: "./configs/base.json",
+          extends: `./${baseRel}`,
           compilerOptions: { strict: true },
           include: ["src/**/*.ts"],
         },
@@ -839,50 +853,68 @@ describe("dispatch", () => {
     return tsconfig.compilerOptions.paths;
   }
 
-  test("a pinned build keeps resolving an alias the root inherits through extends", async () => {
-    scaffoldInheritedAliasProject();
-    const resolveOpts = labelRefDocResolveOpts();
+  const INHERITED_ALIAS_SCAFFOLDS = [
+    { name: "a base config", scaffold: scaffoldInheritedAliasProject, copy: ["./src/lib/*"] },
+    {
+      name: "a base config setting baseUrl",
+      scaffold: scaffoldInheritedBaseUrlAliasProject,
+      copy: ["./lib/*"],
+    },
+  ];
 
-    const first = captureStreams();
-    expect(await dispatch(["build", cwd, "--json"], first.io, { resolveOpts })).toBe(0);
-    expect(rootPaths()?.["@defold-typescript/types"]?.[0]).toContain(MATERIALIZED_ROOT);
-    expect(rootPaths()?.["@lib/*"]).toEqual(["./src/lib/*"]);
+  test.each(INHERITED_ALIAS_SCAFFOLDS)(
+    "a pinned build keeps resolving an alias the root inherits through extends ($name)",
+    async ({ scaffold, copy }) => {
+      scaffold();
+      const resolveOpts = labelRefDocResolveOpts();
+      const mainLua = path.join(cwd, "src", "main.lua");
 
-    const second = captureStreams();
-    expect(await dispatch(["build", cwd, "--json"], second.io, { resolveOpts })).toBe(0);
-    expect((JSON.parse(second.out()) as { ok: boolean }).ok).toBe(true);
+      const first = captureStreams();
+      expect(await dispatch(["build", cwd, "--json"], first.io, { resolveOpts })).toBe(0);
+      expect(rootPaths()?.["@defold-typescript/types"]?.[0]).toContain(MATERIALIZED_ROOT);
+      expect(rootPaths()?.["@lib/*"]).toEqual(copy);
+      const firstLua = readFileSync(mainLua, "utf8");
 
-    rmSync(resolveOpts.cacheDir, { recursive: true, force: true });
-  });
+      const second = captureStreams();
+      expect(await dispatch(["build", cwd, "--json"], second.io, { resolveOpts })).toBe(0);
+      expect((JSON.parse(second.out()) as { ok: boolean }).ok).toBe(true);
+      expect(readFileSync(mainLua, "utf8")).toBe(firstLua);
 
-  test("a pinned watch resolves an inherited alias from its first build", async () => {
-    scaffoldInheritedAliasProject();
-    const resolveOpts = labelRefDocResolveOpts();
-    const { io, out } = captureStreams();
-    const factory: WatcherFactory = (_srcDir, _onEvent): Watcher => ({ close() {} });
+      rmSync(resolveOpts.cacheDir, { recursive: true, force: true });
+    },
+  );
 
-    const { onWatchStart, ready } = watchHandle();
-    const result = dispatch(["watch", cwd, "--json"], io, {
-      watcherFactory: factory,
-      resolveOpts,
-      onWatchStart,
-      detectEditorVersion: () => null,
-    });
+  test.each(INHERITED_ALIAS_SCAFFOLDS)(
+    "a pinned watch resolves an inherited alias from its first build ($name)",
+    async ({ scaffold }) => {
+      scaffold();
+      const resolveOpts = labelRefDocResolveOpts();
+      const { io, out } = captureStreams();
+      const factory: WatcherFactory = (_srcDir, _onEvent): Watcher => ({ close() {} });
 
-    const handle = await ready;
-    await handle.waitForIdle();
-    const build = out()
-      .trimEnd()
-      .split("\n")
-      .map((line) => JSON.parse(line) as Record<string, unknown>)
-      .find((event) => event.event === "build");
-    expect(build).toMatchObject({ ok: true });
+      const { onWatchStart, ready } = watchHandle();
+      const result = dispatch(["watch", cwd, "--json"], io, {
+        watcherFactory: factory,
+        resolveOpts,
+        onWatchStart,
+        detectEditorVersion: () => null,
+      });
 
-    handle.stop();
-    expect(await result).toBe(0);
+      const handle = await ready;
+      await handle.waitForIdle();
+      const build = out()
+        .trimEnd()
+        .split("\n")
+        .map((line) => JSON.parse(line) as Record<string, unknown>)
+        .find((event) => event.event === "build");
+      expect(build).toMatchObject({ ok: true });
 
-    rmSync(resolveOpts.cacheDir, { recursive: true, force: true });
-  });
+      handle.stop();
+      expect(await result).toBe(0);
+
+      rmSync(resolveOpts.cacheDir, { recursive: true, force: true });
+    },
+  );
 
   const TEXT_PROPERTY_SCRIPT = [
     'import { defineScript } from "@defold-typescript/types";',
