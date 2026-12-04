@@ -14,8 +14,9 @@ What changed in each published `defold-typescript` toolchain release.
 > Summary:
 >
 > - **[`lua-types` 2.15.0](./upgrading.md)** is required.
-> - **[Path aliases](./build.md#path-aliases)** resolve in `build`, `watch` and `view` as `tsc` resolves them, and a pinned target leaves the aliases you write alone.
+> - **[Path aliases](./build.md#path-aliases)** resolve in `build`, `watch` and `view` as `tsc` resolves them.
 > - **`PlainTable`** rejects read-only engine values.
+> - **The [messagepack](https://defold-typescript.github.io/library-data/api/github.com/defold/extension-messagepack/messagepack) page** shows its examples in TypeScript.
 
 ### Breaking
 
@@ -24,6 +25,7 @@ What changed in each published `defold-typescript` toolchain release.
 ### Improved
 
 - The agent knowledge pack (`llms.txt`, `llms-full.txt`) and the README say that [resolve](./resolve.md#library-data) types pure-Lua libraries such as `druid` and `monarch` from library data as well as native extensions, and `llms.txt` links the library data catalog and authoring guides.
+- The [messagepack](https://defold-typescript.github.io/library-data/api/github.com/defold/extension-messagepack/messagepack) library page shows every `messagepack.decode` and `messagepack.encode` example in TypeScript, with the Lua beside each in a second tab, including the `messagepack.decode` example that decodes a custom extension type.
 
 ### Fixed
 

@@ -24,6 +24,7 @@ import {
   releaseEra,
 } from "./defold-release-era";
 import { readSiteIndexSlots, readSiteLibraries, type SiteLibrary } from "./library-data";
+import { loadLibraryExampleTranslations } from "./library-example-store";
 import { type LibraryListing, type LibraryOrigin, libraryLineage } from "./nav";
 
 // Where a build reads from: `dataDir` is the data folder, `modelDir` the API model
@@ -712,7 +713,8 @@ export function loadLibraryProvenance(dirs: LibraryDirs): (namespace: string) =>
 // prefix — a library is pinned to its own upstream ref, not a Defold version),
 // and carrying a structured `libraryMeta` the render layer
 // turns into the uniform provenance block. Library symbols carry no authored
-// translations/signatures, so those stores stay empty.
+// signatures, so that store stays empty; their example translations come from
+// `library-example-translations.json` in the data folder.
 //
 // A library page whose api-doc fixture has an empty `info.description` falls
 // back to the per-upstream-dir text in `library-descriptions.json` (keyed by
@@ -731,6 +733,7 @@ export function loadLibraryPageSources(dirs: LibraryDirs): { page: ApiPage; doc:
   const descByDir = loadLibraryDescriptions(dirs);
   const moduleDir = libraryModuleDirs(dirs);
   const displayOverrides = loadLibraryDisplayOverrides(dirs);
+  const translations = loadLibraryExampleTranslations(dirs.dataDir);
 
   const jsonStems = (dir: string): string[] =>
     existsSync(dir)
@@ -848,7 +851,7 @@ export function loadLibraryPageSources(dirs: LibraryDirs): { page: ApiPage; doc:
         route,
         brief: module.brief,
         module,
-        translations: {},
+        translations,
         signatures: {},
         category: "library",
         libraryMeta: meta,

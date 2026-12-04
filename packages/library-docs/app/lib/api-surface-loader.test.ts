@@ -16,8 +16,9 @@ import {
   dependencyStep,
   renderApiPage,
 } from "@defold-typescript/docs-render/api-page-render";
-import { apiModuleSymbols } from "@defold-typescript/docs-render/api-surface";
+import { apiModuleSymbols, exampleMarkdownFor } from "@defold-typescript/docs-render/api-surface";
 import { processDocsMarkdown } from "@defold-typescript/docs-render/docs-markdown";
+import { hashExampleSource } from "@defold-typescript/types";
 import type { Nodes } from "hast";
 import { toHtml } from "hast-util-to-html";
 import { siteDirs, untypedListings } from "./api-content";
@@ -1008,6 +1009,7 @@ describe("Asset Portal script_api libraries under Libraries", () => {
     description?: string;
     refDate?: string;
     repo?: string;
+    elements?: unknown[];
   }
 
   // A library-types dir beside a `types` dir whose one engine target declares
@@ -1033,14 +1035,14 @@ describe("Asset Portal script_api libraries under Libraries", () => {
         targets: [{ id: "1.0.0", fixturesDir: "", modules: [{ namespace: "gui", fixture: "" }] }],
       }),
     );
-    const emptyDoc = (namespace: string, description = "") =>
-      JSON.stringify({ info: { namespace, brief: "", description }, elements: [] });
+    const emptyDoc = (namespace: string, description = "", elements: unknown[] = []) =>
+      JSON.stringify({ info: { namespace, brief: "", description }, elements });
     const portalApiDoc = join(dir, "asset-portal-script-api", "api-doc");
     mkdirSync(portalApiDoc, { recursive: true });
     for (const doc of docs) {
       writeFileSync(
         join(portalApiDoc, `${doc.page}.json`),
-        emptyDoc(doc.namespace ?? doc.page, doc.description),
+        emptyDoc(doc.namespace ?? doc.page, doc.description, doc.elements),
       );
     }
     writeFileSync(
@@ -1181,6 +1183,43 @@ describe("Asset Portal script_api libraries under Libraries", () => {
     expect(pageAt(dir, "/api/github.com/someone/defold-lib-1/described")?.module.description).toBe(
       "Its own description.",
     );
+  });
+
+  test("a portal page renders the TypeScript the data folder's translation store holds for its example", () => {
+    const lua = "lib.f()";
+    const elements = [
+      {
+        type: "FUNCTION",
+        name: "lib.f",
+        description: "",
+        parameters: [],
+        returnvalues: [],
+        examples: `<div class="codehilite"><pre><code class="language-lua">${lua}</code></pre></div>`,
+      },
+    ];
+    const exampleOf = (dir: LibraryDirs) => {
+      const fn = pageAt(dir, "/api/github.com/someone/defold-lib-0/lib")?.module.functions.find(
+        (candidate) => candidate.name === "lib.f",
+      );
+      if (!fn) throw new Error("lib.f is missing from the portal page");
+      return exampleMarkdownFor(
+        fn,
+        pageAt(dir, "/api/github.com/someone/defold-lib-0/lib")?.translations,
+      );
+    };
+
+    const translated = libraryTypesWithPortalPages([{ page: "lib", elements }]);
+    const store = { "lib.f": [{ sourceHash: hashExampleSource(lua), ts: "lib.f();" }] };
+    writeFileSync(
+      join(translated.dataDir, "library-example-translations.json"),
+      JSON.stringify(store),
+    );
+    expect(exampleOf(translated)).toContain(
+      "```ts\nlib.f();\n```\n\n```lua original\nlib.f()\n```",
+    );
+
+    const untranslated = libraryTypesWithPortalPages([{ page: "lib", elements }]);
+    expect(exampleOf(untranslated)).not.toContain("```ts");
   });
 
   test("a portal page keyed defold- loads at its origin route", () => {
