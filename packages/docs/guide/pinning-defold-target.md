@@ -356,8 +356,12 @@ removes only what it wrote when there is no surface to point at. `build`,
 `watch`, `view` and the editor resolve them alike (see
 [Path aliases](./build.md#path-aliases)). When your `tsconfig.json` declares no
 `paths` of its own and inherits them through `extends`, the build copies each
-inherited alias into it beside its entry, rebased to the root folder, so the
-entry does not hide them; removing the pin removes the copies. An alias you declare for
+inherited alias into it beside its entry, still naming the same files, so the
+entry does not hide them, and records the copies in `.defold-types/`. Removing
+the pin removes the recorded copies. An alias your `tsconfig.json` declares is
+left alone, even one that repeats an inherited alias. A checkout without
+`.defold-types/` keeps the copies when the pin is removed, and they resolve as
+the inherited aliases do. An alias you declare for
 `@defold-typescript/types` yourself is left alone — and then owns resolution in
 the editor, so the pin no longer binds that specifier there. The build keeps
 serving its own surface for that specifier.

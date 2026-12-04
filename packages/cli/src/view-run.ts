@@ -432,6 +432,11 @@ function aliasResolutionOptions(
   };
 }
 
+// Reads every `package.json` as empty, as the transpile session's host does, so
+// a package's `imports`, `exports` and self-name never stand in for an alias
+// target that names no file.
+const ALIAS_RESOLUTION_HOST: ts.ModuleResolutionHost = { ...ts.sys, readFile: () => "" };
+
 // An alias map opens only its own keys: handing any other bare specifier to the
 // resolver would reach its package lookup and run a dependency's sources.
 function matchesAliasKey(aliases: PathAliases, specifier: string): boolean {
@@ -565,7 +570,12 @@ export function createProjectRunner(entry: string, options: ProjectRunnerOptions
     ) {
       return undefined;
     }
-    const { resolvedModule } = ts.resolveModuleName(specifier, importer, aliasOptions, ts.sys);
+    const { resolvedModule } = ts.resolveModuleName(
+      specifier,
+      importer,
+      aliasOptions,
+      ALIAS_RESOLUTION_HOST,
+    );
     return resolvedModule?.extension === ts.Extension.Ts && !resolvedModule.isExternalLibraryImport
       ? path.resolve(resolvedModule.resolvedFileName)
       : undefined;

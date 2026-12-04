@@ -11,9 +11,15 @@ import {
 } from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { BUNDLED_LIBRARIES, bundledModules } from "@defold-typescript/transpiler";
+import {
+  BUNDLED_LIBRARIES,
+  bundledModules,
+  readEffectiveTsconfig,
+} from "@defold-typescript/transpiler";
+import * as ts from "typescript";
 import { loadApiTargetsRegistry } from "./api-registry";
 import type { SelectedApiSurface } from "./api-surface";
+import { readTextFile } from "./build-output";
 import { readCliVersion } from "./cli-version";
 import { ContainedPathError } from "./contained-fs";
 import { ensureExtensionTypesReference } from "./extension-materialize";
@@ -21,6 +27,7 @@ import { parseJsoncObject } from "./jsonc-file";
 import {
   ensureGitignoreLine,
   ensureMaterializedReference,
+  MATERIALIZED_ROOT,
   materializeApiSurface,
   materializeRefDocSurface,
   surfaceDirName,
@@ -1496,11 +1503,64 @@ describe("pinned root paths", () => {
     expect(readPaths()).toBeUndefined();
   });
 
+  test("a root repeating one of two inherited aliases keeps its own and gains no copy", () => {
+    writeInheritedAliasConfigs(
+      { paths: { "@lib/*": ["../src/lib/*"], "@app/*": ["../src/app/*"] } },
+      { "@lib/*": ["./src/lib/*"] },
+    );
+    const before = readFileSync(path.join(cwd, "tsconfig.json"), "utf8");
+
+    ensureMaterializedReference(cwd, null);
+    expect(readFileSync(path.join(cwd, "tsconfig.json"), "utf8")).toBe(before);
+
+    pin();
+    expect(readPaths()).toEqual({
+      "@lib/*": ["./src/lib/*"],
+      [MANAGED]: [`./.defold-types/${surfaceDir("defold-1.12.4")}/root/index.d.ts`],
+    });
+
+    ensureMaterializedReference(cwd, null);
+    expect(readPaths()).toEqual({ "@lib/*": ["./src/lib/*"] });
+  });
+
+  test("a checkout without the copies record keeps the copies on un-pin", () => {
+    writeInheritedAliasConfigs({ paths: { "@lib/*": ["../src/lib/*"] } });
+    pin();
+    rmSync(path.join(cwd, MATERIALIZED_ROOT), { recursive: true, force: true });
+
+    ensureMaterializedReference(cwd, null);
+
+    expect(readPaths()).toEqual({ "@lib/*": ["./src/lib/*"] });
+  });
+
   test("mirrors an inherited alias verbatim when a baseUrl resolves it", () => {
     writeInheritedAliasConfigs({ baseUrl: "..", paths: { "@lib/*": ["src/lib/*"] } });
     pin();
 
     expect(readPaths()?.["@lib/*"]).toEqual(["src/lib/*"]);
+  });
+
+  test("binds the redirect from a baseUrl the root inherits", () => {
+    writeInheritedAliasConfigs({
+      baseUrl: "../src",
+      ignoreDeprecations: "6.0",
+      paths: { "@lib/*": ["lib/*"] },
+    });
+    pin();
+
+    const { options } = readEffectiveTsconfig(path.join(cwd, "tsconfig.json"), readTextFile);
+    const resolved = ts.resolveModuleName(
+      MANAGED,
+      path.join(cwd, "src", "main.ts"),
+      { ...options, preserveSymlinks: true },
+      ts.sys,
+    ).resolvedModule?.resolvedFileName;
+
+    expect(resolved?.replaceAll("\\", "/")).toBe(
+      path
+        .join(cwd, MATERIALIZED_ROOT, surfaceDir("defold-1.12.4"), "root", "index.d.ts")
+        .replaceAll("\\", "/"),
+    );
   });
 
   test("a root with aliases of its own gets no mirror of the inherited ones", () => {

@@ -232,13 +232,12 @@ export const y = chunk;
 describe("createProjectRunner with path aliases", () => {
   const SPEED = "export function speedOf(n: number): number {\n  return n * 3;\n}\n";
 
-  function aliasedProject(): NonNullable<ProjectRunnerOptions["pathAliases"]> {
+  function aliasedProject(
+    paths: Record<string, string[]> = { "@machines/*": ["./src/machines/*"] },
+  ): NonNullable<ProjectRunnerOptions["pathAliases"]> {
     write(
       "tsconfig.json",
-      JSON.stringify({
-        compilerOptions: { strict: true, paths: { "@machines/*": ["./src/machines/*"] } },
-        include: ["src/**/*.ts"],
-      }),
+      JSON.stringify({ compilerOptions: { strict: true, paths }, include: ["src/**/*.ts"] }),
     );
     const aliases = readProjectPathAliases(dir);
     if (aliases === undefined) {
@@ -279,6 +278,42 @@ describe("createProjectRunner with path aliases", () => {
 
     expect(error).toBeInstanceOf(ViewLoadError);
     expect((error as Error).message).toContain('"@machines/nope"');
+  });
+
+  test("refuses an alias whose target names no file, though package imports resolve it", () => {
+    write(
+      "package.json",
+      JSON.stringify({ name: "game", imports: { "#lib/*": "./src/lib/*.ts" } }),
+    );
+    write("src/lib/speed.ts", SPEED);
+    const entry = write(
+      "src/door.ts",
+      'import { speedOf } from "#lib/speed";\nexport const speed = speedOf(2);\n',
+    );
+    const pathAliases = aliasedProject({ "#lib/*": ["./src/missing/*"] });
+
+    const error = thrown(() => runner(entry, { pathAliases }).run());
+
+    expect(error).toBeInstanceOf(ViewLoadError);
+    expect((error as Error).message).toContain('"#lib/speed"');
+  });
+
+  test("refuses an alias whose target names no file, though the package self-name resolves it", () => {
+    write(
+      "package.json",
+      JSON.stringify({ name: "game", exports: { "./lib/*": "./src/lib/*.ts" } }),
+    );
+    write("src/lib/speed.ts", SPEED);
+    const entry = write(
+      "src/door.ts",
+      'import { speedOf } from "game/lib/speed";\nexport const speed = speedOf(2);\n',
+    );
+    const pathAliases = aliasedProject({ "game/lib/*": ["./src/missing/*"] });
+
+    const error = thrown(() => runner(entry, { pathAliases }).run());
+
+    expect(error).toBeInstanceOf(ViewLoadError);
+    expect((error as Error).message).toContain('"game/lib/speed"');
   });
 
   test("refuses a bare import no alias declares, though a package resolves it", () => {

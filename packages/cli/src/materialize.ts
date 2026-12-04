@@ -327,9 +327,10 @@ export function isManagedPathsKey(key: string): boolean {
 // A redirect into the CLI-owned `.defold-types` tree is one the CLI wrote. An
 // entry on the same key pointing anywhere else is the project's own alias and
 // survives both the pinned write and the un-pin — the same replace-vs-preserve
-// rule the directory walls use. The root's `extends`-shadowing mirror copies
-// only the `paths` the root inherits from a base config (`readInheritedPathAliases`),
-// never the root's own, so an alias the root declares is never taken for one.
+// rule the directory walls use. The root's other toolchain entries, the copies
+// of the aliases it inherits, are told apart by `PATHS_COPIES_RECORD`, never by
+// value: an alias the root declares stays its own even when it repeats an
+// inherited one.
 export function isManagedPathsTarget(targets: unknown): boolean {
   return (
     Array.isArray(targets) &&
@@ -346,18 +347,20 @@ export function isManagedPathsTarget(targets: unknown): boolean {
 // would declare them. TypeScript resolves an inherited target from the folder of
 // the config that declared it, so each is rebased onto the root, unless a
 // `baseUrl` is in effect: the root resolves against that same base. The
-// toolchain's own keys are left out.
+// toolchain's own keys are left out. Also the `baseUrl` in effect for the root,
+// absolute when the chain was read, else the root's own as written.
 function readInheritedPathAliases(
   cwd: string,
   root: Record<string, unknown>,
-): Record<string, string[]> {
-  if (root.extends === undefined) {
-    return {};
-  }
+): { readonly aliases: Record<string, string[]>; readonly baseUrl: string | undefined } {
   const ownOptions =
     root.compilerOptions !== null && typeof root.compilerOptions === "object"
       ? { ...(root.compilerOptions as Record<string, unknown>) }
       : {};
+  const ownBaseUrl = typeof ownOptions.baseUrl === "string" ? ownOptions.baseUrl : undefined;
+  if (root.extends === undefined) {
+    return { aliases: {}, baseUrl: ownBaseUrl };
+  }
   delete ownOptions.paths;
   const rootWithoutPaths = JSON.stringify({ ...root, compilerOptions: ownOptions });
   const configPath = path.join(cwd, "tsconfig.json");
@@ -369,7 +372,7 @@ function readInheritedPathAliases(
     );
   } catch {
     // An unreadable chain leaves nothing to mirror; the build that reads it reports why.
-    return {};
+    return { aliases: {}, baseUrl: ownBaseUrl };
   }
   const { paths, pathsBasePath, baseUrl } = effective.options;
   const base = typeof pathsBasePath === "string" ? pathsBasePath : cwd;
@@ -383,27 +386,75 @@ function readInheritedPathAliases(
         ? targets.map((target) => rebasePathsTarget(cwd, base, target))
         : [...targets];
   }
-  return mirrors;
+  return { aliases: mirrors, baseUrl: typeof baseUrl === "string" ? baseUrl : undefined };
 }
 
-// Returns `undefined` when nothing is left, which is the signal to delete the
-// key: `paths: {}` is not the same as no `paths` for a config that inherits.
-//
+// The inherited aliases the build copied into the root `paths`, as alias key to
+// the targets it wrote there. It lives in the gitignored `.defold-types/` so no
+// file the project owns carries the bookkeeping; losing it only leaves the
+// copies in place, where they resolve as the inherited aliases do.
+export const PATHS_COPIES_RECORD = "tsconfig-paths-copies.json";
+
+const PATHS_COPIES_RECORD_REL = path.posix.join(MATERIALIZED_ROOT, PATHS_COPIES_RECORD);
+
+function sameTargets(left: unknown, right: unknown): boolean {
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+
+function readPathsCopies(cwd: string): Record<string, string[]> {
+  const text = readTextFile(path.join(cwd, PATHS_COPIES_RECORD_REL));
+  if (text === undefined) {
+    return {};
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return {};
+  }
+  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return {};
+  }
+  const record = parsed as Record<string, unknown>;
+  const valid = Object.values(record).every(
+    (targets) => Array.isArray(targets) && targets.every((target) => typeof target === "string"),
+  );
+  return valid ? (record as Record<string, string[]>) : {};
+}
+
+function writePathsCopies(cwd: string, copies: Record<string, string[]>): void {
+  if (Object.keys(copies).length === 0) {
+    removeContained(cwd, PATHS_COPIES_RECORD_REL);
+  } else {
+    writeJson(cwd, PATHS_COPIES_RECORD_REL, copies);
+  }
+}
+
+interface PinnedRootPaths {
+  // `undefined` when nothing is left, which is the signal to delete the key:
+  // `paths: {}` is not the same as no `paths` for a config that inherits.
+  readonly paths: Record<string, string[]> | undefined;
+  readonly copies: Record<string, string[]>;
+}
+
 // Declaring any `paths` at the root hides the object it inherits, so a root
-// holding only toolchain entries — managed redirects and entries equal to their
-// `mirrors` — gets each inherited alias copied beside the redirects, and loses
-// the copies once no redirect is left. A root with an alias of its own already
-// hides the inherited object without the pin, so it gets no copies.
+// holding only toolchain entries — managed redirects and the recorded `copies` —
+// gets each inherited alias in `mirrors` copied beside the redirects, and loses
+// the copies once no redirect is left. An entry counts as a copy only when
+// `copies` holds its key with an equal value: a root with an alias of its own,
+// even one repeating an inherited alias, already hides the inherited object
+// without the pin, so it is left alone and gets no copies.
 function mergePinnedRootPaths(
   existing: Record<string, string[]> | undefined,
   managed: Record<string, string[]>,
   mirrors: Record<string, string[]>,
-): Record<string, string[]> | undefined {
-  const isMirror = (key: string, targets: unknown): boolean =>
-    mirrors[key] !== undefined && JSON.stringify(targets) === JSON.stringify(mirrors[key]);
+  copies: Record<string, string[]>,
+): PinnedRootPaths {
+  const isCopy = (key: string, targets: unknown): boolean =>
+    !isManagedPathsKey(key) && copies[key] !== undefined && sameTargets(targets, copies[key]);
   const toolchainOnly = Object.entries(existing ?? {}).every(
     ([key, targets]) =>
-      (isManagedPathsKey(key) && isManagedPathsTarget(targets)) || isMirror(key, targets),
+      (isManagedPathsKey(key) && isManagedPathsTarget(targets)) || isCopy(key, targets),
   );
   const merged: Record<string, string[]> = { ...existing };
   for (const [key, targets] of Object.entries(merged)) {
@@ -417,17 +468,27 @@ function mergePinnedRootPaths(
       merged[key] = targets;
     }
   }
-  if (toolchainOnly) {
-    const redirected = Object.entries(merged).some(([key, targets]) => !isMirror(key, targets));
+  const recorded: Record<string, string[]> = {};
+  const redirected = Object.entries(merged).some(([key, targets]) => !isCopy(key, targets));
+  for (const [key, targets] of Object.entries(merged)) {
+    if (!isCopy(key, targets)) {
+      continue;
+    }
+    if (toolchainOnly && !redirected) {
+      delete merged[key];
+    } else {
+      recorded[key] = targets;
+    }
+  }
+  if (toolchainOnly && redirected) {
     for (const [key, mirror] of Object.entries(mirrors)) {
-      if (!redirected) {
-        delete merged[key];
-      } else if (merged[key] === undefined) {
+      if (merged[key] === undefined) {
         merged[key] = mirror;
+        recorded[key] = mirror;
       }
     }
   }
-  return Object.keys(merged).length === 0 ? undefined : merged;
+  return { paths: Object.keys(merged).length === 0 ? undefined : merged, copies: recorded };
 }
 
 // A carried module resolves the surface's `core-types` re-export from wherever it
@@ -820,24 +881,36 @@ export function ensureMaterializedReference(cwd: string, materializedDir: string
       current.paths !== null && typeof current.paths === "object"
         ? (current.paths as Record<string, string[]>)
         : undefined;
-    const baseUrl = typeof current.baseUrl === "string" ? current.baseUrl : undefined;
+    const inherited = readInheritedPathAliases(cwd, tsconfig);
     // The root config sits at the project root, so its substitutions resolve
-    // from depth 0 — modulo a `baseUrl`, which moves the base out from under it
-    // exactly as it does for a wall.
+    // from depth 0 — modulo a `baseUrl` in effect, its own or one it inherits,
+    // which moves the base out from under it exactly as it does for a wall.
     const managedPaths =
       dirName === null
         ? {}
         : pinnedRootPaths(
-            materializedPathsBase(0, baseUrl, cwd),
+            materializedPathsBase(0, inherited.baseUrl, cwd),
             dirName,
             path.join(cwd, MATERIALIZED_ROOT, dirName),
             publishedSubpaths(resolveTypesPackageRoot()),
           );
-    const desiredPaths = mergePinnedRootPaths(
+    const currentCopies = readPathsCopies(cwd);
+    const desired = mergePinnedRootPaths(
       currentPaths,
       managedPaths,
-      readInheritedPathAliases(cwd, tsconfig),
+      inherited.aliases,
+      currentCopies,
     );
+    const desiredPaths = desired.paths;
+    // The record grows before the config gains a copy and shrinks only after
+    // the config dropped one, so an interrupted run never leaves a copy in
+    // `tsconfig.json` that the record does not name.
+    const grows = Object.entries(desired.copies).some(
+      ([key, targets]) => !sameTargets(currentCopies[key], targets),
+    );
+    if (grows) {
+      writePathsCopies(cwd, { ...currentCopies, ...desired.copies });
+    }
 
     if (dirName === null) {
       // No surface to point at: withdraw what the CLI wrote and touch nothing
@@ -851,6 +924,9 @@ export function ensureMaterializedReference(cwd: string, materializedDir: string
         }
         tsconfig.compilerOptions = options;
         editProjectJsonc(cwd, "tsconfig.json", tsconfig);
+      }
+      if (!sameTargets(desired.copies, currentCopies)) {
+        writePathsCopies(cwd, desired.copies);
       }
       return;
     }
@@ -890,6 +966,9 @@ export function ensureMaterializedReference(cwd: string, materializedDir: string
       }
       tsconfig.compilerOptions = options;
       editProjectJsonc(cwd, "tsconfig.json", tsconfig);
+    }
+    if (!sameTargets(desired.copies, currentCopies)) {
+      writePathsCopies(cwd, desired.copies);
     }
   }
 

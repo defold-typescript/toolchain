@@ -402,8 +402,10 @@ which it takes from the import's last segment:
   with the longest part before the `*`. That key's targets are tried in order,
   and the first one that holds a file is used.
 
-Targets are relative to the `tsconfig.json` that declares them, including one
-reached through `extends`. Point them at files inside the project, or inside a
+Targets are relative to `baseUrl` when one is set, in the root `tsconfig.json`
+or a config it `extends`. Otherwise they are relative to the `tsconfig.json` that
+declares them, including one reached through `extends`. Point them at files
+inside the project, or inside a
 [linked folder](#linked-source-folders) by its link path (`./src/core/*`), never
 at the link's target.
 
@@ -414,7 +416,8 @@ The `@defold-typescript/types` keys belong to the toolchain: the build writes
 them when it
 [materializes the pinned surface](./pinning-defold-target.md#materializing-the-pinned-surface),
 and keeps serving its own declarations for that specifier. Package `imports`
-(`#lib/*` in `package.json`) are not supported.
+(`#lib/*` in `package.json`) are not supported, and they never stand in for an
+alias target that names no file.
 
 `watch` applies an edit to `paths` in the project's own `tsconfig.json` without
 a restart and rebuilds every source. An edit to a config it `extends` takes
