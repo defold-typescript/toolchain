@@ -1623,6 +1623,55 @@ describe("pinned root paths", () => {
     expect(readPaths()).toBeUndefined();
   });
 
+  function stopAtTsconfigWrite(landFirst: boolean, run: () => void): void {
+    const realWrite = fs.writeFileSync;
+    const spy = spyOn(fs, "writeFileSync").mockImplementation(
+      (...args: Parameters<typeof fs.writeFileSync>) => {
+        if (path.basename(String(args[0])) === "tsconfig.json") {
+          if (landFirst) {
+            realWrite(...args);
+          }
+          throw new Error("interrupted");
+        }
+        realWrite(...args);
+      },
+    );
+    try {
+      expect(run).toThrow("interrupted");
+    } finally {
+      spy.mockRestore();
+    }
+  }
+
+  test("a re-pin stopped after its config write leaves no stale record to claim the root's alias", () => {
+    replaceRootAfterPinnedCopy();
+
+    stopAtTsconfigWrite(true, () =>
+      ensureMaterializedReference(cwd, `.defold-types/${surfaceDir("defold-1.12.4")}`),
+    );
+
+    expect(readPaths()).toEqual({ "@lib/*": ["./src/lib/*"], [MANAGED]: [ROOT_REDIRECT] });
+    expect(existsSync(recordPath())).toBe(false);
+
+    ensureMaterializedReference(cwd, null);
+    expect(readPaths()).toEqual({ "@lib/*": ["./src/lib/*"] });
+  });
+
+  test("an un-pin stopped before its config write keeps the record naming its copies", () => {
+    writeInheritedAliasConfigs({ paths: { "@lib/*": ["../src/lib/*"] } });
+    pin();
+
+    stopAtTsconfigWrite(false, () => ensureMaterializedReference(cwd, null));
+
+    expect(readPaths()).toEqual({ [MANAGED]: [ROOT_REDIRECT], "@lib/*": ["./src/lib/*"] });
+    expect(JSON.parse(readFileSync(recordPath(), "utf8"))).toEqual({
+      "@lib/*": ["./src/lib/*"],
+    });
+
+    ensureMaterializedReference(cwd, null);
+    expect(readPaths()).toBeUndefined();
+  });
+
   test("mirrors an inherited alias verbatim when a baseUrl resolves it", () => {
     writeInheritedAliasConfigs({ baseUrl: "..", paths: { "@lib/*": ["src/lib/*"] } });
     pin();

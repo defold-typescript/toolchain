@@ -910,13 +910,14 @@ export function ensureMaterializedReference(cwd: string, materializedDir: string
     const desiredPaths = desired.paths;
     // The record grows before the config gains a copy and shrinks only after
     // the config dropped one, so an interrupted run never leaves a copy in
-    // `tsconfig.json` that the record does not name.
+    // `tsconfig.json` that the record does not name. A record the root ignores
+    // is replaced before the config gains the redirect that would make it
+    // count, so a run stopped after the config edit never leaves it claiming
+    // an alias the root declares.
     let onDisk = recorded;
-    const grows = Object.entries(desired.copies).some(
-      ([key, targets]) => !sameTargets(owned[key], targets),
-    );
-    if (grows) {
-      onDisk = { ...owned, ...desired.copies };
+    const staged = { ...owned, ...desired.copies };
+    if (!sameTargets(staged, recorded)) {
+      onDisk = staged;
       writePathsCopies(cwd, onDisk);
     }
 
