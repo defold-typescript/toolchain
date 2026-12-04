@@ -1,5 +1,5 @@
 {
-  "ref": "v1.23.0",
+  "ref": "v1.24.0",
   "reviews": [
     {
       "version": 1,
@@ -63,6 +63,30 @@
         "minit/minit.lua#report_result": "9b28bf69a058f7b5",
         "minit/minit.lua#request_device_motion_permission": "57d8f673df05a69e",
         "minit/minit.lua#should_show_tutorial": "53afa49906788416"
+      }
+    },
+    {
+      "version": 1,
+      "commits": [
+        "331c5e3840bb6082fb05a72465dedac3bc37bf0e"
+      ],
+      "api": "29b4161ef6f48d3c31a00e6ff6fe7dd6584bf0345e07bc77367cafde1a3cdeea",
+      "doc": "cf580a9b5c81f720fbd013c01098255949531ba9f8ed2ecb4efbe05de35a063c",
+      "source": "91d31b56e99b72955ecd068535f4cf02c9dc644c0ee8729f475f5bdb0786c698",
+      "members": {
+        "minit/editor/minit_package.lua": "9ee3b1ab92363f7b",
+        "minit/minit.lua#get_config_value": "f4ae2a09f5e0bb87",
+        "minit/minit.lua#get_device_tier": "53afa49906788416",
+        "minit/minit.lua#get_motion_quality": "53afa49906788416",
+        "minit/minit.lua#get_user_data": "53afa49906788416",
+        "minit/minit.lua#is_viewable": "53afa49906788416",
+        "minit/minit.lua#loading_done": "53afa49906788416",
+        "minit/minit.lua#on_viewable_change": "6057af0780b2138f",
+        "minit/minit.lua#prefers_reduced_motion": "53afa49906788416",
+        "minit/minit.lua#report_result": "9b28bf69a058f7b5",
+        "minit/minit.lua#request_device_motion_permission": "57d8f673df05a69e",
+        "minit/minit.lua#should_show_tutorial": "53afa49906788416",
+        "minit/minit.lua#track": "bf5559c181a0ecbf"
       }
     }
   ]

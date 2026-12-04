@@ -53,6 +53,9 @@ minit.request_device_motion_permission((permission) => {
 minit.report_result(42);
 minit.report_result("42.5", { flavor_text: "gg", delay: 500, user_data: "" });
 
+minit.track("level_complete");
+minit.track("level_complete", { level: 3, hard_mode: true, char: "fox" });
+
 // @ts-expect-error a score is a number or a string
 minit.report_result(true);
 // @ts-expect-error delay is a number of milliseconds
@@ -61,3 +64,7 @@ minit.report_result(1, { delay: "500" });
 minit.on_viewable_change((viewable: string) => print(viewable));
 // @ts-expect-error the callback is required
 minit.request_device_motion_permission();
+// @ts-expect-error an event prop is a boolean, a number or a string
+minit.track("level_complete", { reward: { coins: 5 } });
+// @ts-expect-error an event needs a name
+minit.track();

@@ -45,6 +45,20 @@ declare module 'minit.minit' {
   export function report_result(score: number | string, options?: ReportResultOptions): void;
 
   /**
+   * Records a custom event for the host's analytics. Name it with any non-empty string;
+   * names that start with `minit.` are reserved for the platform. Each `props` value
+   * must be a boolean, a finite number or a string: any other value, `NaN` or an
+   * infinity included, makes the host drop the whole event rather than store an altered
+   * one. In an HTML5 build it passes the event to the host's `window.minit.track`, or
+   * logs it to the browser console when the host has none. Outside an HTML5 build it
+   * prints the key and props.
+   * @param key The event name.
+   * @param props The event's fields, keyed by name.
+    * @upstreamDoc f20ae9660140
+   */
+  export function track(key: string, props?: { [field: string]: boolean | number | string }): void;
+
+  /**
    * Reads a game config value from the page URL's query parameters (`?difficulty=hard`).
    * Declare each key the game reads in the `config` array of its `meta.json`. The key
    * `userData` is reserved and always returns the default. Outside an HTML5 build it
