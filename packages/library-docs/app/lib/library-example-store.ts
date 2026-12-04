@@ -55,6 +55,12 @@ export function staleLibraryTranslations(
  * Each function the store translates that still renders as Lua because some
  * example has no body: a page shows TypeScript for a function only when every
  * one of its examples resolves.
+ *
+ * A function counts as translated once a stored hash matches one of its
+ * examples, not merely because its name has entries: every library page shares
+ * one store keyed by name, so a translation on one page must not demand one for
+ * an unrelated function of the same name on another. A blank body counts as
+ * missing, since the page would render an empty TypeScript block.
  */
 export function partialLibraryTranslations(
   store: TranslationStore,
@@ -62,10 +68,12 @@ export function partialLibraryTranslations(
 ): string[] {
   const partial = new Set<string>();
   for (const fn of functions) {
-    if (store[fn.name] === undefined || !fn.examples) continue;
-    if (lookupExampleTranslations(store, fn.name, exampleHashes(fn)) === null) {
-      partial.add(fn.name);
-    }
+    const entries = store[fn.name];
+    if (entries === undefined || !fn.examples) continue;
+    const hashes = exampleHashes(fn);
+    if (!hashes.some((hash) => entries.some((entry) => entry.sourceHash === hash))) continue;
+    const bodies = lookupExampleTranslations(store, fn.name, hashes);
+    if (bodies === null || bodies.some((body) => body.trim() === "")) partial.add(fn.name);
   }
   return [...partial].sort();
 }
