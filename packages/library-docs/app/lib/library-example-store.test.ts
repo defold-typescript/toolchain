@@ -19,6 +19,7 @@ const fn = { name: "lib.f", examples: `${codeBlock("lib.f(1)")}${codeBlock("lib.
 const [first, second] = splitExampleSources(fn.examples).map((segment) =>
   hashExampleSource(segment.code),
 );
+const other = { name: "lib.f", examples: codeBlock("other.f(3)") };
 const entry = (sourceHash: string | undefined) => ({
   sourceHash: sourceHash ?? "",
   ts: "lib.f();",
@@ -54,6 +55,24 @@ describe("partialLibraryTranslations", () => {
 
   test("is empty for a function with no store entry", () => {
     expect(partialLibraryTranslations({}, [fn])).toEqual([]);
+  });
+
+  test("names a function whose matching entry has a blank body", () => {
+    for (const ts of ["", "  \n\t"]) {
+      const store: TranslationStore = { "lib.f": [entry(first), { sourceHash: second ?? "", ts }] };
+      expect(partialLibraryTranslations(store, [fn])).toEqual(["lib.f"]);
+    }
+  });
+
+  test("skips a function that only shares its name with a translated one", () => {
+    const store: TranslationStore = { "lib.f": [entry(first), entry(second)] };
+    expect(partialLibraryTranslations(store, [fn, other])).toEqual([]);
+    expect(staleLibraryTranslations(store, [fn, other])).toEqual([]);
+  });
+
+  test("names a function missing a body even beside one that shares its name", () => {
+    const store: TranslationStore = { "lib.f": [entry(first)] };
+    expect(partialLibraryTranslations(store, [fn, other])).toEqual(["lib.f"]);
   });
 });
 
