@@ -13,6 +13,7 @@ import {
   ContainedPathError,
   ensureContainedDir,
   removeContained,
+  replaceContainedFile,
   writeContainedFile,
 } from "./contained-fs";
 import type { DefoldChannel } from "./defold-target";
@@ -392,10 +393,19 @@ function readInheritedPathAliases(
 // The inherited aliases the build copied into the root `paths`, as alias key to
 // the targets it wrote there. It lives in the gitignored `.defold-types/` so no
 // file the project owns carries the bookkeeping; losing it only leaves the
-// copies in place, where they resolve as the inherited aliases do.
+// copies in place, where they resolve as the inherited aliases do. The build
+// writes copies only beside its redirect and drops them with it, so a record
+// beside a root holding no redirect is left from an earlier config and claims
+// nothing.
 export const PATHS_COPIES_RECORD = "tsconfig-paths-copies.json";
 
 const PATHS_COPIES_RECORD_REL = path.posix.join(MATERIALIZED_ROOT, PATHS_COPIES_RECORD);
+
+function holdsManagedRedirect(paths: Record<string, unknown> | undefined): boolean {
+  return Object.entries(paths ?? {}).some(
+    ([key, targets]) => isManagedPathsKey(key) && isManagedPathsTarget(targets),
+  );
+}
 
 function sameTargets(left: unknown, right: unknown): boolean {
   return JSON.stringify(left) === JSON.stringify(right);
@@ -426,7 +436,7 @@ function writePathsCopies(cwd: string, copies: Record<string, string[]>): void {
   if (Object.keys(copies).length === 0) {
     removeContained(cwd, PATHS_COPIES_RECORD_REL);
   } else {
-    writeJson(cwd, PATHS_COPIES_RECORD_REL, copies);
+    replaceContainedFile(cwd, PATHS_COPIES_RECORD_REL, `${formatJsonLikeBiome(copies)}\n`);
   }
 }
 
@@ -894,22 +904,20 @@ export function ensureMaterializedReference(cwd: string, materializedDir: string
             path.join(cwd, MATERIALIZED_ROOT, dirName),
             publishedSubpaths(resolveTypesPackageRoot()),
           );
-    const currentCopies = readPathsCopies(cwd);
-    const desired = mergePinnedRootPaths(
-      currentPaths,
-      managedPaths,
-      inherited.aliases,
-      currentCopies,
-    );
+    const recorded = readPathsCopies(cwd);
+    const owned = holdsManagedRedirect(currentPaths) ? recorded : {};
+    const desired = mergePinnedRootPaths(currentPaths, managedPaths, inherited.aliases, owned);
     const desiredPaths = desired.paths;
     // The record grows before the config gains a copy and shrinks only after
     // the config dropped one, so an interrupted run never leaves a copy in
     // `tsconfig.json` that the record does not name.
+    let onDisk = recorded;
     const grows = Object.entries(desired.copies).some(
-      ([key, targets]) => !sameTargets(currentCopies[key], targets),
+      ([key, targets]) => !sameTargets(owned[key], targets),
     );
     if (grows) {
-      writePathsCopies(cwd, { ...currentCopies, ...desired.copies });
+      onDisk = { ...owned, ...desired.copies };
+      writePathsCopies(cwd, onDisk);
     }
 
     if (dirName === null) {
@@ -925,7 +933,7 @@ export function ensureMaterializedReference(cwd: string, materializedDir: string
         tsconfig.compilerOptions = options;
         editProjectJsonc(cwd, "tsconfig.json", tsconfig);
       }
-      if (!sameTargets(desired.copies, currentCopies)) {
+      if (!sameTargets(desired.copies, onDisk)) {
         writePathsCopies(cwd, desired.copies);
       }
       return;
@@ -967,7 +975,7 @@ export function ensureMaterializedReference(cwd: string, materializedDir: string
       tsconfig.compilerOptions = options;
       editProjectJsonc(cwd, "tsconfig.json", tsconfig);
     }
-    if (!sameTargets(desired.copies, currentCopies)) {
+    if (!sameTargets(desired.copies, onDisk)) {
       writePathsCopies(cwd, desired.copies);
     }
   }

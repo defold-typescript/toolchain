@@ -358,8 +358,11 @@ removes only what it wrote when there is no surface to point at. `build`,
 `paths` of its own and inherits them through `extends`, the build copies each
 inherited alias into it beside its entry, still naming the same files, so the
 entry does not hide them, and records the copies in `.defold-types/`. Removing
-the pin removes the recorded copies. An alias your `tsconfig.json` declares is
-left alone, even one that repeats an inherited alias. A checkout without
+the pin removes the recorded copies you have not changed. The record counts
+only while `tsconfig.json` holds the build's `@defold-typescript/types` entry,
+so a `tsconfig.json` you replace keeps every alias it declares. An alias your
+`tsconfig.json` declares is left alone, even one that repeats an inherited
+alias. A checkout without
 `.defold-types/` keeps the copies when the pin is removed, and they resolve as
 the inherited aliases do. An alias you declare for
 `@defold-typescript/types` yourself is left alone — and then owns resolution in
