@@ -571,7 +571,7 @@ declare global {
     /**
      * This constant has a string describing the current LuaSocket version.
      */
-    const _VERSION: number & { readonly __brand: "socket._VERSION" };
+    const _VERSION: string & { readonly __brand: "socket._VERSION" };
     /**
      * This function is a shortcut that creates and returns a TCP client object connected to a remote
      * address at a given port. Optionally, the user can also specify the local address and port to

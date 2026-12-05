@@ -74,6 +74,12 @@ const _s: string = editor.get("/main/game.script", "path") as string;
 editor.transact([editor.tx.set("/main/game.script", "text", "x")]);
 void _s;
 
+// The reference states these variables are strings only in prose.
+const _editorVersion: string = editor.version;
+const _engineSha1: string = editor.engine_sha1;
+const _editorSha1: string = editor.editor_sha1;
+void [_editorVersion, _engineSha1, _editorSha1];
+
 // The call shapes the reference documents, verbatim from the upstream examples.
 editor.bob({ archive: true, platform: editor.platform }, "distclean", "resolve", "build", "bundle");
 const _captured: undefined | string = editor.execute("git", "log", "--oneline", {

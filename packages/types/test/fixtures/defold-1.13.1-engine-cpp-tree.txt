@@ -524,6 +524,7 @@ engine/rig/src/rig.cpp
 engine/rig/src/rig_null.cpp
 engine/rig/src/test/test_rig.cpp
 engine/script/src/luasocket/except.c
+engine/script/src/luasocket/luasocket.c
 engine/script/src/script.cpp
 engine/script/src/script_bitop.cpp
 engine/script/src/script_ddf.cpp

@@ -737,6 +737,162 @@
     "annotated": "required",
     "declared": "optional"
   },
+  "runtime:gui.PROP_COLOR:too-loose:value": {
+    "verdict": "corrected",
+    "correction": "STRING_CONSTANTS:gui.PROP_COLOR",
+    "annotated": "number",
+    "declared": "string"
+  },
+  "runtime:gui.PROP_COLOR:too-narrow:value": {
+    "verdict": "corrected",
+    "correction": "STRING_CONSTANTS:gui.PROP_COLOR",
+    "annotated": "number",
+    "declared": "string"
+  },
+  "runtime:gui.PROP_EULER:too-loose:value": {
+    "verdict": "corrected",
+    "correction": "STRING_CONSTANTS:gui.PROP_EULER",
+    "annotated": "number",
+    "declared": "string"
+  },
+  "runtime:gui.PROP_EULER:too-narrow:value": {
+    "verdict": "corrected",
+    "correction": "STRING_CONSTANTS:gui.PROP_EULER",
+    "annotated": "number",
+    "declared": "string"
+  },
+  "runtime:gui.PROP_FILL_ANGLE:too-loose:value": {
+    "verdict": "corrected",
+    "correction": "STRING_CONSTANTS:gui.PROP_FILL_ANGLE",
+    "annotated": "number",
+    "declared": "string"
+  },
+  "runtime:gui.PROP_FILL_ANGLE:too-narrow:value": {
+    "verdict": "corrected",
+    "correction": "STRING_CONSTANTS:gui.PROP_FILL_ANGLE",
+    "annotated": "number",
+    "declared": "string"
+  },
+  "runtime:gui.PROP_INNER_RADIUS:too-loose:value": {
+    "verdict": "corrected",
+    "correction": "STRING_CONSTANTS:gui.PROP_INNER_RADIUS",
+    "annotated": "number",
+    "declared": "string"
+  },
+  "runtime:gui.PROP_INNER_RADIUS:too-narrow:value": {
+    "verdict": "corrected",
+    "correction": "STRING_CONSTANTS:gui.PROP_INNER_RADIUS",
+    "annotated": "number",
+    "declared": "string"
+  },
+  "runtime:gui.PROP_LEADING:too-loose:value": {
+    "verdict": "corrected",
+    "correction": "STRING_CONSTANTS:gui.PROP_LEADING",
+    "annotated": "number",
+    "declared": "string"
+  },
+  "runtime:gui.PROP_LEADING:too-narrow:value": {
+    "verdict": "corrected",
+    "correction": "STRING_CONSTANTS:gui.PROP_LEADING",
+    "annotated": "number",
+    "declared": "string"
+  },
+  "runtime:gui.PROP_OUTLINE:too-loose:value": {
+    "verdict": "corrected",
+    "correction": "STRING_CONSTANTS:gui.PROP_OUTLINE",
+    "annotated": "number",
+    "declared": "string"
+  },
+  "runtime:gui.PROP_OUTLINE:too-narrow:value": {
+    "verdict": "corrected",
+    "correction": "STRING_CONSTANTS:gui.PROP_OUTLINE",
+    "annotated": "number",
+    "declared": "string"
+  },
+  "runtime:gui.PROP_POSITION:too-loose:value": {
+    "verdict": "corrected",
+    "correction": "STRING_CONSTANTS:gui.PROP_POSITION",
+    "annotated": "number",
+    "declared": "string"
+  },
+  "runtime:gui.PROP_POSITION:too-narrow:value": {
+    "verdict": "corrected",
+    "correction": "STRING_CONSTANTS:gui.PROP_POSITION",
+    "annotated": "number",
+    "declared": "string"
+  },
+  "runtime:gui.PROP_ROTATION:too-loose:value": {
+    "verdict": "corrected",
+    "correction": "STRING_CONSTANTS:gui.PROP_ROTATION",
+    "annotated": "number",
+    "declared": "string"
+  },
+  "runtime:gui.PROP_ROTATION:too-narrow:value": {
+    "verdict": "corrected",
+    "correction": "STRING_CONSTANTS:gui.PROP_ROTATION",
+    "annotated": "number",
+    "declared": "string"
+  },
+  "runtime:gui.PROP_SCALE:too-loose:value": {
+    "verdict": "corrected",
+    "correction": "STRING_CONSTANTS:gui.PROP_SCALE",
+    "annotated": "number",
+    "declared": "string"
+  },
+  "runtime:gui.PROP_SCALE:too-narrow:value": {
+    "verdict": "corrected",
+    "correction": "STRING_CONSTANTS:gui.PROP_SCALE",
+    "annotated": "number",
+    "declared": "string"
+  },
+  "runtime:gui.PROP_SHADOW:too-loose:value": {
+    "verdict": "corrected",
+    "correction": "STRING_CONSTANTS:gui.PROP_SHADOW",
+    "annotated": "number",
+    "declared": "string"
+  },
+  "runtime:gui.PROP_SHADOW:too-narrow:value": {
+    "verdict": "corrected",
+    "correction": "STRING_CONSTANTS:gui.PROP_SHADOW",
+    "annotated": "number",
+    "declared": "string"
+  },
+  "runtime:gui.PROP_SIZE:too-loose:value": {
+    "verdict": "corrected",
+    "correction": "STRING_CONSTANTS:gui.PROP_SIZE",
+    "annotated": "number",
+    "declared": "string"
+  },
+  "runtime:gui.PROP_SIZE:too-narrow:value": {
+    "verdict": "corrected",
+    "correction": "STRING_CONSTANTS:gui.PROP_SIZE",
+    "annotated": "number",
+    "declared": "string"
+  },
+  "runtime:gui.PROP_SLICE9:too-loose:value": {
+    "verdict": "corrected",
+    "correction": "STRING_CONSTANTS:gui.PROP_SLICE9",
+    "annotated": "number",
+    "declared": "string"
+  },
+  "runtime:gui.PROP_SLICE9:too-narrow:value": {
+    "verdict": "corrected",
+    "correction": "STRING_CONSTANTS:gui.PROP_SLICE9",
+    "annotated": "number",
+    "declared": "string"
+  },
+  "runtime:gui.PROP_TRACKING:too-loose:value": {
+    "verdict": "corrected",
+    "correction": "STRING_CONSTANTS:gui.PROP_TRACKING",
+    "annotated": "number",
+    "declared": "string"
+  },
+  "runtime:gui.PROP_TRACKING:too-narrow:value": {
+    "verdict": "corrected",
+    "correction": "STRING_CONSTANTS:gui.PROP_TRACKING",
+    "annotated": "number",
+    "declared": "string"
+  },
   "runtime:gui.screen_to_local:too-loose:2": {
     "verdict": "corrected",
     "correction": "PARAM_TYPE_CORRECTIONS:gui.screen_to_local:param:screen_position",
@@ -1042,6 +1198,18 @@
     "reason": "RenderScript_RenderTarget (render_script.cpp) pushes the render target as a number asset handle, and CheckRenderTarget / RenderScript_DeleteRenderTarget read it with lua_isnumber; the declaration keeps the Opaque<\"render_target\"> brand so a render target is never passed where a plain number or another handle is expected",
     "annotated": "hash|number|string",
     "declared": "hash|string|userdata"
+  },
+  "runtime:render.RENDER_TARGET_DEFAULT:too-loose:value": {
+    "verdict": "corrected",
+    "correction": "NIL_CONSTANTS:render.RENDER_TARGET_DEFAULT",
+    "annotated": "number",
+    "declared": "nil"
+  },
+  "runtime:render.RENDER_TARGET_DEFAULT:too-narrow:value": {
+    "verdict": "corrected",
+    "correction": "NIL_CONSTANTS:render.RENDER_TARGET_DEFAULT",
+    "annotated": "number",
+    "declared": "nil"
   },
   "runtime:render.render_target:too-loose:return1": {
     "verdict": "accepted",

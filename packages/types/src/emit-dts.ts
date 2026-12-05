@@ -7612,19 +7612,18 @@ function prepareConstant(c: ApiConstant, prefix: string): PreparedConstant | nul
   return { name: stripped, fqn: c.name, original: c };
 }
 
-// Where the engine registers a constant as a string: the vendored binding file
-// and the call there whose macro pushes the literal.
-export interface StringConstantSource {
-  readonly binding: string;
-  readonly macro: string;
-  readonly call: string;
-}
+// Where the engine registers a constant as a string: the vendored binding file,
+// and either the call there whose macro pushes the literal or the
+// `lua_pushstring` / `lua_pushliteral` call itself.
+export type StringConstantSource =
+  | { readonly binding: string; readonly macro: string; readonly call: string }
+  | { readonly binding: string; readonly push: string };
 
 const GUI_SCRIPT = "engine/gui/src/gui_script.cpp";
 const IMAGE_SCRIPT = "engine/gamesys/src/gamesys/scripts/script_image.cpp";
 
-// Constants the engine registers with `lua_pushliteral`, keyed by FQN. The
-// ref-docs give constants no type, and every other constant is a number;
+// Constants the engine registers as strings, keyed by FQN. The ref-docs give
+// constants no type, and every other constant is a number;
 // `string-constant-provenance.test.ts` reds when a vendored binding stops
 // pushing one as a string.
 export const STRING_CONSTANTS: ReadonlyMap<string, StringConstantSource> = new Map([
@@ -7658,6 +7657,13 @@ export const STRING_CONSTANTS: ReadonlyMap<string, StringConstantSource> = new M
     `image.${name}`,
     { binding: IMAGE_SCRIPT, macro: "SETCONSTANT", call: `SETCONSTANT(${name}, "${value}")` },
   ]),
+  [
+    "socket._VERSION",
+    {
+      binding: "engine/script/src/luasocket/luasocket.c",
+      push: "lua_pushstring(L, LUASOCKET_VERSION)",
+    },
+  ],
 ]);
 
 // Documented constants the engine never registers, keyed by FQN with the
@@ -7829,6 +7835,9 @@ export const VARIABLE_TYPE_OVERRIDES: ReadonlyMap<string, VariableTypeOverride> 
       },
     },
   ],
+  ["editor.version", { ts: "string", refDoc: { contains: "A string, version name of Defold" } }],
+  ["editor.engine_sha1", { ts: "string", refDoc: { contains: "A string, SHA1 of Defold engine" } }],
+  ["editor.editor_sha1", { ts: "string", refDoc: { contains: "A string, SHA1 of Defold editor" } }],
 ]);
 
 function emitVariable(

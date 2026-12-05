@@ -16,11 +16,11 @@ declare global {
     /**
      * A string, SHA1 of Defold editor
      */
-    const editor_sha1: unknown;
+    const editor_sha1: string;
     /**
      * A string, SHA1 of Defold engine
      */
-    const engine_sha1: unknown;
+    const engine_sha1: string;
     /**
      * Editor platform id.
      * A `string`, either:
@@ -33,7 +33,7 @@ declare global {
     /**
      * A string, version name of Defold
      */
-    const version: unknown;
+    const version: string;
     /**
      * Run bob the builder program
      * For the full documentation of the available commands and options, see the bob manual.

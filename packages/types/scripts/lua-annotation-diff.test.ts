@@ -8,11 +8,13 @@ import {
   correctionAgreement,
   diffAllAnnotated,
   diffAnnotated,
+  diffAnnotatedField,
   readAnnotationVerdicts,
   type SlotCorrection,
   seedAnnotationVerdicts,
 } from "./lua-annotation-diff";
 import {
+  type AnnotatedField,
   type AnnotatedFunction,
   type AnnotatedParam,
   type AnnotationModel,
@@ -295,6 +297,66 @@ describe("diffAnnotated", () => {
     );
     if (!mismatch) throw new Error("expected a mismatch");
     expect(annotationMismatchKey(mismatch)).toBe("editor:test.fn:too-narrow:1");
+  });
+});
+
+function field(name: string, types: string[]): AnnotatedField {
+  return { name, types, optional: false };
+}
+
+describe("diffAnnotatedField", () => {
+  test("a value annotated string against a declared number is too loose and too narrow", () => {
+    const found = diffAnnotatedField(
+      "socket._VERSION",
+      field("_VERSION", ["string"]),
+      ["number"],
+      EMPTY_MODEL,
+    );
+    expect(rules(found)).toEqual([
+      { rule: "too-loose", slot: "value", annotated: "string", declared: "number" },
+      { rule: "too-narrow", slot: "value", annotated: "string", declared: "number" },
+    ]);
+    expect(found.map(annotationMismatchKey)).toEqual([
+      "runtime:socket._VERSION:too-loose:value",
+      "runtime:socket._VERSION:too-narrow:value",
+    ]);
+  });
+
+  test("an agreeing value, an any, a function and a nested namespace report nothing", () => {
+    expect(diffAnnotatedField("x.A", field("A", ["integer"]), ["number"], EMPTY_MODEL)).toEqual([]);
+    expect(diffAnnotatedField("x.A", field("A", ["any"]), ["number"], EMPTY_MODEL)).toEqual([]);
+    expect(diffAnnotatedField("x.A", field("A", ["string"]), "any", EMPTY_MODEL)).toEqual([]);
+    expect(
+      diffAnnotatedField("x.f", field("f", ["fun(a: number):string"]), ["number"], EMPTY_MODEL),
+    ).toEqual([]);
+    expect(diffAnnotatedField("x.f", field("f", ["fun()"]), undefined, EMPTY_MODEL)).toEqual([]);
+    expect(
+      diffAnnotatedField("x.dns", field("dns", ["defold_api.x.dns"]), undefined, EMPTY_MODEL),
+    ).toEqual([]);
+  });
+
+  test("an annotated value with no declaration is a missing declaration", () => {
+    const found = diffAnnotatedField(
+      "x.A",
+      field("A", ["string"]),
+      undefined,
+      EMPTY_MODEL,
+      "editor",
+    );
+    expect(rules(found)).toEqual([
+      { rule: "missing-declaration", slot: undefined, annotated: "annotated", declared: "absent" },
+    ]);
+    expect(found.map(annotationMismatchKey)).toEqual(["editor:x.A:missing-declaration"]);
+  });
+
+  test("a declared nil-only value compares as nil; a declared nil member is otherwise dropped", () => {
+    expect(rules(diffAnnotatedField("x.A", field("A", ["number"]), ["nil"], EMPTY_MODEL))).toEqual([
+      { rule: "too-loose", slot: "value", annotated: "number", declared: "nil" },
+      { rule: "too-narrow", slot: "value", annotated: "number", declared: "nil" },
+    ]);
+    expect(
+      diffAnnotatedField("x.A", field("A", ["number", "nil"]), ["nil", "number"], EMPTY_MODEL),
+    ).toEqual([]);
   });
 });
 
@@ -644,6 +706,70 @@ describe("annotation verdict gate", () => {
     const problems = annotationVerdictProblems(mismatches, verdicts, fixedModel);
     expect(problems).toHaveLength(1);
     expect(problems[0]).toContain(key);
+  });
+
+  test("namespace values are compared, a nil-only declaration as nil", () => {
+    for (const rule of ["too-loose", "too-narrow"]) {
+      expect(mismatches.get(`runtime:render.RENDER_TARGET_DEFAULT:${rule}:value`)).toMatchObject({
+        annotated: "number",
+        declared: "nil",
+      });
+      expect(mismatches.get(`runtime:gui.PROP_COLOR:${rule}:value`)).toMatchObject({
+        annotated: "number",
+        declared: "string",
+      });
+    }
+  });
+
+  test("a corrected value verdict naming another live correction is a problem", () => {
+    const key = "runtime:gui.PROP_COLOR:too-loose:value";
+    expect(verdicts[key]?.correction).toBe("STRING_CONSTANTS:gui.PROP_COLOR");
+    const rewritten = {
+      ...verdicts,
+      [key]: {
+        ...verdicts[key],
+        verdict: "corrected" as const,
+        correction: "NIL_CONSTANTS:render.RENDER_TARGET_DEFAULT",
+      },
+    };
+    const problems = annotationVerdictProblems(mismatches, rewritten, diffModel);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain(key);
+  });
+
+  test("a corrected value verdict whose annotation no longer repeats the defect is a problem", () => {
+    const problemKeys = (problems: string[]) => problems.map((p) => p.slice(0, p.indexOf(": ")));
+
+    // Every `gui.PROP_*` field is typed `gui.PROP`, whose value type is this enum's.
+    const enumKey = "runtime:defold_enum.gui.PROP";
+    const prop = diffModel.enums.get(enumKey);
+    if (!prop) throw new Error(`${enumKey} is not annotated`);
+    const enums = new Map(diffModel.enums);
+    enums.set(enumKey, { ...prop, types: ["string"] });
+    const propKeys = Object.keys(verdicts).filter(
+      (key) => key.startsWith("runtime:gui.PROP_") && key.endsWith(":value"),
+    );
+    expect(propKeys).toHaveLength(26);
+    expect(
+      problemKeys(annotationVerdictProblems(mismatches, verdicts, { ...diffModel, enums })),
+    ).toEqual(propKeys);
+
+    const classKey = "runtime:defold_api.render";
+    const render = diffModel.classes.get(classKey);
+    if (!render) throw new Error(`${classKey} is not annotated`);
+    const classes = new Map(diffModel.classes);
+    classes.set(classKey, {
+      ...render,
+      fields: render.fields.map((f) =>
+        f.name === "RENDER_TARGET_DEFAULT" ? { ...f, types: ["nil"] } : f,
+      ),
+    });
+    expect(
+      problemKeys(annotationVerdictProblems(mismatches, verdicts, { ...diffModel, classes })),
+    ).toEqual([
+      "runtime:render.RENDER_TARGET_DEFAULT:too-loose:value",
+      "runtime:render.RENDER_TARGET_DEFAULT:too-narrow:value",
+    ]);
   });
 
   test("seeding round-trips the committed verdicts", () => {

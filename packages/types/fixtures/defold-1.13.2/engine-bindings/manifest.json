@@ -253,6 +253,11 @@
       "sha256": "0243d84fbbd01cd9c8c437e7d6fa651c9d02cda8ab6bffebfb3eae0db8abe3f6"
     },
     {
+      "path": "engine/script/src/luasocket/luasocket.c",
+      "blobSha": "0596315920852eb522c9018b00c393f67cd02363",
+      "sha256": "0d6632d082e1790e2175d1aff21a8b22a8870e0bd4f66ba0337e65d188782c3f"
+    },
+    {
       "path": "engine/script/src/script.cpp",
       "blobSha": "7b5e8dfca10e0d4975ba8c25cfc2bd29fdc635a0",
       "sha256": "aa4aa49610f1fd0451ebe5b83f2dea464a5f90de5269fe01edc43a31c12143bb"
