@@ -22,9 +22,13 @@ const PLATFORM_STUB = /_(null|android)\.cpp$/;
 const LUA_SOURCE =
   /\bluaL_register\s*\(|\bluaL_[rR]eg\s+\w+\s*\[\s*\]|\b\w+\s*\(\s*(?:struct\s+)?lua_State\s*\*/;
 // C sources a binding pin reads: LuaSocket's `except.c` defines the functions
-// `socket.newtry` and `socket.protect` return. The binding extractor lists only
-// `.cpp` files, so it never reads them.
-const PINNED_C_SOURCES: ReadonlySet<string> = new Set(["engine/script/src/luasocket/except.c"]);
+// `socket.newtry` and `socket.protect` return, and its `luasocket.c` pushes
+// `socket._VERSION` as a string. The binding extractor lists only `.cpp` files,
+// so it never reads them.
+const PINNED_C_SOURCES: ReadonlySet<string> = new Set([
+  "engine/script/src/luasocket/except.c",
+  "engine/script/src/luasocket/luasocket.c",
+]);
 
 export interface EngineBlobId {
   readonly path: string;

@@ -2,7 +2,10 @@
 
 // The standalone LuaSocket aliases are exported for consumer code, so a literal
 // in each alias's set assigns cleanly and the intersection aliases resolve
-// against the committed receiver interfaces.
+// against the committed receiver interfaces. `socket._VERSION` is the string
+// LuaSocket pushes.
+
+const version: string = socket._VERSION;
 
 const tcpOptions: socket.TCPOptions = "keepalive";
 const tcpReceivePattern: socket.TCPReceivePattern = "*l";
@@ -15,6 +18,7 @@ const tcpHandle = undefined as unknown as socket.TCP;
 const udpHandle = undefined as unknown as socket.UDP;
 
 void [
+  version,
   tcpOptions,
   tcpReceivePattern,
   tcpReceiveError,

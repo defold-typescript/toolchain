@@ -1,4 +1,6 @@
+import type ts from "typescript";
 import {
+  NIL_CONSTANTS,
   OPTIONAL_SLOT_CORRECTIONS,
   PARAM_TYPE_CORRECTIONS,
   type ParamTypeCorrection,
@@ -6,6 +8,7 @@ import {
   RETURN_TYPE_CORRECTIONS,
   type RequiredSlotCorrection,
   type ReturnTypeCorrection,
+  STRING_CONSTANTS,
 } from "../src/emit-dts";
 import { matchBracket, splitTopLevel } from "../src/luals-type-expr";
 import type { LuaKind } from "./engine-binding-extract";
@@ -15,6 +18,7 @@ import {
   readAnnotationVerdicts,
 } from "./lua-annotation-verdicts";
 import {
+  type AnnotatedField,
   type AnnotatedFunction,
   type AnnotatedGeneric,
   type AnnotatedReturn,
@@ -25,9 +29,12 @@ import {
 import {
   type DeclaredFunction,
   type DeclaredKinds,
+  declaredKinds,
+  declaredMembers,
   editorSurfaceProgram,
   readDeclaredSurface,
   surfaceProgram,
+  UnmappedLuaKindError,
 } from "./lua-kind";
 import { type ApiTarget, loadApiTargets } from "./regen";
 
@@ -424,6 +431,40 @@ export function diffAnnotated(
   return out.sort((a, b) => annotationMismatchKey(a).localeCompare(annotationMismatchKey(b)));
 }
 
+// A `defold_api.<ns>` field typed as a function or a nested namespace is not a
+// value: the function is compared on its own, the namespace through its class.
+function isValueField(field: AnnotatedField): boolean {
+  return !field.types.some((type) => /^fun\s*\(/.test(type) || type.startsWith("defold_api."));
+}
+
+// A declared `T | undefined` compares as `T`, the way an annotated `T|nil` does;
+// a constant the engine never registers is declared `undefined` alone, and that
+// nil is the kind upstream is compared against.
+function valueKinds(kinds: DeclaredKinds): DeclaredKinds {
+  if (kinds === "any") return kinds;
+  const present = withoutNil(kinds);
+  return present.length > 0 ? present : kinds;
+}
+
+// A namespace constant or variable, compared by kind under slot `value`.
+// `declared` keeps its nil member; `undefined` when nothing declares `name`.
+export function diffAnnotatedField(
+  name: string,
+  annotated: AnnotatedField,
+  declared: DeclaredKinds | undefined,
+  model: AnnotationModel,
+  surface: AnnotationSurface = "runtime",
+): AnnotationMismatch[] {
+  if (!isValueField(annotated)) return [];
+  if (declared === undefined) {
+    return [
+      { surface, name, rule: "missing-declaration", annotated: "annotated", declared: "absent" },
+    ];
+  }
+  const resolved = annotationKinds(model, surface, annotated.types);
+  return kindMismatches({ surface, name, slot: "value" }, resolved, valueKinds(declared));
+}
+
 export function defaultTarget(): ApiTarget {
   const target = loadApiTargets().find((candidate) => candidate.default === true);
   if (!target) throw new Error("api-targets.json: no default target");
@@ -443,10 +484,43 @@ export interface AnnotationDiff {
   readonly model: AnnotationModel;
 }
 
+const NAMESPACE_CLASS = "defold_api.";
+
+// A compared namespace's nested ones, such as the editor's `editor.ui.ALIGNMENT`,
+// hold its enum values and are compared with it.
+function withinCompared(namespace: string, compared: ReadonlySet<string>): boolean {
+  for (let at = namespace; at !== ""; at = at.slice(0, Math.max(at.lastIndexOf("."), 0))) {
+    if (compared.has(at)) return true;
+  }
+  return false;
+}
+
+// The kinds of every constant and variable declared directly in each namespace,
+// nil kept. An unmapped type is reported and read as `any`.
+function declaredValueKinds(
+  program: ts.Program,
+  namespaces: readonly string[],
+  unmapped: string[],
+): Map<string, DeclaredKinds> {
+  const checker = program.getTypeChecker();
+  const out = new Map<string, DeclaredKinds>();
+  for (const [fqn, symbol] of declaredMembers(program, namespaces).constants) {
+    try {
+      out.set(fqn, declaredKinds(checker.getTypeOfSymbol(symbol), checker));
+    } catch (error) {
+      if (!(error instanceof UnmappedLuaKindError)) throw error;
+      unmapped.push(`${fqn} value: ${error.typeText}`);
+      out.set(fqn, "any");
+    }
+  }
+  return out;
+}
+
 // The default target only: older ref-doc zips ship no annotations. Runtime
-// functions are compared within the target's modules; editor functions within
-// the namespaces upstream annotates, read from the editor-script surface so the
-// editor overlays count.
+// functions and namespace values are compared within the target's modules;
+// editor ones within the namespaces upstream annotates functions in, read from
+// the editor-script surface so the editor overlays count. A value is a
+// `---@field` of the namespace's `defold_api.<ns>` class.
 export function diffAllAnnotated(target: ApiTarget = defaultTarget()): AnnotationDiff {
   const model = loadAnnotations(target);
   const annotatedNamespaces = (surface: AnnotationSurface) =>
@@ -462,8 +536,30 @@ export function diffAllAnnotated(target: ApiTarget = defaultTarget()): Annotatio
   const unmapped: string[] = [];
   for (const [surface, namespaces, program] of surfaces) {
     const compared = new Set(namespaces);
-    const declared = readDeclaredSurface(program(), namespaces);
-    unmapped.push(...declared.unmapped.map((entry) => `${surface}: ${entry}`));
+    const checked = program();
+    const declared = readDeclaredSurface(checked, namespaces);
+    const classes = [...model.classes.values()].filter(
+      (cls) =>
+        cls.surface === surface &&
+        cls.name.startsWith(NAMESPACE_CLASS) &&
+        withinCompared(cls.name.slice(NAMESPACE_CLASS.length), compared),
+    );
+    const valueUnmapped: string[] = [];
+    const values = declaredValueKinds(
+      checked,
+      classes.map((cls) => cls.name.slice(NAMESPACE_CLASS.length)),
+      valueUnmapped,
+    );
+    unmapped.push(
+      ...[...declared.unmapped, ...valueUnmapped].map((entry) => `${surface}: ${entry}`),
+    );
+    for (const cls of classes) {
+      const namespace = cls.name.slice(NAMESPACE_CLASS.length);
+      for (const field of cls.fields) {
+        const fqn = `${namespace}.${field.name}`;
+        mismatches.push(...diffAnnotatedField(fqn, field, values.get(fqn), model, surface));
+      }
+    }
     const names = new Set(declared.functions.keys());
     for (const fn of model.functions.values()) {
       const namespace = namespaceOf(fn.name);
@@ -695,8 +791,64 @@ function seedCorrection(
   return correctionAgreement(correction, annotated, model) === "repeats" ? correction : undefined;
 }
 
-export function correctionId(correction: SlotCorrection): string {
+// A constant table entry that fixes a namespace value's type, keyed by FQN.
+export interface ValueCorrection {
+  readonly table: "STRING_CONSTANTS" | "NIL_CONSTANTS";
+  readonly key: string;
+}
+
+function allValueCorrections(): ValueCorrection[] {
+  return [
+    ...[...STRING_CONSTANTS.keys()].map(
+      (key): ValueCorrection => ({ table: "STRING_CONSTANTS", key }),
+    ),
+    ...[...NIL_CONSTANTS.keys()].map((key): ValueCorrection => ({ table: "NIL_CONSTANTS", key })),
+  ];
+}
+
+// The entry that already fixes the value a mismatch reports, when upstream's
+// annotation repeats the defect it corrects: a string constant it does not type
+// as a string, or an unregistered one it does not type as nil alone.
+export function fieldCorrection(
+  mismatch: AnnotationMismatch,
+  model: AnnotationModel,
+): ValueCorrection | undefined {
+  if (mismatch.slot !== "value") return undefined;
+  if (mismatch.rule !== "too-loose" && mismatch.rule !== "too-narrow") return undefined;
+  const namespace = namespaceOf(mismatch.name);
+  if (namespace === undefined) return undefined;
+  const member = mismatch.name.slice(namespace.length + 1);
+  const field = model.classes
+    .get(`${mismatch.surface}:${NAMESPACE_CLASS}${namespace}`)
+    ?.fields.find((candidate) => candidate.name === member);
+  if (!field) return undefined;
+  const resolved = annotationKinds(model, mismatch.surface, field.types);
+  if (resolved.kinds === "any" || resolved.unmapped.length > 0) return undefined;
+  const key = mismatch.name;
+  if (STRING_CONSTANTS.has(key) && !resolved.kinds.includes("string")) {
+    return { table: "STRING_CONSTANTS", key };
+  }
+  if (NIL_CONSTANTS.has(key) && withoutNil(resolved.kinds).length > 0) {
+    return { table: "NIL_CONSTANTS", key };
+  }
+  return undefined;
+}
+
+export function correctionId(correction: SlotCorrection | ValueCorrection): string {
   return `${correction.table}:${correction.key}`;
+}
+
+// The id of the correction seeding records a mismatch as corrected by, if any.
+function seededCorrectionId(
+  mismatch: AnnotationMismatch,
+  model: AnnotationModel,
+  corrections: readonly SlotCorrection[],
+): string | undefined {
+  const correction =
+    mismatch.slot === "value"
+      ? fieldCorrection(mismatch, model)
+      : seedCorrection(mismatch, model, corrections);
+  return correction ? correctionId(correction) : undefined;
 }
 
 function sameEvidence(verdict: AnnotationVerdict, mismatch: AnnotationMismatch): boolean {
@@ -712,7 +864,7 @@ export function annotationVerdictProblems(
   model: AnnotationModel,
 ): string[] {
   const corrections = allSlotCorrections();
-  const live = new Set(corrections.map(correctionId));
+  const live = new Set([...corrections, ...allValueCorrections()].map(correctionId));
   const problems: string[] = [];
   for (const [key, m] of mismatches) {
     if (!(key in verdicts)) {
@@ -740,10 +892,10 @@ export function annotationVerdictProblems(
       problems.push(`${key}: ${v.correction} names no live correction`);
       continue;
     }
-    const seeded = seedCorrection(m, model, corrections);
-    if (!seeded || correctionId(seeded) !== v.correction) {
+    const seeded = seededCorrectionId(m, model, corrections);
+    if (seeded !== v.correction) {
       problems.push(
-        `${key}: ${v.correction} no longer fixes this mismatch (seeding picks ${seeded ? correctionId(seeded) : "none"}); re-triage`,
+        `${key}: ${v.correction} no longer fixes this mismatch (seeding picks ${seeded ?? "none"}); re-triage`,
       );
     }
   }
@@ -772,8 +924,7 @@ export function seedAnnotationVerdicts(
   for (const [key, m] of mismatches) {
     const kept = prior[key];
     const evidence = { annotated: m.annotated, declared: m.declared };
-    const correction = seedCorrection(m, model, corrections);
-    const seededId = correction ? correctionId(correction) : undefined;
+    const seededId = seededCorrectionId(m, model, corrections);
     if (kept && kept.verdict !== "open") {
       const holds =
         sameEvidence(kept, m) && (kept.verdict === "accepted" || kept.correction === seededId);
