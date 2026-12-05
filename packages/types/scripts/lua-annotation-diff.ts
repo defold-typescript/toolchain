@@ -316,11 +316,13 @@ function kindsText(kinds: DeclaredKinds | readonly LuaKind[]): string {
 type SlotBase = Pick<AnnotationMismatch, "surface" | "name" | "slot" | "param">;
 
 // An unmapped annotation is reported and never compared; otherwise kinds are
-// compared with nil removed from both sides, and never against `any`.
+// compared with the annotated side normalized by `annotatedKinds` (nil removed,
+// by default) against `target` as given, and never against `any`.
 function kindMismatches(
   base: SlotBase,
   resolved: AnnotationKinds,
   target: DeclaredKinds,
+  annotatedKinds: (kinds: readonly LuaKind[]) => LuaKind[] = withoutNil,
 ): AnnotationMismatch[] {
   if (resolved.unmapped.length > 0) {
     return [
@@ -333,7 +335,7 @@ function kindMismatches(
     ];
   }
   if (resolved.kinds === "any" || target === "any") return [];
-  const accepted: readonly LuaKind[] = resolved.kinds.filter((kind) => kind !== "nil");
+  const accepted: readonly LuaKind[] = annotatedKinds(resolved.kinds);
   const declaredKinds: readonly LuaKind[] = target;
   if (accepted.length === 0 || declaredKinds.length === 0) return [];
   const evidence = { annotated: kindsText(accepted), declared: kindsText(declaredKinds) };
@@ -437,13 +439,16 @@ function isValueField(field: AnnotatedField): boolean {
   return !field.types.some((type) => /^fun\s*\(/.test(type) || type.startsWith("defold_api."));
 }
 
-// A declared `T | undefined` compares as `T`, the way an annotated `T|nil` does;
-// a constant the engine never registers is declared `undefined` alone, and that
-// nil is the kind upstream is compared against.
-function valueKinds(kinds: DeclaredKinds): DeclaredKinds {
-  if (kinds === "any") return kinds;
+// A value's `T|nil` compares as `T` on either side; a value typed nil alone
+// keeps that nil, since it is the kind compared: a constant the engine never
+// registers is declared `undefined` alone, and an annotation may type one so.
+function presentOrNil(kinds: readonly LuaKind[]): LuaKind[] {
   const present = withoutNil(kinds);
-  return present.length > 0 ? present : kinds;
+  return present.length > 0 ? present : [...kinds];
+}
+
+function valueKinds(kinds: DeclaredKinds): DeclaredKinds {
+  return kinds === "any" ? kinds : presentOrNil(kinds);
 }
 
 // A namespace constant or variable, compared by kind under slot `value`.
@@ -462,7 +467,12 @@ export function diffAnnotatedField(
     ];
   }
   const resolved = annotationKinds(model, surface, annotated.types);
-  return kindMismatches({ surface, name, slot: "value" }, resolved, valueKinds(declared));
+  return kindMismatches(
+    { surface, name, slot: "value" },
+    resolved,
+    valueKinds(declared),
+    presentOrNil,
+  );
 }
 
 export function defaultTarget(): ApiTarget {
@@ -808,7 +818,8 @@ function allValueCorrections(): ValueCorrection[] {
 
 // The entry that already fixes the value a mismatch reports, when upstream's
 // annotation repeats the defect it corrects: a string constant it does not type
-// as a string, or an unregistered one it does not type as nil alone.
+// as a string, or an unregistered one it does not type as nil alone. The entry
+// counts only while the declaration emits the kind it fixes, `string` or `nil`.
 export function fieldCorrection(
   mismatch: AnnotationMismatch,
   model: AnnotationModel,
@@ -825,10 +836,18 @@ export function fieldCorrection(
   const resolved = annotationKinds(model, mismatch.surface, field.types);
   if (resolved.kinds === "any" || resolved.unmapped.length > 0) return undefined;
   const key = mismatch.name;
-  if (STRING_CONSTANTS.has(key) && !resolved.kinds.includes("string")) {
+  if (
+    STRING_CONSTANTS.has(key) &&
+    mismatch.declared === "string" &&
+    !resolved.kinds.includes("string")
+  ) {
     return { table: "STRING_CONSTANTS", key };
   }
-  if (NIL_CONSTANTS.has(key) && withoutNil(resolved.kinds).length > 0) {
+  if (
+    NIL_CONSTANTS.has(key) &&
+    mismatch.declared === "nil" &&
+    withoutNil(resolved.kinds).length > 0
+  ) {
     return { table: "NIL_CONSTANTS", key };
   }
   return undefined;
