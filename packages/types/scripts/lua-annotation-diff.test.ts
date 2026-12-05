@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { OPTIONAL_SLOT_CORRECTIONS, PARAM_TYPE_CORRECTIONS } from "../src/emit-dts";
+import {
+  NIL_CONSTANTS,
+  OPTIONAL_SLOT_CORRECTIONS,
+  PARAM_TYPE_CORRECTIONS,
+  STRING_CONSTANTS,
+} from "../src/emit-dts";
+import type { LuaKind } from "./engine-binding-extract";
 import {
   type AnnotationMismatch,
   annotationKinds,
@@ -161,6 +167,17 @@ function rules(found: AnnotationMismatch[]) {
 describe("diffAnnotated", () => {
   test("agreeing shapes report nothing", () => {
     expect(diffAnnotated(annotated(), declared(), EMPTY_MODEL)).toEqual([]);
+  });
+
+  test("a param annotated nil alone is not compared by kind", () => {
+    const found = diffAnnotated(
+      annotated({ params: [param("a", ["nil"])] }),
+      declared(),
+      EMPTY_MODEL,
+    );
+    expect(
+      found.filter((m) => m.rule === "too-loose" || m.rule === "too-narrow").map((m) => m.rule),
+    ).toEqual([]);
   });
 
   test("a declared kind the annotation lacks is too loose; an annotated kind not declared is too narrow", () => {
@@ -349,14 +366,32 @@ describe("diffAnnotatedField", () => {
     expect(found.map(annotationMismatchKey)).toEqual(["editor:x.A:missing-declaration"]);
   });
 
-  test("a declared nil-only value compares as nil; a declared nil member is otherwise dropped", () => {
-    expect(rules(diffAnnotatedField("x.A", field("A", ["number"]), ["nil"], EMPTY_MODEL))).toEqual([
-      { rule: "too-loose", slot: "value", annotated: "number", declared: "nil" },
-      { rule: "too-narrow", slot: "value", annotated: "number", declared: "nil" },
-    ]);
-    expect(
-      diffAnnotatedField("x.A", field("A", ["number", "nil"]), ["nil", "number"], EMPTY_MODEL),
-    ).toEqual([]);
+  test("a nil-only value compares as nil on either side; a nil member is otherwise dropped", () => {
+    const both = (annotated: string, declared: string) => [
+      { rule: "too-loose", slot: "value", annotated, declared },
+      { rule: "too-narrow", slot: "value", annotated, declared },
+    ];
+    const cases: [string[], LuaKind[], ReturnType<typeof rules>][] = [
+      [["nil"], ["number"], both("nil", "number")],
+      [["number"], ["nil"], both("number", "nil")],
+      [["nil"], ["nil"], []],
+      [["nil"], ["nil", "number"], both("nil", "number")],
+      [["number", "nil"], ["number"], []],
+      [["number", "nil"], ["nil", "number"], []],
+    ];
+    for (const [annotatedTypes, declaredKinds, expected] of cases) {
+      const found = diffAnnotatedField(
+        "x.A",
+        field("A", annotatedTypes),
+        declaredKinds,
+        EMPTY_MODEL,
+      );
+      expect({ annotatedTypes, declaredKinds, found: rules(found) }).toEqual({
+        annotatedTypes,
+        declaredKinds,
+        found: expected,
+      });
+    }
   });
 });
 
@@ -770,6 +805,32 @@ describe("annotation verdict gate", () => {
       "runtime:render.RENDER_TARGET_DEFAULT:too-loose:value",
       "runtime:render.RENDER_TARGET_DEFAULT:too-narrow:value",
     ]);
+  });
+
+  test("a corrected value verdict holds only while the declaration emits the kind its entry fixes", () => {
+    const cases = [
+      { fqn: "gui.PROP_COLOR", has: STRING_CONSTANTS.has("gui.PROP_COLOR"), declared: "boolean" },
+      {
+        fqn: "render.RENDER_TARGET_DEFAULT",
+        has: NIL_CONSTANTS.has("render.RENDER_TARGET_DEFAULT"),
+        declared: "number",
+      },
+    ];
+    for (const { fqn, has, declared } of cases) {
+      expect(has).toBe(true);
+      const key = `runtime:${fqn}:too-loose:value`;
+      const changed = withEvidence(key, { declared });
+      const seeded = seedAnnotationVerdicts(changed, verdicts, diffModel);
+      expect(seeded.verdicts[key]).toEqual({ verdict: "open", annotated: "number", declared });
+      expect(seeded.retriage).toEqual([key]);
+      const verdict = verdicts[key];
+      if (!verdict) throw new Error(`${key} has no verdict`);
+      const recorded = { ...verdicts, [key]: { ...verdict, declared } };
+      const problems = annotationVerdictProblems(changed, recorded, diffModel);
+      expect(problems).toHaveLength(1);
+      expect(problems[0]).toContain(key);
+      expect(problems[0]).toContain("seeding picks none");
+    }
   });
 
   test("seeding round-trips the committed verdicts", () => {

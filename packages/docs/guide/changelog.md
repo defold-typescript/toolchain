@@ -9,15 +9,18 @@ What changed in each published `defold-typescript` toolchain release.
 > [!TIP]
 > [Upgrading the toolchain](./upgrade.md) and upgrading your [pinned Defold target](./pinning-defold-target.md) are independent moves.
 
-## v0.73.2
+## v0.74.0
 
 > Summary:
 >
-> - **`socket._VERSION`** and `editor.version` are `string`.
+> - **`socket._VERSION`** is a `string`; reading it as `number` breaks.
+
+### Breaking
+
+- `socket._VERSION` is a branded `string`, the LuaSocket version text the engine registers, so it concatenates and passes to a string slot without a cast. Code that reads it as a `number` no longer compiles.
 
 ### Fixed
 
-- `socket._VERSION` is a branded `string`, the LuaSocket version text the engine registers, where it was declared a number, so it concatenates and passes to a string slot without a cast.
 - In editor scripts, `editor.version`, `editor.engine_sha1` and `editor.editor_sha1` are `string` instead of `unknown`, so reading the editor's version name or a build's SHA1 needs no cast.
 
 ## v0.73.1
