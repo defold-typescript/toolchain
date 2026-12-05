@@ -7,6 +7,7 @@ import {
   splitExampleSources,
   type TranslationStore,
 } from "@defold-typescript/types";
+import { emitExtensionDeclarationFromDoc } from "../../../cli/src/extension-emit";
 import { siteDirs } from "./api-content";
 import { loadLibraryPageSources } from "./api-surface-loader";
 import { loadLibraryExampleTranslations } from "./library-example-store";
@@ -52,6 +53,13 @@ const storeOf = (ts: string, sourceHash: string = hash): TranslationStore => ({
   "lib.f": [{ sourceHash, ts }],
 });
 
+// No doc input makes the emitter write a broken declaration, so the error is
+// appended to the production emitter's output.
+const withBrokenUnusedMember = async (source: { info: { namespace: string } }) => {
+  const { contents } = await emitExtensionDeclarationFromDoc(source);
+  return { contents: `${contents}\ndeclare function unused(): MissingType;\n` };
+};
+
 describe("libraryExampleTypeErrors", () => {
   test("a body that type-checks against the page's declaration passes", async () => {
     const store = storeOf("const n: number = lib.f(1);");
@@ -81,6 +89,29 @@ describe("libraryExampleTypeErrors", () => {
   test("an entry whose hash matches no example of the page is not compiled", async () => {
     const store = storeOf("lib.g(1);", "0000000000000000");
     expect(await libraryExampleTypeErrors(store, [portalPage], surface)).toEqual([]);
+  });
+
+  test("an error inside the declaration fails even when every body compiles", async () => {
+    const errors = await libraryExampleTypeErrors(
+      storeOf("const n: number = lib.f(1);"),
+      [portalPage],
+      surface,
+      withBrokenUnusedMember,
+    );
+    expect(errors).toHaveLength(1);
+    expect(errors[0]?.startsWith("lib declaration: TS2304:")).toBe(true);
+  });
+
+  test("a declaration error is reported beside the body errors", async () => {
+    const errors = await libraryExampleTypeErrors(
+      storeOf("lib.g(1);"),
+      [portalPage],
+      surface,
+      withBrokenUnusedMember,
+    );
+    expect(errors).toHaveLength(2);
+    expect(errors.some((error) => error.startsWith("lib declaration: TS2304:"))).toBe(true);
+    expect(errors.some((error) => error.startsWith(`lib lib.f:${hash}: TS2339`))).toBe(true);
   });
 });
 
