@@ -30,6 +30,11 @@ export async function libraryExampleSurface(): Promise<ExampleSurface> {
   return script;
 }
 
+/** Writes the declaration a page's translations compile against. */
+export type DeclarationEmitter = (doc: {
+  info: { namespace: string };
+}) => Promise<{ readonly contents: string }>;
+
 /**
  * Each diagnostic a stored library translation, or the declaration it compiles
  * against, reports. A page's translations are the store entries whose hash
@@ -42,6 +47,7 @@ export async function libraryExampleTypeErrors(
   store: TranslationStore,
   pages: readonly LibraryPageSource[],
   surface: ExampleSurface,
+  emit: DeclarationEmitter = emitExtensionDeclarationFromDoc,
 ): Promise<string[]> {
   const options = gateCompilerOptions();
   const errors: string[] = [];
@@ -53,9 +59,7 @@ export async function libraryExampleTypeErrors(
       errors.push(`${namespace}: no declaration to compile its translations against`);
       continue;
     }
-    const { contents } = await emitExtensionDeclarationFromDoc(
-      doc as { info: { namespace: string } },
-    );
+    const { contents } = await emit(doc as { info: { namespace: string } });
     // One level below the types package root, so the declaration's
     // `../src/core-types` import reaches the package's own branded handles.
     const path = resolve(TYPES_ROOT, ".library-example-gate", `${namespace}.d.ts`);

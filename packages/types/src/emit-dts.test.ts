@@ -219,6 +219,28 @@ function generatedPropertyMembers(dir = GENERATED_DIR): PropertyMember[] {
   return out;
 }
 
+// Every pre-emit diagnostic of `consumer` compiled against `declaration`, as
+// `<file>: <message>`.
+function compileWithDeclaration(declaration: string, consumer: string): string[] {
+  const files = new Map([
+    ["/decl.d.ts", declaration],
+    ["/use.ts", consumer],
+  ]);
+  const options: ts.CompilerOptions = { strict: true, noEmit: true, lib: ["lib.es2022.d.ts"] };
+  const host = ts.createCompilerHost(options);
+  const readFile = host.readFile.bind(host);
+  host.fileExists = (file) => files.has(file) || ts.sys.fileExists(file);
+  host.readFile = (file) => files.get(file) ?? readFile(file);
+  host.getSourceFile = (file, target) => {
+    const text = files.get(file) ?? ts.sys.readFile(file);
+    return text === undefined ? undefined : ts.createSourceFile(file, text, target);
+  };
+  const program = ts.createProgram([...files.keys()], options, host);
+  return ts
+    .getPreEmitDiagnostics(program)
+    .map((d) => `${d.file?.fileName}: ${ts.flattenDiagnosticMessageText(d.messageText, "\n")}`);
+}
+
 describe("emitDeclarations", () => {
   test("module metadata emits namespace JSDoc before the declaration", () => {
     const module = parseDefoldApiDoc(bufferDoc);
@@ -1725,31 +1747,12 @@ describe("emitDeclarations", () => {
         },
       ],
     };
-    const files = new Map([
-      ["/decl.d.ts", emitDeclarations(module)],
-      [
-        "/use.ts",
-        [
-          'const opts: editor.prefs.schema.enum.Options = { values: ["a"] };',
-          "const value: string = editor.prefs.schema.enum(opts);",
-          "void value;",
-        ].join("\n"),
-      ],
-    ]);
-    const options: ts.CompilerOptions = { strict: true, noEmit: true, lib: ["lib.es2022.d.ts"] };
-    const host = ts.createCompilerHost(options);
-    const readFile = host.readFile.bind(host);
-    host.fileExists = (file) => files.has(file) || ts.sys.fileExists(file);
-    host.readFile = (file) => files.get(file) ?? readFile(file);
-    host.getSourceFile = (file, target) => {
-      const text = files.get(file) ?? ts.sys.readFile(file);
-      return text === undefined ? undefined : ts.createSourceFile(file, text, target);
-    };
-    const program = ts.createProgram([...files.keys()], options, host);
-    const messages = ts
-      .getPreEmitDiagnostics(program)
-      .map((d) => `${d.file?.fileName}: ${ts.flattenDiagnosticMessageText(d.messageText, "\n")}`);
-    expect(messages).toEqual([]);
+    const consumer = [
+      'const opts: editor.prefs.schema.enum.Options = { values: ["a"] };',
+      "const value: string = editor.prefs.schema.enum(opts);",
+      "void value;",
+    ].join("\n");
+    expect(compileWithDeclaration(emitDeclarations(module), consumer)).toEqual([]);
   });
 
   test("a reserved-word parameter name takes the trailing-underscore escape", () => {
@@ -1856,6 +1859,100 @@ describe("emitDeclarations", () => {
     );
     expect(entry?.tsSignature.startsWith("const _null: ")).toBe(true);
     expect(emitDeclarations(reservedConstantModule)).toContain(entry?.tsSignature ?? "<missing>");
+  });
+
+  const numberFunction = (name: string): ApiFunction => ({
+    name,
+    brief: "",
+    description: "",
+    parameters: [],
+    returnValues: [{ name: "value", doc: "", types: ["number"], isOptional: false }],
+  });
+
+  const topLevelCollisionModule: ApiModule = {
+    namespace: "lib",
+    brief: "",
+    description: "",
+    functions: [numberFunction("lib._null"), numberFunction("lib.decode")],
+    variables: [],
+    constants: [{ name: "lib.null", brief: "", description: "" }],
+    properties: [],
+    typedefs: [],
+  };
+
+  const nestedCollisionModule: ApiModule = {
+    namespace: "lib",
+    brief: "",
+    description: "",
+    functions: [numberFunction("lib.codes._default")],
+    variables: [],
+    constants: [
+      { name: "lib.codes.default", brief: "", description: "" },
+      { name: "lib.codes.OK", brief: "", description: "" },
+    ],
+    properties: [],
+    typedefs: [],
+  };
+
+  test("a reserved-name constant beside a function already named _<name> keeps both reachable", () => {
+    const consumer = [
+      "const sentinel: number = lib.null;",
+      "const a: number = lib._null();",
+      "const b: number = lib.decode();",
+      "void sentinel, a, b;",
+    ].join("\n");
+    expect(compileWithDeclaration(emitDeclarations(topLevelCollisionModule), consumer)).toEqual([]);
+  });
+
+  test("a nested reserved-name constant beside a function already named _<name> keeps both reachable", () => {
+    const consumer = [
+      "const d: number = lib.codes.default;",
+      "const f: number = lib.codes._default();",
+      "const ok: number = lib.codes.OK;",
+      "void d, f, ok;",
+    ].join("\n");
+    expect(compileWithDeclaration(emitDeclarations(nestedCollisionModule), consumer)).toEqual([]);
+  });
+
+  test("a reserved-name member beside one named _<name> signs as the binding its declaration carries", () => {
+    for (const [module, names] of [
+      [topLevelCollisionModule, ["lib.null", "lib._null"]],
+      [nestedCollisionModule, ["lib.codes.default", "lib.codes._default"]],
+    ] as const) {
+      const declaration = emitDeclarations(module);
+      const entries = emitSymbolSignatures(module).filter((signature) =>
+        (names as readonly string[]).includes(signature.identity.name),
+      );
+      expect(entries.map((entry) => entry.identity.name).sort()).toEqual([...names].sort());
+      for (const entry of entries) expect(declaration).toContain(entry.tsSignature);
+    }
+  });
+
+  test("a reserved segment holding only a struct is reachable through its alias", () => {
+    const options = (name: string) => ({
+      name,
+      brief: "",
+      description: "",
+      members: [{ name: "values", doc: "", type: "string[]", isOptional: false }],
+    });
+    const module: ApiModule = {
+      namespace: "lib",
+      brief: "",
+      description: "",
+      functions: [],
+      variables: [],
+      constants: [{ name: "lib.codes.OK", brief: "", description: "" }],
+      properties: [],
+      typedefs: [],
+      structs: [options("lib.default.options"), options("lib.codes.default.options")],
+    };
+    const consumer = [
+      'const top: lib.default.Options = { values: ["a"] };',
+      'const nested: lib.codes.default.Options = { values: ["b"] };',
+      "const ok: number = lib.codes.OK;",
+      "void top, nested, ok;",
+    ].join("\n");
+    expect(compileWithDeclaration(emitDeclarations(module), consumer)).toEqual([]);
   });
 
   test("a non-reserved function and variable emit unchanged — no _ prefix, no export alias", () => {

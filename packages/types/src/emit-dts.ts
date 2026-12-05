@@ -6640,16 +6640,14 @@ export function emitDeclarations(documented: ApiModule, options?: EmitOptions): 
     bindingEvidence,
   );
   const typeDeclarations = placeTypeDeclarations(collectedTypes, nestedRoot);
+  bindNestedGroups(nestedRoot);
 
   // A re-export alias (`export { _x as x }`) switches the ambient namespace out
   // of its implicit-export mode, so once any alias is present every sibling
   // declaration must carry an explicit `export` keyword to stay visible. The
   // keyword is otherwise omitted to keep every alias-free module byte-identical.
-  const hasAliases =
-    constants.some((c) => TS_RESERVED_NAMES.has(c.name)) ||
-    variables.some((v) => TS_RESERVED_NAMES.has(v.name)) ||
-    functions.some((fn) => TS_RESERVED_NAMES.has(fn.name)) ||
-    [...nestedRoot.keys()].some((segment) => TS_RESERVED_NAMES.has(segment));
+  const bindings = topLevelBindings(module, prefix, nestedRoot);
+  const hasAliases = bindings.size > 0;
   const decl = hasAliases ? "export " : "";
 
   const lines: string[] = [];
@@ -6700,22 +6698,21 @@ export function emitDeclarations(documented: ApiModule, options?: EmitOptions): 
     }
     lines.push(`${INDENT}}`);
   }
-  const aliases: { internal: string; public: string }[] = [];
   for (const c of constants) {
     for (const docLine of summaryDocLines(c.original.brief, c.original.description, INDENT)) {
       lines.push(docLine);
     }
-    const reserved = TS_RESERVED_NAMES.has(c.name);
+    const reserved = bindings.has(c.name);
     lines.push(
-      `${INDENT}${reserved ? "" : decl}const ${aliasName(c.name, aliases)}: ${constantType(c)};`,
+      `${INDENT}${reserved ? "" : decl}const ${bindings.get(c.name) ?? c.name}: ${constantType(c)};`,
     );
   }
   for (const v of variables) {
     // A reserved-name member's `_`-prefixed declaration stays un-exported so it
     // is local-only (not reachable as `ns._x`); the alias below re-exports it
     // under the public reserved name.
-    const reserved = TS_RESERVED_NAMES.has(v.name);
-    const emitName = aliasName(v.name, aliases);
+    const reserved = bindings.has(v.name);
+    const emitName = bindings.get(v.name) ?? v.name;
     const line = emitVariable(v, emitName, mapType, bindingEvidence);
     if (line !== null) {
       for (const docLine of summaryDocLines(v.original.brief, v.original.description, INDENT)) {
@@ -6728,8 +6725,8 @@ export function emitDeclarations(documented: ApiModule, options?: EmitOptions): 
   for (const fn of functions) {
     const role = armRoleOf(fn);
     if (role === "merged") continue;
-    const reserved = TS_RESERVED_NAMES.has(fn.name);
-    const emitName = aliasName(fn.name, aliases);
+    const reserved = bindings.has(fn.name);
+    const emitName = bindings.get(fn.name) ?? fn.name;
     if (role.v3 !== undefined) {
       for (const docLine of box2dArmDocLines(
         fn.original,
@@ -6787,36 +6784,32 @@ export function emitDeclarations(documented: ApiModule, options?: EmitOptions): 
     }
   }
 
-  aliasReservedSegments(nestedRoot.keys(), aliases);
-  for (const alias of [...aliases].sort((a, b) => a.public.localeCompare(b.public))) {
-    lines.push(`${INDENT}export { ${alias.internal} as ${alias.public} };`);
+  // A reserved segment shares the binding of a same-named member, so one alias
+  // line re-exports both.
+  for (const [publicName, binding] of [...bindings].sort(([a], [b]) => a.localeCompare(b))) {
+    lines.push(`${INDENT}export { ${binding} as ${publicName} };`);
   }
 
   const emitNestedLevel = (
     level: ReadonlyMap<string, NestedGroup>,
     indent: string,
     outerDecl: string,
+    outerBindings: ReadonlyMap<string, string>,
   ): void => {
     for (const segment of [...level.keys()].sort((a, b) => a.localeCompare(b))) {
       const group = level.get(segment) as NestedGroup;
       const bodyIndent = `${indent}${INDENT}`;
       // A reserved-name member inside a nested namespace gets the same recovery as
-      // a top-level one: emitted un-exported as `_<name>` and re-exported under the
-      // reserved name. The alias switches this namespace out of implicit-export mode,
-      // so its siblings then need an explicit `export` to stay reachable. A
-      // reserved segment is itself declared as `_<segment>`, merging with a
-      // same-named function, and reached through the parent's alias.
-      const segmentAliases: { internal: string; public: string }[] = [];
-      const segmentDecl =
-        group.constants.some((c) => TS_RESERVED_NAMES.has(c.name)) ||
-        group.variables.some((v) => TS_RESERVED_NAMES.has(v.name)) ||
-        group.functions.some((fn) => TS_RESERVED_NAMES.has(fn.name)) ||
-        [...group.children.keys()].some((child) => TS_RESERVED_NAMES.has(child))
-          ? "export "
-          : "";
-      const reservedSegment = TS_RESERVED_NAMES.has(segment);
+      // a top-level one: emitted un-exported under its scope's binding and
+      // re-exported under the reserved name. The alias switches this namespace out
+      // of implicit-export mode, so its siblings then need an explicit `export` to
+      // stay reachable. A reserved segment is itself declared under the parent's
+      // binding, merging with a same-named function, and reached through the
+      // parent's alias.
+      const segmentDecl = group.bindings.size > 0 ? "export " : "";
+      const segmentBinding = outerBindings.get(segment);
       lines.push(
-        `${indent}${reservedSegment ? "" : outerDecl}namespace ${reservedSegment ? `_${segment}` : segment} {`,
+        `${indent}${segmentBinding === undefined ? outerDecl : ""}namespace ${segmentBinding ?? segment} {`,
       );
       for (const declaration of group.typeDeclarations) {
         lines.push(...declaration.lines(bodyIndent, segmentDecl));
@@ -6834,14 +6827,14 @@ export function emitDeclarations(documented: ApiModule, options?: EmitOptions): 
         )) {
           lines.push(docLine);
         }
-        const reserved = TS_RESERVED_NAMES.has(c.name);
+        const reserved = group.bindings.has(c.name);
         lines.push(
-          `${bodyIndent}${reserved ? "" : segmentDecl}const ${aliasName(c.name, segmentAliases)}: ${constantType(c)};`,
+          `${bodyIndent}${reserved ? "" : segmentDecl}const ${group.bindings.get(c.name) ?? c.name}: ${constantType(c)};`,
         );
       }
       for (const v of group.variables) {
-        const reserved = TS_RESERVED_NAMES.has(v.name);
-        const emitName = aliasName(v.name, segmentAliases);
+        const reserved = group.bindings.has(v.name);
+        const emitName = group.bindings.get(v.name) ?? v.name;
         for (const docLine of summaryDocLines(
           v.original.brief,
           v.original.description,
@@ -6854,8 +6847,8 @@ export function emitDeclarations(documented: ApiModule, options?: EmitOptions): 
         );
       }
       for (const fn of group.functions) {
-        const reserved = TS_RESERVED_NAMES.has(fn.name);
-        const emitName = aliasName(fn.name, segmentAliases);
+        const reserved = group.bindings.has(fn.name);
+        const emitName = group.bindings.get(fn.name) ?? fn.name;
         for (const docLine of functionDocLines(
           fn.original,
           translations,
@@ -6869,15 +6862,16 @@ export function emitDeclarations(documented: ApiModule, options?: EmitOptions): 
           `${bodyIndent}${reserved ? "" : segmentDecl}${emitFunction(fn, emitName, mapType, resolver, constantTokens, urlParameters, bindingEvidence)}`,
         );
       }
-      aliasReservedSegments(group.children.keys(), segmentAliases);
-      for (const alias of [...segmentAliases].sort((a, b) => a.public.localeCompare(b.public))) {
-        lines.push(`${bodyIndent}export { ${alias.internal} as ${alias.public} };`);
+      for (const [publicName, binding] of [...group.bindings].sort(([a], [b]) =>
+        a.localeCompare(b),
+      )) {
+        lines.push(`${bodyIndent}export { ${binding} as ${publicName} };`);
       }
-      emitNestedLevel(group.children, bodyIndent, segmentDecl);
+      emitNestedLevel(group.children, bodyIndent, segmentDecl, group.bindings);
       lines.push(`${indent}}`);
     }
   };
-  emitNestedLevel(nestedRoot, INDENT, decl);
+  emitNestedLevel(nestedRoot, INDENT, decl, bindings);
 
   if (module.properties.length > 0) {
     const members = [...module.properties].sort((a, b) => a.name.localeCompare(b.name));
@@ -7078,7 +7072,22 @@ export function emitSymbolSignatures(
     name: fn.name,
     signature: normalizedFunctionSignature(fn),
   });
-  const emitName = (name: string): string => (TS_RESERVED_NAMES.has(name) ? `_${name}` : name);
+
+  // The tree is completed and bound as `emitDeclarations` completes it, types
+  // placed first, so each member signs under the binding its declaration carries.
+  const handleGroups = collectHandleMethodGroups(module);
+  const typeDeclarations = collectTypeDeclarations(
+    module,
+    handleTypedefNames(module.namespace, handleGroups.keys()),
+    rawMapType,
+    mapType,
+    bindingEvidence,
+  );
+  const nestedRoot = collectNestedGroups(module, prefix);
+  placeTypeDeclarations(typeDeclarations, nestedRoot);
+  bindNestedGroups(nestedRoot);
+  const bindings = topLevelBindings(module, prefix, nestedRoot);
+  const emitName = (name: string): string => bindings.get(name) ?? name;
 
   // A member with no call list (constant, variable, property, typedef) documents
   // no slot, so it reports an empty map rather than being absent from the ledger.
@@ -7142,7 +7151,6 @@ export function emitSymbolSignatures(
     out.push({ identity: fnIdentity(fn), tsSignature, slotTypes });
   }
 
-  const nestedRoot = collectNestedGroups(module, prefix);
   const nested = flattenNestedGroups(nestedRoot);
   for (const c of nested.constants) {
     out.push({
@@ -7152,7 +7160,7 @@ export function emitSymbolSignatures(
         name: c.fqn,
         signature: "",
       },
-      tsSignature: `const ${emitName(c.name)}: ${constantType(c)};`,
+      tsSignature: `const ${nested.declaredName(c)}: ${constantType(c)};`,
       slotTypes: NO_SLOTS,
     });
   }
@@ -7164,7 +7172,7 @@ export function emitSymbolSignatures(
         name: v.original.name,
         signature: "",
       },
-      tsSignature: emitVariable(v, emitName(v.name), mapType, bindingEvidence),
+      tsSignature: emitVariable(v, nested.declaredName(v), mapType, bindingEvidence),
       slotTypes: NO_SLOTS,
     });
   }
@@ -7174,7 +7182,7 @@ export function emitSymbolSignatures(
       identity: fnIdentity(fn.original),
       tsSignature: emitFunction(
         fn,
-        emitName(fn.name),
+        nested.declaredName(fn),
         mapType,
         resolver,
         constantTokens,
@@ -7188,7 +7196,6 @@ export function emitSymbolSignatures(
 
   // A handle interface signs as one line, as a struct does; each member is the
   // text its method's FUNCTION entry signs.
-  const handleGroups = collectHandleMethodGroups(module);
   for (const { name, members } of collectHandleInterfaces(
     module.namespace,
     handleGroups,
@@ -7247,13 +7254,6 @@ export function emitSymbolSignatures(
 
   // A struct signs as its interface on one line; each member line is verbatim in
   // the declarations.
-  const typeDeclarations = collectTypeDeclarations(
-    module,
-    handleTypedefNames(module.namespace, handleGroups.keys()),
-    rawMapType,
-    mapType,
-    bindingEvidence,
-  );
   for (const declaration of typeDeclarations) {
     out.push({
       identity: {
@@ -7346,7 +7346,8 @@ interface PreparedVariable {
 }
 
 // One level of the nested-member tree: the members declared directly under a
-// segment, plus the segments declared beneath it.
+// segment, plus the segments declared beneath it, and the `reservedBindings` of
+// that scope's member and child-segment names.
 interface NestedGroup {
   constants: PreparedConstant[];
   variables: PreparedVariable[];
@@ -7354,6 +7355,7 @@ interface NestedGroup {
   enumAliases: EnumAlias[];
   typeDeclarations: TypeDeclaration[];
   children: Map<string, NestedGroup>;
+  bindings: Map<string, string>;
 }
 
 // One `ENUM`'s union alias: `name` is the declared identifier (`Color`), `path`
@@ -7388,6 +7390,7 @@ function nestedGroupAt(root: Map<string, NestedGroup>, segments: readonly string
         enumAliases: [],
         typeDeclarations: [],
         children: new Map(),
+        bindings: new Map(),
       };
       level.set(segment, next);
     }
@@ -7443,29 +7446,54 @@ function collectNestedGroups(module: ApiModule, prefix: string): Map<string, Nes
   return root;
 }
 
+// Fill every group's `bindings` once the tree is complete: `placeTypeDeclarations`
+// can still add a segment that holds only a type, and a reserved one needs its
+// parent's binding as much as a member does.
+function bindNestedGroups(level: ReadonlyMap<string, NestedGroup>): void {
+  for (const group of level.values()) {
+    group.bindings = reservedBindings([
+      ...group.constants.map((c) => c.name),
+      ...group.variables.map((v) => v.name),
+      ...group.functions.map((fn) => fn.name),
+      ...group.children.keys(),
+    ]);
+    bindNestedGroups(group.children);
+  }
+}
+
 // Every member a nested tree holds, at any depth, in the order the declaration
 // emitter walks it (segments sorted, each group's own members before its
 // children). Callers that need no per-segment container read the tree through
 // this rather than re-deriving which members are nested and how deep.
+// `declaredName` is the name a member is declared under in its own group: its
+// binding there when `bindNestedGroups` gave it one, else its name.
 function flattenNestedGroups(level: ReadonlyMap<string, NestedGroup>): {
   constants: PreparedConstant[];
   variables: PreparedVariable[];
   functions: PreparedFunction[];
+  declaredName: (member: PreparedConstant | PreparedVariable | PreparedFunction) => string;
 } {
   const constants: PreparedConstant[] = [];
   const variables: PreparedVariable[] = [];
   const functions: PreparedFunction[] = [];
+  const bindingOf = new Map<PreparedConstant | PreparedVariable | PreparedFunction, string>();
   const walk = (current: ReadonlyMap<string, NestedGroup>): void => {
     for (const segment of [...current.keys()].sort((a, b) => a.localeCompare(b))) {
       const group = current.get(segment) as NestedGroup;
       constants.push(...group.constants);
       variables.push(...group.variables);
       functions.push(...group.functions);
+      for (const member of [...group.constants, ...group.variables, ...group.functions]) {
+        const binding = group.bindings.get(member.name);
+        if (binding !== undefined) bindingOf.set(member, binding);
+      }
       walk(group.children);
     }
   };
   walk(level);
-  return { constants, variables, functions };
+  const declaredName = (member: PreparedConstant | PreparedVariable | PreparedFunction): string =>
+    bindingOf.get(member) ?? member.name;
+  return { constants, variables, functions, declaredName };
 }
 
 // Each `ENUM`'s union alias, placed where its name lands: a flat local
@@ -7722,29 +7750,40 @@ function stripPrefix(name: string, prefix: string): string {
   return name.startsWith(prefix) ? name.slice(prefix.length) : name;
 }
 
-// When a prepared member's name is a TS reserved word it cannot be emitted
-// directly, so it is declared under an `_`-prefixed internal name and the
-// `{ internal, public }` pair is recorded for a trailing `export { _x as x }`
-// alias. Non-reserved names pass through unchanged.
-function aliasName(name: string, aliases: { internal: string; public: string }[]): string {
-  if (!TS_RESERVED_NAMES.has(name)) return name;
-  const internal = `_${name}`;
-  aliases.push({ internal, public: name });
-  return internal;
+// When a scope's member or nested segment is named by a TS reserved word it
+// cannot be declared directly, so it is declared under an internal binding and
+// re-exported by a trailing `export { _x as x }` alias. `names` are every name
+// the scope declares; the result maps each reserved one to its binding:
+// `_<name>`, with a further `_` while another of the scope's names or an
+// earlier binding already takes it. A reserved function and a reserved segment
+// of one name share one binding. Non-reserved names have no entry.
+function reservedBindings(names: Iterable<string>): Map<string, string> {
+  const taken = new Set(names);
+  const bindings = new Map<string, string>();
+  const reserved = [...taken].filter((name) => TS_RESERVED_NAMES.has(name));
+  for (const name of reserved.sort((a, b) => a.localeCompare(b))) {
+    let binding = `_${name}`;
+    while (taken.has(binding)) binding = `_${binding}`;
+    taken.add(binding);
+    bindings.set(name, binding);
+  }
+  return bindings;
 }
 
-// A nested namespace named by a reserved word is emitted as `_<segment>`; its
-// parent re-exports it under the reserved name, sharing the alias a same-named
-// function already recorded.
-function aliasReservedSegments(
-  segments: Iterable<string>,
-  aliases: { internal: string; public: string }[],
-): void {
-  for (const segment of segments) {
-    if (!TS_RESERVED_NAMES.has(segment)) continue;
-    if (aliases.some((alias) => alias.public === segment)) continue;
-    aliases.push({ internal: `_${segment}`, public: segment });
-  }
+// The top-level scope's bindings: its prepared constant, variable and function
+// names, as `emitDeclarations` prepares them, plus its nested segment names.
+function topLevelBindings(
+  module: ApiModule,
+  prefix: string,
+  nestedRoot: ReadonlyMap<string, NestedGroup>,
+): Map<string, string> {
+  const names = (entry: { name: string } | null): string[] => (entry === null ? [] : [entry.name]);
+  return reservedBindings([
+    ...module.constants.flatMap((c) => names(prepareConstant(c, prefix))),
+    ...module.variables.flatMap((v) => names(prepareVariable(v, prefix))),
+    ...module.functions.flatMap((fn) => (isMisfiled(fn) ? [] : names(prepareFunction(fn, prefix)))),
+    ...nestedRoot.keys(),
+  ]);
 }
 
 // A variable whose ref-doc states its type only in prose, keyed by FQN. Each

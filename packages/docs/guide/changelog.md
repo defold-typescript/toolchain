@@ -13,11 +13,11 @@ What changed in each published `defold-typescript` toolchain release.
 
 > Summary:
 >
-> - **[Reserved-word constants](./resolve.md)** like `messagepack.null` compile.
+> - **[Reserved-word names](./resolve.md)** like `messagepack.null` compile, even beside `_null`.
 
 ### Fixed
 
-- A library whose `.script_api` names a constant for a reserved word, such as `messagepack.null` on the [messagepack](https://defold-typescript.github.io/library-data/api/github.com/defold/extension-messagepack/messagepack) page, gets a declaration from [resolve](./resolve.md) that parses, and the constant type-checks through the library's import. Before, every compile reported `'null' is not allowed as a variable declaration name` in `.defold-types/`.
+- A library whose `.script_api` names a constant for a reserved word, such as `messagepack.null` on the [messagepack](https://defold-typescript.github.io/library-data/api/github.com/defold/extension-messagepack/messagepack) page, or names a member `_<word>` beside a reserved-word one, gets a declaration from [resolve](./resolve.md) that type-checks through the library's import. Before, every compile reported `'null' is not allowed as a variable declaration name` or `Individual declarations in merged declaration '_null' must be all exported or all local` in `.defold-types/`.
 
 ## v0.73.0
 
