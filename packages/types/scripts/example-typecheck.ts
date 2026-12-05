@@ -19,7 +19,12 @@ import ts from "typescript";
 import type { TranslationStore } from "../src/example-store";
 import { type LooseTypeFinding, looseTypeFindings } from "./example-loose-types";
 import { type ExampleDiagnostic, PINS_PATH, type PinFile } from "./example-pins";
-import { boundOwnership, type ExampleSurface, exampleIdentity } from "./example-surfaces";
+import {
+  boundOwnership,
+  type ExampleSurface,
+  exampleIdentity,
+  type SurfaceFile,
+} from "./example-surfaces";
 
 const PACKAGE_ROOT = resolve(import.meta.dirname, "..");
 const TSCONFIG_PATH = resolve(PACKAGE_ROOT, "tsconfig.json");
@@ -424,26 +429,51 @@ export interface SurfaceCompilation {
    * not parse has no types to read and reports none.
    */
   readonly loose: Map<string, LooseTypeFinding[]>;
+  /**
+   * Resolved path of each declaration passed beside the surface -> its own
+   * diagnostics. A unit reading a declaration that does not parse reports only
+   * the member it cannot find, so the parse error is visible only here.
+   */
+  readonly declarations: Map<string, ExampleDiagnostic[]>;
+}
+
+/**
+ * Syntactic diagnostics, plus semantic ones only when the file parses: a file
+ * that does not parse yields no meaningful semantic diagnostics, and asking for
+ * them is what drags the whole-program short-circuit back in.
+ */
+function fileDiagnostics(program: ts.Program, source: ts.SourceFile): ExampleDiagnostic[] {
+  const syntactic = program.getSyntacticDiagnostics(source);
+  const semantic = syntactic.length > 0 ? [] : program.getSemanticDiagnostics(source);
+  return sortDiagnostics([...syntactic, ...semantic].map(normalizeDiagnostic));
 }
 
 /**
  * Compile one surface's units in a single program and return each unit's
  * diagnostics. Syntactic and semantic diagnostics are read per file through the
  * TypeScript API, which is what keeps a syntactically invalid example from
- * suppressing every other example's type errors.
+ * suppressing every other example's type errors. `declarations` are extra
+ * program roots beside the surface, such as a library's emitted declaration,
+ * and report their own diagnostics.
  */
 export function compileSurface(
   surface: ExampleSurface,
   units: readonly ExampleUnit[],
   options: ts.CompilerOptions = gateCompilerOptions(),
+  declarations: readonly SurfaceFile[] = [],
 ): SurfaceCompilation {
   const overlay = new Map<string, string>();
   for (const file of surface.virtualFiles) overlay.set(resolve(file.path), file.contents);
+  for (const file of declarations) overlay.set(resolve(file.path), file.contents);
   for (const unit of units) overlay.set(resolve(unit.fileName), unit.contents);
 
   const host = createOverlayHost(options, overlay);
   const program = ts.createProgram({
-    rootNames: [surface.entry, ...units.map((unit) => unit.fileName)],
+    rootNames: [
+      surface.entry,
+      ...declarations.map((file) => file.path),
+      ...units.map((unit) => unit.fileName),
+    ],
     options,
     host,
   });
@@ -454,12 +484,17 @@ export function compileSurface(
   for (const unit of units) {
     const source = program.getSourceFile(unit.fileName);
     if (!source) throw new Error(`unit not in program: ${unit.fileName}`);
-    const syntactic = program.getSyntacticDiagnostics(source);
-    // A file that does not parse yields no meaningful semantic diagnostics, and
-    // asking for them is what drags the whole-program short-circuit back in.
-    const semantic = syntactic.length > 0 ? [] : program.getSemanticDiagnostics(source);
-    out.set(unit.identity, sortDiagnostics([...syntactic, ...semantic].map(normalizeDiagnostic)));
-    loose.set(unit.identity, syntactic.length > 0 ? [] : looseTypeFindings(checker, source));
+    const diagnostics = fileDiagnostics(program, source);
+    out.set(unit.identity, diagnostics);
+    const parses = program.getSyntacticDiagnostics(source).length === 0;
+    loose.set(unit.identity, parses ? looseTypeFindings(checker, source) : []);
+  }
+
+  const declared = new Map<string, ExampleDiagnostic[]>();
+  for (const file of declarations) {
+    const source = program.getSourceFile(file.path);
+    if (!source) throw new Error(`declaration not in program: ${file.path}`);
+    declared.set(resolve(file.path), fileDiagnostics(program, source));
   }
 
   const entrySource = program.getSourceFile(surface.entry);
@@ -470,7 +505,7 @@ export function compileSurface(
       .filter((diagnostic) => ENTRY_RESOLUTION_CODES.has(diagnostic.code))
       .map(normalizeDiagnostic),
   );
-  return { units: out, entry, loose };
+  return { units: out, entry, loose, declarations: declared };
 }
 
 export interface SurfaceTiming {

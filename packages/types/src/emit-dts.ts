@@ -6646,6 +6646,7 @@ export function emitDeclarations(documented: ApiModule, options?: EmitOptions): 
   // declaration must carry an explicit `export` keyword to stay visible. The
   // keyword is otherwise omitted to keep every alias-free module byte-identical.
   const hasAliases =
+    constants.some((c) => TS_RESERVED_NAMES.has(c.name)) ||
     variables.some((v) => TS_RESERVED_NAMES.has(v.name)) ||
     functions.some((fn) => TS_RESERVED_NAMES.has(fn.name)) ||
     [...nestedRoot.keys()].some((segment) => TS_RESERVED_NAMES.has(segment));
@@ -6699,13 +6700,16 @@ export function emitDeclarations(documented: ApiModule, options?: EmitOptions): 
     }
     lines.push(`${INDENT}}`);
   }
+  const aliases: { internal: string; public: string }[] = [];
   for (const c of constants) {
     for (const docLine of summaryDocLines(c.original.brief, c.original.description, INDENT)) {
       lines.push(docLine);
     }
-    lines.push(`${INDENT}${decl}const ${c.name}: ${constantType(c)};`);
+    const reserved = TS_RESERVED_NAMES.has(c.name);
+    lines.push(
+      `${INDENT}${reserved ? "" : decl}const ${aliasName(c.name, aliases)}: ${constantType(c)};`,
+    );
   }
-  const aliases: { internal: string; public: string }[] = [];
   for (const v of variables) {
     // A reserved-name member's `_`-prefixed declaration stays un-exported so it
     // is local-only (not reachable as `ns._x`); the alias below re-exports it
@@ -6804,6 +6808,7 @@ export function emitDeclarations(documented: ApiModule, options?: EmitOptions): 
       // same-named function, and reached through the parent's alias.
       const segmentAliases: { internal: string; public: string }[] = [];
       const segmentDecl =
+        group.constants.some((c) => TS_RESERVED_NAMES.has(c.name)) ||
         group.variables.some((v) => TS_RESERVED_NAMES.has(v.name)) ||
         group.functions.some((fn) => TS_RESERVED_NAMES.has(fn.name)) ||
         [...group.children.keys()].some((child) => TS_RESERVED_NAMES.has(child))
@@ -6829,7 +6834,10 @@ export function emitDeclarations(documented: ApiModule, options?: EmitOptions): 
         )) {
           lines.push(docLine);
         }
-        lines.push(`${bodyIndent}${segmentDecl}const ${c.name}: ${constantType(c)};`);
+        const reserved = TS_RESERVED_NAMES.has(c.name);
+        lines.push(
+          `${bodyIndent}${reserved ? "" : segmentDecl}const ${aliasName(c.name, segmentAliases)}: ${constantType(c)};`,
+        );
       }
       for (const v of group.variables) {
         const reserved = TS_RESERVED_NAMES.has(v.name);
@@ -7144,7 +7152,7 @@ export function emitSymbolSignatures(
         name: c.fqn,
         signature: "",
       },
-      tsSignature: `const ${c.name}: ${constantType(c)};`,
+      tsSignature: `const ${emitName(c.name)}: ${constantType(c)};`,
       slotTypes: NO_SLOTS,
     });
   }
@@ -7210,7 +7218,7 @@ export function emitSymbolSignatures(
     constants.push(prepared);
     out.push({
       identity: { namespace: module.namespace, kind: "CONSTANT", name: c.name, signature: "" },
-      tsSignature: `const ${prepared.name}: ${constantType(prepared)};`,
+      tsSignature: `const ${emitName(prepared.name)}: ${constantType(prepared)};`,
       slotTypes: NO_SLOTS,
     });
   }
