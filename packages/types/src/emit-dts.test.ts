@@ -1875,7 +1875,10 @@ describe("emitDeclarations", () => {
     description: "",
     functions: [numberFunction("lib._null"), numberFunction("lib.decode")],
     variables: [],
-    constants: [{ name: "lib.null", brief: "", description: "" }],
+    constants: [
+      { name: "lib.null", brief: "", description: "" },
+      { name: "lib.__null.OK", brief: "", description: "" },
+    ],
     properties: [],
     typedefs: [],
   };
@@ -1889,27 +1892,30 @@ describe("emitDeclarations", () => {
     constants: [
       { name: "lib.codes.default", brief: "", description: "" },
       { name: "lib.codes.OK", brief: "", description: "" },
+      { name: "lib.codes.__default.OK", brief: "", description: "" },
     ],
     properties: [],
     typedefs: [],
   };
 
-  test("a reserved-name constant beside a function already named _<name> keeps both reachable", () => {
+  test("a reserved-name constant beside a function named _<name> and a segment named __<name> keeps all reachable", () => {
     const consumer = [
       "const sentinel: number = lib.null;",
       "const a: number = lib._null();",
       "const b: number = lib.decode();",
-      "void sentinel, a, b;",
+      "const n: number = lib.__null.OK;",
+      "void sentinel, a, b, n;",
     ].join("\n");
     expect(compileWithDeclaration(emitDeclarations(topLevelCollisionModule), consumer)).toEqual([]);
   });
 
-  test("a nested reserved-name constant beside a function already named _<name> keeps both reachable", () => {
+  test("a nested reserved-name constant beside a function named _<name> and a segment named __<name> keeps all reachable", () => {
     const consumer = [
       "const d: number = lib.codes.default;",
       "const f: number = lib.codes._default();",
       "const ok: number = lib.codes.OK;",
-      "void d, f, ok;",
+      "const n: number = lib.codes.__default.OK;",
+      "void d, f, ok, n;",
     ].join("\n");
     expect(compileWithDeclaration(emitDeclarations(nestedCollisionModule), consumer)).toEqual([]);
   });
@@ -1953,6 +1959,51 @@ describe("emitDeclarations", () => {
       "void top, nested, ok;",
     ].join("\n");
     expect(compileWithDeclaration(emitDeclarations(module), consumer)).toEqual([]);
+  });
+
+  test("every type the signatures advertise is named by the declaration, and a type-only segment gains no enum alias", () => {
+    const enumOf = (name: string, members: string[]) => ({
+      name,
+      brief: "",
+      description: "",
+      members,
+    });
+    const module: ApiModule = {
+      namespace: "lib",
+      brief: "",
+      description: "",
+      functions: [],
+      variables: [],
+      constants: [
+        { name: "lib.OK", brief: "", description: "" },
+        { name: "lib.ui.RED", brief: "", description: "" },
+      ],
+      properties: [],
+      typedefs: [],
+      enums: [
+        enumOf("lib.Status", ["lib.OK"]),
+        enumOf("lib.ui.Color", ["lib.ui.RED"]),
+        enumOf("lib.codes.State", ["lib.OK"]),
+      ],
+      structs: [
+        {
+          name: "lib.codes.options",
+          brief: "",
+          description: "",
+          members: [{ name: "values", doc: "", type: "string[]", isOptional: false }],
+        },
+      ],
+    };
+    const declaration = emitDeclarations(module);
+    const advertised = emitSymbolSignatures(module)
+      .filter((signature) => signature.identity.kind === "TYPEDEF")
+      .map((signature) => signature.identity.name);
+    expect(advertised).toContain("Status");
+    expect(advertised).toContain("ui.Color");
+    const consumer = advertised.map((name, i) => `type Probe${i} = lib.${name};`).join("\n");
+    expect(compileWithDeclaration(declaration, consumer)).toEqual([]);
+    const absent = compileWithDeclaration(declaration, "type Absent = lib.codes.State;");
+    expect(absent.some((d) => d.includes("has no exported member 'State'"))).toBe(true);
   });
 
   test("a non-reserved function and variable emit unchanged — no _ prefix, no export alias", () => {

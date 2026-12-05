@@ -6596,16 +6596,6 @@ export function emitDeclarations(documented: ApiModule, options?: EmitOptions): 
         : a.name.localeCompare(b.name),
     );
 
-  // Nested members (`socket.dns.toip`, `editor.ui.COLOR.TEXT`) fail the
-  // flat-identifier test in `prepareVariable`/`prepareFunction` above (the
-  // stripped local has a dot), so they are absent from `variables`/`functions`.
-  // Re-collect them into a tree keyed by their full leading path, re-stripping
-  // against `<namespace>.<path>.` so the emitted identifier is the final
-  // segment. One or two leading identifier segments qualify; anything deeper,
-  // and any non-identifier segment, stays dropped.
-  const nestedRoot = collectNestedGroups(module, prefix);
-  const enumAliases = collectEnumAliases(module, constants, nestedRoot);
-
   const resolver = buildTableDocResolver(
     module.functions.map((fn) => ({
       name: fn.name,
@@ -6639,8 +6629,20 @@ export function emitDeclarations(documented: ApiModule, options?: EmitOptions): 
     mapType,
     bindingEvidence,
   );
-  const typeDeclarations = placeTypeDeclarations(collectedTypes, nestedRoot);
-  bindNestedGroups(nestedRoot);
+
+  // Nested members (`socket.dns.toip`, `editor.ui.COLOR.TEXT`) fail the
+  // flat-identifier test in `prepareVariable`/`prepareFunction` above (the
+  // stripped local has a dot), so they are absent from `variables`/`functions`.
+  // `completeNestedTree` re-collects them into a tree keyed by their full leading
+  // path, re-stripping against `<namespace>.<path>.` so the emitted identifier is
+  // the final segment, then attaches enum aliases, places nested types and binds.
+  // One or two leading identifier segments qualify; anything deeper, and any
+  // non-identifier segment, stays dropped.
+  const { nestedRoot, enumAliases, topLevelTypes } = completeNestedTree(
+    module,
+    prefix,
+    collectedTypes,
+  );
 
   // A re-export alias (`export { _x as x }`) switches the ambient namespace out
   // of its implicit-export mode, so once any alias is present every sibling
@@ -6656,7 +6658,7 @@ export function emitDeclarations(documented: ApiModule, options?: EmitOptions): 
   }
   lines.push(`declare namespace ${module.namespace} {`);
 
-  for (const declaration of typeDeclarations) lines.push(...declaration.lines(INDENT, decl));
+  for (const declaration of topLevelTypes) lines.push(...declaration.lines(INDENT, decl));
   if (options?.ownsConstantUnionAliases !== false) {
     for (const aliasDecl of constantUnionAliasDeclarations(
       module.namespace,
@@ -7073,8 +7075,9 @@ export function emitSymbolSignatures(
     signature: normalizedFunctionSignature(fn),
   });
 
-  // The tree is completed and bound as `emitDeclarations` completes it, types
-  // placed first, so each member signs under the binding its declaration carries.
+  // The tree is completed and bound by `completeNestedTree`, as `emitDeclarations`
+  // completes it, so each member signs under the binding its declaration carries
+  // and each enum alias signs only where the declaration declares it.
   const handleGroups = collectHandleMethodGroups(module);
   const typeDeclarations = collectTypeDeclarations(
     module,
@@ -7083,9 +7086,7 @@ export function emitSymbolSignatures(
     mapType,
     bindingEvidence,
   );
-  const nestedRoot = collectNestedGroups(module, prefix);
-  placeTypeDeclarations(typeDeclarations, nestedRoot);
-  bindNestedGroups(nestedRoot);
+  const { nestedRoot, enumAliases } = completeNestedTree(module, prefix, typeDeclarations);
   const bindings = topLevelBindings(module, prefix, nestedRoot);
   const emitName = (name: string): string => bindings.get(name) ?? name;
 
@@ -7218,11 +7219,9 @@ export function emitSymbolSignatures(
     });
   }
 
-  const constants: PreparedConstant[] = [];
   for (const c of module.constants) {
     const prepared = prepareConstant(c, prefix);
     if (prepared === null) continue;
-    constants.push(prepared);
     out.push({
       identity: { namespace: module.namespace, kind: "CONSTANT", name: c.name, signature: "" },
       tsSignature: `const ${emitName(prepared.name)}: ${constantType(prepared)};`,
@@ -7288,7 +7287,6 @@ export function emitSymbolSignatures(
   // The module's constant-union aliases travel as typedefs too: a signature that
   // names one carries no member list of its own, so the docs read the members
   // from here rather than from the emitter's table.
-  const enumAliases = collectEnumAliases(module, constants, nestedRoot);
   const ownedAliases =
     options?.ownsConstantUnionAliases === false
       ? []
@@ -7446,9 +7444,35 @@ function collectNestedGroups(module: ApiModule, prefix: string): Map<string, Nes
   return root;
 }
 
-// Fill every group's `bindings` once the tree is complete: `placeTypeDeclarations`
-// can still add a segment that holds only a type, and a reserved one needs its
-// parent's binding as much as a member does.
+// The one order both emit surfaces complete a module's nested tree in, so each
+// member and alias signs exactly as the declaration carries it: collect the
+// groups, attach enum aliases, place the nested type declarations, then bind.
+// Enum aliases attach before placement, so a segment that holds only a type
+// gains none. `topLevelTypes` are the declarations placement leaves at the top.
+function completeNestedTree(
+  module: ApiModule,
+  prefix: string,
+  typeDeclarations: readonly TypeDeclaration[],
+): {
+  nestedRoot: Map<string, NestedGroup>;
+  enumAliases: { topLevel: EnumAlias[]; all: EnumAlias[] };
+  topLevelTypes: TypeDeclaration[];
+} {
+  const nestedRoot = collectNestedGroups(module, prefix);
+  const topLevelConstants = module.constants.flatMap((c) => {
+    const prepared = prepareConstant(c, prefix);
+    return prepared === null ? [] : [prepared];
+  });
+  const enumAliases = collectEnumAliases(module, topLevelConstants, nestedRoot);
+  const topLevelTypes = placeTypeDeclarations(typeDeclarations, nestedRoot);
+  bindNestedGroups(nestedRoot);
+  return { nestedRoot, enumAliases, topLevelTypes };
+}
+
+// Fill every group's `bindings` once the tree is complete, last in
+// `completeNestedTree`: `placeTypeDeclarations` can still add a segment that
+// holds only a type, and a reserved one needs its parent's binding as much as a
+// member does.
 function bindNestedGroups(level: ReadonlyMap<string, NestedGroup>): void {
   for (const group of level.values()) {
     group.bindings = reservedBindings([
