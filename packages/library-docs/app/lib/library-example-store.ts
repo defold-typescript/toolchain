@@ -24,7 +24,7 @@ export function loadLibraryExampleTranslations(dataDir: string): TranslationStor
   return JSON.parse(readFileSync(path, "utf8")) as TranslationStore;
 }
 
-function exampleHashes(fn: ExampleFunction): string[] {
+export function exampleHashes(fn: ExampleFunction): string[] {
   return splitExampleSources(fn.examples ?? "").map((segment) => hashExampleSource(segment.code));
 }
 

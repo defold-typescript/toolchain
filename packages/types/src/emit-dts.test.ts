@@ -1797,6 +1797,67 @@ describe("emitDeclarations", () => {
     expect(out).not.toContain("const null:");
   });
 
+  const reservedConstantModule: ApiModule = {
+    namespace: "lib",
+    brief: "",
+    description: "",
+    functions: [
+      {
+        name: "lib.decode",
+        brief: "",
+        description: "",
+        parameters: [{ name: "bytes", doc: "", types: ["string"], isOptional: false }],
+        returnValues: [{ name: "value", doc: "", types: ["any"], isOptional: false }],
+      },
+    ],
+    variables: [],
+    constants: [{ name: "lib.null", brief: "", description: "" }],
+    properties: [],
+    typedefs: [],
+  };
+
+  test("a reserved-name constant emits an internal _name plus an export alias, its siblings exported", () => {
+    const out = emitDeclarations(reservedConstantModule);
+    expect(out).toContain("const _null: ");
+    expect(out).toContain("export { _null as null };");
+    expect(out).toContain("export function decode(");
+    expect(out).not.toContain("const null:");
+    expect(out).not.toContain("export const _null");
+  });
+
+  test("a reserved-name constant in a nested namespace takes the same alias, its siblings exported", () => {
+    const module: ApiModule = {
+      namespace: "lib",
+      brief: "",
+      description: "",
+      functions: [],
+      variables: [],
+      constants: [
+        { name: "lib.codes.default", brief: "", description: "" },
+        { name: "lib.codes.OK", brief: "", description: "" },
+      ],
+      properties: [],
+      typedefs: [],
+    };
+    const out = emitDeclarations(module);
+    const start = out.indexOf("namespace codes {");
+    expect(start).toBeGreaterThan(-1);
+    const block = out.slice(start, out.indexOf("\n  }", start));
+    expect(block).toContain("const _default: ");
+    expect(block).toContain("export { _default as default };");
+    expect(block).toContain("export const OK: ");
+    expect(block).not.toContain("const default:");
+  });
+
+  test("a reserved-name constant signs as the internal name its declaration carries", () => {
+    const entry = emitSymbolSignatures(reservedConstantModule).find(
+      (signature) =>
+        signature.identity.kind === "CONSTANT" && signature.identity.name === "lib.null",
+    );
+    expect(entry?.tsSignature.startsWith("const _null: ")).toBe(true);
+    expect(emitDeclarations(reservedConstantModule)).toContain(entry?.tsSignature ?? "<missing>");
+  });
+
   test("a non-reserved function and variable emit unchanged — no _ prefix, no export alias", () => {
     const module: ApiModule = {
       namespace: "ns",

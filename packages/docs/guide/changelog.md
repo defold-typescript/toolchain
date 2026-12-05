@@ -9,6 +9,16 @@ What changed in each published `defold-typescript` toolchain release.
 > [!TIP]
 > [Upgrading the toolchain](./upgrade.md) and upgrading your [pinned Defold target](./pinning-defold-target.md) are independent moves.
 
+## v0.73.1
+
+> Summary:
+>
+> - **[Reserved-word constants](./resolve.md)** like `messagepack.null` compile.
+
+### Fixed
+
+- A library whose `.script_api` names a constant for a reserved word, such as `messagepack.null` on the [messagepack](https://defold-typescript.github.io/library-data/api/github.com/defold/extension-messagepack/messagepack) page, gets a declaration from [resolve](./resolve.md) that parses, and the constant type-checks through the library's import. Before, every compile reported `'null' is not allowed as a variable declaration name` in `.defold-types/`.
+
 ## v0.73.0
 
 > Summary:

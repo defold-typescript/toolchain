@@ -618,6 +618,43 @@ describe("what the compile is sensitive to", () => {
   });
 });
 
+describe("declarations compiled beside a surface", () => {
+  const declarationPath = resolve(
+    import.meta.dirname,
+    "..",
+    ".example-gate",
+    "fixture",
+    "lib.d.ts",
+  );
+
+  test("a declaration that does not parse reports its own diagnostics", () => {
+    const declaration = {
+      path: declarationPath,
+      contents: 'declare module "lib" { const null: number; }\n',
+    };
+    const { declarations } = compileSurface(currentScriptSurface, [], gateCompilerOptions(), [
+      declaration,
+    ]);
+    expect((declarations.get(resolve(declarationPath)) ?? []).map((d) => d.code)).toContain(1389);
+  });
+
+  test("a unit importing a passed declaration's module resolves it, and both compile clean", () => {
+    const declaration = {
+      path: declarationPath,
+      contents: 'declare module "lib" { export function f(): void; }\n',
+    };
+    const unit = exampleUnit(
+      currentScriptSurface,
+      "fixture.declared",
+      "0000000000000000",
+      'import * as lib from "lib";\nlib.f();',
+    );
+    const out = compileSurface(currentScriptSurface, [unit], gateCompilerOptions(), [declaration]);
+    expect(out.units.get(unit.identity)).toEqual([]);
+    expect(out.declarations.get(resolve(declarationPath))).toEqual([]);
+  });
+});
+
 describe("the three released defects", () => {
   for (const fqn of FIXED) {
     test(`${fqn} carries no pin recording a syntax or API defect`, () => {
