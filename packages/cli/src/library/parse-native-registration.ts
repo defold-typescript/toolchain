@@ -55,6 +55,26 @@
  * file with no `luaL_register` call, a table it cannot find, a name it cannot
  * resolve, or a nested table left open throws naming the file, since an empty
  * surface would read as full coverage.
+ *
+ * Two further readings serve the registration-parity gate, as separate exports so
+ * the surface above keeps its shape.
+ *
+ * `parseRegistrationConditions` reads the preprocessor guard each `luaL_reg` entry
+ * sits under beyond the guards its table's declaration sits under: a guard around
+ * a whole table, its registering call or its file is the extension's platform
+ * support, while one inside the table limits a single function. Guards are read
+ * from `#if`, `#ifdef`, `#ifndef`, `#elif`, `#elifdef`, `#elifndef`, `#else` and
+ * `#endif`, with a continuation line part of the directive it continues; an
+ * unbalanced directive throws naming the file and the line.
+ *
+ * `parseNestedTableInstalls` reads where each nameless call into a plain table
+ * (keyed `<function>()`) installs that table, since the key does not say: under
+ * the string `lua_pushstring` pushed just before the table opened, into the last
+ * `lua_getglobal` table fetched before it; or with the first `lua_setfield(L, -2,
+ * "<field>")` after the call, with nothing pushed, fetched or stored in between,
+ * into the module a named call earlier in the same function opened, or into
+ * whatever table the function's caller left below it. A plain table installed
+ * neither way throws, since its Lua path cannot be read.
  */
 
 export interface NativeRegistration {
@@ -74,6 +94,8 @@ interface RegisterCall {
 }
 
 interface ScannedSource {
+  /** Comments stripped, directives kept, offsets equal to `code`'s. */
+  live: string;
   code: string;
   structure: string;
   names: NameDefines;
@@ -159,7 +181,7 @@ function scanSource(source: string): ScannedSource {
       };
     })
     .sort((a, b) => a.index - b.index);
-  return { code, structure, names, calls };
+  return { live, code, structure, names, calls };
 }
 
 function isMethodTable(call: RegisterCall): boolean {
@@ -245,6 +267,26 @@ function methodTableKey(
   call: RegisterCall,
   file: string,
 ): string {
+  return methodTableOpener(code, structure, names, call, file).key;
+}
+
+/** The table a nameless call fills: its key, whether it is a plain table rather
+ * than a metatable, the body brace of the function that makes the call, and the
+ * offset of the opener that keys it. */
+interface MethodTableOpener {
+  key: string;
+  plain: boolean;
+  body: number;
+  opener: number;
+}
+
+function methodTableOpener(
+  code: string,
+  structure: string,
+  names: NameDefines,
+  call: RegisterCall,
+  file: string,
+): MethodTableOpener {
   const open = enclosingOpenBrace(structure, call.index);
   const before =
     open === -1 ? undefined : [...structure.slice(open, call.index).matchAll(TABLE_OPENERS)].at(-1);
@@ -253,12 +295,23 @@ function methodTableKey(
       `native registration: ${file} fills the table \`${call.tableName}\` with a nameless register call, but no luaL_newmetatable, lua_newtable or lua_createtable before it in the same function opens the table it fills.`,
     );
   }
+  const opener = open + (before.index ?? 0);
   const name = before[1];
   if (name === undefined) {
-    return `${enclosingFunctionName(structure, open, file)}()`;
+    return {
+      key: `${enclosingFunctionName(structure, open, file)}()`,
+      plain: true,
+      body: open,
+      opener,
+    };
   }
-  const nameStart = open + (before.index ?? 0) + before[0].indexOf(name);
-  return resolveName(code.slice(nameStart, nameStart + name.length), names, "metatable", file);
+  const nameStart = opener + before[0].indexOf(name);
+  return {
+    key: resolveName(code.slice(nameStart, nameStart + name.length), names, "metatable", file),
+    plain: false,
+    body: open,
+    opener,
+  };
 }
 
 /** The name of the function whose body brace is `open`, read from its signature:
@@ -339,6 +392,24 @@ function readRegisteredFunctions(
   call: RegisterCall,
   file: string,
 ): string[] {
+  return readTableEntries(code, structure, call, file)
+    .entries.map(({ name }) => name)
+    .sort();
+}
+
+/** A call's `luaL_reg` table: the offset of its declaration and each entry's name
+ * and offset, in source order. */
+interface TableEntries {
+  declaration: number;
+  entries: { name: string; index: number }[];
+}
+
+function readTableEntries(
+  code: string,
+  structure: string,
+  call: RegisterCall,
+  file: string,
+): TableEntries {
   const { tableName } = call;
   const declarations = [
     ...structure.matchAll(
@@ -361,7 +432,277 @@ function readRegisteredFunctions(
   const open = declaration.index + declaration[0].length - 1;
   const close = matchingBrace(structure, open, file);
   const body = code.slice(open + 1, close);
-  return [...body.matchAll(/\{\s*"([^"]+)"\s*,/g)].map((entry) => entry[1] as string).sort();
+  return {
+    declaration: declaration.index,
+    entries: [...body.matchAll(/\{\s*"([^"]+)"\s*,/g)].map((entry) => ({
+      name: entry[1] as string,
+      index: open + 1 + (entry.index ?? 0),
+    })),
+  };
+}
+
+/**
+ * The guard each registered function carries beyond its table's own, keyed like
+ * the reader's tables: a named call by its module, a nameless one by its method
+ * table key. Only guarded functions appear, and a table with none is absent. A
+ * function an unguarded entry also registers is unguarded; one several guarded
+ * entries register joins their distinct guards with ` || ` in source order.
+ */
+export function parseRegistrationConditions(
+  source: string,
+  file: string,
+): Record<string, Record<string, string>> {
+  const scanned = scanSource(source);
+  const guards = readGuards(scanned.live, file);
+  const byTable = new Map<string, Map<string, (string | null)[]>>();
+  for (const call of scanned.calls) {
+    const nameless = isMethodTable(call);
+    const key = nameless
+      ? methodTableKey(scanned.code, scanned.structure, scanned.names, call, file)
+      : resolveName(call.nameArgument, scanned.names, "module", file);
+    const { declaration, entries } = readTableEntries(scanned.code, scanned.structure, call, file);
+    const outer = new Set(guards(declaration));
+    const functions = byTable.get(key) ?? new Map<string, (string | null)[]>();
+    byTable.set(key, functions);
+    for (const { name, index } of entries) {
+      if (nameless && name.startsWith("__")) continue;
+      const own = guards(index).filter((branch) => !outer.has(branch));
+      const conditions = functions.get(name) ?? [];
+      conditions.push(own.length === 0 ? null : conjoin(own.map(({ condition }) => condition)));
+      functions.set(name, conditions);
+    }
+  }
+  const result: Record<string, Record<string, string>> = {};
+  for (const [table, functions] of byTable) {
+    const guarded: Record<string, string> = {};
+    for (const [name, conditions] of functions) {
+      if (conditions.includes(null)) continue;
+      guarded[name] = disjoin([...new Set(conditions as string[])]);
+    }
+    if (Object.keys(guarded).length > 0) result[table] = guarded;
+  }
+  return result;
+}
+
+/** One branch of a preprocessor conditional group, compared by identity so two
+ * groups with the same condition stay apart. */
+interface GuardBranch {
+  condition: string;
+}
+
+interface OpenGuard {
+  line: number;
+  /** The positive conditions of the group's branches so far, the current one last. */
+  positives: string[];
+  branch: GuardBranch;
+  sawElse: boolean;
+}
+
+const CONDITIONAL_DIRECTIVES = new Set([
+  "if",
+  "ifdef",
+  "ifndef",
+  "elif",
+  "elifdef",
+  "elifndef",
+  "else",
+  "endif",
+]);
+
+/** The guard branches open at each offset of `live`, outermost first. */
+function readGuards(live: string, file: string): (offset: number) => GuardBranch[] {
+  const lines = live.split("\n");
+  const starts: number[] = [];
+  const atLine: GuardBranch[][] = [];
+  const stack: OpenGuard[] = [];
+  let current: GuardBranch[] = [];
+  let offset = 0;
+  let line = 0;
+  const fail = (at: number, problem: string): never => {
+    throw new Error(`native registration: ${file}:${at} ${problem}`);
+  };
+  while (line < lines.length) {
+    const first = lines[line] as string;
+    if (!/^[ \t]*#/.test(first)) {
+      starts.push(offset);
+      atLine.push(current);
+      offset += first.length + 1;
+      line++;
+      continue;
+    }
+    const directiveLine = line + 1;
+    let text = "";
+    let more = true;
+    while (more && line < lines.length) {
+      const part = lines[line] as string;
+      more = part.trimEnd().endsWith("\\");
+      text += `${more ? part.trimEnd().slice(0, -1) : part} `;
+      starts.push(offset);
+      atLine.push(current);
+      offset += part.length + 1;
+      line++;
+    }
+    const directive = /^\s*#\s*(\w+)\s*(.*?)\s*$/s.exec(text);
+    const name = directive?.[1] ?? "";
+    if (!CONDITIONAL_DIRECTIVES.has(name)) continue;
+    const argument = (directive?.[2] ?? "").replace(/\s+/g, " ");
+    const top = stack.at(-1);
+    if (name === "if" || name === "ifdef" || name === "ifndef") {
+      const positive =
+        name === "if"
+          ? argument
+          : name === "ifdef"
+            ? `defined(${argument})`
+            : `!defined(${argument})`;
+      stack.push({
+        line: directiveLine,
+        positives: [positive],
+        branch: { condition: positive },
+        sawElse: false,
+      });
+    } else if (name === "endif") {
+      if (top === undefined) fail(directiveLine, "has an #endif with no open #if.");
+      stack.pop();
+    } else {
+      if (top === undefined) fail(directiveLine, `has an #${name} with no open #if.`);
+      const group = top as OpenGuard;
+      if (group.sawElse) {
+        fail(directiveLine, `has an #${name} after the #else of the #if on line ${group.line}.`);
+      }
+      const negated = group.positives.map(negate);
+      if (name === "else") {
+        group.sawElse = true;
+        group.branch = { condition: conjoin(negated) };
+      } else {
+        const positive =
+          name === "elif"
+            ? argument
+            : name === "elifdef"
+              ? `defined(${argument})`
+              : `!defined(${argument})`;
+        group.positives.push(positive);
+        group.branch = { condition: conjoin([...negated, positive]) };
+      }
+    }
+    current = stack.map(({ branch }) => branch);
+  }
+  const unclosed = stack.at(-1);
+  if (unclosed !== undefined) fail(unclosed.line, "opens an #if that no #endif closes.");
+  return (at: number) => {
+    let low = 0;
+    let high = starts.length - 1;
+    while (low < high) {
+      const mid = (low + high + 1) >> 1;
+      if ((starts[mid] as number) <= at) low = mid;
+      else high = mid - 1;
+    }
+    return atLine[low] ?? [];
+  };
+}
+
+/** How loosely a condition binds at its top level, so joining it can parenthesize. */
+function topLevelOperator(condition: string): "ternary" | "or" | "and" | undefined {
+  let depth = 0;
+  let found: "or" | "and" | undefined;
+  for (let i = 0; i < condition.length; i++) {
+    const ch = condition[i];
+    if (ch === "(") depth++;
+    else if (ch === ")") depth--;
+    else if (depth === 0) {
+      if (ch === "?") return "ternary";
+      if (ch === "|" && condition[i + 1] === "|") found = "or";
+      else if (ch === "&" && condition[i + 1] === "&" && found === undefined) found = "and";
+    }
+  }
+  return found;
+}
+
+function negate(condition: string): string {
+  if (/^defined\(\s*\w+\s*\)$/.test(condition)) return `!${condition}`;
+  if (/^!defined\(\s*\w+\s*\)$/.test(condition)) return condition.slice(1);
+  return `!(${condition})`;
+}
+
+function conjoin(conditions: string[]): string {
+  if (conditions.length === 1) return conditions[0] as string;
+  return conditions
+    .map((condition) => {
+      const operator = topLevelOperator(condition);
+      return operator === "or" || operator === "ternary" ? `(${condition})` : condition;
+    })
+    .join(" && ");
+}
+
+function disjoin(conditions: string[]): string {
+  if (conditions.length === 1) return conditions[0] as string;
+  return conditions
+    .map((condition) => (topLevelOperator(condition) === "ternary" ? `(${condition})` : condition))
+    .join(" || ");
+}
+
+/** Where a nameless call's plain table is installed: the field it is stored under
+ * and, where the same function names it, the table it is stored into. */
+export interface NestedTableInstall {
+  field: string;
+  parent?: string;
+}
+
+const PUSHED_KEY = /\blua_push(?:string|literal)\s*\(\s*\w+\s*,\s*"([^"]*)"\s*\)\s*;\s*$/;
+const FETCHED_GLOBALS = /\blua_getglobal\s*\(\s*\w+\s*,\s*"([^"]*)"\s*\)/g;
+/** After a nameless call: the `lua_setfield(L, -2, "<field>")` that installs its
+ * table, or any call that pushes, fetches or stores first and so loses track of it. */
+const INSTALL_EVENTS =
+  /\blua_setfield\s*\(\s*\w+\s*,\s*-2\s*,\s*"([^"]*)"\s*\)|\b(?:lua_(?:push\w*|newtable|createtable|get(?:global|field|table)|rawget\w*|set\w+|rawset\w*|pop|insert|remove|replace|settop)|luaL_(?:newmetatable|register|openlib))\s*\(/;
+
+/**
+ * Where each nameless call into a plain table installs that table, keyed by its
+ * method table key, in source order. Calls into metatables and `<Class>::push()`
+ * tables have no install to read and are absent.
+ */
+export function parseNestedTableInstalls(
+  source: string,
+  file: string,
+): Record<string, NestedTableInstall[]> {
+  const scanned = scanSource(source);
+  const { code, structure, names } = scanned;
+  const installs: Record<string, NestedTableInstall[]> = {};
+  for (const call of scanned.calls.filter(isMethodTable)) {
+    const { key, plain, body, opener } = methodTableOpener(code, structure, names, call, file);
+    if (!plain) continue;
+    const close = matchingBrace(structure, body, file);
+    let install: NestedTableInstall | undefined;
+    const pushed = PUSHED_KEY.exec(code.slice(body + 1, opener));
+    if (pushed !== null) {
+      const pushedAt = body + 1 + pushed.index;
+      const parent = [...code.slice(body + 1, pushedAt).matchAll(FETCHED_GLOBALS)].at(-1)?.[1];
+      install = { field: pushed[1] as string, ...(parent === undefined ? {} : { parent }) };
+    } else {
+      const callEnd = structure.indexOf(")", call.index) + 1;
+      const first = INSTALL_EVENTS.exec(structure.slice(callEnd, close));
+      const field = first?.[1];
+      if (field !== undefined) {
+        const module = scanned.calls
+          .filter(
+            (named) =>
+              !isMethodTable(named) &&
+              named.index < call.index &&
+              enclosingOpenBrace(structure, named.index) === body,
+          )
+          .at(-1);
+        install =
+          module === undefined
+            ? { field }
+            : { field, parent: resolveName(module.nameArgument, names, "module", file) };
+      }
+    }
+    if (install === undefined) {
+      throw new Error(
+        `native registration: ${file} fills the plain table ${key} with a nameless register call, but installs it neither under a string pushed just before the table opens nor with a lua_setfield(L, -2, "<field>") after the call, so its Lua path cannot be read.`,
+      );
+    }
+    installs[key] = [...(installs[key] ?? []), install];
+  }
+  return installs;
 }
 
 function readConstants(structure: string, callIndex: number, file: string): string[] {

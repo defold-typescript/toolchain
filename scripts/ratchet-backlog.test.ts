@@ -64,7 +64,7 @@ const LINE_SHAPES: Record<string, RegExp> = {
     /^[A-Za-z0-9._-]+\.json: (script-api|native-untyped|pure-lua-annotated|pure-lua):[^\s:]+:https?:\/\/\S+$/,
   "replacement-pin-baseline": /^replacement-pin-baseline\.json: [A-Z_]+:\S+$/,
   "registration-parity-open":
-    /^registration-parity-verdicts\.json: [^\s:]+:(unregistered|undocumented):\S+ open \(files [^()]+\)$/,
+    /^registration-parity-verdicts\.json: [^\s:]+:(unregistered|undocumented|conditional):\S+ open \(files [^()]+\)$/,
 };
 
 // Where the replacement-pin gate reads the baseline, relative to the repo root,

@@ -39,6 +39,13 @@
     "verdict": "open",
     "files": ["extension-proto/src/proto.cpp"]
   },
+  "firebase-crashlytics:conditional:firebase.crashlytics.test_java_crash": {
+    "verdict": "accepted",
+    "reason": "registered only on Android, which the doc states",
+    "files": ["firebase_crashlytics/src/firebase_crashlytics.cpp"],
+    "condition": "defined(DM_PLATFORM_ANDROID)",
+    "doc": "Android only."
+  },
   "fusion:undocumented:fusion.pop_log_event": {
     "verdict": "open",
     "files": ["fusion/src/fusion.cpp"]
@@ -118,7 +125,8 @@
   "push:unregistered:push.set_badge_count": {
     "verdict": "accepted",
     "reason": "The doc says this function is only available on iOS: push_ios.mm registers it and push_android.cpp does not.",
-    "files": ["extension-push/src/push_android.cpp"]
+    "files": ["extension-push/src/push_android.cpp"],
+    "doc": "This function is only available on iOS."
   },
   "realtime:undocumented:realtime.join_random_room": {
     "verdict": "open",
