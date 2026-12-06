@@ -2,34 +2,45 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import apiTargets from "../api-targets.json" with { type: "json" };
+import { cTokenKeys } from "../scripts/engine-binding-extract";
 import { STRING_CONSTANTS, type StringConstantSource } from "./emit-dts";
 
 const PKG = resolve(import.meta.dir, "..");
 
-function escapeRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+function containsRun(tokens: readonly string[], run: readonly string[]): boolean {
+  for (let start = 0; start + run.length <= tokens.length; start++) {
+    if (run.every((token, offset) => tokens[start + offset] === token)) return true;
+  }
+  return false;
 }
 
 // Why `text`, a vendored binding file's contents, no longer shows `source`
 // registering `fqn` as a string. A direct entry must push the member name as the
-// key, make its push, then store the pair in the table below them.
+// key, make its push, then store the pair in the table below them. It is read from
+// the comment-stripped token stream, so a registration that exists only inside a
+// comment does not count; the macro form still reads raw text.
 function sourceProblems(text: string, source: StringConstantSource, fqn: string): string[] {
   const problems: string[] = [];
   if ("push" in source) {
     if (!/^lua_push(?:string|literal)\(/.test(source.push)) {
       problems.push(`${source.push} pushes no string`);
     }
-    if (!text.includes(source.push)) {
+    const tokens = cTokenKeys(text);
+    if (!containsRun(tokens, cTokenKeys(source.push))) {
       problems.push(`${source.binding} no longer calls ${source.push}`);
       return problems;
     }
-    const member = `"${fqn.slice(fqn.lastIndexOf(".") + 1)}"`;
-    const stored = new RegExp(
-      `lua_push(?:literal|string)\\(L,\\s*${escapeRegExp(member)}\\);\\s*` +
-        `${escapeRegExp(source.push)};\\s*lua_(?:rawset|settable)\\(L,\\s*-3\\);`,
+    const name = fqn.slice(fqn.lastIndexOf(".") + 1);
+    const stored = ["lua_pushliteral", "lua_pushstring"].some((keyPush) =>
+      ["lua_rawset", "lua_settable"].some((write) =>
+        containsRun(
+          tokens,
+          cTokenKeys(`${keyPush}(L, "${name}"); ${source.push}; ${write}(L, -3);`),
+        ),
+      ),
     );
-    if (!stored.test(text)) {
-      problems.push(`${source.binding} no longer stores ${source.push} under ${member}`);
+    if (!stored) {
+      problems.push(`${source.binding} no longer stores ${source.push} under "${name}"`);
     }
     return problems;
   }
@@ -92,5 +103,18 @@ describe("STRING_CONSTANTS provenance", () => {
       expect(problems[0]).toContain('"_VERSION"');
       expect(problems[0]).toContain(push);
     }
+    for (const commented of [
+      `/*\n${text}*/\n`,
+      `// lua_pushstring(L, "_VERSION"); ${push}; lua_rawset(L, -3);\n`,
+    ]) {
+      expect(sourceProblems(commented, { binding, push }, fqn)).toEqual([
+        `${binding} no longer calls ${push}`,
+      ]);
+    }
+    expect(sourceProblems(`/*\n${text}*/\n    ${push};\n`, { binding, push }, fqn)).toEqual([
+      `${binding} no longer stores ${push} under "_VERSION"`,
+    ]);
+    const alternate = `lua_pushliteral(L, /* key */ "_VERSION");\n/* value */\n${push};\nlua_settable(L, -3);\n`;
+    expect(sourceProblems(alternate, { binding, push }, fqn)).toEqual([]);
   });
 });
