@@ -1,10 +1,31 @@
 import type {
   EditorCommand,
+  EditorCommandQuery,
   EditorNode,
   EditorScriptModule,
 } from "@defold-typescript/types/editor-script";
 import { defineEditorCommand, defineEditorScript } from "@defold-typescript/types/editor-script";
 import type { Opaque } from "../../src/core-types";
+
+// Identity, not mutual assignability: `true` only when neither side has a member
+// or a union arm the other lacks.
+type Equal<A, B> =
+  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
+
+// The hand-written command types spell the editor's literal unions locally; these
+// tie them to the declarations regenerated from upstream's reference, so a
+// location, view type or selection type upstream adds reds here.
+const _locationsTrackUpstream: Equal<EditorCommand["locations"][number], editor.command.Location> =
+  true;
+const _activeViewTracksUpstream: Equal<
+  NonNullable<EditorCommandQuery["active_view"]>,
+  editor.command.query.ActiveView
+> = true;
+const _selectionTracksUpstream: Equal<
+  NonNullable<EditorCommandQuery["selection"]>,
+  editor.command.query.Selection
+> = true;
+void [_locationsTrackUpstream, _activeViewTracksUpstream, _selectionTracksUpstream];
 
 export default defineEditorScript({
   get_commands: () => [
@@ -35,17 +56,64 @@ export default defineEditorScript({
     defineEditorCommand({
       label: "With Argument",
       locations: ["Edit"],
-      query: { argument: {} },
+      query: { argument: true },
       run: (opts) => {
         void opts.argument;
       },
     }),
     defineEditorCommand({
+      label: "Argument Is A Flag",
+      locations: ["Edit"],
+      // @ts-expect-error the editor accepts only `true`
+      query: { argument: {} },
+    }),
+    defineEditorCommand({
       label: "No Selection Declared",
       locations: ["Edit"],
-      query: { argument: {} },
+      query: { argument: true },
       // @ts-expect-error a query without `selection` does not populate opts.selection
       run: (opts) => void opts.selection,
+    }),
+    defineEditorCommand({
+      label: "Scene Selection",
+      locations: ["Scene"],
+      query: { selection: { type: "scene", cardinality: "many" } },
+      run: (opts) => {
+        const nodes: EditorNode[] = opts.selection;
+        void nodes;
+      },
+    }),
+    defineEditorCommand({
+      label: "Active Code View",
+      locations: ["Code"],
+      query: { active_view: { type: "code" } },
+      run: (opts) => {
+        const view: Opaque<"userdata"> = opts.active_view;
+        const _viewTracksUpstream: Equal<
+          typeof opts.active_view,
+          NonNullable<editor.command.Context["active_view"]>
+        > = true;
+        void _viewTracksUpstream;
+        void editor.get(view, "text");
+      },
+    }),
+    defineEditorCommand({
+      label: "No View Declared",
+      locations: ["View"],
+      query: { argument: true },
+      // @ts-expect-error a query without `active_view` does not populate opts.active_view
+      run: (opts) => void opts.active_view,
+    }),
+    defineEditorCommand({
+      label: "Not A Location",
+      // @ts-expect-error "Assests" is not one of the editor's locations
+      locations: ["Assests"],
+    }),
+    defineEditorCommand({
+      label: "Outline Is Not A View",
+      locations: ["Edit"],
+      // @ts-expect-error the outline is a selection source, not an editor view type
+      query: { active_view: { type: "outline" } },
     }),
     defineEditorCommand({
       label: "Many Is Not One",
@@ -109,6 +177,13 @@ editor.command({
   // @ts-expect-error the command's query never declared an `argument`
   run: (opts) => void opts.argument,
 });
+// A shortcut id and a localized label, offered in two of the newer locations.
+editor.command({
+  id: "my-ext.do-stuff",
+  label: localization.message("my-ext.label"),
+  locations: ["Scene", "Bundle"],
+  run: () => {},
+});
 
 // The editor VM libraries, reachable only from this surface. Returns bind to
 // explicitly annotated consts so a regression to `unknown` reds here.
@@ -140,6 +215,14 @@ void _serverPort;
 const _encoded: string = json.encode({ a: 1 });
 const _decoded: ReturnType<typeof json.decode> = 1 as unknown;
 json.decode('{"a":1}', { all: true });
+// `all` decodes every document in the string into a list.
+const _all: unknown[] = json.decode("[1] [2]", { all: true });
+// @ts-expect-error without `all` the result is one decoded document, not a list
+const _one: unknown[] = json.decode("1");
+// @ts-expect-error `all` is the only decode option
+json.decode("1", { al: true });
+void _all;
+void _one;
 // @ts-expect-error an encoded document is a string, not a number
 const _encodedBad: number = json.encode({ a: 1 });
 // @ts-expect-error a decoded value is `unknown` until the caller narrows it

@@ -13,15 +13,20 @@ What changed in each published `defold-typescript` toolchain release.
 
 > Summary:
 >
-> - **`socket._VERSION`** is a `string`; reading it as `number` breaks.
+> - **`socket._VERSION`** is a `string`, not a `number`.
+> - **[Editor commands](./editor-scripts.md#hooks-and-the-editorcommand-shape)** match the options the editor accepts.
 
 ### Breaking
 
 - `socket._VERSION` is a branded `string`, the LuaSocket version text the engine registers, so it concatenates and passes to a string slot without a cast. Code that reads it as a `number` no longer compiles.
+- `editor.command`, `defineEditorCommand` and `EditorCommand` take only the ten location names the editor accepts in `locations`, and `argument: true` in `query`, so a misspelled location, a `locations` list typed `string[]`, or the `argument: {}` the editor refuses no longer compiles. A `label` read from an `EditorCommand` may be a localization message, not only a `string`.
 
 ### Fixed
 
-- In editor scripts, `editor.version`, `editor.engine_sha1` and `editor.editor_sha1` are `string` instead of `unknown`, so reading the editor's version name or a build's SHA1 needs no cast.
+- In editor scripts:
+  - **`editor.command`** and `defineEditorCommand` take an `id`, a `localization.message` label, a `"scene"` selection and an `active_view` query, which adds `opts.active_view`.
+  - **`json.decode`** takes `{ all?: boolean }` and returns `unknown[]` when `all` is `true`.
+  - **`editor.version`**, `editor.engine_sha1` and `editor.editor_sha1` are `string` instead of `unknown`, so reading the editor's version name or a build's SHA1 needs no cast.
 
 ## v0.73.1
 

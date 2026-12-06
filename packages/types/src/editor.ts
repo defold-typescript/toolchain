@@ -19,25 +19,48 @@ import type { Opaque } from "./core-types";
 export type EditorNode = string | Opaque<"userdata">;
 
 /**
+ * An editor UI location a command can be offered in: a menubar menu (`"Edit"`,
+ * `"View"`, `"Project"`, `"Debug"`, `"Help"`), the `"Bundle"` menu, a pane's
+ * context menu (`"Assets"`, `"Outline"`), or a view's context menu (`"Code"`,
+ * `"Scene"`).
+ */
+// Spelled here rather than read from the generated `editor.command.Location`,
+// which older targets do not declare; the editor-script proof holds the two equal.
+export type EditorCommandLocation =
+  | "Assets"
+  | "Bundle"
+  | "Code"
+  | "Debug"
+  | "Edit"
+  | "Help"
+  | "Outline"
+  | "Project"
+  | "Scene"
+  | "View";
+
+/**
  * Declares a command's context: what the editor resolves before calling the
- * command's hooks, and therefore which members its opts bag carries. Both keys
- * are optional; a command that declares neither receives an empty bag.
+ * command's hooks, and therefore which members its opts bag carries. Every key
+ * is optional; a command that declares none receives an empty bag. The editor
+ * calls the hooks only when every declared key resolves.
  */
 export interface EditorCommandQuery {
   /**
    * The current selection. `type` picks the selection source, `cardinality`
    * picks between the first selected item and all of them.
    */
-  selection?: { type: "resource" | "outline"; cardinality: "one" | "many" };
-  /** Requests the command argument. Declared as an empty table. */
-  argument?: Record<string, never>;
+  selection?: { type: "resource" | "outline" | "scene"; cardinality: "one" | "many" };
+  /** The active editor view, requested by the kind of view it must be. */
+  active_view?: { type: "code" | "scene" | "html" | "form" };
+  /** Set to `true` to receive the command argument. */
+  argument?: true;
 }
 
 /**
  * The opts bag the editor populates for a command whose query is `Q` — exactly
  * the members `Q` declared, and no others.
  *
- * Each half branches on *key presence* (`"selection" extends keyof Q`) rather
+ * Each member branches on *key presence* (`"selection" extends keyof Q`) rather
  * than on the property type: an optional property is still in `keyof`, so
  * presence is what separates a declared query from the erased one. The
  * cardinality test is wrapped in a one-tuple so a union (or `never`) does not
@@ -50,6 +73,7 @@ export type EditorCommandOpts<Q extends EditorCommandQuery> = ("selection" exten
         : EditorNode;
     }
   : Record<never, never>) &
+  ("active_view" extends keyof Q ? { active_view: Opaque<"userdata"> } : Record<never, never>) &
   ("argument" extends keyof Q ? { argument: Record<string, unknown> } : Record<never, never>);
 
 /**
@@ -67,10 +91,18 @@ export type EditorCommandOpts<Q extends EditorCommandQuery> = ("selection" exten
  * @noSelf
  */
 export interface EditorCommand<Q extends EditorCommandQuery = EditorCommandQuery> {
-  /** Menu/label text shown for the command. */
-  label: string;
+  /**
+   * Menu/label text shown for the command: a plain string, or a message from
+   * `localization.message` that the editor localizes.
+   */
+  label: string | Opaque<"message">;
   /** Editor UI locations the command is offered in. */
-  locations: string[];
+  locations: EditorCommandLocation[];
+  /**
+   * A dot-separated identifier (e.g. `"my-extension.do-stuff"`) a user can bind
+   * a keyboard shortcut to.
+   */
+  id?: string;
   /**
    * Declares the command's context arguments; the editor passes the resolved
    * values to `active`/`run` as exactly the matching opts members.
@@ -93,10 +125,12 @@ export interface EditorCommand<Q extends EditorCommandQuery = EditorCommandQuery
  * typing at its `defineEditorCommand` call site.
  */
 export interface EditorCommandEntry {
-  /** Menu/label text shown for the command. */
-  label: string;
+  /** Menu/label text shown for the command, or a localization message. */
+  label: string | Opaque<"message">;
   /** Editor UI locations the command is offered in. */
-  locations: string[];
+  locations: EditorCommandLocation[];
+  /** A dot-separated identifier a user can bind a keyboard shortcut to. */
+  id?: string;
   /** Declares the command's context arguments. */
   query?: EditorCommandQuery;
   /** Called to decide whether the command is currently enabled. */

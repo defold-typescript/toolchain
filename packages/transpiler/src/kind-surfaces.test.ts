@@ -194,7 +194,7 @@ describe("per-side check surfaces", () => {
           'import type { EditorCommand } from "@defold-typescript/types/editor-script";',
           "",
           "export function describeCommand(command: EditorCommand): unknown {",
-          '  return editor.get("/main.collection", command.label);',
+          '  return editor.get("/main.collection", command.id ?? "path");',
           "}",
           "",
         ].join("\n"),

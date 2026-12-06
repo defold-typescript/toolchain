@@ -31,11 +31,12 @@ The hooks table's keystone entries are `get_commands` (returns the commands this
 
 Each `EditorCommand` returned by `get_commands` has:
 
-- `label` — the menu text.
-- `locations` — the editor UI locations it appears in (e.g. `"Edit"`, `"Assets"`, `"Outline"`, `"View"`).
-- `query` (optional) — declares the command's context arguments.
+- `label` — the menu text: a string, or a `localization.message` the editor localizes.
+- `locations` — where it appears: the `"Edit"`, `"View"`, `"Project"`, `"Debug"`, `"Help"` and `"Bundle"` menus, the `"Assets"` and `"Outline"` pane context menus, or the `"Code"` and `"Scene"` view context menus. Any other name is a compile error.
+- `id` (optional) — a dot-separated identifier such as `"my-extension.do-stuff"` that a keyboard shortcut can be bound to.
+- `query` (optional) — declares the command's context arguments, described below.
 - `active` (optional) — decides whether the command is currently enabled; omit to always enable.
-- `run` — invoked when the command is chosen.
+- `run` (optional) — invoked when the command is chosen.
 
 `EditorCommand` and the hooks-table type `EditorScriptModule` come from the same subpath as the factories:
 
@@ -76,7 +77,15 @@ export default defineEditorScript({
 });
 ```
 
+A query declares any of three keys, and the command is available only while every key it declares resolves:
+
+- `selection` — `type` is `"resource"` (a selected resource), `"outline"` (a selected outline node) or `"scene"` (a selected scene node); `cardinality` is `"one"` or `"many"`.
+- `active_view` — `{ type: "code" | "scene" | "html" | "form" }`, the kind of editor view that must be active; `opts.active_view` is that view.
+- `argument: true` — requests the command argument as `opts.argument`.
+
 A `"one"` selection binds `opts.selection` to a single `EditorNode` — a resource path or an internal node id, the argument `editor.get` and the `editor.tx.*` builders take. A `"many"` selection binds it to `EditorNode[]`. Reading a member the query never declared — `opts.argument` on either command above — is a compile error, and so is passing a `"many"` selection where a single node is expected.
+
+Defold 1.13.0's editor accepts neither the `"Code"` location nor `active_view`; the types accept both on every target.
 
 The wrapper is needed because TypeScript cannot infer a separate type argument per element of an array literal; `defineEditorCommand` gives each command its own inference site. It returns the query-erased entry type, so precisely-typed and bare-literal commands coexist in one `get_commands` list — the plain literal in the first example above still compiles unchanged. Like `defineEditorScript`, it costs nothing at runtime: the transpiler unwraps the call to the plain command table and erases the import.
 
@@ -109,7 +118,7 @@ The same entrypoint also carries the libraries the editor VM exposes as their ow
 | --- | --- |
 | `http` | `http.request`, and the `http.server.route`/`response` builders plus the server's `url`, `local_url` and `port` |
 | `image` | `image.load_file(path)`, then `image.size`, `image.pixel` and the `image.pixels` iterator over the loaded image |
-| `json` | `json.decode`, returning the decoded value to narrow at the point of use, and `json.encode`, returning the document string |
+| `json` | `json.decode`, returning the decoded value to narrow at the point of use (or, with `{ all: true }`, the list of every document in the string), and `json.encode`, returning the document string |
 | `localization` | `localization.message(key, vars)` and the `and_list` / `or_list` / `concat` pattern builders, each returning a handle that localizes when stringified |
 | `zip` | `zip.pack(archive, ["build"])` / `zip.unpack(archive)`, with the `zip.METHOD.*` and `zip.ON_CONFLICT.*` option constants |
 | `zlib` | `zlib.deflate` / `zlib.inflate` |
