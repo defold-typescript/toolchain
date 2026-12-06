@@ -3483,6 +3483,37 @@
           ]
         }
       ]
+    },
+    {
+      "type": "FUNCTION",
+      "name": "steam.apps_is_subscribed_app",
+      "description": "Takes AppID and checks if the user is subscribed to a specified app.",
+      "parameters": [
+        {
+          "name": "app_id",
+          "doc": "The app's AppID.",
+          "types": [
+            "number"
+          ]
+        }
+      ],
+      "returnvalues": [
+        {
+          "name": "installed",
+          "doc": "`true` when the user is subscribed to the app; `nil` when Steam is not initialized.",
+          "types": [
+            "boolean",
+            "nil"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "FUNCTION",
+      "name": "steam.user_stats_request_current_stats",
+      "description": "Does nothing except log that it is no longer needed.",
+      "parameters": [],
+      "returnvalues": []
     }
   ]
 }

@@ -197,6 +197,7 @@
     }
   },
   "github.com/defold/extension-iap@8.4.1": {
+    "scriptApi": "github.com/defold/extension-iap/8.4.1/extension-iap/api/iap.script_api",
     "tables": [
       {
         "file": "github.com/defold/extension-iap/8.4.1/extension-iap/src/iap_android.cpp",
@@ -215,6 +216,7 @@
       }
     ],
     "sha256": {
+      "github.com/defold/extension-iap/8.4.1/extension-iap/api/iap.script_api": "fcfec4ad919a52ee79580f7a8a7316e5dbbde0ab7973e0973ef9e49d202143d3",
       "github.com/defold/extension-iap/8.4.1/extension-iap/src/iap_android.cpp": "8850b9caac0dcb62e0b85db2a305f16389726a179539a840bde4f30bc720ac16",
       "github.com/defold/extension-iap/8.4.1/extension-iap/src/iap_ios.mm": "bd72765a5ba4f8f5448f41949a863e9da15c465a9b661e2ec851baea08dd8de8",
       "github.com/defold/extension-iap/8.4.1/extension-iap/src/iap_emscripten.cpp": "54a567f18e605a0be61e924a559022b844282f30bd45bb1b09118aa7c39a6720"
@@ -310,6 +312,7 @@
     }
   },
   "github.com/defold/extension-photon-fusion@1.0": {
+    "scriptApi": "github.com/defold/extension-photon-fusion/1.0/fusion/api/fusion.script_api",
     "tables": [
       {
         "file": "github.com/defold/extension-photon-fusion/1.0/fusion/src/fusion.cpp",
@@ -318,10 +321,12 @@
       }
     ],
     "sha256": {
+      "github.com/defold/extension-photon-fusion/1.0/fusion/api/fusion.script_api": "5d095ee43388acf897f23d53600aa95e7823a02bb0226c0d8a07303140c4e382",
       "github.com/defold/extension-photon-fusion/1.0/fusion/src/fusion.cpp": "f9f2273ce3e90521df287083ba8410ecd8fe6543919affcc3ede082d1b80fe7f"
     }
   },
   "github.com/defold/extension-photon-realtime@1.0.0": {
+    "scriptApi": "github.com/defold/extension-photon-realtime/1.0.0/realtime/api/realtime.script_api",
     "tables": [
       {
         "file": "github.com/defold/extension-photon-realtime/1.0.0/realtime/src/realtime.cpp",
@@ -330,6 +335,7 @@
       }
     ],
     "sha256": {
+      "github.com/defold/extension-photon-realtime/1.0.0/realtime/api/realtime.script_api": "72365b73f71897bfd3f2fcb553a7b690bf4ea648b00187b0ef268132fc0db0ba",
       "github.com/defold/extension-photon-realtime/1.0.0/realtime/src/realtime.cpp": "3dc155216fd624668aa85f03050c1563484b57dadbad96422276ca6cc0bf531b"
     }
   },
@@ -468,6 +474,7 @@
     }
   },
   "github.com/defold/extension-steam@1.15.0": {
+    "scriptApi": "github.com/defold/extension-steam/1.15.0/steam/api/steam.script_api",
     "tables": [
       {
         "file": "github.com/defold/extension-steam/1.15.0/steam/src/steam.cpp",
@@ -475,11 +482,19 @@
         "path": "steam"
       }
     ],
+    "implementations": [
+      "github.com/defold/extension-steam/1.15.0/steam/src/steam_apps.cpp",
+      "github.com/defold/extension-steam/1.15.0/steam/src/steam_userstats.cpp"
+    ],
     "sha256": {
-      "github.com/defold/extension-steam/1.15.0/steam/src/steam.cpp": "cb40ad8fa27511a71b1daa1257875fcccb4657932738a3275a5b4d9948a21140"
+      "github.com/defold/extension-steam/1.15.0/steam/api/steam.script_api": "3dc49b63c860c4a789683c1b99f0a0b79181d2e0f134563d9ddf56f523eb8b3d",
+      "github.com/defold/extension-steam/1.15.0/steam/src/steam.cpp": "cb40ad8fa27511a71b1daa1257875fcccb4657932738a3275a5b4d9948a21140",
+      "github.com/defold/extension-steam/1.15.0/steam/src/steam_apps.cpp": "2a1ec4ac7aa8c320c0a2e4a27dc27941ead97987e3d4e22b49de11c3accf459e",
+      "github.com/defold/extension-steam/1.15.0/steam/src/steam_userstats.cpp": "06be2952137e2f54bcd1df6a2796f1959f3f4576f86528e11dde58c28478d84a"
     }
   },
   "github.com/defold/extension-videoplayer-mpeg@1.1.1": {
+    "scriptApi": "github.com/defold/extension-videoplayer-mpeg/1.1.1/mpeg/api/mpeg.script_api",
     "tables": [
       {
         "file": "github.com/defold/extension-videoplayer-mpeg/1.1.1/mpeg/src/mpeg.cpp",
@@ -488,6 +503,7 @@
       }
     ],
     "sha256": {
+      "github.com/defold/extension-videoplayer-mpeg/1.1.1/mpeg/api/mpeg.script_api": "2375f0917978fc7c94c4626df34a26fedd57f2493a9001413f99c9b1040106a7",
       "github.com/defold/extension-videoplayer-mpeg/1.1.1/mpeg/src/mpeg.cpp": "468cd8d46c6d6db4dc50983d22ef1471c4f3ea43cb18d82a650b7fc11c045c63"
     }
   },

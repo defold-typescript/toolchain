@@ -536,6 +536,13 @@
       "types": [
         "number"
       ]
+    },
+    {
+      "type": "FUNCTION",
+      "name": "iap.process_pending_transactions",
+      "description": "Processes the transactions the store still holds as pending. Does nothing on HTML5.",
+      "parameters": [],
+      "returnvalues": []
     }
   ]
 }

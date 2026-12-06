@@ -9218,7 +9218,13 @@ not declared. Nor is a function a `.script_api` documents but its C++ never
 registers under any name: proto's ten `testp3` text functions
 (`proto.encode_testp3_scalars_totext`, `proto.decode_testp3_scalars_fromtext`
 and their siblings) are left out, since proto gives text encoding to its
-`testp2` messages only.
+`testp2` messages only. A function the C++ registers but the `.script_api`
+omits is declared as the C++ reads and returns it: `fusion.pop_log_event`,
+`iap.process_pending_transactions`, `imgui.image_free`, `mpeg.stream`,
+`realtime.join_random_room`, `steam.apps_is_subscribed_app` and
+`steam.user_stats_request_current_stats`. Each is declared only while the
+extension's `.script_api` documents the same functions it did when the addition
+was checked, so a release that changes them gets no addition.
 
 A skipped **asset-only** archive is never a failure — `resolve` still exits `0`
 and materializes types for the dependencies that do carry them. A typical run:

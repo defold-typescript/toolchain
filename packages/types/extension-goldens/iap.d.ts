@@ -128,6 +128,10 @@ declare module "iap" {
    */
   function list(ids: string[], callback: (self: unknown, products: { ident: string; title: string; description: string; price: number; price_string: string; currency_code: string; onetime: { token: string; price: number; price_string: string; currency_code: string }; subscriptions: { token: string; pricing: { price_string: string; price: number; currency_code: string; billing_period: string; billing_cycle_count: number; recurrence_mode: string } } }, error: Record<string | number, unknown>) => void): void;
   /**
+   * Processes the transactions the store still holds as pending. Does nothing on HTML5.
+   */
+  function process_pending_transactions(): void;
+  /**
    * Restore previously purchased products.
    *
    * @returns value is `true` if current store supports handling restored transactions, otherwise `false`.

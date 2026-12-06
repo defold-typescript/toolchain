@@ -1,0 +1,982 @@
+# This is a generated file. Do not modify. Created using https://github.com/britzl/generatedocs
+- name: fusion
+  type: table
+  desc: Functions and constants for interacting with Photon Fusion
+
+  members:
+  - name: init
+    type: function
+    desc: |
+      Initialize Fusion.
+    parameters:
+    - name: app_id
+      type: string
+    - name: app_version
+      type: string
+    - name: protocol
+      type: string
+      desc: |
+        One of wss, ws, tcp or udp
+        
+      optional: True
+
+  - name: init_from_settings
+    type: function
+    desc: |
+      Initialize Fusion from game.project settings.
+
+  - name: connect
+    type: function
+    desc: |
+      Connect Fusion.
+    parameters:
+    - name: user
+      type: string
+      optional: True
+
+  - name: disconnect
+    type: function
+    desc: |
+      Disonnect Fusion.
+
+  - name: reconnect
+    type: function
+    desc: |
+      Reconnect Fusion.
+
+  - name: start
+    type: function
+    desc: |
+      Start Fusion sync.
+
+  - name: stop
+    type: function
+    desc: |
+      Stop Fusion sync.
+
+  - name: get_state
+    type: function
+    desc: |
+      Get connection state.
+    returns:
+    - name: state
+      type: number
+      desc: |
+        The connection state
+        
+
+  - name: get_disconnect_cause
+    type: function
+    desc: |
+      Get disconnect cause.
+    returns:
+    - name: cause
+      type: number
+      desc: |
+        The disconnect cause
+        
+
+  - name: join_or_create_room_random
+    type: function
+    desc: |
+      Join or create random room.
+    parameters:
+    - name: create_room_options
+      type: table
+      optional: True
+    - name: matchmaking_options
+      type: table
+      optional: True
+
+  - name: join_room_random
+    type: function
+    desc: |
+      Join random room.
+    parameters:
+    - name: matchmaking_options
+      type: table
+      optional: True
+
+  - name: join_room
+    type: function
+    desc: |
+      Join room.
+    parameters:
+    - name: room_name
+      type: string
+    - name: join_room_options
+      type: table
+      optional: True
+
+  - name: join_or_create_room
+    type: function
+    desc: |
+      Join or create room.
+    parameters:
+    - name: room_name
+      type: string
+    - name: create_room_options
+      type: table
+      optional: True
+    - name: join_room_options
+      type: table
+      optional: True
+
+  - name: create_room
+    type: function
+    desc: |
+      Create room.
+    parameters:
+    - name: room_name
+      type: string
+    - name: create_room_options
+      type: table
+      optional: True
+
+  - name: leave_room
+    type: function
+    desc: |
+      Leave room.
+    parameters:
+    - name: will_come_back
+      type: boolean
+      optional: True
+    - name: send_auth_cookie
+      type: boolean
+      optional: True
+
+  - name: is_connected
+    type: function
+    desc: |
+      Check if Fusion is connected.
+    returns:
+    - name: connected
+      type: boolean
+
+  - name: is_running
+    type: function
+    desc: |
+      Check if Fusion has config and is connected.
+    returns:
+    - name: running
+      type: boolean
+
+  - name: is_started
+    type: function
+    desc: |
+      Check if Fusion is started. Fusion is considered started after a call to.
+      `fusion.start()` has received a `EventOnFusionStart` event.
+    returns:
+    - name: started
+      type: boolean
+
+  - name: is_in_room
+    type: function
+    desc: |
+      Check if Fusion is in a room.
+    returns:
+    - name: in_room
+      type: boolean
+
+  - name: enable_debug
+    type: function
+    desc: |
+      Enable/disable debugging.
+    parameters:
+    - name: enable
+      type: boolean
+
+  - name: create_map_object
+    type: function
+    desc: |
+      Create a map object.
+    parameters:
+    - name: map
+      type: number
+    - name: owner_mode
+      type: number
+    - name: options
+      type: table
+      desc: |
+        Table with `properties` and `replication_mode` fields. The
+        properties field should be a id,property map with script ids and properties to
+        sync. Replication mode should be one of the established `REPLICATION_MODE`
+        constants.
+        
+    - name: id
+      type: string
+      optional: True
+
+  - name: spawn
+    type: function
+    desc: |
+      Create a networked game object. This will spawn a game object in the same.
+      Way as when calling factory.create(). The function will also register the spawned object with Fusion as if manually calling register_object()
+    parameters:
+    - name: factory_url
+      type: string
+    - name: position
+      type: vector3
+      desc: |
+        Initial position of created game object
+        
+      optional: True
+    - name: rotation
+      type: quat
+      desc: |
+        Initial rotation of created game object
+        
+      optional: True
+    - name: map
+      type: number
+      desc: |
+        The map to which this object belongs
+        
+    - name: owner_mode
+      type: number
+      desc: |
+        Owner mode of spawned object
+        
+    - name: options
+      type: table
+      desc: |
+        Table with `properties` and `replication_mode` fields. The
+        properties field should be a id,property map with script ids and properties to
+        sync. Replication mode should be one of the established `REPLICATION_MODE`
+        constants.
+        
+    returns:
+    - name: id
+      type: hash
+      desc: |
+        Id of the spawned game object
+        
+
+  - name: despawn
+    type: function
+    desc: |
+      Destroy a networked object.
+    parameters:
+    - name: id
+      type: string
+      optional: True
+
+  - name: create_object
+    type: function
+    desc: |
+      Create an object.
+    parameters:
+    - name: factory_url
+      type: string
+    - name: map
+      type: number
+    - name: owner_mode
+      type: number
+    - name: options
+      type: table
+    - name: id
+      type: string
+      optional: True
+
+  - name: destroy_object
+    type: function
+    desc: |
+      Destroy a previously created object.
+    parameters:
+    - name: id
+      type: string
+      optional: True
+
+  - name: map_add
+    type: function
+    desc: |
+      Add map.
+    parameters:
+    - name: data
+      type: string
+    returns:
+    - name: id
+      type: number
+      desc: |
+        Map id
+        
+
+  - name: map_change
+    type: function
+    desc: |
+      Change map.
+    parameters:
+    - name: data
+      type: string
+    returns:
+    - name: id
+      type: number
+      desc: |
+        Map id
+        
+
+  - name: map_remove
+    type: function
+    desc: |
+      Remove map.
+    parameters:
+    - name: map
+      type: number
+      desc: |
+        Map id
+        
+
+  - name: map_is_valid
+    type: function
+    desc: |
+      Check if map is valid.
+    parameters:
+    - name: map
+      type: number
+      desc: |
+        Map id
+        
+    returns:
+    - name: valid
+      type: boolean
+      desc: |
+        True if valid
+        
+
+  - name: send_rpc
+    type: function
+    desc: |
+      Send an RPC event. Events can be sent to a specific player or all players, and.
+      To a specific object or to all subscribers.
+    parameters:
+    - name: target_player
+      type: number
+      desc: |
+        0 = all, specific PlayerId = targeted
+        
+    - name: target_object
+      type: hash
+      desc: |
+        Id of game object, nil for broadcast
+        
+    - name: event
+      type: hash
+    - name: data
+      type: table
+      optional: True
+    returns:
+    - name: ok
+      type: boolean
+
+  - name: subscribe_rpc
+    type: function
+    desc: |
+      Subscribe to RPC broadcast event. The events will be delivered as messages.
+    parameters:
+    - name: rpc_event
+      type: hash
+      desc: |
+        Event to subscribe to
+        
+    - name: id
+      type: hash
+      desc: |
+        Subscriber id
+        
+      optional: True
+
+  - name: unsubscribe_rpc
+    type: function
+    desc: |
+      Unsubscribe from a subscribed RPC event.
+    parameters:
+    - name: rpc_event
+      type: hash
+      desc: |
+        Event to unsubscribe to
+        
+    - name: id
+      type: hash
+      desc: |
+        Which object should unsubscribe
+        
+      optional: True
+
+  - name: on_event
+    type: function
+    desc: |
+      Set event listener.
+    parameters:
+    - name: listener
+      type: function
+
+  - name: get_local_player_id
+    type: function
+    desc: |
+      Get the player id of the local client
+    returns:
+    - name: id
+      type: number
+      desc: |
+        The player id of the local client
+        
+
+  - name: get_owner_id
+    type: function
+    desc: |
+      Get the player id of the current owner of an object
+    parameters:
+    - name: id
+      type: string
+      desc: |
+        Id of the object to get the owner for
+        
+      optional: True
+    returns:
+    - name: owner_id
+      type: number
+      desc: |
+        The player id of the object's owner
+        
+
+  - name: has_authority
+    type: function
+    desc: |
+      Check if this client has authority over a game object. Use this to decide if user input should be handled or not.
+    parameters:
+    - name: id
+      type: string
+      optional: True
+    returns:
+    - name: authority
+      type: boolean
+      desc: |
+        Returns true if the client has authority
+        
+
+  - name: has_owner
+    type: function
+    desc: |
+      Check if an object has an owner
+    parameters:
+    - name: id
+      type: string
+      desc: |
+        Id of the object
+        
+      optional: True
+    returns:
+    - name: has_owner
+      type: boolean
+      desc: |
+        True if the object has an owner
+        
+
+  - name: want_authority
+    type: function
+    desc: |
+      Signal desire for the local client to own an object
+    parameters:
+    - name: claim_ownership
+      type: boolean
+    - name: id
+      type: string
+      desc: |
+        Id of the object to own
+        
+      optional: True
+
+  - name: clear_owner_cooldown
+    type: function
+    desc: |
+      Explicitly clear the ownership cooldown
+    parameters:
+    - name: id
+      type: string
+      desc: |
+        Id of the object to clear cooldown for
+        
+      optional: True
+
+  - name: respond_to_ownership_request
+    type: function
+    desc: |
+      Respond to a received ownership request
+    parameters:
+    - name: object
+      type: string
+      desc: |
+        Id of the object
+        
+    - name: requester
+      type: number
+      desc: |
+        Requesting player id
+        
+    - name: granted
+      type: boolean
+      desc: |
+        True if the request is granted
+        
+
+  - name: set_room_send_rate
+    type: function
+    desc: |
+      Set the send rate of an object. This decided how much bandwidth to allocate
+    parameters:
+    - name: send_rate
+      type: number
+    - name: id
+      type: string
+      desc: |
+        Id of the object to send rate for
+        
+      optional: True
+
+  - name: set_local_send_rate
+    type: function
+    desc: |
+      Set the local send rate divisor for an object. A value of `1` means the object sends every tick (highest rate). A value of `16` means it sends every 16th tick (lowest rate). This is a client-side optimization -- the object still exists on all clients but consumes less bandwidth when you are not the active authority.
+    parameters:
+    - name: send_rate
+      type: number
+    - name: id
+      type: string
+      desc: |
+        Id of the object to send rate for
+        
+      optional: True
+
+  - name: reset_room_send_rate
+    type: function
+    desc: |
+      Reset the send rate of an object.
+    parameters:
+    - name: id
+      type: string
+      desc: |
+        Id of the object to reset send rate for
+        
+      optional: True
+
+  - name: player_count
+    type: function
+    desc: |
+      Get player count
+    returns:
+    - name: count
+      type: number
+      desc: |
+        Number of players
+        
+
+  - name: is_master_client
+    type: function
+    desc: |
+      Get if this client is the room's master
+    returns:
+    - name: master
+      type: boolean
+      desc: |
+        True if this client is the room's master
+        
+
+  - name: get_rtt
+    type: function
+    desc: |
+      Get round trip time
+    returns:
+    - name: rtt
+      type: number
+      desc: |
+        Round trip time in seconds
+        
+
+  - name: get_network_time
+    type: function
+    desc: |
+      Get the network time
+    returns:
+    - name: time
+      type: number
+      desc: |
+        Network time
+        
+
+  - name: network_time_diff
+    type: function
+    desc: |
+      Get raw offset between server time and local time. A positive value means the server clock is ahead of the local clock.
+    returns:
+    - name: diff
+      type: number
+      desc: |
+        Time diff
+        
+
+  - name: set_global_interest_key
+    type: function
+    desc: |
+      Set global visibility key for an object
+    parameters:
+    - name: id
+      type: hash
+      desc: |
+        Object to set global visibility key for
+        
+
+  - name: set_area_interest_key
+    type: function
+    desc: |
+      Set area visibility key for an object
+    parameters:
+    - name: key
+      type: hash
+      desc: |
+        Area key
+        
+    - name: id
+      type: hash
+      desc: |
+        Object to set area visibility key for
+        
+
+  - name: set_user_interest_key
+    type: function
+    desc: |
+      Set user visibility key for an object
+    parameters:
+    - name: key
+      type: hash
+      desc: |
+        User key
+        
+    - name: id
+      type: hash
+      desc: |
+        Object to set user visibility key for
+        
+
+  - name: set_area_keys
+    type: function
+    desc: |
+      Set area visibility keys
+    parameters:
+    - name: keys
+      type: table
+      desc: |
+        Area keys to set. Stored as a table of key value pairs (area_key->send_rate)
+        
+
+  - name: add_user_key
+    type: function
+    desc: |
+      Add a user visibility key to the set of local interest keys.
+    parameters:
+    - name: key
+      type: hash
+      desc: |
+        User key to add
+        
+
+  - name: remove_user_key
+    type: function
+    desc: |
+      Remove a user visibility key from the set of local interest keys.
+    parameters:
+    - name: key
+      type: hash
+      desc: |
+        User key to remove
+        
+
+  - name: OWNERMODE_TRANSACTION
+    type: number
+    desc: |
+      OWNERMODE_TRANSACTION
+
+  - name: OWNERMODE_PLAYERATTACHED
+    type: number
+    desc: |
+      OWNERMODE_PLAYERATTACHED
+
+  - name: OWNERMODE_DYNAMIC
+    type: number
+    desc: |
+      OWNERMODE_DYNAMIC
+
+  - name: OWNERMODE_MASTERCLIENT
+    type: number
+    desc: |
+      OWNERMODE_MASTERCLIENT
+
+  - name: OWNERMODE_GAMEGLOBAL
+    type: number
+    desc: |
+      OWNERMODE_GAMEGLOBAL
+
+  - name: STATE_DISCONNECTED
+    type: number
+    desc: |
+      STATE_DISCONNECTED
+
+  - name: STATE_CONNECTING
+    type: number
+    desc: |
+      STATE_CONNECTING
+
+  - name: STATE_CONNECTED
+    type: number
+    desc: |
+      STATE_CONNECTED
+
+  - name: STATE_JOININGROOM
+    type: number
+    desc: |
+      STATE_JOININGROOM
+
+  - name: STATE_INROOM
+    type: number
+    desc: |
+      STATE_INROOM
+
+  - name: STATE_LEAVINGROOM
+    type: number
+    desc: |
+      STATE_LEAVINGROOM
+
+  - name: STATE_DISCONNECTING
+    type: number
+    desc: |
+      STATE_DISCONNECTING
+
+  - name: DISCONNECT_CAUSE_NONE
+    type: number
+    desc: |
+      DISCONNECT_CAUSE_NONE
+
+  - name: DISCONNECT_CAUSE_DISCONNECTBYSERVERUSERLIMIT
+    type: number
+    desc: |
+      DISCONNECT_CAUSE_DISCONNECTBYSERVERUSERLIMIT
+
+  - name: DISCONNECT_CAUSE_EXCEPTIONONCONNECT
+    type: number
+    desc: |
+      DISCONNECT_CAUSE_EXCEPTIONONCONNECT
+
+  - name: DISCONNECT_CAUSE_DISCONNECTBYSERVER
+    type: number
+    desc: |
+      DISCONNECT_CAUSE_DISCONNECTBYSERVER
+
+  - name: DISCONNECT_CAUSE_DISCONNECTBYSERVERLOGIC
+    type: number
+    desc: |
+      DISCONNECT_CAUSE_DISCONNECTBYSERVERLOGIC
+
+  - name: DISCONNECT_CAUSE_TIMEOUTDISCONNECT
+    type: number
+    desc: |
+      DISCONNECT_CAUSE_TIMEOUTDISCONNECT
+
+  - name: DISCONNECT_CAUSE_EXCEPTION
+    type: number
+    desc: |
+      DISCONNECT_CAUSE_EXCEPTION
+
+  - name: DISCONNECT_CAUSE_INVALIDAUTHENTICATION
+    type: number
+    desc: |
+      DISCONNECT_CAUSE_INVALIDAUTHENTICATION
+
+  - name: DISCONNECT_CAUSE_MAXCCUREACHED
+    type: number
+    desc: |
+      DISCONNECT_CAUSE_MAXCCUREACHED
+
+  - name: DISCONNECT_CAUSE_INVALIDREGION
+    type: number
+    desc: |
+      DISCONNECT_CAUSE_INVALIDREGION
+
+  - name: DISCONNECT_CAUSE_OPERATIONNOTALLOWEDINCURRENTSTATE
+    type: number
+    desc: |
+      DISCONNECT_CAUSE_OPERATIONNOTALLOWEDINCURRENTSTATE
+
+  - name: DISCONNECT_CAUSE_CUSTOMAUTHENTICATIONFAILED
+    type: number
+    desc: |
+      DISCONNECT_CAUSE_CUSTOMAUTHENTICATIONFAILED
+
+  - name: DISCONNECT_CAUSE_CLIENTVERSIONTOOOLD
+    type: number
+    desc: |
+      DISCONNECT_CAUSE_CLIENTVERSIONTOOOLD
+
+  - name: DISCONNECT_CAUSE_CLIENTVERSIONINVALID
+    type: number
+    desc: |
+      DISCONNECT_CAUSE_CLIENTVERSIONINVALID
+
+  - name: DISCONNECT_CAUSE_DASHBOARDVERSIONINVALID
+    type: number
+    desc: |
+      DISCONNECT_CAUSE_DASHBOARDVERSIONINVALID
+
+  - name: DISCONNECT_CAUSE_AUTHENTICATIONTICKETEXPIRED
+    type: number
+    desc: |
+      DISCONNECT_CAUSE_AUTHENTICATIONTICKETEXPIRED
+
+  - name: DISCONNECT_CAUSE_DISCONNECTBYOPERATIONLIMIT
+    type: number
+    desc: |
+      DISCONNECT_CAUSE_DISCONNECTBYOPERATIONLIMIT
+
+  - name: MASTER_CLIENT_PLAYER_ID
+    type: number
+    desc: |
+      MASTER_CLIENT_PLAYER_ID
+
+  - name: PLUGIN_PLAYER_ID
+    type: number
+    desc: |
+      PLUGIN_PLAYER_ID
+
+  - name: OBJECT_OWNER_PLAYER_ID
+    type: number
+    desc: |
+      OBJECT_OWNER_PLAYER_ID
+
+  - name: REPLICATION_MODE_NONE
+    type: number
+    desc: |
+      REPLICATION_MODE_NONE
+
+  - name: REPLICATION_MODE_AUTO
+    type: number
+    desc: |
+      REPLICATION_MODE_AUTO
+
+  - name: FORCED_DISCONNECT_REASON_GENERIC
+    type: number
+    desc: |
+      FORCED_DISCONNECT_REASON_GENERIC
+
+  - name: FORCED_DISCONNECT_REASON_PROTOCOLINCOMPATIBLE
+    type: number
+    desc: |
+      FORCED_DISCONNECT_REASON_PROTOCOLINCOMPATIBLE
+
+  - name: FORCED_DISCONNECT_REASON_ROOMVERSIONMISMATCH
+    type: number
+    desc: |
+      FORCED_DISCONNECT_REASON_ROOMVERSIONMISMATCH
+
+  - name: EVENT_OBJECT_READY
+    type: number
+    desc: |
+      EVENT_OBJECT_READY
+
+  - name: EVENT_SUB_OBJECT_CREATED
+    type: number
+    desc: |
+      EVENT_SUB_OBJECT_CREATED
+
+  - name: EVENT_OBJECT_DESTROYED
+    type: number
+    desc: |
+      EVENT_OBJECT_DESTROYED
+
+  - name: EVENT_SUB_OBJECT_DESTROYED
+    type: number
+    desc: |
+      EVENT_SUB_OBJECT_DESTROYED
+
+  - name: EVENT_OBJECT_FORCE_ALIVE
+    type: number
+    desc: |
+      EVENT_OBJECT_FORCE_ALIVE
+
+  - name: EVENT_SUB_OBJECT_FORCE_ALIVE
+    type: number
+    desc: |
+      EVENT_SUB_OBJECT_FORCE_ALIVE
+
+  - name: EVENT_OBJECT_OWNER_CHANGED
+    type: number
+    desc: |
+      EVENT_OBJECT_OWNER_CHANGED
+
+  - name: EVENT_PREDICTION_OVERRIDE
+    type: number
+    desc: |
+      EVENT_PREDICTION_OVERRIDE
+
+  - name: EVENT_LOBBY_STATS
+    type: number
+    desc: |
+      EVENT_LOBBY_STATS
+
+  - name: EVENT_ROOM_JOINED
+    type: number
+    desc: |
+      EVENT_ROOM_JOINED
+
+  - name: EVENT_ROOM_LEFT
+    type: number
+    desc: |
+      EVENT_ROOM_LEFT
+
+  - name: EVENT_RPC
+    type: number
+    desc: |
+      EVENT_RPC
+
+  - name: EVENT_MAP_CHANGE
+    type: number
+    desc: |
+      EVENT_MAP_CHANGE
+
+  - name: EVENT_DESTROYED_MAP_ACTOR
+    type: number
+    desc: |
+      EVENT_DESTROYED_MAP_ACTOR
+
+  - name: EVENT_INTEREST_ENTER
+    type: number
+    desc: |
+      EVENT_INTEREST_ENTER
+
+  - name: EVENT_INTEREST_EXIT
+    type: number
+    desc: |
+      EVENT_INTEREST_EXIT
+
+  - name: EVENT_FORCED_DISCONNECT
+    type: number
+    desc: |
+      EVENT_FORCED_DISCONNECT
+
+  - name: EVENT_FUSION_START
+    type: number
+    desc: |
+      EVENT_FUSION_START
+
+  - name: EVENT_CONNECTED
+    type: number
+    desc: |
+      EVENT_CONNECTED
+
+  - name: EVENT_DISCONNECTED
+    type: number
+    desc: |
+      EVENT_DISCONNECTED
+
+  - name: EVENT_DEFOLD_LOG_EVENT
+    type: number
+    desc: |
+      EVENT_DEFOLD_LOG_EVENT
+

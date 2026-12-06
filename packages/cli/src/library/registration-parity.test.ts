@@ -184,6 +184,7 @@ describe("vendored registration sources", () => {
     const adpf = "github.com/defold/extension-adpf@5d64f0249109295d3019e457c5228806050ee871";
     const review = "github.com/defold/extension-review@3.2.3";
     const xsolla = "github.com/defold/extension-xsolla@1.2.0";
+    const steam = "github.com/defold/extension-steam@1.15.0";
 
     function refuse(key: string, change: (entry: Record<string, unknown>) => void): () => void {
       const copy = raw();
@@ -256,6 +257,51 @@ describe("vendored registration sources", () => {
           entry.lua = 1;
         }),
       ).toThrow(new RegExp(`${xsolla}.*lua`));
+    });
+
+    test("implementations that are not a list of paths", () => {
+      expect(
+        refuse(steam, (entry) => {
+          entry.implementations = (entry.implementations as string[])[0];
+        }),
+      ).toThrow(new RegExp(`${steam}.*implementations`));
+      expect(
+        refuse(steam, (entry) => {
+          entry.implementations = [];
+        }),
+      ).toThrow(new RegExp(`${steam}.*implementations`));
+      expect(
+        refuse(steam, (entry) => {
+          entry.implementations = [1];
+        }),
+      ).toThrow(new RegExp(`${steam}.*implementations`));
+    });
+
+    test("an implementation with no digest", () => {
+      expect(
+        refuse(steam, (entry) => {
+          const digests = entry.sha256 as Record<string, string>;
+          for (const path of entry.implementations as string[]) delete digests[path];
+        }),
+      ).toThrow(new RegExp(`${steam}.*steam/src/steam_apps\\.cpp.*digest`));
+    });
+
+    test("an implementation vendored under another pin", () => {
+      expect(
+        refuse(steam, (entry) => {
+          entry.implementations = (entry.implementations as string[]).map((path) =>
+            path.replace("/1.15.0/", "/1.14.0/"),
+          );
+        }),
+      ).toThrow(new RegExp(`${steam}.*github\\.com/defold/extension-steam/1\\.15\\.0/`));
+    });
+
+    test("implementations with no scriptApi", () => {
+      expect(
+        refuse(steam, (entry) => {
+          delete entry.scriptApi;
+        }),
+      ).toThrow(new RegExp(`${steam}.*implementations.*scriptApi`));
     });
   });
 });
