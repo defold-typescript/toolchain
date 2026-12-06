@@ -282,8 +282,10 @@ const IMGUI_2_14 = `${IMGUI_REPO}@2.14.0`;
 const DRAG_DROP_USAGE = `
 imgui.begin_dragdrop_source();
 imgui.begin_dragdrop_source(0);
+imgui.begin_dragdrop_source(undefined);
 imgui.accept_dragdrop_payload("type");
 imgui.accept_dragdrop_payload("type", 0);
+imgui.accept_dragdrop_payload("type", undefined);
 `;
 
 const TEXT_GETSIZE_USAGE = `
