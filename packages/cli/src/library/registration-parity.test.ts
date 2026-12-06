@@ -50,6 +50,64 @@ function repoOf(key: string): string {
   return key.slice(0, key.lastIndexOf("@"));
 }
 
+/** One edit to a mapped vendored file: `from`, which occurs exactly `once` or at
+ * least once, replaced by `to`. */
+interface VendoredEdit {
+  repo: string;
+  file: string;
+  from: string;
+  to: string;
+  once: boolean;
+}
+
+interface EditedRoot {
+  root: string;
+  library: SurveyLibrary;
+  source: VendoredSource;
+  changed: string;
+  text: string;
+}
+
+/** Runs `run` over a temporary copy of the source's mapped files with one file
+ * edited, after checking that the edit leaves the tables and functions the reader
+ * reads in that file unchanged. */
+function withVendored(
+  { repo, file, from, to, once }: VendoredEdit,
+  run: (edited: EditedRoot) => void,
+): void {
+  const { library, source } = surveyed(repo);
+  const tables = source.tables ?? [];
+  const changed = tables.find((entry) => entry.file.endsWith(`/${file}`))?.file;
+  if (changed === undefined) throw new Error(`${file} is not mapped for ${repo}`);
+  const committed = readFileSync(join(UPSTREAM_EXTENSIONS_DIR, changed), "utf8");
+  const occurrences = committed.split(from).length - 1;
+  expect(once ? occurrences === 1 : occurrences > 0).toBe(true);
+  const text = committed.replaceAll(from, to);
+  expect(readerTables(text, changed)).toEqual(readerTables(committed, changed));
+  for (const entry of tables.filter((mapped) => mapped.file === changed)) {
+    expect(registeredFunctions(text, changed, entry.table)).toEqual(
+      registeredFunctions(committed, changed, entry.table),
+    );
+  }
+
+  const root = mkdtempSync(join(tmpdir(), "registration-parity-"));
+  try {
+    for (const entry of tables) {
+      const target = join(root, entry.file);
+      mkdirSync(dirname(target), { recursive: true });
+      writeFileSync(
+        target,
+        entry.file === changed
+          ? text
+          : readFileSync(join(UPSTREAM_EXTENSIONS_DIR, entry.file), "utf8"),
+      );
+    }
+    run({ root, library, source, changed, text });
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
 describe("vendored registration sources", () => {
   test("every survey library with docs is vendored at its survey pin", () => {
     const misses = SURVEY.filter(({ key }) => {
@@ -204,41 +262,30 @@ describe("mapped paths match the C++ that installs them", () => {
   test.each(STALE_INSTALLS)(
     "$label: a re-vendor that moves only the install throws naming the file, table, mapped path and install",
     ({ repo, file, from, to, once, table, path, installed }) => {
-      const { library, source } = surveyed(repo);
-      const tables = source.tables ?? [];
-      const changed = tables.find((entry) => entry.file.endsWith(`/${file}`))?.file;
-      if (changed === undefined) throw new Error(`${file} is not mapped for ${repo}`);
-      const committed = readFileSync(join(UPSTREAM_EXTENSIONS_DIR, changed), "utf8");
-      const occurrences = committed.split(from).length - 1;
-      expect(once ? occurrences === 1 : occurrences > 0).toBe(true);
-      const text = committed.replaceAll(from, to);
-      expect(readerTables(text, changed)).toEqual(readerTables(committed, changed));
-      for (const entry of tables.filter((mapped) => mapped.file === changed)) {
-        expect(registeredFunctions(text, changed, entry.table)).toEqual(
-          registeredFunctions(committed, changed, entry.table),
-        );
-      }
-
-      const root = mkdtempSync(join(tmpdir(), "registration-parity-"));
-      try {
-        for (const entry of tables) {
-          const target = join(root, entry.file);
-          mkdirSync(dirname(target), { recursive: true });
-          writeFileSync(
-            target,
-            entry.file === changed
-              ? text
-              : readFileSync(join(UPSTREAM_EXTENSIONS_DIR, entry.file), "utf8"),
-          );
-        }
+      withVendored({ repo, file, from, to, once }, ({ root, library, source, changed }) => {
         expect(() => readRegisteredTables(root, library.key, source)).toThrow(
           `registration parity: ${changed} maps ${table} to ${path}, but its C++ installs it as ${installed}.`,
         );
-      } finally {
-        rmSync(root, { recursive: true, force: true });
-      }
+      });
     },
   );
+
+  test("crashlytics stored with lua_setglobal behind its pushed key throws naming the file, the key and the store", () => {
+    withVendored(
+      {
+        repo: "extension-firebase-crashlytics",
+        file: "firebase_crashlytics/src/firebase_crashlytics.cpp",
+        from: "lua_settable(L, -3);",
+        to: 'lua_setglobal(L, "crashlytics");',
+        once: true,
+      },
+      ({ root, library, source, changed, text }) => {
+        expect(text).toContain('lua_pushstring(L, "crashlytics")');
+        const read = () => readRegisteredTables(root, library.key, source);
+        for (const part of [changed, "LuaInit()", "lua_setglobal"]) expect(read).toThrow(part);
+      },
+    );
+  });
 
   test("a named module mapped to a path other than its name throws", () => {
     const { library, source } = surveyed("extension-spine");
@@ -419,6 +466,65 @@ describe("registration findings", () => {
         expect(registrationVerdictMismatches(findings, verdicts)).toEqual([line]);
       },
     );
+  });
+
+  test("a guard on one plain-table call's entry is a finding at that call's path only, uncancelled by another call's same-named entry", () => {
+    const name = "adpf.hint.init";
+    withVendored(
+      {
+        repo: "extension-adpf",
+        file: "adpf/src/adpf.cpp",
+        from: '{"init", PerformanceHint_Init},',
+        to: '#if defined(ADPF_HINT)\n\t{"init", PerformanceHint_Init},\n#endif',
+        once: true,
+      },
+      ({ root, library, source }) => {
+        const pages = readSurveyPages(LIBRARY_DATA_DIR, library);
+        const description = pages.find(({ page }) => page === "adpf")?.descriptions[name];
+        if (description === undefined) throw new Error(`${name} is not documented`);
+        expect(
+          registrationFindings(pages, readRegisteredTables(root, library.key, source)),
+        ).toEqual([
+          {
+            key: `adpf:conditional:${name}`,
+            kind: "conditional",
+            page: "adpf",
+            name,
+            files: ["adpf/src/adpf.cpp"],
+            condition: "defined(ADPF_HINT)",
+            description,
+          },
+        ]);
+      },
+    );
+  });
+
+  test("each plain-table path is compared with the functions of its own call", () => {
+    const { library } = surveyed("extension-adpf");
+    const from = "adpf.thermal.get_status";
+    const to = "adpf.hint.get_status";
+    const committed = readSurveyPages(LIBRARY_DATA_DIR, library);
+    expect(committed.flatMap(({ functions }) => functions)).toContain(from);
+    const moved = committed.map((page) => {
+      const description = page.descriptions[from];
+      if (description === undefined) return page;
+      const descriptions: Record<string, string> = { ...page.descriptions, [to]: description };
+      delete descriptions[from];
+      return {
+        ...page,
+        functions: page.functions.map((documented) => (documented === from ? to : documented)),
+        descriptions,
+      };
+    });
+    expect(
+      registrationFindings(moved, vendoredTables("extension-adpf")).map(({ key, files }) => ({
+        key,
+        files,
+      })),
+    ).toEqual([
+      { key: `adpf:undocumented:${from}`, files: ["adpf/src/adpf.cpp"] },
+      { key: `adpf:unregistered:${to}`, files: ["adpf/src/adpf.cpp"] },
+    ]);
   });
 
   test("a documented function under a path no table covers is unregistered", () => {

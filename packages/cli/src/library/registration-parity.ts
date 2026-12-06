@@ -10,9 +10,13 @@
  * reads to the Lua path a game reaches it by, since a nameless table's key
  * (`<function>()`) does not say where the C++ stores it. Each mapping is checked
  * against the C++: a named module's path is its module name, and a nameless plain
- * table's paths pair one to one with the places its C++ installs it, matching the
- * field it is stored under and, where the same function names it, the table it is
- * stored into. A mapping the C++ disagrees with throws.
+ * table's paths pair one to one with the register calls that fill it, each matched
+ * by where the call's store installs its table: the field it is stored under and,
+ * where the same function names it, the table it is stored into. A mapping the C++
+ * disagrees with throws, and so does a store the reader cannot verify. Each plain
+ * table path is then compared with its own call's functions and guards, so one
+ * function that fills several plain tables never lends one call's entries to
+ * another's path.
  *
  * A finding is a documented function a covering table does not register
  * (`unregistered`), a registered function no page documents under any of its
@@ -31,9 +35,10 @@ import type { RefDoc, RefDocFunctionElement } from "@defold-typescript/types";
 import { API_DOC_DIR, DEFOLD_EXTENSIONS_FILE } from "./library-data";
 import {
   type NestedTableInstall,
+  type PlainTableCall,
   parseNativeMethodTables,
   parseNativeRegistration,
-  parseNestedTableInstalls,
+  parsePlainTableCalls,
   parseRegistrationConditions,
 } from "./parse-native-registration";
 import type { DefoldExtensionsManifest } from "./sync-defold-extensions";
@@ -167,7 +172,9 @@ interface ReaderOutput {
 
 // A file whose module table is built by hand and filled only by nameless
 // `luaL_register` calls (adpf's `hint` and `thermal`) makes no named call; its
-// tables are the ones those calls fill.
+// tables are the ones those calls fill. adpf's two calls share the `LuaInit()`
+// key, whose methods here are both calls' functions merged; each mapped path
+// reads its own call through `parsePlainTableCalls`.
 function readRegistration(text: string, file: string): ReaderOutput {
   try {
     const { moduleName, functions, methods } = parseNativeRegistration(text, file);
@@ -271,16 +278,20 @@ export interface RegisteredTable extends MappedTable {
   /** The guard each function its table registers only conditionally carries beyond
    * the table's own, keyed by function name. */
   conditions: Record<string, string>;
+  /** Where a nameless plain table's register call installs it; set only for a plain
+   * table, whose functions and conditions are that one call's. */
+  install?: NestedTableInstall;
 }
 
 interface FileReading extends ReaderOutput {
   conditions: Record<string, Record<string, string>>;
-  installs: Record<string, NestedTableInstall[]>;
+  plainCalls: Record<string, PlainTableCall[]>;
 }
 
 /** The tables a survey source maps, read from its vendored files, with each file
  * relative to the extension's repo. Each file is read once, and a mapped path the
- * file's C++ does not install its table at throws. */
+ * file's C++ does not install its table at throws. A plain table's path reads the
+ * functions and guards of the one call whose store installs it there. */
 export function readRegisteredTables(
   upstreamRoot: string,
   key: string,
@@ -297,27 +308,40 @@ export function readRegisteredTables(
     readings.set(file, {
       ...readRegistration(text, file),
       conditions: parseRegistrationConditions(text, file),
-      installs: parseNestedTableInstalls(text, file),
+      plainCalls: parsePlainTableCalls(text, file),
     });
   }
-  const tables = mapped.map(({ file, table, path }) => {
+  const paired = pairMappedPaths(mapped, readings);
+  return mapped.map(({ file, table, path }) => {
     const reading = readings.get(file) as FileReading;
+    const relative = file.startsWith(prefix) ? file.slice(prefix.length) : file;
+    const call = paired.get(mappedId(file, table, path));
+    if (call !== undefined) {
+      const { functions, conditions, install } = call;
+      return { file: relative, table, path, functions, conditions, install };
+    }
     return {
-      file: file.startsWith(prefix) ? file.slice(prefix.length) : file,
+      file: relative,
       table,
       path,
       functions: tableFunctions(reading, file, table),
       conditions: reading.conditions[table] ?? {},
     };
   });
-  checkMappedPaths(mapped, readings);
-  return tables;
+}
+
+function mappedId(file: string, table: string, path: string): string {
+  return `${file}\u0000${table}\u0000${path}`;
 }
 
 /** Each `(file, table)` the source maps against the C++ that installs it: a named
- * module at its own name, a nameless plain table at the places its C++ stores it,
- * paired one to one. Any other table is not checked. */
-function checkMappedPaths(mapped: MappedTable[], readings: Map<string, FileReading>): void {
+ * module at its own name, a nameless plain table at the places its calls store it,
+ * paired one to one. Returns the call each plain-table path pairs with, keyed by
+ * `mappedId`. Any other table is not checked. */
+function pairMappedPaths(
+  mapped: MappedTable[],
+  readings: Map<string, FileReading>,
+): Map<string, PlainTableCall> {
   const groups = new Map<string, { file: string; table: string; paths: string[] }>();
   for (const { file, table, path } of mapped) {
     const id = `${file}\u0000${table}`;
@@ -325,15 +349,20 @@ function checkMappedPaths(mapped: MappedTable[], readings: Map<string, FileReadi
     if (!group.paths.includes(path)) group.paths.push(path);
     groups.set(id, group);
   }
+  const paired = new Map<string, PlainTableCall>();
   for (const { file, table, paths } of groups.values()) {
     const reading = readings.get(file) as FileReading;
     if (table === reading.moduleName) {
       const moved = paths.find((path) => path !== table);
       if (moved !== undefined) throw mappedPathMismatch(file, table, moved, table);
-    } else if (Object.hasOwn(reading.installs, table)) {
-      pairInstalls(file, table, paths, reading.installs[table] ?? []);
+    } else if (Object.hasOwn(reading.plainCalls, table)) {
+      const calls = reading.plainCalls[table] ?? [];
+      for (const [path, call] of pairInstalls(file, table, paths, calls)) {
+        paired.set(mappedId(file, table, path), call);
+      }
     }
   }
+  return paired;
 }
 
 function renderInstall({ field, parent }: NestedTableInstall): string {
@@ -344,30 +373,36 @@ function installMatches({ field, parent }: NestedTableInstall, path: string): bo
   return parent === undefined ? path.split(".").at(-1) === field : path === `${parent}.${field}`;
 }
 
-/** An install with a parent matches one path exactly, so those claim their paths
- * before an install known only by its field picks among the rest. */
+/** Pairs each mapped path with the call whose install it matches. An install with a
+ * parent matches one path exactly, so those calls claim their paths before an
+ * install known only by its field picks among the rest. */
 function pairInstalls(
   file: string,
   table: string,
   paths: string[],
-  installs: NestedTableInstall[],
-): void {
+  calls: PlainTableCall[],
+): Map<string, PlainTableCall> {
   const ordered = [
-    ...installs.filter(({ parent }) => parent !== undefined),
-    ...installs.filter(({ parent }) => parent === undefined),
+    ...calls.filter(({ install }) => install.parent !== undefined),
+    ...calls.filter(({ install }) => install.parent === undefined),
   ];
-  const claimed = new Set<string>();
+  const claimed = new Map<string, PlainTableCall>();
   const unmapped: NestedTableInstall[] = [];
-  for (const install of ordered) {
+  for (const call of ordered) {
     const path = paths.find(
-      (candidate) => !claimed.has(candidate) && installMatches(install, candidate),
+      (candidate) => !claimed.has(candidate) && installMatches(call.install, candidate),
     );
-    if (path === undefined) unmapped.push(install);
-    else claimed.add(path);
+    if (path === undefined) unmapped.push(call.install);
+    else claimed.set(path, call);
   }
   const moved = paths.find((path) => !claimed.has(path));
   if (moved !== undefined) {
-    throw mappedPathMismatch(file, table, moved, installs.map(renderInstall).join(", "));
+    throw mappedPathMismatch(
+      file,
+      table,
+      moved,
+      calls.map(({ install }) => renderInstall(install)).join(", "),
+    );
   }
   const install = unmapped[0];
   if (install !== undefined) {
@@ -375,6 +410,7 @@ function pairInstalls(
       `registration parity: ${file} installs ${table} as ${renderInstall(install)}, which sources.json does not map.`,
     );
   }
+  return claimed;
 }
 
 function mappedPathMismatch(file: string, table: string, path: string, installed: string): Error {
@@ -420,16 +456,18 @@ function pageOf(name: string, pages: DocPage[]): string {
 }
 
 /**
- * The findings of one survey source: its pages against its tables, each table
- * compared under every path it is mapped to.
+ * The findings of one survey source: its pages against its tables. A named module
+ * or a metatable is compared under every path it is mapped to; a plain table's path
+ * carries its own call's functions and guards, so it is compared alone.
  */
 export function registrationFindings(
   pages: DocPage[],
   tables: RegisteredTable[],
 ): RegistrationFinding[] {
   const groups = new Map<string, TableGroup>();
-  for (const { file, table, path, functions, conditions } of tables) {
-    const id = `${file}\u0000${table}`;
+  for (const { file, table, path, functions, conditions, install } of tables) {
+    const id =
+      install === undefined ? `${file}\u0000${table}` : `${file}\u0000${table}\u0000${path}`;
     const group = groups.get(id) ?? {
       paths: new Set(),
       functions: new Set(functions),
