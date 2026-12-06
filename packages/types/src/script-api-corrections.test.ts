@@ -19,13 +19,19 @@ import {
 const UPSTREAM = join(import.meta.dir, "..", "fixtures", "upstream-extensions");
 const SOURCES = JSON.parse(readFileSync(join(UPSTREAM, "sources.json"), "utf8")) as Record<
   string,
-  { scriptApi: string; registration: string }
+  { scriptApi?: string; registration?: string }
 >;
 
+// The vendored sources a correction can list: those that carry a `.script_api`.
+// The registration-parity survey also vendors pins that map only their C++.
+const CORRECTION_SOURCES = Object.keys(SOURCES).filter(
+  (key) => SOURCES[key]?.scriptApi !== undefined,
+);
+
 function docText(source: string): string {
-  const entry = SOURCES[source];
-  if (entry === undefined) throw new Error(`no vendored source ${source}`);
-  return readFileSync(join(UPSTREAM, entry.scriptApi), "utf8");
+  const scriptApi = SOURCES[source]?.scriptApi;
+  if (scriptApi === undefined) throw new Error(`no vendored .script_api for ${source}`);
+  return readFileSync(join(UPSTREAM, scriptApi), "utf8");
 }
 
 function rawDoc(source: string): RefDoc {
@@ -55,7 +61,7 @@ function functionNamed(
 }
 
 describe("applyScriptApiCorrections", () => {
-  for (const source of Object.keys(SOURCES)) {
+  for (const source of CORRECTION_SOURCES) {
     it(`replaces each pinned element of ${source} in place with one element per call of its entry, keeping upstream's prose`, () => {
       const raw = rawDoc(source);
       const expected = raw.elements.flatMap((element) => {
@@ -127,7 +133,7 @@ describe("applyScriptApiCorrections", () => {
 });
 
 describe("parseScriptApi applies the corrections", () => {
-  for (const source of Object.keys(SOURCES)) {
+  for (const source of CORRECTION_SOURCES) {
     it(`declares no pinned element for ${source}`, () => {
       const pinned = (doc: RefDoc) =>
         doc.elements.filter((element) => entryPinning(element) !== undefined);

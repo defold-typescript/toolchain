@@ -1,0 +1,173 @@
+{
+  "extension-proto:unregistered:proto.decode_testp3_basic_fromtext": {
+    "verdict": "open",
+    "files": ["extension-proto/src/proto.cpp"]
+  },
+  "extension-proto:unregistered:proto.decode_testp3_container_fromtext": {
+    "verdict": "open",
+    "files": ["extension-proto/src/proto.cpp"]
+  },
+  "extension-proto:unregistered:proto.decode_testp3_oneof_fromtext": {
+    "verdict": "open",
+    "files": ["extension-proto/src/proto.cpp"]
+  },
+  "extension-proto:unregistered:proto.decode_testp3_outer_fromtext": {
+    "verdict": "open",
+    "files": ["extension-proto/src/proto.cpp"]
+  },
+  "extension-proto:unregistered:proto.decode_testp3_scalars_fromtext": {
+    "verdict": "open",
+    "files": ["extension-proto/src/proto.cpp"]
+  },
+  "extension-proto:unregistered:proto.encode_testp3_basic_totext": {
+    "verdict": "open",
+    "files": ["extension-proto/src/proto.cpp"]
+  },
+  "extension-proto:unregistered:proto.encode_testp3_container_totext": {
+    "verdict": "open",
+    "files": ["extension-proto/src/proto.cpp"]
+  },
+  "extension-proto:unregistered:proto.encode_testp3_oneof_totext": {
+    "verdict": "open",
+    "files": ["extension-proto/src/proto.cpp"]
+  },
+  "extension-proto:unregistered:proto.encode_testp3_outer_totext": {
+    "verdict": "open",
+    "files": ["extension-proto/src/proto.cpp"]
+  },
+  "extension-proto:unregistered:proto.encode_testp3_scalars_totext": {
+    "verdict": "open",
+    "files": ["extension-proto/src/proto.cpp"]
+  },
+  "fusion:undocumented:fusion.pop_log_event": {
+    "verdict": "open",
+    "files": ["fusion/src/fusion.cpp"]
+  },
+  "iap:undocumented:iap.process_pending_transactions": {
+    "verdict": "open",
+    "files": [
+      "extension-iap/src/iap_android.cpp",
+      "extension-iap/src/iap_emscripten.cpp",
+      "extension-iap/src/iap_ios.mm"
+    ]
+  },
+  "imgui:undocumented:imgui.image_free": {
+    "verdict": "open",
+    "files": ["imgui/src/extension_imgui.cpp"]
+  },
+  "mpeg:undocumented:mpeg.stream": {
+    "verdict": "open",
+    "files": ["mpeg/src/mpeg.cpp"]
+  },
+  "onion:undocumented:onion.get_animations_info": {
+    "verdict": "open",
+    "files": ["agl-onion/src/script_onion.cpp"]
+  },
+  "onion:undocumented:onion.get_current_frame_id": {
+    "verdict": "open",
+    "files": ["agl-onion/src/script_onion.cpp"]
+  },
+  "onion:undocumented:onion.get_entities_info": {
+    "verdict": "open",
+    "files": ["agl-onion/src/script_onion.cpp"]
+  },
+  "onion:undocumented:onion.get_number_frames": {
+    "verdict": "open",
+    "files": ["agl-onion/src/script_onion.cpp"]
+  },
+  "onion:undocumented:onion.get_symbol_groups_info": {
+    "verdict": "open",
+    "files": ["agl-onion/src/script_onion.cpp"]
+  },
+  "onion:undocumented:onion.service.bind_atlas": {
+    "verdict": "open",
+    "files": ["agl-onion/src/script_onion.cpp"]
+  },
+  "onion:undocumented:onion.service.event_debug_draw_listner": {
+    "verdict": "open",
+    "files": ["agl-onion/src/script_onion.cpp"]
+  },
+  "onion:undocumented:onion.service.get_statistics": {
+    "verdict": "open",
+    "files": ["agl-onion/src/script_onion.cpp"]
+  },
+  "onion:undocumented:onion.service.load_anim": {
+    "verdict": "open",
+    "files": ["agl-onion/src/script_onion.cpp"]
+  },
+  "onion:undocumented:onion.service.load_symbol_group": {
+    "verdict": "open",
+    "files": ["agl-onion/src/script_onion.cpp"]
+  },
+  "onion:undocumented:onion.service.release_storage": {
+    "verdict": "open",
+    "files": ["agl-onion/src/script_onion.cpp"]
+  },
+  "onion:undocumented:onion.service.set_first_frame_force_all": {
+    "verdict": "open",
+    "files": ["agl-onion/src/script_onion.cpp"]
+  },
+  "onion:undocumented:onion.service.set_frame_force": {
+    "verdict": "open",
+    "files": ["agl-onion/src/script_onion.cpp"]
+  },
+  "onion:undocumented:onion.service.unset_first_frame_force_all": {
+    "verdict": "open",
+    "files": ["agl-onion/src/script_onion.cpp"]
+  },
+  "push:unregistered:push.set_badge_count": {
+    "verdict": "accepted",
+    "reason": "The doc says this function is only available on iOS: push_ios.mm registers it and push_android.cpp does not.",
+    "files": ["extension-push/src/push_android.cpp"]
+  },
+  "realtime:undocumented:realtime.join_random_room": {
+    "verdict": "open",
+    "files": ["realtime/src/realtime.cpp"]
+  },
+  "review:undocumented:review.isSupported": {
+    "verdict": "accepted",
+    "reason": "A camelCase alias registered beside the documented is_supported and bound to the same IsSupported function.",
+    "files": ["review/src/review.cpp"]
+  },
+  "review:undocumented:review.requestReview": {
+    "verdict": "accepted",
+    "reason": "A camelCase alias registered beside the documented request_review and bound to the same RequestReview function.",
+    "files": ["review/src/review.cpp"]
+  },
+  "rive:undocumented:rive.debug_set_blit_mode": {
+    "verdict": "open",
+    "files": ["defold-rive/src/script_rive.cpp"]
+  },
+  "rive:undocumented:rive.set_artboard_listener": {
+    "verdict": "open",
+    "files": ["defold-rive/src/script_rive.cpp"]
+  },
+  "rive:undocumented:rive.set_audio_source_listener": {
+    "verdict": "open",
+    "files": ["defold-rive/src/script_rive.cpp"]
+  },
+  "rive:undocumented:rive.set_font_listener": {
+    "verdict": "open",
+    "files": ["defold-rive/src/script_rive.cpp"]
+  },
+  "rive:undocumented:rive.set_render_image_listener": {
+    "verdict": "open",
+    "files": ["defold-rive/src/script_rive.cpp"]
+  },
+  "rive:undocumented:rive.set_state_machine_listener": {
+    "verdict": "open",
+    "files": ["defold-rive/src/script_rive.cpp"]
+  },
+  "rive:undocumented:rive.set_view_model_instance_listener": {
+    "verdict": "open",
+    "files": ["defold-rive/src/script_rive.cpp"]
+  },
+  "steam:undocumented:steam.apps_is_subscribed_app": {
+    "verdict": "open",
+    "files": ["steam/src/steam.cpp"]
+  },
+  "steam:undocumented:steam.user_stats_request_current_stats": {
+    "verdict": "open",
+    "files": ["steam/src/steam.cpp"]
+  }
+}
