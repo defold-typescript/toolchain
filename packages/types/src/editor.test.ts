@@ -1,11 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { defineEditorScript } from "./editor";
+import { defineEditorScript, type EditorScriptModule } from "./editor";
 
 describe("defineEditorScript", () => {
   test("returns the module object by identity (no wrapping)", () => {
     const mod = {
       get_commands: () => [{ label: "Say Hi", locations: ["Edit"], run: () => {} }],
-    };
+    } satisfies EditorScriptModule;
     expect(defineEditorScript(mod)).toBe(mod);
   });
 
@@ -25,7 +25,7 @@ describe("defineEditorScript", () => {
     const mod = {
       get_commands: () => [{ label: "Only", locations: ["View"] }],
       get_language_servers: () => [],
-    };
+    } satisfies EditorScriptModule;
     const result = defineEditorScript(mod);
     // Same static type in both directions (identity): each is assignable to the
     // other, which fails to compile if the return type were widened or narrowed.

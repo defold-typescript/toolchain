@@ -106,14 +106,16 @@ declare global {
      * Decode JSON string to Lua value
      *
      * Upstream records no return value while its own brief names one, so the
-     * return is written here. `unknown` is the honest answer: `options.all`
-     * makes the result an array, and a JSON document may be a scalar.
+     * return is written here. With `{ all: true }` the result is the list of
+     * every document in the string; otherwise it is the one decoded document,
+     * `unknown` because a JSON document may be a scalar.
      *
      * @param json - json data
      * @param options - A table with the following keys:`all boolean`if `true`, decodes all json values in a string and returns an array
      * @returns the decoded value
      */
-    function decode(json: string, options?: Record<string | number, unknown>): unknown;
+    function decode(json: string, options: { all: true }): unknown[];
+    function decode(json: string, options?: { all?: boolean }): unknown;
     /**
      * Encode Lua value to JSON string
      *
