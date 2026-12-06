@@ -3263,9 +3263,11 @@ A query declares any of three keys, and the command is available only while ever
 
 - `selection` — `type` is `"resource"` (a selected resource), `"outline"` (a selected outline node) or `"scene"` (a selected scene node); `cardinality` is `"one"` or `"many"`.
 - `active_view` — `{ type: "code" | "scene" | "html" | "form" }`, the kind of editor view that must be active; `opts.active_view` is that view.
-- `argument: true` — requests the command argument as `opts.argument`.
+- `argument: true` — requests the command argument as `opts.argument`. Only commands in the `"Bundle"` location receive one: `true` when the user picks the command from the Bundle menu, `false` when Rebundle runs it. Every other command gets `nil`, so `opts.argument` is `unknown` and must be narrowed before use.
 
 A `"one"` selection binds `opts.selection` to a single `EditorNode` — a resource path or an internal node id, the argument `editor.get` and the `editor.tx.*` builders take. A `"many"` selection binds it to `EditorNode[]`. Reading a member the query never declared — `opts.argument` on either command above — is a compile error, and so is passing a `"many"` selection where a single node is expected.
+
+A `query` passed as a value typed `EditorCommandQuery`, rather than written inline, may omit any key, so each opts member it can carry is optional (a selection is then a node or a list) and must be checked before use.
 
 Defold 1.13.0's editor accepts neither the `"Code"` location nor `active_view`; the types accept both on every target.
 

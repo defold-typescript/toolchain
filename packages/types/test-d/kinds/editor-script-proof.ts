@@ -27,6 +27,30 @@ const _selectionTracksUpstream: Equal<
 > = true;
 void [_locationsTrackUpstream, _activeViewTracksUpstream, _selectionTracksUpstream];
 
+// A query typed `EditorCommandQuery` (the default of `EditorCommand`) may omit any
+// key and may ask for either cardinality, so its opts bag is upstream's context:
+// every member possibly absent, a selection a node or a list.
+type WidenedOpts = Parameters<NonNullable<EditorCommand["run"]>>[0];
+const _widenedSelectionTracksUpstream: Equal<
+  WidenedOpts["selection"],
+  editor.command.Context["selection"]
+> = true;
+const _widenedActiveViewTracksUpstream: Equal<
+  WidenedOpts["active_view"],
+  editor.command.Context["active_view"]
+> = true;
+const _widenedArgumentTracksUpstream: Equal<
+  WidenedOpts["argument"],
+  editor.command.Context["argument"]
+> = true;
+void [
+  _widenedSelectionTracksUpstream,
+  _widenedActiveViewTracksUpstream,
+  _widenedArgumentTracksUpstream,
+];
+
+const widenedQuery: EditorCommandQuery = { active_view: { type: "code" } };
+
 export default defineEditorScript({
   get_commands: () => [
     // A bare literal without a query stays valid: the erased entry type is
@@ -55,10 +79,16 @@ export default defineEditorScript({
     }),
     defineEditorCommand({
       label: "With Argument",
-      locations: ["Edit"],
+      locations: ["Bundle"],
       query: { argument: true },
       run: (opts) => {
         void opts.argument;
+        // @ts-expect-error the argument is untyped and may be nil
+        void opts.argument.focus;
+        if (typeof opts.argument === "boolean") {
+          const explicit: boolean = opts.argument;
+          void explicit;
+        }
       },
     }),
     defineEditorCommand({
@@ -66,6 +96,29 @@ export default defineEditorScript({
       locations: ["Edit"],
       // @ts-expect-error the editor accepts only `true`
       query: { argument: {} },
+    }),
+    defineEditorCommand({
+      label: "Argument Is Never False",
+      locations: ["Bundle"],
+      // @ts-expect-error the editor accepts only `true`
+      query: { argument: false },
+    }),
+    defineEditorCommand({
+      label: "Widened View Unchecked",
+      locations: ["Code"],
+      query: widenedQuery,
+      // @ts-expect-error a query typed `EditorCommandQuery` may omit `active_view`
+      run: (opts) => void editor.get(opts.active_view, "text"),
+    }),
+    defineEditorCommand({
+      label: "Widened View Checked",
+      locations: ["Code"],
+      query: widenedQuery,
+      run: (opts) => {
+        if (opts.active_view !== undefined) {
+          void editor.get(opts.active_view, "text");
+        }
+      },
     }),
     defineEditorCommand({
       label: "No Selection Declared",
@@ -221,8 +274,12 @@ const _all: unknown[] = json.decode("[1] [2]", { all: true });
 const _one: unknown[] = json.decode("1");
 // @ts-expect-error `all` is the only decode option
 json.decode("1", { al: true });
+json.decode("1", { all: false });
+// @ts-expect-error `all: false` decodes one document, not a list
+const _single: unknown[] = json.decode("1", { all: false });
 void _all;
 void _one;
+void _single;
 // @ts-expect-error an encoded document is a string, not a number
 const _encodedBad: number = json.encode({ a: 1 });
 // @ts-expect-error a decoded value is `unknown` until the caller narrows it
