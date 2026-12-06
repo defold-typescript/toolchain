@@ -279,9 +279,10 @@
       "parameters": [
         {
           "name": "options",
-          "doc": "The decoder options: `loop` and `audio`, each a boolean. Pass `{}` for none; leaving it out raises.",
+          "doc": "The decoder options: `loop` and `audio`, each a boolean, or `nil` for none. Leaving it out raises.",
           "types": [
-            "table"
+            "table",
+            "nil"
           ]
         }
       ],

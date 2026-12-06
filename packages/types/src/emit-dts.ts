@@ -52,6 +52,7 @@ import {
   objectLiteralArm,
   splitTopLevel,
 } from "./luals-type-expr";
+import { SCRIPT_API_NIL_REQUIRED_SLOTS } from "./script-api-corrections";
 import { classifyUrlParameter, type UrlParameterTable } from "./url-parameters";
 
 export { summaryFor };
@@ -1782,7 +1783,9 @@ export const OPTIONAL_SLOT_CORRECTIONS: ReadonlyMap<string, string> = new Map([
 // Keyed `<element>:param:<slot>` like OPTIONAL_SLOT_CORRECTIONS. `evidence` is the
 // C++ binding, `<file>:<cFunction>`, and what it does with the slot;
 // `required-correction-provenance.test.ts` deletes an entry once no retained
-// target marks the slot omissible.
+// target marks the slot omissible. An extension slot that a SCRIPT_API_CORRECTIONS
+// entry types with `nil` and without `is_optional` takes the same path with
+// `nil: true`, through SCRIPT_API_NIL_REQUIRED_SLOTS rather than an entry here.
 export interface RequiredSlotCorrection {
   readonly nil: boolean;
   readonly evidence: string;
@@ -1911,10 +1914,13 @@ export const REQUIRED_SLOT_CORRECTIONS: ReadonlyMap<string, RequiredSlotCorrecti
 function requiredSlotCorrection(
   p: ApiParameter,
   elementName: string,
-): RequiredSlotCorrection | undefined {
-  return isMarkedOptional(p)
-    ? REQUIRED_SLOT_CORRECTIONS.get(tableSlotKey(elementName, "param", p.name))
-    : undefined;
+): { readonly nil: boolean } | undefined {
+  if (!isMarkedOptional(p)) return undefined;
+  const key = tableSlotKey(elementName, "param", p.name);
+  return (
+    REQUIRED_SLOT_CORRECTIONS.get(key) ??
+    (SCRIPT_API_NIL_REQUIRED_SLOTS.has(key) ? { nil: true } : undefined)
+  );
 }
 
 // A first slot upstream documents as standing in for a second argument list:

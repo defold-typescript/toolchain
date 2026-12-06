@@ -304,7 +304,12 @@ function imguiUsage(source: string): string {
   return `import * as imgui from "imgui";\n${body}`;
 }
 
-function usageDiagnostics(typesRoot: string, dir: string, usage: string): string[] {
+function usageDiagnostics(
+  typesRoot: string,
+  dir: string,
+  declarationFile: string,
+  usage: string,
+): string[] {
   const usagePath = join(dir, "usage.ts");
   writeFileSync(usagePath, usage);
   const options: ts.CompilerOptions = {
@@ -318,7 +323,7 @@ function usageDiagnostics(typesRoot: string, dir: string, usage: string): string
     moduleResolution: ts.ModuleResolutionKind.Bundler,
   };
   const program = ts.createProgram(
-    [usagePath, join(typesRoot, "index.d.ts"), join(dir, "imgui.d.ts")],
+    [usagePath, join(typesRoot, "index.d.ts"), join(dir, declarationFile)],
     options,
     ts.createCompilerHost(options),
   );
@@ -358,10 +363,53 @@ describe("imgui corrections as resolve declares them", () => {
           join(dir, "imgui.d.ts"),
           contents.replaceAll('"../src/core-types"', JSON.stringify(coreTypes)),
         );
-        expect(usageDiagnostics(typesRoot, dir, imguiUsage(source))).toEqual([]);
+        expect(usageDiagnostics(typesRoot, dir, "imgui.d.ts", imguiUsage(source))).toEqual([]);
       } finally {
         rmSync(dir, { recursive: true, force: true });
       }
     }, 60_000);
   }
+});
+
+const MPEG_1_1_1 = "github.com/defold/extension-videoplayer-mpeg@1.1.1";
+
+const MPEG_STREAM_USAGE = `import * as mpeg from "mpeg";
+const [handle, err] = mpeg.stream(undefined);
+const id: number = handle;
+const none: undefined = err;
+mpeg.stream({});
+mpeg.stream({ loop: true, audio: false });
+// @ts-expect-error
+mpeg.stream();
+export { id, none };
+`;
+
+describe("mpeg corrections as resolve declares them", () => {
+  const typesRoot = resolveTypesPackageRoot();
+  if (typesRoot === null) throw new Error("@defold-typescript/types must resolve in the monorepo");
+  const upstream = join(typesRoot, "fixtures", "upstream-extensions");
+  const sources = JSON.parse(readFileSync(join(upstream, "sources.json"), "utf8")) as Record<
+    string,
+    { scriptApi?: string }
+  >;
+
+  test("mpeg.stream takes an options table or nil and refuses a call without it", async () => {
+    const scriptApi = sources[MPEG_1_1_1]?.scriptApi;
+    if (scriptApi === undefined) throw new Error(`no vendored .script_api for ${MPEG_1_1_1}`);
+    const { namespace, contents } = await emitExtensionDeclaration(
+      readFileSync(join(upstream, scriptApi), "utf8"),
+    );
+    expect(namespace).toBe("mpeg");
+    const dir = mkdtempSync(join(tmpdir(), "mpeg-emit-"));
+    try {
+      const coreTypes = join(typesRoot, "src", "core-types").replace(/\\/g, "/");
+      writeFileSync(
+        join(dir, "mpeg.d.ts"),
+        contents.replaceAll('"../src/core-types"', JSON.stringify(coreTypes)),
+      );
+      expect(usageDiagnostics(typesRoot, dir, "mpeg.d.ts", MPEG_STREAM_USAGE)).toEqual([]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 60_000);
 });

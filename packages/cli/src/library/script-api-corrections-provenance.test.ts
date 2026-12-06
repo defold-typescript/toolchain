@@ -311,6 +311,9 @@ describe("SCRIPT_API_CORRECTIONS", () => {
     expect(registered).toEqual([]);
   });
 
+  // Evidence provenance only: the quoted lines occur in the bound C function. It
+  // never compares an entry's `calls` with that function; the binding signature
+  // review defined on SCRIPT_API_CORRECTIONS covers the signatures.
   test("every replace and add entry's evidence occurs in the C function its registered name binds", () => {
     const checked = { replace: 0, add: 0 };
     const problems = SCRIPT_API_CORRECTIONS.flatMap((entry) =>
