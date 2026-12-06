@@ -14,7 +14,7 @@ What changed in each published `defold-typescript` toolchain release.
 > Summary:
 >
 > - **`socket._VERSION`** is a `string`, not a `number`.
-> - **[Editor commands](./editor-scripts.md#hooks-and-the-editorcommand-shape)** match the options the editor accepts and the `opts` it passes.
+> - **[Editor commands](./editor-scripts.md#hooks-and-the-editorcommand-shape)** match the options the editor accepts and the `opts` it passes, including for a `query` typed as a union.
 
 ### Breaking
 
@@ -30,6 +30,7 @@ What changed in each published `defold-typescript` toolchain release.
 
 - In editor scripts:
   - **`editor.command`** and `defineEditorCommand` take an `id`, a `localization.message` label, a `"scene"` selection and an `active_view` query, which adds `opts.active_view`.
+  - **`opts`** of a `query` typed as a union keeps each member some branch requests, required only when every branch requests it, so a checked `opts.selection` compiles instead of reporting a missing property.
   - **`json.decode`** takes `{ all?: boolean }` and returns `unknown[]` when `all` is `true`.
   - **`editor.version`**, `editor.engine_sha1` and `editor.editor_sha1` are `string` instead of `unknown`, so reading the editor's version name or a build's SHA1 needs no cast.
 

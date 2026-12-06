@@ -59,36 +59,54 @@ export interface EditorCommandQuery {
   argument?: true;
 }
 
-// One opts member for query key `K`: absent when `Q` lacks the key, required
-// when `Q` guarantees it, optional when `Q`'s type may omit it.
-type QueryMember<Q, K extends keyof EditorCommandQuery, V> = K extends keyof Q
-  ? Record<never, never> extends Pick<Q, K>
-    ? { [P in K]?: V }
-    : { [P in K]: V }
-  : Record<never, never>;
+// The branches of `Q` that declare key `K`. The naked `Q` distributes the test
+// over a union query, where `keyof Q` would keep only the keys every branch shares.
+type QueryArms<Q, K extends keyof EditorCommandQuery> = Q extends unknown
+  ? K extends keyof Q
+    ? Q
+    : never
+  : never;
+
+// One opts member for query key `K`: absent when no branch of `Q` declares the
+// key, required when every branch guarantees it (an optional key fails the
+// one-tuple test), optional otherwise.
+type QueryMember<Q, K extends keyof EditorCommandQuery, V> = [QueryArms<Q, K>] extends [never]
+  ? Record<never, never>
+  : [Q] extends [{ [P in K]: unknown }]
+    ? { [P in K]: V }
+    : { [P in K]?: V };
+
+// Every cardinality a declaring branch of `Q` asks for. The check type is not a
+// naked parameter, so inference collects across the union instead of
+// distributing, and a branch that declares `selection?: never` adds none.
+type SelectionCardinality<Q> =
+  QueryArms<Q, "selection"> extends { selection?: { cardinality: infer C } } ? C : never;
 
 /**
  * The opts bag the editor populates for a command whose query is `Q` — the
  * members `Q` declared, and no others.
  *
- * A member is absent when `Q` lacks its key, required when `Q` guarantees it (a
- * literal query, whose `const` inference makes every written key required), and
- * optional when `Q`'s type may omit it, as a value typed `EditorCommandQuery`
- * does. `argument` is always an optional `unknown`: the editor passes `nil`
- * outside the `"Bundle"` menu. The cardinality test is wrapped in a one-tuple so
- * a union (or `never`) does not distribute across the conditional.
+ * A member is absent when no branch of `Q` declares its key, required when every
+ * branch guarantees it (a literal query, whose `const` inference makes every
+ * written key required), and optional when some branch may omit it, as a value
+ * typed `EditorCommandQuery` or a union whose branches request different keys
+ * does. A selection is a list when every declaring branch asks for `"many"`, one
+ * node when every one asks for `"one"`, and either otherwise. `argument` is an
+ * optional `unknown`: the editor passes `nil` outside the `"Bundle"` menu. The
+ * cardinality test is wrapped in a one-tuple so a union (or `never`) does not
+ * distribute across the conditional.
  */
 export type EditorCommandOpts<Q extends EditorCommandQuery> = QueryMember<
   Q,
   "selection",
-  [NonNullable<Q["selection"]>["cardinality"]] extends ["many"]
+  [SelectionCardinality<Q>] extends ["many"]
     ? EditorNode[]
-    : [NonNullable<Q["selection"]>["cardinality"]] extends ["one"]
+    : [SelectionCardinality<Q>] extends ["one"]
       ? EditorNode
       : EditorNode | EditorNode[]
 > &
   QueryMember<Q, "active_view", Opaque<"userdata">> &
-  ("argument" extends keyof Q ? { argument?: unknown } : Record<never, never>);
+  ([QueryArms<Q, "argument">] extends [never] ? Record<never, never> : { argument?: unknown });
 
 /**
  * A single command an editor script contributes: a label, the editor UI
