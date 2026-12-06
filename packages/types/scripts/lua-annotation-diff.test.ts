@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import ts from "typescript";
 import {
   NIL_CONSTANTS,
   OPTIONAL_SLOT_CORRECTIONS,
@@ -28,6 +29,7 @@ import {
   type AnnotationModel,
   type AnnotationSurface,
   loadAnnotations,
+  parseAnnotations,
 } from "./lua-annotations";
 import {
   type DeclaredField,
@@ -35,6 +37,7 @@ import {
   type DeclaredKinds,
   type DeclaredRecord,
   type DeclaredSlot,
+  declaredRecord,
   readDeclaredSurface,
   surfaceProgram,
 } from "./lua-kind";
@@ -597,6 +600,90 @@ describe("diffAnnotatedRecord", () => {
     expect(diffAnnotatedRecord(serverBase, [request], declaredRequest, model, "editor")).toEqual(
       [],
     );
+  });
+});
+
+describe("a recursive record union", () => {
+  const tree = parseAnnotations([
+    {
+      name: "tree.lua",
+      text: [
+        "---@class tree.branch",
+        "---@field name string",
+        "---@field children (tree.branch|tree.leaf)[]",
+        "",
+        "---@class tree.leaf",
+        "---@field value integer",
+        "",
+      ].join("\n"),
+    },
+  ]);
+  const branch = tree.classes.get("runtime:tree.branch");
+  if (!branch) throw new Error("tree.lua declares no tree.branch");
+
+  const fileName = "/recursive-record-union.ts";
+  const source = [
+    "interface Leaf { value: number }",
+    "interface Branch { name: string; children: (Branch | Leaf)[] }",
+    "interface StringLeaf { value: string }",
+    "interface StringBranch { name: string; children: (StringBranch | StringLeaf)[] }",
+    "export declare const branch: Branch;",
+    "export declare const stringBranch: StringBranch;",
+  ].join("\n");
+  const options: ts.CompilerOptions = { strict: true, noEmit: true };
+  const host = ts.createCompilerHost(options);
+  const isFixture = (name: string) => name.replaceAll("\\", "/").endsWith(fileName);
+  const { fileExists, getSourceFile, readFile } = host;
+  host.fileExists = (name) => isFixture(name) || fileExists.call(host, name);
+  host.readFile = (name) => (isFixture(name) ? source : readFile.call(host, name));
+  host.getSourceFile = (name, languageVersion, ...rest) =>
+    isFixture(name)
+      ? ts.createSourceFile(name, source, languageVersion)
+      : getSourceFile.call(host, name, languageVersion, ...rest);
+  const program = ts.createProgram([fileName], options, host);
+  const checker = program.getTypeChecker();
+  const file = program.getSourceFiles().find((candidate) => isFixture(candidate.fileName));
+  if (!file) throw new Error(`${fileName} is not in the program`);
+
+  function constantType(name: string): ts.Type {
+    for (const statement of file?.statements ?? []) {
+      if (!ts.isVariableStatement(statement)) continue;
+      for (const declaration of statement.declarationList.declarations) {
+        if (ts.isIdentifier(declaration.name) && declaration.name.text === name) {
+          const symbol = checker.getSymbolAtLocation(declaration.name);
+          if (symbol) return checker.getTypeOfSymbol(symbol);
+        }
+      }
+    }
+    throw new Error(`${fileName} declares no ${name}`);
+  }
+
+  const base = { surface: "runtime", name: "tree.walk", slot: "1" } as const;
+
+  test("the fixture type-checks", () => {
+    const diagnostics = [
+      ...program.getSyntacticDiagnostics(file),
+      ...program.getSemanticDiagnostics(file),
+    ].map((d) => ts.flattenDiagnosticMessageText(d.messageText, " "));
+    expect(diagnostics).toEqual([]);
+  });
+
+  test("a field typed as the enclosing record or a new one reads both members' fields", () => {
+    const unmapped: string[] = [];
+    const record = declaredRecord(constantType("branch"), checker, unmapped);
+    expect(diffAnnotatedRecord(base, [branch], record, tree, "runtime")).toEqual([]);
+    expect(unmapped).toEqual([]);
+  });
+
+  test("a leaf-only field is still compared through the union", () => {
+    const unmapped: string[] = [];
+    const record = declaredRecord(constantType("stringBranch"), checker, unmapped);
+    const found = diffAnnotatedRecord(base, [branch], record, tree, "runtime");
+    expect(found.map(annotationMismatchKey)).toEqual([
+      "runtime:tree.walk:too-loose:1.children.value",
+      "runtime:tree.walk:too-narrow:1.children.value",
+    ]);
+    expect(unmapped).toEqual([]);
   });
 });
 
