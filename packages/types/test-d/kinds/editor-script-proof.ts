@@ -49,6 +49,19 @@ void [
   _widenedArgumentTracksUpstream,
 ];
 
+// Declared, not initialized: a union-annotated `const` narrows to its
+// initializer's branch.
+type UnionQuery =
+  | { selection: { type: "resource"; cardinality: "one" } }
+  | { active_view: { type: "code" } };
+declare const unionQuery: UnionQuery;
+declare const sharedSelectionQuery:
+  | { selection: { type: "resource"; cardinality: "many" } }
+  | {
+      selection: { type: "resource"; cardinality: "many" };
+      active_view: { type: "code" };
+    };
+
 const widenedQuery: EditorCommandQuery = { active_view: { type: "code" } };
 
 export default defineEditorScript({
@@ -82,6 +95,8 @@ export default defineEditorScript({
       locations: ["Bundle"],
       query: { argument: true },
       run: (opts) => {
+        const _argumentMayBeOmitted: typeof opts = {};
+        void _argumentMayBeOmitted;
         void opts.argument;
         // @ts-expect-error the argument is untyped and may be nil
         void opts.argument.focus;
@@ -118,6 +133,44 @@ export default defineEditorScript({
         if (opts.active_view !== undefined) {
           void editor.get(opts.active_view, "text");
         }
+      },
+    }),
+    defineEditorCommand({
+      label: "Union Query Checked",
+      locations: ["Assets", "Code"],
+      query: unionQuery,
+      run: (opts) => {
+        if (opts.selection !== undefined) {
+          const node: EditorNode = opts.selection;
+          void editor.get(node, "path");
+        }
+        if (opts.active_view !== undefined) {
+          void editor.get(opts.active_view, "text");
+        }
+      },
+    }),
+    defineEditorCommand({
+      label: "Union Query Unchecked",
+      locations: ["Assets", "Code"],
+      query: unionQuery,
+      run: (opts) => {
+        // @ts-expect-error the active-view branch carries no selection
+        void editor.get(opts.selection, "path");
+        // @ts-expect-error the selection branch carries no active view
+        void editor.get(opts.active_view, "text");
+        // @ts-expect-error no branch requests an argument
+        void opts.argument;
+      },
+    }),
+    defineEditorCommand({
+      label: "Union Query Shared Selection",
+      locations: ["Assets", "Code"],
+      query: sharedSelectionQuery,
+      run: (opts) => {
+        const nodes: EditorNode[] = opts.selection;
+        void nodes;
+        // @ts-expect-error the selection-only branch carries no active view
+        void editor.get(opts.active_view, "text");
       },
     }),
     defineEditorCommand({
