@@ -1,3 +1,4 @@
+import { fnv1a64 } from "./fnv1a";
 import type { RefDoc, RefDocElement, RefDocFunctionElement, RefDocParameter } from "./script-api";
 
 /** One call the registering C++ accepts: the slots it reads and the values it pushes. */
@@ -41,8 +42,33 @@ export interface ScriptApiDrop {
   upstream: string[];
 }
 
-/** One entry of `SCRIPT_API_CORRECTIONS`: an element to replace or to drop. */
-export type ScriptApiCorrection = ScriptApiReplacement | ScriptApiDrop;
+/**
+ * A function the extension's C++ registers that its `.script_api` omits, declared
+ * after every documented element.
+ */
+export interface ScriptApiAddition {
+  kind: "add";
+  /** `github.com/<owner>/<repo>@<ref>`, each vendored under `fixtures/upstream-extensions/`. */
+  sources: string[];
+  /**
+   * `scriptApiSurface` of each raw doc the entry was triaged on, so the entry goes
+   * inert once upstream documents a different set of functions.
+   */
+  surfaces: string[];
+  name: string;
+  description: string;
+  /** One element per call, in order, as for a replace entry. */
+  calls: [ScriptApiCall, ...ScriptApiCall[]];
+  /**
+   * Text the registering C++ contains: the `luaL_reg` entry that names the Lua
+   * function, and lines of the C function it registers that read or push each
+   * slot.
+   */
+  binding: { registered: string; body: string[] };
+}
+
+/** One entry of `SCRIPT_API_CORRECTIONS`: an element to replace, to drop, or to add. */
+export type ScriptApiCorrection = ScriptApiReplacement | ScriptApiDrop | ScriptApiAddition;
 
 function slotSignature(slot: RefDocParameter): string {
   const optional = slot.is_optional === "True" ? "?" : "";
@@ -61,6 +87,20 @@ export function scriptApiSignature(element: RefDocFunctionElement): string {
   return `${element.name}(${parameters}) -> (${returns})`;
 }
 
+/**
+ * A hash of the doc's namespace and the sorted `scriptApiSignature` of every
+ * function element: the documented surface an add entry was triaged on. Prose
+ * edits leave it unchanged; a function added, removed, renamed or retyped
+ * changes it.
+ */
+export function scriptApiSurface(doc: RefDoc): string {
+  const signatures = doc.elements
+    .filter((element): element is RefDocFunctionElement => element.type === "FUNCTION")
+    .map(scriptApiSignature)
+    .sort();
+  return fnv1a64([doc.info.namespace, ...signatures].join("\n"));
+}
+
 function slot(name: string, types: string[], doc: string, optional = false): RefDocParameter {
   return optional ? { name, doc, types, is_optional: "True" } : { name, doc, types };
 }
@@ -69,6 +109,12 @@ const IMGUI_2_14 = "github.com/defold/extension-imgui@2.14.0";
 const IMGUI_3_1 = "github.com/defold/extension-imgui@3.1.1";
 const ADPF = "github.com/defold/extension-adpf@5d64f0249109295d3019e457c5228806050ee871";
 const PROTO = "github.com/defold/extension-proto@c9db0928cc5a452caf71d3c30cbff00b567c08d3";
+const FUSION = "github.com/defold/extension-photon-fusion@1.0";
+const IAP = "github.com/defold/extension-iap@8.4.1";
+const MPEG = "github.com/defold/extension-videoplayer-mpeg@1.1.1";
+const REALTIME = "github.com/defold/extension-photon-realtime@1.0.0";
+const STEAM = "github.com/defold/extension-steam@1.15.0";
+const STEAM_SURFACE = "1c7cadc3ffd11c88";
 
 const DRAG_DROP_FLAGS = "`ImGuiDragDropFlags` bits; `0` when left out.";
 
@@ -91,7 +137,9 @@ function protoDrop(signature: string): ScriptApiDrop {
  * registers in the element's place; a drop entry, for a function the C++ does
  * not register under any name, leaves it out. An entry applies only to an
  * element whose `scriptApiSignature` equals one of its pins, so it goes inert
- * once upstream documents the element differently.
+ * once upstream documents the element differently. An add entry declares a
+ * function the C++ registers that the doc omits, and applies only to a doc whose
+ * `scriptApiSurface` equals one of its pins.
  */
 export const SCRIPT_API_CORRECTIONS: readonly ScriptApiCorrection[] = [
   {
@@ -364,6 +412,162 @@ export const SCRIPT_API_CORRECTIONS: readonly ScriptApiCorrection[] = [
   protoDrop("proto.decode_testp3_container_fromtext(msg: string) -> (msg: table)"),
   protoDrop("proto.encode_testp3_oneof_totext(msg: table) -> (msg: string)"),
   protoDrop("proto.decode_testp3_oneof_fromtext(msg: string) -> (msg: table)"),
+  {
+    kind: "add",
+    sources: [FUSION],
+    surfaces: ["64077633bae49ec2"],
+    name: "fusion.pop_log_event",
+    description:
+      "Takes the oldest Defold log message the extension has queued; debug messages are not queued. Returns `nil` for every value when the queue is empty.",
+    calls: [
+      {
+        parameters: [],
+        returnvalues: [
+          slot(
+            "message",
+            ["string", "nil"],
+            "The formatted log message, or `nil` when the queue is empty.",
+          ),
+          slot(
+            "severity",
+            ["number", "nil"],
+            "Its log severity, or `nil` when the queue is empty.",
+          ),
+          slot("domain", ["string", "nil"], "Its log domain, or `nil` when the queue is empty."),
+        ],
+      },
+    ],
+    binding: {
+      registered: '{ "pop_log_event", PopLogEvent }',
+      body: [
+        "lua_pushnil(L);",
+        "lua_pushstring(L, event->m_FormattedString);",
+        "lua_pushinteger(L, event->m_Severity);",
+        "lua_pushstring(L, event->m_Domain);",
+      ],
+    },
+  },
+  {
+    kind: "add",
+    sources: [IAP],
+    surfaces: ["8344d5c5c886c367"],
+    name: "iap.process_pending_transactions",
+    description:
+      "Processes the transactions the store still holds as pending. Does nothing on HTML5.",
+    calls: [{ parameters: [], returnvalues: [] }],
+    binding: {
+      registered: '{"process_pending_transactions", IAP_ProcessPendingTransactions}',
+      body: ["return 0;"],
+    },
+  },
+  {
+    kind: "add",
+    sources: [IMGUI_2_14, IMGUI_3_1],
+    surfaces: ["cd117d2ffaebc442", "61db9e199a4232a4"],
+    name: "imgui.image_free",
+    description:
+      "Frees a texture loaded with `imgui.image_load`. An id that names no loaded texture is ignored.",
+    calls: [
+      {
+        parameters: [slot("texture_id", ["number"], "The texture id `imgui.image_load` returned.")],
+        returnvalues: [],
+      },
+    ],
+    binding: { registered: '{"image_free", imgui_ImageFree}', body: ["luaL_checkinteger(L, 1);"] },
+  },
+  {
+    kind: "add",
+    sources: [MPEG],
+    surfaces: ["886e4081a55b356e"],
+    name: "mpeg.stream",
+    description:
+      "Opens a video that decodes from its internal stream buffer, which `mpeg.write` fills.",
+    calls: [
+      {
+        // The C++ takes an explicit `nil` here but raises when the slot is left
+        // out, and a `nil` type would make the slot omissible.
+        parameters: [
+          slot(
+            "options",
+            ["table"],
+            "The decoder options: `loop` and `audio`, each a boolean. Pass `{}` for none; leaving it out raises.",
+          ),
+        ],
+        returnvalues: [
+          slot("handle", ["number"], "The video handle. Use in subsequent calls."),
+          slot("err", ["nil"], "Always `nil`."),
+        ],
+      },
+    ],
+    binding: {
+      registered: '{"stream", Stream}',
+      body: ["CreateVideo(plm, streambuffer, L, 1);", "PushVideo(L, video);", "lua_pushnil(L);"],
+    },
+  },
+  {
+    kind: "add",
+    sources: [REALTIME],
+    surfaces: ["ad4ebe0e272cf931"],
+    name: "realtime.join_random_room",
+    description:
+      "Joins a random room. `join_options` may set `custom_room_properties`, `max_players`, `matchmaking_mode`, `lobby_name`, `lobby_type`, `sql_lobby_filter` and `expected_users`.",
+    calls: [
+      {
+        parameters: [
+          slot(
+            "join_options",
+            ["table"],
+            "The matchmaking options; when it is left out or not a table, the defaults apply.",
+            true,
+          ),
+        ],
+        returnvalues: [],
+      },
+    ],
+    binding: {
+      registered: '{ "join_random_room", JoinRandomRoom }',
+      body: ["check_joinroomoptions(L, 1, &joinRoomOptions);", "return 0;"],
+    },
+  },
+  {
+    kind: "add",
+    sources: [STEAM],
+    surfaces: [STEAM_SURFACE],
+    name: "steam.apps_is_subscribed_app",
+    description: "Takes AppID and checks if the user is subscribed to a specified app.",
+    calls: [
+      {
+        parameters: [slot("app_id", ["number"], "The app's AppID.")],
+        returnvalues: [
+          slot(
+            "installed",
+            ["boolean", "nil"],
+            "`true` when the user is subscribed to the app; `nil` when Steam is not initialized.",
+          ),
+        ],
+      },
+    ],
+    binding: {
+      registered: '{ "apps_is_subscribed_app", SteamApps_IsSubscribedApp}',
+      body: [
+        "if (!g_SteamApps) return 0;",
+        "luaL_checknumber(L, 1);",
+        "lua_pushboolean(L, installed);",
+      ],
+    },
+  },
+  {
+    kind: "add",
+    sources: [STEAM],
+    surfaces: [STEAM_SURFACE],
+    name: "steam.user_stats_request_current_stats",
+    description: "Does nothing except log that it is no longer needed.",
+    calls: [{ parameters: [], returnvalues: [] }],
+    binding: {
+      registered: '{ "user_stats_request_current_stats", SteamUserStats_RequestCurrentStats }',
+      body: ['dmLogInfo("SteamUserStats_RequestCurrentStats is no longer needed");', "return 0;"],
+    },
+  },
 ];
 
 function copySlot(slot: RefDocParameter): RefDocParameter {
@@ -378,8 +582,11 @@ function copySlot(slot: RefDocParameter): RefDocParameter {
  * in its place, under the entry's name and with its slots, keeping the
  * element's prose; a replacement that would give the entry's name to an
  * element some other element already bears is skipped. A drop entry leaves the
- * element out. `applied` lists the entry once per element it corrected. Every
- * other element is returned as it was.
+ * element out. Then each add entry whose `surfaces` include the raw doc's surface
+ * appends one element per call, in table order, unless an element of the result
+ * already bears its name. `applied` lists a replace or drop entry once per
+ * element it corrected and an add entry once. Every other element is returned as
+ * it was.
  */
 export function applyScriptApiCorrections(doc: RefDoc): {
   doc: RefDoc;
@@ -413,10 +620,30 @@ export function applyScriptApiCorrections(doc: RefDoc): {
     }
     applied.push(entry);
   });
+  const surface = scriptApiSurface(doc);
+  for (const entry of SCRIPT_API_CORRECTIONS) {
+    if (entry.kind !== "add" || !entry.surfaces.includes(surface)) continue;
+    if (elements.some((element) => element.name === entry.name)) continue;
+    for (const call of entry.calls) {
+      elements.push({
+        type: "FUNCTION",
+        name: entry.name,
+        description: entry.description,
+        parameters: call.parameters.map(copySlot),
+        returnvalues: call.returnvalues.map(copySlot),
+      });
+    }
+    applied.push(entry);
+  }
   return { doc: { ...doc, elements }, applied };
 }
 
-function pinningEntry(element: RefDocFunctionElement): ScriptApiCorrection | undefined {
+function pinningEntry(
+  element: RefDocFunctionElement,
+): ScriptApiReplacement | ScriptApiDrop | undefined {
   const signature = scriptApiSignature(element);
-  return SCRIPT_API_CORRECTIONS.find((candidate) => candidate.upstream.includes(signature));
+  return SCRIPT_API_CORRECTIONS.find(
+    (candidate): candidate is ScriptApiReplacement | ScriptApiDrop =>
+      candidate.kind !== "add" && candidate.upstream.includes(signature),
+  );
 }

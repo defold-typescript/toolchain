@@ -12,9 +12,11 @@ import {
 import {
   applyScriptApiCorrections,
   SCRIPT_API_CORRECTIONS,
+  type ScriptApiAddition,
   type ScriptApiCorrection,
   type ScriptApiReplacement,
   scriptApiSignature,
+  scriptApiSurface,
 } from "./script-api-corrections";
 
 const UPSTREAM = join(import.meta.dir, "..", "fixtures", "upstream-extensions");
@@ -40,6 +42,7 @@ function rawDoc(source: string): RefDoc {
 }
 
 const IMGUI_2_14 = "github.com/defold/extension-imgui@2.14.0";
+const IMGUI_3_1 = "github.com/defold/extension-imgui@3.1.1";
 const PROTO = "github.com/defold/extension-proto@c9db0928cc5a452caf71d3c30cbff00b567c08d3";
 
 // proto's `Module_methods` registers the `_totext`/`_fromtext` pair for the
@@ -55,7 +58,53 @@ function isFunction(element: RefDocElement): element is RefDocFunctionElement {
 function entryPinning(element: RefDocElement): ScriptApiCorrection | undefined {
   if (!isFunction(element)) return undefined;
   const signature = scriptApiSignature(element);
-  return SCRIPT_API_CORRECTIONS.find((entry) => entry.upstream.includes(signature));
+  return SCRIPT_API_CORRECTIONS.find(
+    (entry) => entry.kind !== "add" && entry.upstream.includes(signature),
+  );
+}
+
+// The add entries that list a source, in table order. Which source an addition
+// belongs to is read from its `sources`, not from the surface pin the production
+// code matches, so a pin that misses its own source reds the per-source test.
+function additionsListing(source: string): ScriptApiAddition[] {
+  return SCRIPT_API_CORRECTIONS.filter(
+    (entry): entry is ScriptApiAddition => entry.kind === "add" && entry.sources.includes(source),
+  );
+}
+
+function addedElements(entry: ScriptApiAddition): RefDocFunctionElement[] {
+  return entry.calls.map((call) => ({
+    type: "FUNCTION",
+    name: entry.name,
+    description: entry.description,
+    parameters: call.parameters,
+    returnvalues: call.returnvalues,
+  }));
+}
+
+function additionNamed(name: string): ScriptApiAddition {
+  const entry = SCRIPT_API_CORRECTIONS.find(
+    (candidate): candidate is ScriptApiAddition =>
+      candidate.kind === "add" && candidate.name === name,
+  );
+  if (entry === undefined) throw new Error(`no add entry for ${name}`);
+  return entry;
+}
+
+// Every element the per-element pass yields: each pinned element replaced by one
+// element per call or dropped, every other element as it was.
+function perElementResult(raw: RefDoc): RefDocElement[] {
+  return raw.elements.flatMap((element) => {
+    const entry = entryPinning(element);
+    if (entry === undefined || entry.kind === "add") return [element];
+    if (entry.kind === "drop") return [];
+    return entry.calls.map((call) => ({
+      ...element,
+      name: entry.name,
+      parameters: call.parameters,
+      returnvalues: call.returnvalues,
+    }));
+  });
 }
 
 function replacementPinning(element: RefDocElement): ScriptApiReplacement {
@@ -77,27 +126,18 @@ function functionNamed(
 
 describe("applyScriptApiCorrections", () => {
   for (const source of CORRECTION_SOURCES) {
-    it(`replaces each element of ${source} a replace entry pins with one element per call, keeping upstream's prose and place, and omits each a drop entry pins`, () => {
+    it(`replaces each element of ${source} a replace entry pins with one element per call, keeping upstream's prose and place, omits each a drop entry pins, and appends each addition listing it`, () => {
       const raw = rawDoc(source);
-      const expected = raw.elements.flatMap((element) => {
-        const entry = entryPinning(element);
-        if (entry === undefined) return [element];
-        if (entry.kind === "drop") return [];
-        return entry.calls.map((call) => ({
-          ...element,
-          name: entry.name,
-          parameters: call.parameters,
-          returnvalues: call.returnvalues,
-        }));
-      });
+      const additions = additionsListing(source);
+      const expected = [...perElementResult(raw), ...additions.flatMap(addedElements)];
       const pinned = raw.elements.flatMap((element) => entryPinning(element) ?? []);
-      expect(pinned.length).toBeGreaterThan(0);
+      expect(pinned.length + additions.length).toBeGreaterThan(0);
 
       const { doc, applied } = applyScriptApiCorrections(raw);
 
       expect(doc.info).toEqual(raw.info);
       expect(doc.elements).toEqual(expected);
-      expect(applied).toEqual(pinned);
+      expect(applied).toEqual([...pinned, ...additions]);
     });
   }
 
@@ -187,15 +227,137 @@ describe("applyScriptApiCorrections", () => {
 
     expect(doc.elements.filter(({ name }) => name === element.name)).toEqual([]);
   });
+
+  for (const source of [IMGUI_2_14, IMGUI_3_1]) {
+    it(`appends one imgui.image_free element to ${source}, after every documented element and every replacement`, () => {
+      const raw = rawDoc(source);
+      expect(raw.elements.some(({ name }) => name === "imgui.image_free")).toBe(false);
+      const entry = additionNamed("imgui.image_free");
+
+      const { doc, applied } = applyScriptApiCorrections(raw);
+
+      const added = doc.elements.at(-1);
+      if (added === undefined || !isFunction(added)) throw new Error("no element appended");
+      expect(scriptApiSignature(added)).toBe("imgui.image_free(texture_id: number) -> ()");
+      expect(added).toEqual({
+        type: "FUNCTION",
+        name: "imgui.image_free",
+        description: entry.description,
+        parameters: entry.calls[0].parameters,
+        returnvalues: entry.calls[0].returnvalues,
+      });
+      expect(doc.elements.slice(0, -1)).toEqual(perElementResult(raw));
+      expect(applied.filter((candidate) => candidate === entry)).toHaveLength(1);
+    });
+  }
+
+  it("skips an addition when the doc already has an element bearing its name", () => {
+    const raw = rawDoc(IMGUI_2_14);
+    const entry = additionNamed("imgui.image_free");
+    // A constant keeps the documented functions, and so the surface, unchanged:
+    // only the name can stop the addition.
+    const constant: RefDocElement = {
+      type: "CONSTANT",
+      name: "imgui.image_free",
+      brief: "",
+      description: "",
+      types: ["number"],
+    };
+    const surface = scriptApiSurface(raw);
+    raw.elements.push(constant);
+    expect(scriptApiSurface(raw)).toBe(surface);
+
+    const { doc, applied } = applyScriptApiCorrections(raw);
+
+    expect(doc.elements.filter(({ name }) => name === "imgui.image_free")).toEqual([constant]);
+    expect(applied).not.toContain(entry);
+  });
+
+  it("skips an addition once a documented function's slot is retyped, since the surface differs", () => {
+    const raw = rawDoc(IMGUI_2_14);
+    const entry = additionNamed("imgui.image_free");
+    const index = raw.elements.findIndex(
+      (element) =>
+        isFunction(element) && element.parameters.length > 0 && entryPinning(element) === undefined,
+    );
+    const element = raw.elements[index];
+    if (element === undefined || !isFunction(element)) throw new Error("no unpinned function");
+    const [first, ...rest] = element.parameters;
+    if (first === undefined) throw new Error(`${element.name} has no slot`);
+    raw.elements[index] = {
+      ...element,
+      parameters: [{ ...first, types: [...first.types, "hash"] }, ...rest],
+    };
+
+    const { doc, applied } = applyScriptApiCorrections(raw);
+
+    expect(doc.elements.some(({ name }) => name === "imgui.image_free")).toBe(false);
+    expect(applied).not.toContain(entry);
+  });
+});
+
+describe("scriptApiSurface", () => {
+  function firstFunctionIndex(doc: RefDoc): number {
+    const index = doc.elements.findIndex(
+      (element) => isFunction(element) && element.parameters.length > 0,
+    );
+    if (index < 0) throw new Error("no function with a slot");
+    return index;
+  }
+
+  it("stays the same, and keeps an addition live, when an element's description changes", () => {
+    const raw = rawDoc(IMGUI_2_14);
+    const surface = scriptApiSurface(raw);
+    const index = firstFunctionIndex(raw);
+    const element = raw.elements[index] as RefDocFunctionElement;
+    raw.elements[index] = { ...element, description: `${element.description} Reworded.` };
+
+    expect(scriptApiSurface(raw)).toBe(surface);
+    const { doc } = applyScriptApiCorrections(raw);
+    expect(doc.elements.filter(({ name }) => name === "imgui.image_free")).toHaveLength(1);
+  });
+
+  it("changes when a slot's types change", () => {
+    const raw = rawDoc(IMGUI_2_14);
+    const surface = scriptApiSurface(raw);
+    const index = firstFunctionIndex(raw);
+    const element = raw.elements[index] as RefDocFunctionElement;
+    const [first, ...rest] = element.parameters;
+    if (first === undefined) throw new Error(`${element.name} has no slot`);
+    raw.elements[index] = {
+      ...element,
+      parameters: [{ ...first, types: ["thread"] }, ...rest],
+    };
+
+    expect(scriptApiSurface(raw)).not.toBe(surface);
+  });
+
+  it("changes when the namespace changes", () => {
+    const raw = rawDoc(IMGUI_2_14);
+    const surface = scriptApiSurface(raw);
+
+    expect(scriptApiSurface({ ...raw, info: { ...raw.info, namespace: "imgui2" } })).not.toBe(
+      surface,
+    );
+  });
 });
 
 describe("parseScriptApi applies the corrections", () => {
   for (const source of CORRECTION_SOURCES) {
-    it(`declares no pinned element for ${source}`, () => {
+    it(`declares no pinned element and each addition once per call for ${source}`, () => {
       const pinned = (doc: RefDoc) =>
         doc.elements.filter((element) => entryPinning(element) !== undefined);
-      expect(pinned(rawDoc(source)).length).toBeGreaterThan(0);
-      expect(pinned(parseScriptApi(docText(source)))).toEqual([]);
+      const additions = additionsListing(source);
+      expect(pinned(rawDoc(source)).length + additions.length).toBeGreaterThan(0);
+
+      const parsed = parseScriptApi(docText(source));
+
+      expect(pinned(parsed)).toEqual([]);
+      for (const entry of additions) {
+        expect(parsed.elements.filter(({ name }) => name === entry.name)).toEqual(
+          addedElements(entry),
+        );
+      }
     });
   }
 

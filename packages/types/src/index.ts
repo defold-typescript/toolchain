@@ -143,11 +143,13 @@ export {
 export {
   applyScriptApiCorrections,
   SCRIPT_API_CORRECTIONS,
+  type ScriptApiAddition,
   type ScriptApiCall,
   type ScriptApiCorrection,
   type ScriptApiDrop,
   type ScriptApiReplacement,
   scriptApiSignature,
+  scriptApiSurface,
 } from "./script-api-corrections";
 export {
   lookupSignature,

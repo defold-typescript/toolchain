@@ -821,6 +821,22 @@
       "types": [
         "number"
       ]
+    },
+    {
+      "type": "FUNCTION",
+      "name": "realtime.join_random_room",
+      "description": "Joins a random room. `join_options` may set `custom_room_properties`, `max_players`, `matchmaking_mode`, `lobby_name`, `lobby_type`, `sql_lobby_filter` and `expected_users`.",
+      "parameters": [
+        {
+          "name": "join_options",
+          "doc": "The matchmaking options; when it is left out or not a table, the defaults apply.",
+          "types": [
+            "table"
+          ],
+          "is_optional": "True"
+        }
+      ],
+      "returnvalues": []
     }
   ]
 }

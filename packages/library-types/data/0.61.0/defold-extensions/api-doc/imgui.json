@@ -6650,6 +6650,21 @@
       "types": [
         "number"
       ]
+    },
+    {
+      "type": "FUNCTION",
+      "name": "imgui.image_free",
+      "description": "Frees a texture loaded with `imgui.image_load`. An id that names no loaded texture is ignored.",
+      "parameters": [
+        {
+          "name": "texture_id",
+          "doc": "The texture id `imgui.image_load` returned.",
+          "types": [
+            "number"
+          ]
+        }
+      ],
+      "returnvalues": []
     }
   ]
 }

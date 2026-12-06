@@ -6,26 +6,6 @@
     "condition": "defined(DM_PLATFORM_ANDROID)",
     "doc": "Android only."
   },
-  "fusion:undocumented:fusion.pop_log_event": {
-    "verdict": "open",
-    "files": ["fusion/src/fusion.cpp"]
-  },
-  "iap:undocumented:iap.process_pending_transactions": {
-    "verdict": "open",
-    "files": [
-      "extension-iap/src/iap_android.cpp",
-      "extension-iap/src/iap_emscripten.cpp",
-      "extension-iap/src/iap_ios.mm"
-    ]
-  },
-  "imgui:undocumented:imgui.image_free": {
-    "verdict": "open",
-    "files": ["imgui/src/extension_imgui.cpp"]
-  },
-  "mpeg:undocumented:mpeg.stream": {
-    "verdict": "open",
-    "files": ["mpeg/src/mpeg.cpp"]
-  },
   "onion:undocumented:onion.get_animations_info": {
     "verdict": "open",
     "files": ["agl-onion/src/script_onion.cpp"]
@@ -88,10 +68,6 @@
     "files": ["extension-push/src/push_android.cpp"],
     "doc": "This function is only available on iOS."
   },
-  "realtime:undocumented:realtime.join_random_room": {
-    "verdict": "open",
-    "files": ["realtime/src/realtime.cpp"]
-  },
   "review:undocumented:review.isSupported": {
     "verdict": "accepted",
     "reason": "A camelCase alias registered beside the documented is_supported and bound to the same IsSupported function.",
@@ -129,13 +105,5 @@
   "rive:undocumented:rive.set_view_model_instance_listener": {
     "verdict": "open",
     "files": ["defold-rive/src/script_rive.cpp"]
-  },
-  "steam:undocumented:steam.apps_is_subscribed_app": {
-    "verdict": "open",
-    "files": ["steam/src/steam.cpp"]
-  },
-  "steam:undocumented:steam.user_stats_request_current_stats": {
-    "verdict": "open",
-    "files": ["steam/src/steam.cpp"]
   }
 }

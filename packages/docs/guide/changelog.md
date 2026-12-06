@@ -13,7 +13,8 @@ What changed in each published `defold-typescript` toolchain release.
 
 > Summary:
 >
-> - **[Defold extension functions](./resolve.md#dependency-kinds)** are declared only as their C++ registers them, so a documented name the engine leaves `nil` does not compile: imgui and adpf functions go by their registered names, proto's ten `testp3` text functions are gone, and imgui `2.14.0`'s `imgui.text_getsize` refuses an `undefined` `fontid`, which its C++ raises on.
+> - **[Defold extension functions](./resolve.md#dependency-kinds)** are declared only as their C++ registers them, so a documented name the engine leaves `nil` does not compile: imgui and adpf functions go by their registered names, proto's ten `testp3` text functions are gone, and imgui `2.14.0`'s `imgui.text_getsize` refuses an `undefined` `fontid`.
+> - **[Registered functions a `.script_api` omits](./resolve.md#dependency-kinds)** are declared too, such as `fusion.pop_log_event`, `imgui.image_free` and `mpeg.stream`.
 
 ### Breaking
 
@@ -21,6 +22,16 @@ What changed in each published `defold-typescript` toolchain release.
   - **[imgui](https://defold-typescript.github.io/library-data/api/github.com/defold/extension-imgui/imgui)**: call `imgui.begin_dragdrop_source`, `imgui.end_dragdrop_source`, `imgui.begin_dragdrop_target`, `imgui.end_dragdrop_target`, `imgui.set_dragdrop_payload` and `imgui.accept_dragdrop_payload` for the `drag_drop` spellings, and, where the doc uses the older names, `imgui.text_getsize` for `imgui.text_get_size`, `imgui.draw_progress` for `imgui.draw_progress_bar`, and `imgui.want_mouse_input`, `imgui.want_keyboard_input` and `imgui.want_text_input` for the `want_capture_*` names.
   - **[adpf](https://defold-typescript.github.io/library-data/api/github.com/defold/extension-adpf/adpf)**: call `adpf.hint.init` and `adpf.thermal.init` for `adpf.hint.initialize` and `adpf.thermal.initialize`.
   - **[proto](https://defold-typescript.github.io/library-data/api/github.com/defold/extension-proto/proto)**: `proto.encode_testp3_scalars_totext`, `proto.decode_testp3_scalars_fromtext`, `proto.encode_testp3_outer_totext`, `proto.decode_testp3_outer_fromtext`, `proto.encode_testp3_basic_totext`, `proto.decode_testp3_basic_fromtext`, `proto.encode_testp3_container_totext`, `proto.decode_testp3_container_fromtext`, `proto.encode_testp3_oneof_totext` and `proto.decode_testp3_oneof_fromtext` have no registered counterpart, since only the `testp2` messages have text encoding.
+
+### Improved
+
+- `resolve` declares functions a Defold extension registers but its `.script_api` omits, as their C++ reads and returns them:
+  - **[fusion](https://defold-typescript.github.io/library-data/api/github.com/defold/extension-photon-fusion/fusion)**: `fusion.pop_log_event` returns the oldest queued log message, its severity and its domain, each `undefined` when none is queued.
+  - **[iap](https://defold-typescript.github.io/library-data/api/github.com/defold/extension-iap/iap)**: `iap.process_pending_transactions` takes and returns nothing.
+  - **[imgui](https://defold-typescript.github.io/library-data/api/github.com/defold/extension-imgui/imgui)**: `imgui.image_free` takes the texture id `imgui.image_load` returned.
+  - **[mpeg](https://defold-typescript.github.io/library-data/api/github.com/defold/extension-videoplayer-mpeg/mpeg)**: `mpeg.stream` takes an options table, which it raises without, and returns the video handle.
+  - **[realtime](https://defold-typescript.github.io/library-data/api/github.com/defold/extension-photon-realtime/realtime)**: `realtime.join_random_room` takes an optional `join_options` table.
+  - **[steam](https://defold-typescript.github.io/library-data/api/github.com/defold/extension-steam/steam)**: `steam.apps_is_subscribed_app` returns `boolean | undefined`, `undefined` when Steam is not initialized, and `steam.user_stats_request_current_stats` takes and returns nothing.
 
 ### Fixed
 

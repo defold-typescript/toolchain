@@ -1612,6 +1612,38 @@
       "types": [
         "number"
       ]
+    },
+    {
+      "type": "FUNCTION",
+      "name": "fusion.pop_log_event",
+      "description": "Takes the oldest Defold log message the extension has queued; debug messages are not queued. Returns `nil` for every value when the queue is empty.",
+      "parameters": [],
+      "returnvalues": [
+        {
+          "name": "message",
+          "doc": "The formatted log message, or `nil` when the queue is empty.",
+          "types": [
+            "string",
+            "nil"
+          ]
+        },
+        {
+          "name": "severity",
+          "doc": "Its log severity, or `nil` when the queue is empty.",
+          "types": [
+            "number",
+            "nil"
+          ]
+        },
+        {
+          "name": "domain",
+          "doc": "Its log domain, or `nil` when the queue is empty.",
+          "types": [
+            "string",
+            "nil"
+          ]
+        }
+      ]
     }
   ]
 }

@@ -80,14 +80,17 @@ export interface MappedTable {
  * implements an extension with no C or C++. A source with a `scriptApi` is one a
  * correction can list, and its doc is measured against exactly one account of
  * the C++ that registers it: a survey pin's `tables`, or, at a pin the survey
- * does not list, the one `registration` file. Every file is relative to the
- * vendored root, sits under the key's `github.com/defold/<repo>/<ref>/`, and has
- * its digest in `sha256`.
+ * does not list, the one `registration` file. A source with a `scriptApi` may
+ * also vendor `implementations`: files that define a C function a registering
+ * file binds but does not define, read only as a correction's evidence. Every
+ * file is relative to the vendored root, sits under the key's
+ * `github.com/defold/<repo>/<ref>/`, and has its digest in `sha256`.
  */
 export interface VendoredSource {
   scriptApi?: string;
   registration?: string;
   tables?: MappedTable[];
+  implementations?: string[];
   lua?: string;
   sha256: Record<string, string>;
 }
@@ -156,6 +159,18 @@ export function parseVendoredSources(raw: unknown, file: string): Record<string,
         }
         named.push(fields.file as string);
       }
+    }
+    if (entry.implementations !== undefined) {
+      if (!hasScriptApi) fail("names implementations with no scriptApi they are evidence for");
+      const implementations = entry.implementations;
+      if (
+        !Array.isArray(implementations) ||
+        implementations.length === 0 ||
+        implementations.some((path) => typeof path !== "string")
+      ) {
+        fail("has implementations that are not a non-empty list of paths");
+      }
+      named.push(...(implementations as string[]));
     }
     if (entry.lua !== undefined && typeof entry.lua !== "string") {
       fail("has a lua that is not text");

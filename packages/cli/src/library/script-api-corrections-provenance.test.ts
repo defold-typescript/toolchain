@@ -9,9 +9,11 @@ import {
   type RefDocElement,
   type RefDocFunctionElement,
   SCRIPT_API_CORRECTIONS,
+  type ScriptApiAddition,
   type ScriptApiCorrection,
   type ScriptApiReplacement,
   scriptApiSignature,
+  scriptApiSurface,
   scriptApiToRefDoc,
 } from "@defold-typescript/types";
 import { scriptApiToFixtureJson } from "@defold-typescript/types/cli-runtime";
@@ -110,23 +112,58 @@ function vendoredFiles(dir: string): string[] {
   });
 }
 
-const REGISTERED = /^\{"(\w+)", (\w+)\}$/;
+const REGISTERED = /^\{\s*"(\w+)",\s*(\w+)\s*\}$/;
 
-// The body of `static int <name>(lua_State* L)`, up to its column-0 closing brace.
-function cFunctionBody(text: string, name: string): string {
-  const start = text.search(new RegExp(`\\bstatic int ${name}\\(lua_State\\s*\\*\\s*L\\)`));
-  if (start < 0) throw new Error(`no C function ${name}`);
+// The definition of `[static] int <name>(lua_State* L)`, up to its column-0
+// closing brace; `undefined` when the text defines no such function. A
+// prototype ends in `;`, not `{`, so it is never taken for the body.
+function findCFunctionBody(text: string, name: string): string | undefined {
+  const start = text.search(
+    new RegExp(`\\b(?:static\\s+)?int\\s+${name}\\s*\\(\\s*lua_State\\s*\\*\\s*L\\s*\\)\\s*\\{`),
+  );
+  if (start < 0) return undefined;
   const end = text.slice(start).search(/\r?\n\}/);
   if (end < 0) throw new Error(`C function ${name} has no closing brace at column 0`);
   return text.slice(start, start + end);
 }
 
-// Where a replace entry's evidence at one source falls short. The quoted entry
-// must be one the table its Lua path maps to registers, word for word, and each
-// quoted body line must occur in the C function that entry binds. A file that
-// fills several tables is never searched whole, since another table's entry for
-// the same name binds another C function.
-function evidenceProblems(entry: ScriptApiReplacement, key: string): string[] {
+function cFunctionBody(text: string, name: string): string {
+  const body = findCFunctionBody(text, name);
+  if (body === undefined) throw new Error(`no C function ${name}`);
+  return body;
+}
+
+// The C function a registering file binds: defined in that file, or else in
+// exactly one of the source's vendored `implementations`.
+function boundBody(
+  key: string,
+  vendored: VendoredSource,
+  file: string,
+  cName: string,
+): { file: string; body: string } | string {
+  const own = findCFunctionBody(read(file), cName);
+  if (own !== undefined) return { file, body: own };
+  const defining = (vendored.implementations ?? []).flatMap((implementation) => {
+    const body = findCFunctionBody(read(implementation), cName);
+    return body === undefined ? [] : [{ file: implementation, body }];
+  });
+  const [only] = defining;
+  if (only === undefined || defining.length > 1) {
+    return `${cName} is defined in neither ${file} nor exactly one implementation of ${key} (found ${defining.length})`;
+  }
+  return only;
+}
+
+// Where a replace or add entry's evidence at one source falls short. The quoted
+// entry must be one the table its Lua path maps to registers, word for word, and
+// each quoted body line must occur in the C function that entry binds. A file
+// that fills several tables is never searched whole, since another table's entry
+// for the same name binds another C function.
+function evidenceProblems(
+  entry: ScriptApiReplacement | ScriptApiAddition,
+  key: string,
+  vendored: VendoredSource = source(key),
+): string[] {
   const { name, binding } = entry;
   const dot = name.lastIndexOf(".");
   const parent = dot === -1 ? "" : name.slice(0, dot);
@@ -136,21 +173,23 @@ function evidenceProblems(entry: ScriptApiReplacement, key: string): string[] {
     return [`${name}: ${binding.registered} does not register ${leaf}`];
   }
   const cName = match[2] as string;
-  const tables = registeringTables(key, source(key)).filter(({ path }) => path === parent);
+  const tables = registeringTables(key, vendored).filter(({ path }) => path === parent);
   if (tables.length === 0) return [`${name}: no table of ${key} is mapped to ${parent}`];
   return tables.flatMap(({ file, entries }) => {
     if (!entries.some((each) => each.name === leaf && each.text === binding.registered)) {
       return [`${name}: ${parent} in ${file} has no entry ${binding.registered}`];
     }
-    const body = cFunctionBody(read(file), cName);
+    const bound = boundBody(key, vendored, file, cName);
+    if (typeof bound === "string") return [`${name}: ${bound}`];
     return binding.body
-      .filter((line) => !body.includes(line))
-      .map((line) => `${name}: ${cName} in ${file} does not contain ${line}`);
+      .filter((line) => !bound.body.includes(line))
+      .map((line) => `${name}: ${cName} in ${bound.file} does not contain ${line}`);
   });
 }
 
 function entryLabel(entry: ScriptApiCorrection): string {
-  return entry.kind === "replace" ? entry.name : `drop ${entry.upstream.join(" | ")}`;
+  if (entry.kind === "drop") return `drop ${entry.upstream.join(" | ")}`;
+  return entry.kind === "add" ? `add ${entry.name}` : entry.name;
 }
 
 function entrySignatures(entry: ScriptApiCorrection): string[] {
@@ -174,8 +213,14 @@ describe("vendored upstream extension copies", () => {
         .filter((path) => path !== "sources.json")
         .sort(),
     ).toEqual(recorded.sort());
-    for (const [key, { scriptApi, registration, tables, sha256 }] of Object.entries(SOURCES)) {
-      const named = new Set([scriptApi, registration, ...(tables ?? []).map(({ file }) => file)]);
+    for (const [key, entry] of Object.entries(SOURCES)) {
+      const { scriptApi, registration, tables, implementations, sha256 } = entry;
+      const named = new Set([
+        scriptApi,
+        registration,
+        ...(tables ?? []).map(({ file }) => file),
+        ...(implementations ?? []),
+      ]);
       named.delete(undefined);
       expect({ key, digests: Object.keys(sha256).sort() }).toEqual({
         key,
@@ -221,8 +266,28 @@ describe("SCRIPT_API_CORRECTIONS", () => {
           key,
           applied: true,
         });
+        if (entry.kind !== "add") continue;
+        expect({
+          entry: entryLabel(entry),
+          key,
+          surfacePinned: entry.surfaces.includes(scriptApiSurface(raw)),
+          documented: raw.elements.some(({ name }) => name === entry.name),
+        }).toEqual({ entry: entryLabel(entry), key, surfacePinned: true, documented: false });
       }
     }
+  });
+
+  test("every add entry names a function each source it lists registers, at that path", () => {
+    const additions = SCRIPT_API_CORRECTIONS.filter(
+      (entry): entry is ScriptApiAddition => entry.kind === "add",
+    );
+    expect(additions.length).toBeGreaterThan(0);
+    const unregistered = additions.flatMap((entry) =>
+      entry.sources
+        .filter((key) => !registeredPaths(key).has(entry.name))
+        .map((key) => `${key}: ${entry.name}`),
+    );
+    expect(unregistered).toEqual([]);
   });
 
   test("every vendored source is listed by some entry", () => {
@@ -246,18 +311,53 @@ describe("SCRIPT_API_CORRECTIONS", () => {
     expect(registered).toEqual([]);
   });
 
-  test("every replace entry's evidence occurs in the C function its registered name binds", () => {
-    let checked = 0;
+  test("every replace and add entry's evidence occurs in the C function its registered name binds", () => {
+    const checked = { replace: 0, add: 0 };
     const problems = SCRIPT_API_CORRECTIONS.flatMap((entry) =>
-      entry.kind !== "replace"
+      entry.kind === "drop"
         ? []
         : entry.sources.flatMap((key) => {
-            checked++;
+            checked[entry.kind]++;
             return evidenceProblems(entry, key);
           }),
     );
-    expect(checked).toBeGreaterThan(0);
+    expect(checked.replace).toBeGreaterThan(0);
+    expect(checked.add).toBeGreaterThan(0);
     expect(problems).toEqual([]);
+  });
+
+  test("evidence for a C function outside the registering file is read from the one implementation that defines it", () => {
+    const entry = SCRIPT_API_CORRECTIONS.find(
+      (candidate): candidate is ScriptApiAddition =>
+        candidate.kind === "add" && candidate.name === "steam.apps_is_subscribed_app",
+    );
+    const key = entry?.sources[0];
+    if (entry === undefined || key === undefined) {
+      throw new Error("steam.apps_is_subscribed_app has no add entry");
+    }
+    const vendored = source(key);
+    const registering = registeringTables(key, vendored).find(({ path }) => path === "steam")?.file;
+    const apps = vendored.implementations?.find((file) => file.endsWith("/steam_apps.cpp"));
+    if (registering === undefined || apps === undefined) {
+      throw new Error(`${key} maps no steam table or vendors no steam_apps.cpp implementation`);
+    }
+    expect(read(registering)).toContain(entry.binding.registered);
+    expect(findCFunctionBody(read(registering), "SteamApps_IsSubscribedApp")).toBeUndefined();
+    expect(evidenceProblems(entry, key)).toEqual([]);
+
+    expect(
+      evidenceProblems({ ...entry, binding: { ...entry.binding, body: ["lua_pushnil(L);"] } }, key),
+    ).toEqual([
+      `steam.apps_is_subscribed_app: SteamApps_IsSubscribedApp in ${apps} does not contain lua_pushnil(L);`,
+    ]);
+    const unfound = (found: number) => [
+      `steam.apps_is_subscribed_app: SteamApps_IsSubscribedApp is defined in neither ${registering} nor exactly one implementation of ${key} (found ${found})`,
+    ];
+    const { implementations: _stripped, ...unimplemented } = vendored;
+    expect(evidenceProblems(entry, key, unimplemented)).toEqual(unfound(0));
+    expect(evidenceProblems(entry, key, { ...vendored, implementations: [apps, apps] })).toEqual(
+      unfound(2),
+    );
   });
 
   test("evidence for adpf.hint.init is read from adpf.hint's table, not from adpf.cpp", () => {
@@ -320,7 +420,9 @@ describe("committed Defold-extension survey pages", () => {
   });
 
   test("declare no element an entry pins", () => {
-    const pins = new Set(SCRIPT_API_CORRECTIONS.flatMap((entry) => entry.upstream));
+    const pins = new Set(
+      SCRIPT_API_CORRECTIONS.flatMap((entry) => (entry.kind === "add" ? [] : entry.upstream)),
+    );
     const stale = [...pages].flatMap(([page, doc]) =>
       doc.elements
         .filter(isFunction)

@@ -271,6 +271,36 @@
           ]
         }
       ]
+    },
+    {
+      "type": "FUNCTION",
+      "name": "mpeg.stream",
+      "description": "Opens a video that decodes from its internal stream buffer, which `mpeg.write` fills.",
+      "parameters": [
+        {
+          "name": "options",
+          "doc": "The decoder options: `loop` and `audio`, each a boolean. Pass `{}` for none; leaving it out raises.",
+          "types": [
+            "table"
+          ]
+        }
+      ],
+      "returnvalues": [
+        {
+          "name": "handle",
+          "doc": "The video handle. Use in subsequent calls.",
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "err",
+          "doc": "Always `nil`.",
+          "types": [
+            "nil"
+          ]
+        }
+      ]
     }
   ]
 }
