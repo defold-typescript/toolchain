@@ -10,17 +10,19 @@ import {
   type RefDocFunctionElement,
   SCRIPT_API_CORRECTIONS,
   type ScriptApiCorrection,
+  type ScriptApiReplacement,
   scriptApiSignature,
   scriptApiToRefDoc,
 } from "@defold-typescript/types";
 import { scriptApiToFixtureJson } from "@defold-typescript/types/cli-runtime";
 import { parse } from "yaml";
 import { LIBRARY_DATA_DIR } from "./package-root";
+import type { RegistrationEntry } from "./parse-native-registration";
 import {
+  type MappedTable,
   readerTables,
   readRegisteredTables,
   readVendoredSources,
-  registeredFunctions,
   UPSTREAM_EXTENSIONS_DIR as UPSTREAM,
   type VendoredSource,
   vendoredSurveyPages,
@@ -56,29 +58,35 @@ interface RegisteringTable {
   /** The Lua path a game reaches the table by. */
   path: string;
   functions: string[];
+  /** Each `luaL_reg` entry the table registers, as written. */
+  entries: RegistrationEntry[];
 }
 
-// A survey pin's tables come from its manifest map, read the way the parity gate
-// reads them; any other source's one registration file must read as one table,
-// reached by its own name.
+// A survey pin's tables come from its manifest map; any other source's one
+// registration file must read as one table, reached by its own name. Both are read
+// the way the parity gate reads them, so each path carries its own table's entries.
 function registeringTables(key: string, entry: VendoredSource): RegisteringTable[] {
-  if (entry.tables !== undefined) {
-    const prefix = `${key.replace(/@([^@]+)$/, "/$1")}/`;
-    return readRegisteredTables(UPSTREAM, key, entry).map(({ file, path, functions }) => ({
+  const tables = entry.tables ?? [registrationTable(key, entry)];
+  const prefix = `${key.replace(/@([^@]+)$/, "/$1")}/`;
+  return readRegisteredTables(UPSTREAM, key, { ...entry, tables }).map(
+    ({ file, path, functions, entries }) => ({
       file: `${prefix}${file}`,
       path,
       functions,
-    }));
-  }
+      entries,
+    }),
+  );
+}
+
+function registrationTable(key: string, entry: VendoredSource): MappedTable {
   const file = entry.registration;
   if (file === undefined) throw new Error(`${key} names no registering C++`);
-  const text = read(file);
-  const tables = readerTables(text, file);
+  const tables = readerTables(read(file), file);
   const [table] = tables;
   if (table === undefined || tables.length > 1) {
     throw new Error(`${file} reads as ${tables.join(", ") || "no table"}, not exactly one table`);
   }
-  return [{ file, path: table, functions: registeredFunctions(text, file, table) }];
+  return { file, table, path: table };
 }
 
 function registeredPaths(key: string): Set<string> {
@@ -111,6 +119,34 @@ function cFunctionBody(text: string, name: string): string {
   const end = text.slice(start).search(/\r?\n\}/);
   if (end < 0) throw new Error(`C function ${name} has no closing brace at column 0`);
   return text.slice(start, start + end);
+}
+
+// Where a replace entry's evidence at one source falls short. The quoted entry
+// must be one the table its Lua path maps to registers, word for word, and each
+// quoted body line must occur in the C function that entry binds. A file that
+// fills several tables is never searched whole, since another table's entry for
+// the same name binds another C function.
+function evidenceProblems(entry: ScriptApiReplacement, key: string): string[] {
+  const { name, binding } = entry;
+  const dot = name.lastIndexOf(".");
+  const parent = dot === -1 ? "" : name.slice(0, dot);
+  const leaf = name.slice(dot + 1);
+  const match = REGISTERED.exec(binding.registered);
+  if (match === null || match[1] !== leaf) {
+    return [`${name}: ${binding.registered} does not register ${leaf}`];
+  }
+  const cName = match[2] as string;
+  const tables = registeringTables(key, source(key)).filter(({ path }) => path === parent);
+  if (tables.length === 0) return [`${name}: no table of ${key} is mapped to ${parent}`];
+  return tables.flatMap(({ file, entries }) => {
+    if (!entries.some((each) => each.name === leaf && each.text === binding.registered)) {
+      return [`${name}: ${parent} in ${file} has no entry ${binding.registered}`];
+    }
+    const body = cFunctionBody(read(file), cName);
+    return binding.body
+      .filter((line) => !body.includes(line))
+      .map((line) => `${name}: ${cName} in ${file} does not contain ${line}`);
+  });
 }
 
 function entryLabel(entry: ScriptApiCorrection): string {
@@ -211,43 +247,55 @@ describe("SCRIPT_API_CORRECTIONS", () => {
   });
 
   test("every replace entry's evidence occurs in the C function its registered name binds", () => {
-    for (const entry of SCRIPT_API_CORRECTIONS) {
-      if (entry.kind !== "replace") continue;
-      const match = REGISTERED.exec(entry.binding.registered);
-      expect({ entry: entry.name, registered: match?.[1] }).toEqual({
-        entry: entry.name,
-        registered: entry.name.split(".").at(-1),
-      });
-      const cName = match?.[2] ?? "";
-      const parent = entry.name.slice(0, entry.name.lastIndexOf("."));
-      for (const key of entry.sources) {
-        const files = [
-          ...new Set(
-            registeringTables(key, source(key))
-              .filter(({ path }) => path === parent)
-              .map(({ file }) => file),
-          ),
-        ];
-        expect({ entry: entry.name, key, registering: files.length > 0 }).toEqual({
-          entry: entry.name,
-          key,
-          registering: true,
-        });
-        for (const file of files) {
-          const text = read(file);
-          expect(text).toContain(entry.binding.registered);
-          const body = cFunctionBody(text, cName);
-          for (const line of entry.binding.body) {
-            expect({ entry: entry.name, file, line, found: body.includes(line) }).toEqual({
-              entry: entry.name,
-              file,
-              line,
-              found: true,
-            });
-          }
-        }
-      }
+    let checked = 0;
+    const problems = SCRIPT_API_CORRECTIONS.flatMap((entry) =>
+      entry.kind !== "replace"
+        ? []
+        : entry.sources.flatMap((key) => {
+            checked++;
+            return evidenceProblems(entry, key);
+          }),
+    );
+    expect(checked).toBeGreaterThan(0);
+    expect(problems).toEqual([]);
+  });
+
+  test("evidence for adpf.hint.init is read from adpf.hint's table, not from adpf.cpp", () => {
+    const entry = SCRIPT_API_CORRECTIONS.find(
+      (candidate): candidate is ScriptApiReplacement =>
+        candidate.kind === "replace" && candidate.name === "adpf.hint.init",
+    );
+    const key = entry?.sources[0];
+    const file =
+      key === undefined
+        ? undefined
+        : source(key).tables?.find(({ path }) => path === "adpf.hint")?.file;
+    if (entry === undefined || key === undefined || file === undefined) {
+      throw new Error("adpf.hint.init has no replace entry with a vendored survey source");
     }
+    const text = read(file);
+    const thermal = {
+      registered: '{"init", Thermal_Init}',
+      pushes: "lua_pushnumber(L, available);",
+    };
+
+    expect(evidenceProblems(entry, key)).toEqual([]);
+    expect(text).toContain(thermal.registered);
+    expect(cFunctionBody(text, "Thermal_Init")).toContain(thermal.pushes);
+    expect(
+      evidenceProblems(
+        { ...entry, binding: { registered: thermal.registered, body: [thermal.pushes] } },
+        key,
+      ),
+    ).toEqual([`adpf.hint.init: adpf.hint in ${file} has no entry ${thermal.registered}`]);
+    expect(
+      evidenceProblems(
+        { ...entry, binding: { registered: entry.binding.registered, body: [thermal.pushes] } },
+        key,
+      ),
+    ).toEqual([
+      `adpf.hint.init: PerformanceHint_Init in ${file} does not contain ${thermal.pushes}`,
+    ]);
   });
 });
 

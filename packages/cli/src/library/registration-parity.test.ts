@@ -3,7 +3,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { RefDoc } from "@defold-typescript/types";
-import { API_DOC_DIR } from "./library-data";
+import { scriptApiToFixtureJson } from "@defold-typescript/types/cli-runtime";
+import { API_DOC_DIR, DEFOLD_EXTENSIONS_FILE } from "./library-data";
 import { LIBRARY_DATA_DIR } from "./package-root";
 import {
   parseRegistrationVerdicts,
@@ -23,6 +24,7 @@ import {
   surveyRegistrationFindings,
   UPSTREAM_EXTENSIONS_DIR,
   type VendoredSource,
+  vendoredSurveyPages,
 } from "./registration-parity";
 
 const SOURCES = readVendoredSources(UPSTREAM_EXTENSIONS_DIR);
@@ -435,6 +437,136 @@ static void Register(lua_State* L)
         });
       }
     });
+  });
+
+  test("each adpf plain-table path carries its own call's luaL_reg entries as written, whatever the manifest order", () => {
+    const { library, source } = surveyed("extension-adpf");
+    for (const ordered of inBothOrders(source)) {
+      const read = Object.fromEntries(
+        readRegisteredTables(UPSTREAM_EXTENSIONS_DIR, library.key, ordered).map(
+          ({ path, entries }) => [path, entries],
+        ),
+      );
+      expect(read).toEqual({
+        "adpf.hint": [
+          { name: "init", text: '{"init", PerformanceHint_Init}' },
+          {
+            name: "update_target_fps",
+            text: '{"update_target_fps", PerformanceHint_UpdateTargetFPS}',
+          },
+        ],
+        "adpf.thermal": [
+          { name: "init", text: '{"init", Thermal_Init}' },
+          { name: "get_headroom", text: '{"get_headroom", Thermal_GetHeadroom}' },
+          { name: "get_status", text: '{"get_status", Thermal_GetStatus}' },
+        ],
+      });
+    }
+  });
+});
+
+describe("vendoredSurveyPages selects the pages lowered from the vendored .script_api", () => {
+  const key = "github.com/defold/extension-fixture@0";
+  const scriptApi = "github.com/defold/extension-fixture/0/fixture/api/fixture.script_api";
+  const registration = "github.com/defold/extension-fixture/0/fixture/src/fixture.cpp";
+  const SCRIPT_API = [
+    "- name: fixture",
+    "  type: table",
+    "  desc: The fixture module.",
+    "",
+    "  members:",
+    "  - name: start",
+    "    type: function",
+    "    desc: Starts the fixture.",
+    "",
+    "- name: fixture.sub",
+    "  type: table",
+    "  desc: The fixture's sub table.",
+    "",
+    "  members:",
+    "  - name: stop",
+    "    type: function",
+    "    desc: Stops the fixture.",
+    "",
+  ].join("\n");
+
+  const vendored = {
+    page: "fixture",
+    namespace: "fixture",
+    path: "fixture/api/fixture.script_api",
+  };
+  const second = {
+    page: "fixture.sub",
+    namespace: "fixture.sub",
+    path: "fixture/api/fixture.script_api",
+  };
+  const sibling = {
+    page: "fixture.gui",
+    namespace: "fixture.sub",
+    path: "fixture/api/fixture_gui.script_api",
+  };
+
+  /** Lowers the survey pages `docs` lists for the fixture extension, whose vendored
+   * source holds only `fixture.script_api`, and reads each page's namespace and
+   * function names. */
+  function lowerSurvey(docs: SurveyLibrary["docs"]) {
+    const root = mkdtempSync(join(tmpdir(), "registration-parity-pages-"));
+    try {
+      const upstream = join(root, "upstream");
+      const data = join(root, "data");
+      mkdirSync(dirname(join(upstream, scriptApi)), { recursive: true });
+      writeFileSync(join(upstream, scriptApi), SCRIPT_API);
+      writeFileSync(
+        join(upstream, "sources.json"),
+        JSON.stringify({
+          [key]: {
+            scriptApi,
+            tables: [{ file: registration, table: "fixture", path: "fixture" }],
+            sha256: { [scriptApi]: "0", [registration]: "0" },
+          },
+        }),
+      );
+      mkdirSync(data, { recursive: true });
+      writeFileSync(
+        join(data, DEFOLD_EXTENSIONS_FILE),
+        JSON.stringify({
+          libraries: [{ repo: "https://github.com/defold/extension-fixture", ref: "0", docs }],
+        }),
+      );
+      return vendoredSurveyPages(upstream, data, scriptApiToFixtureJson).map(({ page, doc }) => ({
+        page,
+        namespace: doc.info.namespace,
+        functions: (doc as unknown as RefDoc).elements
+          .filter(({ type }) => type === "FUNCTION")
+          .map(({ name }) => name),
+      }));
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }
+
+  test("a page lowered from another of the library's files is left out, even one sharing a vendored namespace", () => {
+    expect(lowerSurvey([vendored, second, sibling])).toEqual([
+      { page: "fixture", namespace: "fixture", functions: ["fixture.start"] },
+      { page: "fixture.sub", namespace: "fixture.sub", functions: ["fixture.sub.stop"] },
+    ]);
+  });
+
+  test("a vendored .script_api no page is lowered from throws naming the source and the file", () => {
+    expect(() => lowerSurvey([sibling])).toThrow(
+      `registration parity: ${key} vendors fixture/api/fixture.script_api, which no survey page of it is lowered from.`,
+    );
+  });
+
+  test("a page lowered from the vendored file whose namespace the file does not declare throws naming it", () => {
+    const extra = {
+      page: "fixture.extra",
+      namespace: "fixture.extra",
+      path: "fixture/api/fixture.script_api",
+    };
+    expect(() => lowerSurvey([vendored, second, sibling, extra])).toThrow(
+      `registration parity: page fixture.extra is the fixture.extra table, which ${scriptApi} does not declare.`,
+    );
   });
 });
 

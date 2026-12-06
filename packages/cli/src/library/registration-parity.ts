@@ -42,6 +42,8 @@ import {
   parseNativeRegistration,
   parsePlainTableCalls,
   parseRegistrationConditions,
+  parseRegistrationEntries,
+  type RegistrationEntry,
 } from "./parse-native-registration";
 import {
   type ApiDocJson,
@@ -286,10 +288,12 @@ export function readSurveyPages(dataDir: string, library: SurveyLibrary): DocPag
 }
 
 /**
- * Each survey page whose library vendors its `.script_api` at the survey pin,
- * lowered from that copy the way the survey lowers it: what the committed
- * `defold-extensions/api-doc/<page>.json` must be. A page lowered from another
- * file, or whose namespace the copy does not declare, throws naming it.
+ * Each survey page lowered from the `.script_api` its library vendors at the
+ * survey pin, lowered from that copy the way the survey lowers it: what the
+ * committed `defold-extensions/api-doc/<page>.json` must be. A page lowered from
+ * another of the library's files is left out. A vendored copy no page is lowered
+ * from, or a kept page whose namespace the copy does not declare, throws naming
+ * it.
  */
 export function vendoredSurveyPages(
   upstreamRoot: string,
@@ -301,17 +305,18 @@ export function vendoredSurveyPages(
     const scriptApi = sources[library.key]?.scriptApi;
     if (scriptApi === undefined) return [];
     const vendoredPath = scriptApi.slice(`${library.repo}/${library.ref}/`.length);
+    const kept = library.docs.filter(({ path }) => path === vendoredPath);
+    if (kept.length === 0) {
+      throw new Error(
+        `registration parity: ${library.key} vendors ${vendoredPath}, which no survey page of it is lowered from.`,
+      );
+    }
     const chunks = convertChunks(
       readFileSync(join(upstreamRoot, scriptApi), "utf8"),
       library.key,
       toFixtureJson,
     );
-    return library.docs.map(({ page, namespace, path }) => {
-      if (path !== vendoredPath) {
-        throw new Error(
-          `registration parity: page ${page} is lowered from ${path}, but ${library.key} vendors ${vendoredPath}.`,
-        );
-      }
+    return kept.map(({ page, namespace }) => {
       const doc = chunks.find((chunk) => chunk.info.namespace === namespace);
       if (doc === undefined) {
         throw new Error(
@@ -329,20 +334,23 @@ export interface RegisteredTable extends MappedTable {
   /** The guard each function its table registers only conditionally carries beyond
    * the table's own, keyed by function name. */
   conditions: Record<string, string>;
+  /** Each `luaL_reg` entry the table registers, as written, in source order. */
+  entries: RegistrationEntry[];
   /** Where a nameless plain table's register call installs it; set only for a plain
-   * table, whose functions and conditions are that one call's. */
+   * table, whose functions, conditions and entries are that one call's. */
   install?: NestedTableInstall;
 }
 
 interface FileReading extends ReaderOutput {
   conditions: Record<string, Record<string, string>>;
+  entries: Record<string, RegistrationEntry[]>;
   plainCalls: Record<string, PlainTableCall[]>;
 }
 
 /** The tables a survey source maps, read from its vendored files, with each file
  * relative to the extension's repo. Each file is read once, and a mapped path the
  * file's C++ does not install its table at throws. A plain table's path reads the
- * functions and guards of the one call whose store installs it there. */
+ * functions, guards and entries of the one call whose store installs it there. */
 export function readRegisteredTables(
   upstreamRoot: string,
   key: string,
@@ -359,6 +367,7 @@ export function readRegisteredTables(
     readings.set(file, {
       ...readRegistration(text, file),
       conditions: parseRegistrationConditions(text, file),
+      entries: parseRegistrationEntries(text, file),
       plainCalls: parsePlainTableCalls(text, file),
     });
   }
@@ -368,8 +377,8 @@ export function readRegisteredTables(
     const relative = file.startsWith(prefix) ? file.slice(prefix.length) : file;
     const call = paired.get(mappedId(file, table, path));
     if (call !== undefined) {
-      const { functions, conditions, install } = call;
-      return { file: relative, table, path, functions, conditions, install };
+      const { functions, conditions, entries, install } = call;
+      return { file: relative, table, path, functions, conditions, entries, install };
     }
     return {
       file: relative,
@@ -377,6 +386,9 @@ export function readRegisteredTables(
       path,
       functions: tableFunctions(reading, file, table),
       conditions: reading.conditions[table] ?? {},
+      entries: Object.hasOwn(reading.entries, table)
+        ? (reading.entries[table] as RegistrationEntry[])
+        : [],
     };
   });
 }

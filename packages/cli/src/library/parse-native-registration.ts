@@ -56,7 +56,7 @@
  * resolve, or a nested table left open throws naming the file, since an empty
  * surface would read as full coverage.
  *
- * Two further readings serve the registration-parity gate, as separate exports so
+ * Three further readings serve the registration-parity gate, as separate exports so
  * the surface above keeps its shape.
  *
  * `parseRegistrationConditions` reads the preprocessor guard each `luaL_reg` entry
@@ -69,10 +69,14 @@
  * the line. Several calls into one metatable fill one Lua object, so their entries
  * read as one table.
  *
+ * `parseRegistrationEntries` reads each `luaL_reg` entry of a named module or a
+ * metatable as written, from its `{` through its matching `}`, so a check can hold
+ * a quoted entry to the one table that registers it rather than to the whole file.
+ *
  * `parsePlainTableCalls` reads each nameless call into a plain table on its own,
  * since one function can fill several plain tables that all share its
- * `<function>()` key: the functions and guards of that call alone, and where its
- * store installs the table, which the key does not say. The store is the first Lua
+ * `<function>()` key: the functions, guards and entries of that call alone, and
+ * where its store installs the table, which the key does not say. The store is the first Lua
  * stack call after the register call, matched by exact API name so a file-local
  * helper is not mistaken for it. A table keyed by the string pushed just before it
  * opened must be stored with `lua_settable(L, -3)` or `lua_rawset(L, -3)`, into the
@@ -403,11 +407,18 @@ function readRegisteredFunctions(
     .sort();
 }
 
-/** A call's `luaL_reg` table: the offset of its declaration and each entry's name
- * and offset, in source order. */
+/** One `luaL_reg` entry: the Lua name it registers and its text as written, from
+ * its `{` through its matching `}`, with comments and directive lines blanked. */
+export interface RegistrationEntry {
+  name: string;
+  text: string;
+}
+
+/** A call's `luaL_reg` table: the offset of its declaration and each entry's name,
+ * text and offset, in source order. */
 interface TableEntries {
   declaration: number;
-  entries: { name: string; index: number }[];
+  entries: (RegistrationEntry & { index: number })[];
 }
 
 function readTableEntries(
@@ -440,11 +451,60 @@ function readTableEntries(
   const body = code.slice(open + 1, close);
   return {
     declaration: declaration.index,
-    entries: [...body.matchAll(/\{\s*"([^"]+)"\s*,/g)].map((entry) => ({
-      name: entry[1] as string,
-      index: open + 1 + (entry.index ?? 0),
-    })),
+    entries: [...body.matchAll(/\{\s*"([^"]+)"\s*,/g)].map((entry) => {
+      const index = open + 1 + (entry.index ?? 0);
+      return {
+        name: entry[1] as string,
+        text: code.slice(index, matchingBrace(structure, index, file) + 1),
+        index,
+      };
+    }),
   };
+}
+
+function callEntries(
+  scanned: ScannedSource,
+  call: RegisterCall,
+  file: string,
+): RegistrationEntry[] {
+  return readTableEntries(scanned.code, scanned.structure, call, file).entries.map(
+    ({ name, text }) => ({ name, text }),
+  );
+}
+
+/** The key a call's table is read under: a named call's module, or a nameless
+ * call's metatable. A call into a plain table has none, since every plain table its
+ * function fills shares one key. */
+function registeredTableKey(
+  scanned: ScannedSource,
+  call: RegisterCall,
+  file: string,
+): string | undefined {
+  if (!isMethodTable(call)) return resolveName(call.nameArgument, scanned.names, "module", file);
+  const opener = methodTableOpener(scanned.code, scanned.structure, scanned.names, call, file);
+  return opener.plain ? undefined : opener.key;
+}
+
+/**
+ * Each `luaL_reg` entry a table registers, as written, keyed like the reader's
+ * tables: a named call by its module, a call into a metatable by its method table
+ * key. Several calls into one key read as one list in source order, and every
+ * entry is kept, metamethods and repeats included. A call into a plain table is
+ * read by `parsePlainTableCalls`, one record per call, and is absent here, and so
+ * is a `<Class>::push()` table, which has no `luaL_reg` entries.
+ */
+export function parseRegistrationEntries(
+  source: string,
+  file: string,
+): Record<string, RegistrationEntry[]> {
+  const scanned = scanSource(source);
+  const byTable = new Map<string, RegistrationEntry[]>();
+  for (const call of scanned.calls) {
+    const key = registeredTableKey(scanned, call, file);
+    if (key === undefined) continue;
+    byTable.set(key, [...(byTable.get(key) ?? []), ...callEntries(scanned, call, file)]);
+  }
+  return Object.fromEntries(byTable);
 }
 
 /**
@@ -464,14 +524,8 @@ export function parseRegistrationConditions(
   const guards = readGuards(scanned.live, file);
   const byTable = new Map<string, EntryGuards>();
   for (const call of scanned.calls) {
-    let key: string;
-    if (isMethodTable(call)) {
-      const opener = methodTableOpener(scanned.code, scanned.structure, scanned.names, call, file);
-      if (opener.plain) continue;
-      key = opener.key;
-    } else {
-      key = resolveName(call.nameArgument, scanned.names, "module", file);
-    }
+    const key = registeredTableKey(scanned, call, file);
+    if (key === undefined) continue;
     const functions = byTable.get(key) ?? new Map<string, (string | null)[]>();
     byTable.set(key, functions);
     for (const [name, conditions] of callEntryGuards(scanned, guards, call, file)) {
@@ -687,13 +741,14 @@ export interface NestedTableInstall {
 }
 
 /** One nameless call into a plain table: where its store installs the table, the
- * functions its `luaL_reg` table registers (metamethods dropped, sorted), and the
+ * functions its `luaL_reg` table registers (metamethods dropped, sorted), the
  * guard each function only guarded entries register carries beyond the table's
- * declaration. */
+ * declaration, and every entry of that table as written, in source order. */
 export interface PlainTableCall {
   install: NestedTableInstall;
   functions: string[];
   conditions: Record<string, string>;
+  entries: RegistrationEntry[];
 }
 
 const PUSHED_KEY = /\blua_push(?:string|literal)\s*\(\s*\w+\s*,\s*"([^"]*)"\s*\)\s*;\s*$/;
@@ -732,6 +787,7 @@ export function parsePlainTableCalls(
         install: readPlainTableStore(scanned, call, opener, file),
         functions: [...entries.keys()].sort(),
         conditions: guardedOnly(entries),
+        entries: callEntries(scanned, call, file),
       },
     ];
   }
