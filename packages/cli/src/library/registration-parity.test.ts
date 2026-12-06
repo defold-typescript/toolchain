@@ -1,10 +1,14 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import type { RefDoc } from "@defold-typescript/types";
+import { API_DOC_DIR } from "./library-data";
 import { LIBRARY_DATA_DIR } from "./package-root";
 import {
   parseRegistrationVerdicts,
   parseVendoredSources,
+  type RegistrationFinding,
   type RegistrationVerdict,
   readerTables,
   readRegisteredTables,
@@ -12,7 +16,10 @@ import {
   readSurveyLibraries,
   readSurveyPages,
   readVendoredSources,
+  registeredFunctions,
   registrationFindings,
+  registrationVerdictMismatches,
+  type SurveyLibrary,
   surveyRegistrationFindings,
   UPSTREAM_EXTENSIONS_DIR,
   type VendoredSource,
@@ -20,6 +27,20 @@ import {
 
 const SOURCES = readVendoredSources(UPSTREAM_EXTENSIONS_DIR);
 const SURVEY = readSurveyLibraries(LIBRARY_DATA_DIR);
+
+function surveyed(repo: string): { library: SurveyLibrary; source: VendoredSource } {
+  const library = SURVEY.find((entry) => entry.repo === `github.com/defold/${repo}`);
+  const source = library === undefined ? undefined : SOURCES[library.key];
+  if (library === undefined || source === undefined) {
+    throw new Error(`${repo} is not surveyed and vendored`);
+  }
+  return { library, source };
+}
+
+function vendoredTables(repo: string) {
+  const { library, source } = surveyed(repo);
+  return readRegisteredTables(UPSTREAM_EXTENSIONS_DIR, library.key, source);
+}
 
 function raw(): Record<string, Record<string, unknown>> {
   return JSON.parse(readFileSync(join(UPSTREAM_EXTENSIONS_DIR, "sources.json"), "utf8"));
@@ -143,18 +164,261 @@ describe("vendored registration sources", () => {
   });
 });
 
+describe("mapped paths match the C++ that installs them", () => {
+  const STALE_INSTALLS = [
+    {
+      label: "rive.cmd's field renamed",
+      repo: "extension-rive",
+      file: "defold-rive/src/script_rive_cmd.cpp",
+      from: 'lua_setfield(L, -2, "cmd")',
+      to: 'lua_setfield(L, -2, "command")',
+      once: true,
+      table: "ScriptCmdRegister()",
+      path: "rive.cmd",
+      installed: "*.command",
+    },
+    {
+      label: "crashlytics' field renamed",
+      repo: "extension-firebase-crashlytics",
+      file: "firebase_crashlytics/src/firebase_crashlytics.cpp",
+      from: 'lua_pushstring(L, "crashlytics")',
+      to: 'lua_pushstring(L, "crash")',
+      once: true,
+      table: "LuaInit()",
+      path: "firebase.crashlytics",
+      installed: "firebase.crash",
+    },
+    {
+      label: "crashlytics' parent renamed",
+      repo: "extension-firebase-crashlytics",
+      file: "firebase_crashlytics/src/firebase_crashlytics.cpp",
+      from: '"firebase"',
+      to: '"fb"',
+      once: false,
+      table: "LuaInit()",
+      path: "firebase.crashlytics",
+      installed: "fb.crashlytics",
+    },
+  ];
+
+  test.each(STALE_INSTALLS)(
+    "$label: a re-vendor that moves only the install throws naming the file, table, mapped path and install",
+    ({ repo, file, from, to, once, table, path, installed }) => {
+      const { library, source } = surveyed(repo);
+      const tables = source.tables ?? [];
+      const changed = tables.find((entry) => entry.file.endsWith(`/${file}`))?.file;
+      if (changed === undefined) throw new Error(`${file} is not mapped for ${repo}`);
+      const committed = readFileSync(join(UPSTREAM_EXTENSIONS_DIR, changed), "utf8");
+      const occurrences = committed.split(from).length - 1;
+      expect(once ? occurrences === 1 : occurrences > 0).toBe(true);
+      const text = committed.replaceAll(from, to);
+      expect(readerTables(text, changed)).toEqual(readerTables(committed, changed));
+      for (const entry of tables.filter((mapped) => mapped.file === changed)) {
+        expect(registeredFunctions(text, changed, entry.table)).toEqual(
+          registeredFunctions(committed, changed, entry.table),
+        );
+      }
+
+      const root = mkdtempSync(join(tmpdir(), "registration-parity-"));
+      try {
+        for (const entry of tables) {
+          const target = join(root, entry.file);
+          mkdirSync(dirname(target), { recursive: true });
+          writeFileSync(
+            target,
+            entry.file === changed
+              ? text
+              : readFileSync(join(UPSTREAM_EXTENSIONS_DIR, entry.file), "utf8"),
+          );
+        }
+        expect(() => readRegisteredTables(root, library.key, source)).toThrow(
+          `registration parity: ${changed} maps ${table} to ${path}, but its C++ installs it as ${installed}.`,
+        );
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    },
+  );
+
+  test("a named module mapped to a path other than its name throws", () => {
+    const { library, source } = surveyed("extension-spine");
+    const gui = source.tables?.find(({ table }) => table === "gui");
+    if (gui === undefined) throw new Error("spine maps no gui table");
+    const moved: VendoredSource = {
+      ...source,
+      tables: (source.tables ?? []).map((entry) =>
+        entry === gui ? { ...entry, path: "spine.gui" } : entry,
+      ),
+    };
+    expect(() => readRegisteredTables(UPSTREAM_EXTENSIONS_DIR, library.key, moved)).toThrow(
+      `registration parity: ${gui.file} maps gui to spine.gui, but its C++ installs it as gui.`,
+    );
+  });
+
+  test("an install no mapped path claims throws naming it", () => {
+    const { library, source } = surveyed("extension-adpf");
+    const thermal = source.tables?.find(({ path }) => path === "adpf.thermal");
+    if (thermal === undefined) throw new Error("adpf maps no adpf.thermal table");
+    const unmapped: VendoredSource = {
+      ...source,
+      tables: (source.tables ?? []).filter((entry) => entry !== thermal),
+    };
+    expect(() => readRegisteredTables(UPSTREAM_EXTENSIONS_DIR, library.key, unmapped)).toThrow(
+      `registration parity: ${thermal.file} installs LuaInit() as adpf.thermal, which sources.json does not map.`,
+    );
+  });
+});
+
 describe("registration findings", () => {
   test("the survey's findings are exactly the recorded verdicts", () => {
     const findings = surveyRegistrationFindings(UPSTREAM_EXTENSIONS_DIR, LIBRARY_DATA_DIR);
-    const verdicts = readRegistrationVerdicts();
-    expect(findings.map(({ key }) => key)).toEqual(Object.keys(verdicts).sort());
-    const mismatches = findings.flatMap(({ key, files }) => {
-      const recorded = verdicts[key]?.files;
-      return recorded === undefined || JSON.stringify(recorded) === JSON.stringify(files)
-        ? []
-        : [{ key, found: files, recorded }];
+    expect(findings.length).toBeGreaterThan(0);
+    expect(registrationVerdictMismatches(findings, readRegistrationVerdicts())).toEqual([]);
+  });
+
+  test("a finding belongs to the page whose namespace is its longest dot-boundary prefix", () => {
+    const { library } = surveyed("extension-rive");
+    const pages = readSurveyPages(LIBRARY_DATA_DIR, library);
+    expect(pages.map(({ page }) => page)).toEqual(["rive", "rive.cmd"]);
+    const name = "rive.cmd.requestStateMachineNames";
+    expect(pages[1]?.functions).toContain(name);
+    const undocumented = pages.map((page) =>
+      page.page === "rive.cmd"
+        ? { ...page, functions: page.functions.filter((documented) => documented !== name) }
+        : page,
+    );
+    expect(
+      registrationFindings(undocumented, vendoredTables("extension-rive")).filter(
+        (finding) => finding.name === name,
+      ),
+    ).toEqual([
+      {
+        key: `rive.cmd:undocumented:${name}`,
+        kind: "undocumented",
+        page: "rive.cmd",
+        name,
+        files: ["defold-rive/src/script_rive_cmd.cpp"],
+      },
+    ]);
+  });
+
+  test("an entry guarded narrower than its table is a conditional finding carrying its guard and doc", () => {
+    const { library } = surveyed("extension-firebase-crashlytics");
+    const name = "firebase.crashlytics.test_java_crash";
+    const doc = JSON.parse(
+      readFileSync(
+        join(LIBRARY_DATA_DIR, "defold-extensions", API_DOC_DIR, "firebase-crashlytics.json"),
+        "utf8",
+      ),
+    ) as RefDoc;
+    const description = doc.elements.find((element) => element.name === name)?.description;
+    if (description === undefined) throw new Error(`${name} is not documented`);
+    expect(
+      registrationFindings(
+        readSurveyPages(LIBRARY_DATA_DIR, library),
+        vendoredTables("extension-firebase-crashlytics"),
+      ),
+    ).toEqual([
+      {
+        key: `firebase-crashlytics:conditional:${name}`,
+        kind: "conditional",
+        page: "firebase-crashlytics",
+        name,
+        files: ["firebase_crashlytics/src/firebase_crashlytics.cpp"],
+        condition: "defined(DM_PLATFORM_ANDROID)",
+        description,
+      },
+    ]);
+  });
+
+  test.each([
+    {
+      repo: "extension-firebase-crashlytics",
+      key: "firebase-crashlytics:conditional:firebase.crashlytics.test_java_crash",
+      quote: "Android only.",
+    },
+    {
+      repo: "extension-push",
+      key: "push:unregistered:push.set_badge_count",
+      quote: "This function is only available on iOS.",
+    },
+  ])(
+    "$key: an accepted verdict reds once its doc quote is cut from the description",
+    ({ repo, key, quote }) => {
+      const { library } = surveyed(repo);
+      const [page, , name] = key.split(":") as [string, string, string];
+      const pages = readSurveyPages(LIBRARY_DATA_DIR, library);
+      expect(pages.find((entry) => entry.page === page)?.descriptions[name]).toContain(quote);
+      const cut = pages.map((entry) => {
+        const description = entry.descriptions[name];
+        return description === undefined
+          ? entry
+          : {
+              ...entry,
+              descriptions: { ...entry.descriptions, [name]: description.replace(quote, "") },
+            };
+      });
+      const verdicts = Object.fromEntries(
+        Object.entries(readRegistrationVerdicts()).filter(([recorded]) =>
+          recorded.startsWith(`${page}:`),
+        ),
+      );
+      expect(verdicts[key]?.doc).toBe(quote);
+      expect(
+        registrationVerdictMismatches(registrationFindings(cut, vendoredTables(repo)), verdicts),
+      ).toEqual([`${key}: doc quote "${quote}" is not in its description`]);
+    },
+  );
+
+  describe("registrationVerdictMismatches holds a verdict to the finding it was judged on", () => {
+    const key = "a:conditional:a.f";
+    const finding: RegistrationFinding = {
+      key,
+      kind: "conditional",
+      page: "a",
+      name: "a.f",
+      files: ["a/src/a.cpp"],
+      condition: "defined(DM_PLATFORM_ANDROID)",
+      description: "Does f. Android only.",
+    };
+    const verdict: RegistrationVerdict = {
+      verdict: "accepted",
+      reason: "registered only on Android, which the doc states",
+      files: ["a/src/a.cpp"],
+      condition: "defined(DM_PLATFORM_ANDROID)",
+      doc: "Android only.",
+    };
+
+    test("a verdict that matches its finding leaves nothing", () => {
+      expect(registrationVerdictMismatches([finding], { [key]: verdict })).toEqual([]);
     });
-    expect(mismatches).toEqual([]);
+
+    test.each([
+      ["a finding with no verdict", [finding], {}, `${key}: no verdict recorded`],
+      [
+        "a verdict with no finding",
+        [],
+        { [key]: verdict },
+        `${key}: verdict recorded with no finding`,
+      ],
+      [
+        "different files",
+        [finding],
+        { [key]: { ...verdict, files: ["a/src/b.cpp"] } },
+        `${key}: files a/src/a.cpp recorded as a/src/b.cpp`,
+      ],
+      [
+        "a different condition",
+        [finding],
+        { [key]: { ...verdict, condition: "defined(DM_PLATFORM_IOS)" } },
+        `${key}: condition defined(DM_PLATFORM_ANDROID) recorded as defined(DM_PLATFORM_IOS)`,
+      ],
+    ] as [string, RegistrationFinding[], Record<string, RegistrationVerdict>, string][])(
+      "%s is one line",
+      (_, findings, verdicts, line) => {
+        expect(registrationVerdictMismatches(findings, verdicts)).toEqual([line]);
+      },
+    );
   });
 
   test("a documented function under a path no table covers is unregistered", () => {
@@ -189,13 +453,54 @@ describe("registration findings", () => {
       files: ["review/src/review.cpp"],
     };
 
-    test("a well-formed accepted and open verdict parse", () => {
-      expect(
-        parseRegistrationVerdicts(
-          { [key]: accepted, "a:unregistered:a.b": { verdict: "open", files: [] } },
-          "v.json",
-        ),
-      ).toEqual({ [key]: accepted, "a:unregistered:a.b": { verdict: "open", files: [] } });
+    const conditional: RegistrationVerdict = {
+      verdict: "accepted",
+      reason: "registered only on Android, which the doc states",
+      files: ["a/src/a.cpp"],
+      condition: "defined(DM_PLATFORM_ANDROID)",
+      doc: "Android only.",
+    };
+
+    test("a well-formed accepted, open and conditional verdict parse", () => {
+      const verdicts: Record<string, RegistrationVerdict> = {
+        [key]: accepted,
+        "a:unregistered:a.b": { verdict: "open", files: [] },
+        "a:conditional:a.f": conditional,
+        "a:conditional:a.g": { verdict: "open", files: [], condition: "defined(X)" },
+      };
+      expect(parseRegistrationVerdicts(verdicts, "v.json")).toEqual(verdicts);
+    });
+
+    test.each([
+      [
+        "a kind other than unregistered, undocumented or conditional",
+        "a:missing:a.f",
+        { verdict: "open", files: [] },
+        "kind",
+      ],
+      [
+        "a conditional verdict with no condition",
+        "a:conditional:a.f",
+        { ...conditional, condition: undefined },
+        "condition",
+      ],
+      [
+        "a condition on another kind",
+        "a:undocumented:a.f",
+        { verdict: "open", files: [], condition: "defined(X)" },
+        "condition",
+      ],
+      [
+        "an accepted conditional verdict with no doc",
+        "a:conditional:a.f",
+        { ...conditional, doc: undefined },
+        "doc",
+      ],
+      ["an empty doc", "a:unregistered:a.f", { ...accepted, doc: "" }, "doc"],
+    ])("%s", (_, verdictKey, entry, problem) => {
+      expect(() => parseRegistrationVerdicts({ [verdictKey]: entry }, "v.json")).toThrow(
+        new RegExp(`${verdictKey}.*${problem}`),
+      );
     });
 
     test("a kind other than accepted or open", () => {

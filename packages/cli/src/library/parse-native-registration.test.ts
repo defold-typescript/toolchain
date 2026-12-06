@@ -2,7 +2,12 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { FIXTURE_DATA_DIR } from "../library-data-fixture";
-import { parseNativeMethodTables, parseNativeRegistration } from "./parse-native-registration";
+import {
+  parseNativeMethodTables,
+  parseNativeRegistration,
+  parseNestedTableInstalls,
+  parseRegistrationConditions,
+} from "./parse-native-registration";
 
 function vendored(path: string) {
   return parseNativeRegistration(readFileSync(join(FIXTURE_DATA_DIR, path), "utf8"), path);
@@ -884,5 +889,337 @@ describe("parseNativeRegistration refuses what it cannot read", () => {
       "}",
     ].join("\n");
     expect(() => parseNativeRegistration(source, "inline.cpp")).toThrow(/inline\.cpp.*MODULE_NAME/);
+  });
+});
+
+describe("parseRegistrationConditions reads the guard an entry carries beyond its table's", () => {
+  function moduleSource(entries: string[], tableGuard?: string): string {
+    return [
+      '#define MODULE_NAME "mod"',
+      ...(tableGuard === undefined ? [] : [tableGuard]),
+      "static const luaL_reg Module_methods[] = {",
+      ...entries,
+      "  {0, 0}",
+      "};",
+      "static void LuaInit(lua_State* L) {",
+      "  luaL_register(L, MODULE_NAME, Module_methods);",
+      "  lua_pop(L, 1);",
+      "}",
+      ...(tableGuard === undefined
+        ? []
+        : ["#else", "static void LuaInit(lua_State* L) {}", "#endif"]),
+    ].join("\n");
+  }
+
+  test("an entry guarded inside a file-wide guard reads its own guard, and the unguarded entries none", () => {
+    const source = moduleSource(
+      [
+        '  {"log", Log},',
+        "#if defined(DM_PLATFORM_ANDROID)",
+        '  {"test_java_crash", TestJavaCrash},',
+        "#endif",
+        '  {"test_native_crash", TestNativeCrash},',
+      ],
+      "#if defined(DM_FIREBASE_CRASHLYTICS_SUPPORTED)",
+    );
+    expect(parseRegistrationConditions(source, "inline.cpp")).toEqual({
+      mod: { test_java_crash: "defined(DM_PLATFORM_ANDROID)" },
+    });
+  });
+
+  test("a table and its call wholly inside one platform guard read no condition", () => {
+    const source = [
+      "#if defined(DM_PLATFORM_IOS)",
+      "static const luaL_reg Module_methods[] = {",
+      '  {"set_badge_count", SetBadgeCount},',
+      "  {0, 0}",
+      "};",
+      "static void LuaInit(lua_State* L) {",
+      '  luaL_register(L, "push", Module_methods);',
+      "}",
+      "#endif",
+    ].join("\n");
+    expect(parseRegistrationConditions(source, "inline.cpp")).toEqual({});
+  });
+
+  test("a guard is read at the table's declaration, not at the call that registers it", () => {
+    const source = [
+      "#if defined(DM_PLATFORM_IOS)",
+      "static const luaL_reg Module_methods[] = {",
+      '  {"set_badge_count", SetBadgeCount},',
+      "  {0, 0}",
+      "};",
+      "#endif",
+      "static void LuaInit(lua_State* L) {",
+      '  luaL_register(L, "push", Module_methods);',
+      "}",
+    ].join("\n");
+    expect(parseRegistrationConditions(source, "inline.cpp")).toEqual({});
+  });
+
+  test("each directive spelling renders as the condition its branch holds under", () => {
+    const source = moduleSource([
+      "#ifdef X",
+      '  {"a", A},',
+      "#endif",
+      "#ifndef X",
+      '  {"b", B},',
+      "#endif",
+      "#if X",
+      '  {"c", C},',
+      "#elif Y",
+      '  {"d", D},',
+      "#else",
+      '  {"e", E},',
+      "#endif",
+      "#if X",
+      '  {"f", F},',
+      "#else",
+      '  {"g", G},',
+      "#endif",
+      "#if defined(P)",
+      "#  if   defined(Q)",
+      '  {"h", H},',
+      "#  endif",
+      "#endif",
+      "#ifdef X",
+      "#elifdef Y",
+      '  {"i", I},',
+      "#elifndef Z",
+      '  {"j", J},',
+      "#endif",
+      "#if   defined(A)  ||   \\",
+      "      defined(B)",
+      "#if C",
+      '  {"k", K},',
+      "#endif",
+      "#endif",
+    ]);
+    expect(parseRegistrationConditions(source, "inline.cpp")).toEqual({
+      mod: {
+        a: "defined(X)",
+        b: "!defined(X)",
+        c: "X",
+        d: "!(X) && Y",
+        e: "!(X) && !(Y)",
+        f: "X",
+        g: "!(X)",
+        h: "defined(P) && defined(Q)",
+        i: "!defined(X) && defined(Y)",
+        j: "!defined(X) && !defined(Y) && !defined(Z)",
+        k: "(defined(A) || defined(B)) && C",
+      },
+    });
+  });
+
+  test("a name an unguarded entry registers reads unguarded; one only guarded entries register joins their guards in source order", () => {
+    const source = moduleSource([
+      '  {"a", A},',
+      "#if defined(DM_PLATFORM_ANDROID)",
+      '  {"a", AndroidA},',
+      '  {"b", AndroidB},',
+      "#endif",
+      "#if defined(DM_PLATFORM_IOS)",
+      '  {"b", IosB},',
+      "#endif",
+    ]);
+    expect(parseRegistrationConditions(source, "inline.cpp")).toEqual({
+      mod: { b: "defined(DM_PLATFORM_ANDROID) || defined(DM_PLATFORM_IOS)" },
+    });
+  });
+
+  test("a guarded entry of a nameless call is keyed by its method-table key, metamethods dropped", () => {
+    const source = [
+      "static const luaL_reg Module_methods[] = {",
+      '  {"log", Log},',
+      "#if defined(DM_PLATFORM_ANDROID)",
+      '  {"test_java_crash", TestJavaCrash},',
+      '  {"__gc", Gc},',
+      "#endif",
+      "  {0, 0}",
+      "};",
+      "static void LuaInit(lua_State* L) {",
+      '  lua_getglobal(L, "fb");',
+      '  lua_pushstring(L, "crash");',
+      "  lua_newtable(L);",
+      "  luaL_register(L, NULL, Module_methods);",
+      "  lua_settable(L, -3);",
+      "  lua_pop(L, 1);",
+      "}",
+    ].join("\n");
+    expect(parseRegistrationConditions(source, "inline.cpp")).toEqual({
+      "LuaInit()": { test_java_crash: "defined(DM_PLATFORM_ANDROID)" },
+    });
+  });
+
+  test("a #endif continuing a #define body is part of the define, not a directive", () => {
+    const source = moduleSource([
+      "#define QUOTE(endif) \\",
+      "#endif",
+      "#if defined(DM_PLATFORM_ANDROID)",
+      '  {"a", A},',
+      "#endif",
+    ]);
+    expect(parseRegistrationConditions(source, "inline.cpp")).toEqual({
+      mod: { a: "defined(DM_PLATFORM_ANDROID)" },
+    });
+  });
+
+  test.each([
+    ["an #endif", ["#endif"], 4],
+    ["an #else", ["#else"], 4],
+    ["an #elif", ["#elif X"], 4],
+  ])("%s with no open #if throws naming the file and the line", (_, lines, line) => {
+    const source = moduleSource(['  {"a", A},', ...lines]);
+    expect(() => parseRegistrationConditions(source, "ext/guarded.cpp")).toThrow(
+      new RegExp(`ext/guarded\\.cpp:${line}\\b`),
+    );
+  });
+
+  test("an #else after an #else throws naming the file and the line", () => {
+    const source = moduleSource(["#if X", '  {"a", A},', "#else", "#else", "#endif"]);
+    expect(() => parseRegistrationConditions(source, "ext/guarded.cpp")).toThrow(
+      /ext\/guarded\.cpp:6\b/,
+    );
+  });
+
+  test("an #if left open at the end of the file throws naming the file and the line it opened", () => {
+    const source = moduleSource(["#if X", '  {"a", A},']);
+    expect(() => parseRegistrationConditions(source, "ext/guarded.cpp")).toThrow(
+      /ext\/guarded\.cpp:3\b/,
+    );
+  });
+});
+
+describe("parseNestedTableInstalls reads where a nameless plain table is installed", () => {
+  const TABLES = [
+    "static const luaL_reg Crash_methods[] = {",
+    '  {"log", Log},',
+    "  {0, 0}",
+    "};",
+    "static const luaL_reg Perf_methods[] = {",
+    '  {"trace", Trace},',
+    "  {0, 0}",
+    "};",
+  ];
+  const keyBefore = (field: string, table: string) => [
+    `  lua_pushstring(L, "${field}");`,
+    "  lua_newtable(L);",
+    `  luaL_register(L, NULL, ${table});`,
+    "  lua_settable(L, -3);",
+  ];
+
+  test("a table keyed by the string pushed before it is installed under the last global fetched before it", () => {
+    const source = [
+      ...TABLES,
+      "static void LuaInit(lua_State* L) {",
+      '  lua_getglobal(L, "unrelated");',
+      "  lua_pop(L, 1);",
+      '  lua_getglobal(L, "fb");',
+      "  if (lua_isnil(L, -1)) {",
+      "    lua_pop(L, 1);",
+      '    lua_pushstring(L, "fb");',
+      "    lua_newtable(L);",
+      "    lua_settable(L, LUA_GLOBALSINDEX);",
+      '    lua_getglobal(L, "fb");',
+      "  }",
+      ...keyBefore("crash", "Crash_methods"),
+      "  lua_pop(L, 1);",
+      "}",
+    ].join("\n");
+    expect(parseNestedTableInstalls(source, "inline.cpp")).toEqual({
+      "LuaInit()": [{ field: "crash", parent: "fb" }],
+    });
+  });
+
+  test("a second such table in the same function adds a second install, in source order", () => {
+    const source = [
+      ...TABLES,
+      "static void LuaInit(lua_State* L) {",
+      '  lua_getglobal(L, "fb");',
+      ...keyBefore("perf", "Perf_methods"),
+      ...keyBefore("crash", "Crash_methods"),
+      "  lua_pop(L, 1);",
+      "}",
+    ].join("\n");
+    expect(parseNestedTableInstalls(source, "inline.cpp")).toEqual({
+      "LuaInit()": [
+        { field: "perf", parent: "fb" },
+        { field: "crash", parent: "fb" },
+      ],
+    });
+  });
+
+  const setfieldAfter = [
+    "  lua_newtable(L);",
+    "  luaL_register(L, 0, Perf_methods);",
+    '  lua_setfield(L, -2, "svc");',
+  ];
+
+  test("a table set into the module a named call opened is installed under that module", () => {
+    const source = [
+      ...TABLES,
+      '#define MODULE_NAME "m"',
+      "static void Register(lua_State* L) {",
+      "  luaL_register(L, MODULE_NAME, Crash_methods);",
+      "  lua_pushnumber(L, 0);",
+      '  lua_setfield(L, -2, "BLEND_ALPHA");',
+      ...setfieldAfter,
+      "  lua_pop(L, 1);",
+      "}",
+    ].join("\n");
+    expect(parseNestedTableInstalls(source, "inline.cpp")).toEqual({
+      "Register()": [{ field: "svc", parent: "m" }],
+    });
+  });
+
+  test("a table set into whatever its caller left on the stack has no parent", () => {
+    const source = [
+      ...TABLES,
+      "void Register(struct lua_State* L, Factory factory) {",
+      ...setfieldAfter,
+      "}",
+    ].join("\n");
+    expect(parseNestedTableInstalls(source, "inline.cpp")).toEqual({
+      "Register()": [{ field: "svc" }],
+    });
+  });
+
+  test.each([
+    [
+      "a value pushed between the call and the lua_setfield",
+      [
+        "  lua_newtable(L);",
+        "  luaL_register(L, 0, Perf_methods);",
+        "  lua_pushnumber(L, 1);",
+        '  lua_setfield(L, -2, "svc");',
+      ],
+    ],
+    [
+      "a table set as a global",
+      ["  lua_newtable(L);", "  luaL_register(L, 0, Perf_methods);", '  lua_setglobal(L, "svc");'],
+    ],
+  ])("a plain table installed neither way (%s) throws naming the file and the key", (_, body) => {
+    const source = [...TABLES, "static void Register(lua_State* L) {", ...body, "}"].join("\n");
+    expect(() => parseNestedTableInstalls(source, "ext/nested.cpp")).toThrow(
+      /ext\/nested\.cpp.*Register\(\)/,
+    );
+  });
+
+  test("a metatable-keyed nameless call and a <Class>::push() table yield no install", () => {
+    const source = [
+      ...TABLES,
+      "static void Build(lua_State* L) {",
+      '  luaL_newmetatable(L, "Meta");',
+      "  luaL_register(L, 0, Perf_methods);",
+      "  lua_pop(L, 1);",
+      "}",
+      "void Thing::push(lua_State* L) {",
+      "  lua_newtable(L);",
+      "  lua_pushcfunction(L, Go);",
+      '  lua_setfield(L, -2, "go");',
+      "}",
+    ].join("\n");
+    expect(parseNestedTableInstalls(source, "inline.cpp")).toEqual({});
   });
 });

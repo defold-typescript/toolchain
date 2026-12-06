@@ -8,19 +8,34 @@
  * under `packages/types/fixtures/upstream-extensions/` and read with the
  * production registration readers. `sources.json` maps each table the reader
  * reads to the Lua path a game reaches it by, since a nameless table's key
- * (`<function>()`) does not say where the C++ stores it.
+ * (`<function>()`) does not say where the C++ stores it. Each mapping is checked
+ * against the C++: a named module's path is its module name, and a nameless plain
+ * table's paths pair one to one with the places its C++ installs it, matching the
+ * field it is stored under and, where the same function names it, the table it is
+ * stored into. A mapping the C++ disagrees with throws.
  *
  * A finding is a documented function a covering table does not register
- * (`unregistered`), or a registered function no page documents under any of its
- * table's paths (`undocumented`). Each finding carries a verdict in
- * `registration-parity-verdicts.json`; a finding with none, or a verdict whose
- * finding is gone, reds the gate.
+ * (`unregistered`), a registered function no page documents under any of its
+ * table's paths (`undocumented`), or a registered function its table registers
+ * only under a preprocessor guard narrower than the table's own (`conditional`,
+ * carrying that guard). Each finding carries a verdict in
+ * `registration-parity-verdicts.json`; a finding with none, a verdict whose
+ * finding is gone, or one recorded for other files or another guard reds the
+ * gate. A verdict may quote its `doc`: text the documented element's description
+ * must still contain, such as the sentence limiting a function to one platform,
+ * which an accepted `conditional` verdict requires.
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { RefDoc } from "@defold-typescript/types";
+import type { RefDoc, RefDocFunctionElement } from "@defold-typescript/types";
 import { API_DOC_DIR, DEFOLD_EXTENSIONS_FILE } from "./library-data";
-import { parseNativeMethodTables, parseNativeRegistration } from "./parse-native-registration";
+import {
+  type NestedTableInstall,
+  parseNativeMethodTables,
+  parseNativeRegistration,
+  parseNestedTableInstalls,
+  parseRegistrationConditions,
+} from "./parse-native-registration";
 import type { DefoldExtensionsManifest } from "./sync-defold-extensions";
 
 export const UPSTREAM_EXTENSIONS_DIR = join(
@@ -171,18 +186,25 @@ function readRegistration(text: string, file: string): ReaderOutput {
 /** The tables the reader reads in a file: its named call's module, if it makes
  * one, and every method table, sorted. */
 export function readerTables(text: string, file: string): string[] {
-  const { moduleName, methods } = readRegistration(text, file);
+  return tablesRead(readRegistration(text, file));
+}
+
+function tablesRead({ moduleName, methods }: ReaderOutput): string[] {
   return [...(moduleName === undefined ? [] : [moduleName]), ...Object.keys(methods)].sort();
 }
 
 /** The functions the reader reads in one of a file's tables, sorted. */
 export function registeredFunctions(text: string, file: string, table: string): string[] {
-  const { moduleName, functions, methods } = readRegistration(text, file);
+  return tableFunctions(readRegistration(text, file), file, table);
+}
+
+function tableFunctions(reading: ReaderOutput, file: string, table: string): string[] {
+  const { moduleName, functions, methods } = reading;
   if (table === moduleName) return functions;
   const listed = methods[table];
   if (listed === undefined || !Object.hasOwn(methods, table)) {
     throw new Error(
-      `registration parity: ${file} registers no table ${table}; the reader reads ${readerTables(text, file).join(", ") || "none"}.`,
+      `registration parity: ${file} registers no table ${table}; the reader reads ${tablesRead(reading).join(", ") || "none"}.`,
     );
   }
   return listed;
@@ -220,6 +242,8 @@ export interface DocPage {
   namespace: string;
   /** Full Lua paths of the documented functions. */
   functions: string[];
+  /** Each documented function's description, keyed by its full Lua path. */
+  descriptions: Record<string, string>;
 }
 
 export function readSurveyPages(dataDir: string, library: SurveyLibrary): DocPage[] {
@@ -227,12 +251,16 @@ export function readSurveyPages(dataDir: string, library: SurveyLibrary): DocPag
     const doc = JSON.parse(
       readFileSync(join(dataDir, "defold-extensions", API_DOC_DIR, `${page}.json`), "utf8"),
     ) as RefDoc;
+    const functions = doc.elements.filter(
+      (element): element is RefDocFunctionElement => element.type === "FUNCTION",
+    );
     return {
       page,
       namespace,
-      functions: doc.elements
-        .filter((element) => element.type === "FUNCTION")
-        .map(({ name }) => name),
+      functions: functions.map(({ name }) => name),
+      descriptions: Object.fromEntries(
+        functions.map(({ name, description }) => [name, description]),
+      ),
     };
   });
 }
@@ -240,10 +268,19 @@ export function readSurveyPages(dataDir: string, library: SurveyLibrary): DocPag
 export interface RegisteredTable extends MappedTable {
   /** The functions the reader reads in the table, sorted. */
   functions: string[];
+  /** The guard each function its table registers only conditionally carries beyond
+   * the table's own, keyed by function name. */
+  conditions: Record<string, string>;
+}
+
+interface FileReading extends ReaderOutput {
+  conditions: Record<string, Record<string, string>>;
+  installs: Record<string, NestedTableInstall[]>;
 }
 
 /** The tables a survey source maps, read from its vendored files, with each file
- * relative to the extension's repo. */
+ * relative to the extension's repo. Each file is read once, and a mapped path the
+ * file's C++ does not install its table at throws. */
 export function readRegisteredTables(
   upstreamRoot: string,
   key: string,
@@ -252,35 +289,122 @@ export function readRegisteredTables(
   const pin = SOURCE_KEY.exec(key);
   if (pin === null) throw new Error(`registration parity: ${key} is not a vendored source key`);
   const prefix = `${pin[1]}/${pin[2]}/`;
-  const texts = new Map<string, string>();
-  return (source.tables ?? []).map(({ file, table, path }) => {
-    const text = texts.get(file) ?? readFileSync(join(upstreamRoot, file), "utf8");
-    texts.set(file, text);
+  const mapped = source.tables ?? [];
+  const readings = new Map<string, FileReading>();
+  for (const { file } of mapped) {
+    if (readings.has(file)) continue;
+    const text = readFileSync(join(upstreamRoot, file), "utf8");
+    readings.set(file, {
+      ...readRegistration(text, file),
+      conditions: parseRegistrationConditions(text, file),
+      installs: parseNestedTableInstalls(text, file),
+    });
+  }
+  const tables = mapped.map(({ file, table, path }) => {
+    const reading = readings.get(file) as FileReading;
     return {
       file: file.startsWith(prefix) ? file.slice(prefix.length) : file,
       table,
       path,
-      functions: registeredFunctions(text, file, table),
+      functions: tableFunctions(reading, file, table),
+      conditions: reading.conditions[table] ?? {},
     };
   });
+  checkMappedPaths(mapped, readings);
+  return tables;
+}
+
+/** Each `(file, table)` the source maps against the C++ that installs it: a named
+ * module at its own name, a nameless plain table at the places its C++ stores it,
+ * paired one to one. Any other table is not checked. */
+function checkMappedPaths(mapped: MappedTable[], readings: Map<string, FileReading>): void {
+  const groups = new Map<string, { file: string; table: string; paths: string[] }>();
+  for (const { file, table, path } of mapped) {
+    const id = `${file}\u0000${table}`;
+    const group = groups.get(id) ?? { file, table, paths: [] };
+    if (!group.paths.includes(path)) group.paths.push(path);
+    groups.set(id, group);
+  }
+  for (const { file, table, paths } of groups.values()) {
+    const reading = readings.get(file) as FileReading;
+    if (table === reading.moduleName) {
+      const moved = paths.find((path) => path !== table);
+      if (moved !== undefined) throw mappedPathMismatch(file, table, moved, table);
+    } else if (Object.hasOwn(reading.installs, table)) {
+      pairInstalls(file, table, paths, reading.installs[table] ?? []);
+    }
+  }
+}
+
+function renderInstall({ field, parent }: NestedTableInstall): string {
+  return `${parent ?? "*"}.${field}`;
+}
+
+function installMatches({ field, parent }: NestedTableInstall, path: string): boolean {
+  return parent === undefined ? path.split(".").at(-1) === field : path === `${parent}.${field}`;
+}
+
+/** An install with a parent matches one path exactly, so those claim their paths
+ * before an install known only by its field picks among the rest. */
+function pairInstalls(
+  file: string,
+  table: string,
+  paths: string[],
+  installs: NestedTableInstall[],
+): void {
+  const ordered = [
+    ...installs.filter(({ parent }) => parent !== undefined),
+    ...installs.filter(({ parent }) => parent === undefined),
+  ];
+  const claimed = new Set<string>();
+  const unmapped: NestedTableInstall[] = [];
+  for (const install of ordered) {
+    const path = paths.find(
+      (candidate) => !claimed.has(candidate) && installMatches(install, candidate),
+    );
+    if (path === undefined) unmapped.push(install);
+    else claimed.add(path);
+  }
+  const moved = paths.find((path) => !claimed.has(path));
+  if (moved !== undefined) {
+    throw mappedPathMismatch(file, table, moved, installs.map(renderInstall).join(", "));
+  }
+  const install = unmapped[0];
+  if (install !== undefined) {
+    throw new Error(
+      `registration parity: ${file} installs ${table} as ${renderInstall(install)}, which sources.json does not map.`,
+    );
+  }
+}
+
+function mappedPathMismatch(file: string, table: string, path: string, installed: string): Error {
+  return new Error(
+    `registration parity: ${file} maps ${table} to ${path}, but its C++ installs it as ${installed}.`,
+  );
 }
 
 export interface RegistrationFinding {
   /** `<page>:<kind>:<name>`. */
   key: string;
-  kind: "unregistered" | "undocumented";
+  kind: "unregistered" | "undocumented" | "conditional";
   page: string;
   /** The full Lua path of the function. */
   name: string;
   /** The files the finding rests on, relative to the extension's repo, sorted:
    * the covering files that lack an `unregistered` function, or the files that
-   * register an `undocumented` one. */
+   * register an `undocumented` or `conditional` one. */
   files: string[];
+  /** A `conditional` finding's guard; several files' distinct guards join with
+   * ` || `. */
+  condition?: string;
+  /** The documented element's description, when the function is documented. */
+  description?: string;
 }
 
 interface TableGroup {
   paths: Set<string>;
   functions: Set<string>;
+  conditions: Record<string, string>;
   file: string;
 }
 
@@ -304,20 +428,47 @@ export function registrationFindings(
   tables: RegisteredTable[],
 ): RegistrationFinding[] {
   const groups = new Map<string, TableGroup>();
-  for (const { file, table, path, functions } of tables) {
+  for (const { file, table, path, functions, conditions } of tables) {
     const id = `${file}\u0000${table}`;
-    const group = groups.get(id) ?? { paths: new Set(), functions: new Set(functions), file };
+    const group = groups.get(id) ?? {
+      paths: new Set(),
+      functions: new Set(functions),
+      conditions,
+      file,
+    };
     group.paths.add(path);
     groups.set(id, group);
   }
   const documented = new Set(pages.flatMap(({ functions }) => functions));
+  const descriptions = new Map<string, string>();
+  for (const page of pages) {
+    for (const name of page.functions) {
+      const description = page.descriptions[name];
+      if (description !== undefined) descriptions.set(name, description);
+    }
+  }
   const findings = new Map<string, RegistrationFinding>();
-  const report = (kind: RegistrationFinding["kind"], name: string, files: string[]) => {
+  const guards = new Map<string, string[]>();
+  const report = (
+    kind: RegistrationFinding["kind"],
+    name: string,
+    files: string[],
+    condition?: string,
+  ) => {
     const page = pageOf(name, pages);
     const key = `${page}:${kind}:${name}`;
     const found = findings.get(key);
     const merged = [...new Set([...(found?.files ?? []), ...files])].sort();
-    findings.set(key, { key, kind, page, name, files: merged });
+    const finding: RegistrationFinding = { key, kind, page, name, files: merged };
+    if (condition !== undefined) {
+      const distinct = guards.get(key) ?? [];
+      if (!distinct.includes(condition)) distinct.push(condition);
+      guards.set(key, distinct);
+      finding.condition = distinct.join(" || ");
+    }
+    const description = descriptions.get(name);
+    if (description !== undefined) finding.description = description;
+    findings.set(key, finding);
   };
 
   for (const name of documented) {
@@ -339,6 +490,11 @@ export function registrationFindings(
       const paths = [...group.paths];
       if (paths.some((path) => documented.has(`${path}.${field}`))) continue;
       for (const path of paths) report("undocumented", `${path}.${field}`, [group.file]);
+    }
+    for (const [field, condition] of Object.entries(group.conditions)) {
+      for (const path of group.paths) {
+        report("conditional", `${path}.${field}`, [group.file], condition);
+      }
     }
   }
   return [...findings.values()].sort((a, b) => compareKeys(a.key, b.key));
@@ -374,12 +530,19 @@ export function surveyRegistrationFindings(
 }
 
 /** A verdict holds only for the finding it was judged on: the files the survey
- * reported under its key. */
+ * reported under its key and, for a `conditional` one, the guard. */
 export interface RegistrationVerdict {
   verdict: "accepted" | "open";
   reason?: string;
   files: string[];
+  /** A `conditional` finding's guard, as the survey read it. */
+  condition?: string;
+  /** Text the documented element's description must contain: the doc's own
+   * statement of the limit the verdict rests on. */
+  doc?: string;
 }
+
+const FINDING_KINDS = new Set<string>(["unregistered", "undocumented", "conditional"]);
 
 export function parseRegistrationVerdicts(
   raw: unknown,
@@ -390,6 +553,12 @@ export function parseRegistrationVerdicts(
   }
   for (const [key, value] of Object.entries(raw)) {
     const entry = (value ?? {}) as Record<string, unknown>;
+    const kind = /^[^:]+:([^:]+):[^:]+$/.exec(key)?.[1];
+    if (kind === undefined || !FINDING_KINDS.has(kind)) {
+      throw new Error(
+        `${source}: ${key} is not a <page>:<kind>:<name> key with an unregistered, undocumented or conditional kind`,
+      );
+    }
     if (entry.verdict !== "accepted" && entry.verdict !== "open") {
       throw new Error(`${source}: ${key} has no accepted or open verdict`);
     }
@@ -404,8 +573,71 @@ export function parseRegistrationVerdicts(
         `${source}: ${key} records no files; a verdict holds only for the finding it was judged on`,
       );
     }
+    if (kind === "conditional") {
+      if (typeof entry.condition !== "string" || entry.condition.trim() === "") {
+        throw new Error(
+          `${source}: ${key} is conditional with no condition; a verdict holds only for the guard it was judged on`,
+        );
+      }
+    } else if (entry.condition !== undefined) {
+      throw new Error(
+        `${source}: ${key} records a condition, which only a conditional verdict holds`,
+      );
+    }
+    if (entry.doc !== undefined && (typeof entry.doc !== "string" || entry.doc.trim() === "")) {
+      throw new Error(`${source}: ${key} quotes an empty doc`);
+    }
+    if (kind === "conditional" && entry.verdict === "accepted" && entry.doc === undefined) {
+      throw new Error(
+        `${source}: ${key} is accepted as conditional with no doc quote stating the platform limit`,
+      );
+    }
   }
   return raw as Record<string, RegistrationVerdict>;
+}
+
+/**
+ * Where the findings and the verdicts disagree, as sorted `<key>: <problem>`
+ * lines: a finding with no verdict, a verdict with no finding, a verdict recorded
+ * for other files or another guard, and a `doc` quote the finding's description no
+ * longer contains.
+ */
+export function registrationVerdictMismatches(
+  findings: RegistrationFinding[],
+  verdicts: Record<string, RegistrationVerdict>,
+): string[] {
+  const lines: string[] = [];
+  const found = new Set<string>();
+  for (const { key, files, condition, description } of findings) {
+    found.add(key);
+    const verdict = Object.hasOwn(verdicts, key) ? verdicts[key] : undefined;
+    if (verdict === undefined) {
+      lines.push(`${key}: no verdict recorded`);
+      continue;
+    }
+    if (
+      files.length !== verdict.files.length ||
+      files.some((file, index) => file !== verdict.files[index])
+    ) {
+      lines.push(`${key}: files ${listed(files)} recorded as ${listed(verdict.files)}`);
+    }
+    if (condition !== verdict.condition) {
+      lines.push(
+        `${key}: condition ${condition ?? "none"} recorded as ${verdict.condition ?? "none"}`,
+      );
+    }
+    if (verdict.doc !== undefined && !(description ?? "").includes(verdict.doc)) {
+      lines.push(`${key}: doc quote "${verdict.doc}" is not in its description`);
+    }
+  }
+  for (const key of Object.keys(verdicts)) {
+    if (!found.has(key)) lines.push(`${key}: verdict recorded with no finding`);
+  }
+  return lines.sort();
+}
+
+function listed(files: string[]): string {
+  return files.join(", ") || "none";
 }
 
 export function readRegistrationVerdicts(
