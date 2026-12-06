@@ -5,7 +5,7 @@ import { FIXTURE_DATA_DIR } from "../library-data-fixture";
 import {
   parseNativeMethodTables,
   parseNativeRegistration,
-  parseNestedTableInstalls,
+  parsePlainTableCalls,
   parseRegistrationConditions,
 } from "./parse-native-registration";
 
@@ -1028,17 +1028,27 @@ describe("parseRegistrationConditions reads the guard an entry carries beyond it
     });
   });
 
-  test("a guarded entry of a nameless call is keyed by its method-table key, metamethods dropped", () => {
+  test("a guarded entry of a metatable call is keyed by its metatable, metamethods dropped, and a plain-table call is left to parsePlainTableCalls", () => {
     const source = [
-      "static const luaL_reg Module_methods[] = {",
-      '  {"log", Log},',
+      "static const luaL_reg Meta_methods[] = {",
+      '  {"get", Get},',
       "#if defined(DM_PLATFORM_ANDROID)",
-      '  {"test_java_crash", TestJavaCrash},',
+      '  {"vibrate", Vibrate},',
       '  {"__gc", Gc},',
       "#endif",
       "  {0, 0}",
       "};",
+      "static const luaL_reg Module_methods[] = {",
+      '  {"log", Log},',
+      "#if defined(DM_PLATFORM_ANDROID)",
+      '  {"test_java_crash", TestJavaCrash},',
+      "#endif",
+      "  {0, 0}",
+      "};",
       "static void LuaInit(lua_State* L) {",
+      '  luaL_newmetatable(L, "Meta");',
+      "  luaL_register(L, NULL, Meta_methods);",
+      "  lua_pop(L, 1);",
       '  lua_getglobal(L, "fb");',
       '  lua_pushstring(L, "crash");',
       "  lua_newtable(L);",
@@ -1048,7 +1058,7 @@ describe("parseRegistrationConditions reads the guard an entry carries beyond it
       "}",
     ].join("\n");
     expect(parseRegistrationConditions(source, "inline.cpp")).toEqual({
-      "LuaInit()": { test_java_crash: "defined(DM_PLATFORM_ANDROID)" },
+      Meta: { vibrate: "defined(DM_PLATFORM_ANDROID)" },
     });
   });
 
@@ -1091,7 +1101,7 @@ describe("parseRegistrationConditions reads the guard an entry carries beyond it
   });
 });
 
-describe("parseNestedTableInstalls reads where a nameless plain table is installed", () => {
+describe("parsePlainTableCalls reads each nameless plain-table call: its store, functions and guards", () => {
   const TABLES = [
     "static const luaL_reg Crash_methods[] = {",
     '  {"log", Log},',
@@ -1127,12 +1137,14 @@ describe("parseNestedTableInstalls reads where a nameless plain table is install
       "  lua_pop(L, 1);",
       "}",
     ].join("\n");
-    expect(parseNestedTableInstalls(source, "inline.cpp")).toEqual({
-      "LuaInit()": [{ field: "crash", parent: "fb" }],
+    expect(parsePlainTableCalls(source, "inline.cpp")).toEqual({
+      "LuaInit()": [
+        { install: { field: "crash", parent: "fb" }, functions: ["log"], conditions: {} },
+      ],
     });
   });
 
-  test("a second such table in the same function adds a second install, in source order", () => {
+  test("a second such table in the same function adds a second record, in source order", () => {
     const source = [
       ...TABLES,
       "static void LuaInit(lua_State* L) {",
@@ -1142,10 +1154,123 @@ describe("parseNestedTableInstalls reads where a nameless plain table is install
       "  lua_pop(L, 1);",
       "}",
     ].join("\n");
-    expect(parseNestedTableInstalls(source, "inline.cpp")).toEqual({
+    expect(parsePlainTableCalls(source, "inline.cpp")).toEqual({
       "LuaInit()": [
-        { field: "perf", parent: "fb" },
-        { field: "crash", parent: "fb" },
+        { install: { field: "perf", parent: "fb" }, functions: ["trace"], conditions: {} },
+        { install: { field: "crash", parent: "fb" }, functions: ["log"], conditions: {} },
+      ],
+    });
+  });
+
+  test("a key-before table stored with lua_rawset(L, -3) reads its install", () => {
+    const source = [
+      ...TABLES,
+      "static void LuaInit(lua_State* L) {",
+      '  lua_getglobal(L, "fb");',
+      '  lua_pushstring(L, "crash");',
+      "  lua_newtable(L);",
+      "  luaL_register(L, NULL, Crash_methods);",
+      "  lua_rawset(L, -3);",
+      "  lua_pop(L, 1);",
+      "}",
+    ].join("\n");
+    expect(parsePlainTableCalls(source, "inline.cpp")).toEqual({
+      "LuaInit()": [
+        { install: { field: "crash", parent: "fb" }, functions: ["log"], conditions: {} },
+      ],
+    });
+  });
+
+  test("two tables filled in one function keep their own functions and guards", () => {
+    const source = [
+      "static const luaL_reg Hint_methods[] = {",
+      "#if defined(HINT)",
+      '  {"init", HintInit},',
+      "#endif",
+      '  {"update", HintUpdate},',
+      "  {0, 0}",
+      "};",
+      "static const luaL_reg Thermal_methods[] = {",
+      '  {"init", ThermalInit},',
+      '  {"status", ThermalStatus},',
+      "  {0, 0}",
+      "};",
+      "static void LuaInit(lua_State* L) {",
+      '  lua_getglobal(L, "fb");',
+      ...keyBefore("hint", "Hint_methods"),
+      ...keyBefore("thermal", "Thermal_methods"),
+      "  lua_pop(L, 1);",
+      "}",
+    ].join("\n");
+    expect(parsePlainTableCalls(source, "inline.cpp")).toEqual({
+      "LuaInit()": [
+        {
+          install: { field: "hint", parent: "fb" },
+          functions: ["init", "update"],
+          conditions: { init: "defined(HINT)" },
+        },
+        {
+          install: { field: "thermal", parent: "fb" },
+          functions: ["init", "status"],
+          conditions: {},
+        },
+      ],
+    });
+  });
+
+  test("a guarded entry reads its guard, and a metamethod is neither a function nor guarded", () => {
+    const source = [
+      "static const luaL_reg Module_methods[] = {",
+      '  {"log", Log},',
+      "#if defined(DM_PLATFORM_ANDROID)",
+      '  {"test_java_crash", TestJavaCrash},',
+      '  {"__gc", Gc},',
+      "#endif",
+      "  {0, 0}",
+      "};",
+      "static void LuaInit(lua_State* L) {",
+      '  lua_getglobal(L, "fb");',
+      ...keyBefore("crash", "Module_methods"),
+      "  lua_pop(L, 1);",
+      "}",
+    ].join("\n");
+    expect(parsePlainTableCalls(source, "inline.cpp")).toEqual({
+      "LuaInit()": [
+        {
+          install: { field: "crash", parent: "fb" },
+          functions: ["log", "test_java_crash"],
+          conditions: { test_java_crash: "defined(DM_PLATFORM_ANDROID)" },
+        },
+      ],
+    });
+  });
+
+  test("helper calls and a SETCONSTANT macro between the call and its store do not end the walk", () => {
+    const source = [
+      ...TABLES,
+      "static void lua_setfieldstringint(lua_State* L, const char* key, uint32_t value) {",
+      "  lua_pushinteger(L, value);",
+      "  lua_setfield(L, -2, key);",
+      "}",
+      "static void LuaInit(lua_State* L) {",
+      '  lua_getglobal(L, "fb");',
+      '  lua_pushstring(L, "perf");',
+      "  lua_newtable(L);",
+      "  luaL_register(L, NULL, Perf_methods);",
+      '  lua_setfieldstringint(L, "K", 0);',
+      '  lua_pushtablestringstring(L, "EVENT", kEvent);',
+      "  #define SETCONSTANT(name) \\",
+      "  lua_pushnumber(L, (lua_Number) name); \\",
+      "  lua_setfield(L, -2, #name);",
+      "  SETCONSTANT(K)",
+      "  #undef SETCONSTANT",
+      "  lua_settable(L, -3);",
+      "  lua_pop(L, 1);",
+      "}",
+    ].join("\n");
+    expect(parsePlainTableCalls(source, "inline.cpp")).toEqual({
+      "LuaInit()": [
+        { install: { field: "perf", parent: "fb" }, functions: ["trace"], conditions: {} },
       ],
     });
   });
@@ -1168,8 +1293,10 @@ describe("parseNestedTableInstalls reads where a nameless plain table is install
       "  lua_pop(L, 1);",
       "}",
     ].join("\n");
-    expect(parseNestedTableInstalls(source, "inline.cpp")).toEqual({
-      "Register()": [{ field: "svc", parent: "m" }],
+    expect(parsePlainTableCalls(source, "inline.cpp")).toEqual({
+      "Register()": [
+        { install: { field: "svc", parent: "m" }, functions: ["trace"], conditions: {} },
+      ],
     });
   });
 
@@ -1180,8 +1307,8 @@ describe("parseNestedTableInstalls reads where a nameless plain table is install
       ...setfieldAfter,
       "}",
     ].join("\n");
-    expect(parseNestedTableInstalls(source, "inline.cpp")).toEqual({
-      "Register()": [{ field: "svc" }],
+    expect(parsePlainTableCalls(source, "inline.cpp")).toEqual({
+      "Register()": [{ install: { field: "svc" }, functions: ["trace"], conditions: {} }],
     });
   });
 
@@ -1194,19 +1321,43 @@ describe("parseNestedTableInstalls reads where a nameless plain table is install
         "  lua_pushnumber(L, 1);",
         '  lua_setfield(L, -2, "svc");',
       ],
+      "lua_pushnumber(L, 1)",
     ],
     [
-      "a table set as a global",
+      "a table set as a global with no key pushed",
       ["  lua_newtable(L);", "  luaL_register(L, 0, Perf_methods);", '  lua_setglobal(L, "svc");'],
+      'lua_setglobal(L, "svc")',
     ],
-  ])("a plain table installed neither way (%s) throws naming the file and the key", (_, body) => {
-    const source = [...TABLES, "static void Register(lua_State* L) {", ...body, "}"].join("\n");
-    expect(() => parseNestedTableInstalls(source, "ext/nested.cpp")).toThrow(
-      /ext\/nested\.cpp.*Register\(\)/,
-    );
-  });
+    [
+      "a key pushed, then the table set as a global",
+      [...keyBefore("crash", "Perf_methods").slice(0, 3), '  lua_setglobal(L, "crash");'],
+      'lua_setglobal(L, "crash")',
+    ],
+    [
+      "a key pushed, then the table set as a field of the table below it",
+      [...keyBefore("crash", "Perf_methods").slice(0, 3), '  lua_setfield(L, -2, "crash");'],
+      'lua_setfield(L, -2, "crash")',
+    ],
+    [
+      "no key pushed, then the table stored under the key below it",
+      ["  lua_newtable(L);", "  luaL_register(L, 0, Perf_methods);", "  lua_settable(L, -3);"],
+      "lua_settable(L, -3)",
+    ],
+    [
+      "a key pushed and no store before the function ends",
+      keyBefore("crash", "Perf_methods").slice(0, 3),
+      "the end of the function",
+    ],
+  ])(
+    "a plain table whose store cannot be verified (%s) throws naming the file, the key and what ends the walk",
+    (_, body, ends) => {
+      const source = [...TABLES, "static void Register(lua_State* L) {", ...body, "}"].join("\n");
+      const read = () => parsePlainTableCalls(source, "ext/nested.cpp");
+      for (const part of ["ext/nested.cpp", "Register()", ends]) expect(read).toThrow(part);
+    },
+  );
 
-  test("a metatable-keyed nameless call and a <Class>::push() table yield no install", () => {
+  test("a metatable-keyed nameless call and a <Class>::push() table yield no record", () => {
     const source = [
       ...TABLES,
       "static void Build(lua_State* L) {",
@@ -1220,6 +1371,6 @@ describe("parseNestedTableInstalls reads where a nameless plain table is install
       '  lua_setfield(L, -2, "go");',
       "}",
     ].join("\n");
-    expect(parseNestedTableInstalls(source, "inline.cpp")).toEqual({});
+    expect(parsePlainTableCalls(source, "inline.cpp")).toEqual({});
   });
 });

@@ -60,21 +60,27 @@
  * the surface above keeps its shape.
  *
  * `parseRegistrationConditions` reads the preprocessor guard each `luaL_reg` entry
- * sits under beyond the guards its table's declaration sits under: a guard around
- * a whole table, its registering call or its file is the extension's platform
- * support, while one inside the table limits a single function. Guards are read
- * from `#if`, `#ifdef`, `#ifndef`, `#elif`, `#elifdef`, `#elifndef`, `#else` and
- * `#endif`, with a continuation line part of the directive it continues; an
- * unbalanced directive throws naming the file and the line.
+ * of a named module or a metatable sits under beyond the guards its table's
+ * declaration sits under: a guard around a whole table, its registering call or its
+ * file is the extension's platform support, while one inside the table limits a
+ * single function. Guards are read from `#if`, `#ifdef`, `#ifndef`, `#elif`,
+ * `#elifdef`, `#elifndef`, `#else` and `#endif`, with a continuation line part of
+ * the directive it continues; an unbalanced directive throws naming the file and
+ * the line. Several calls into one metatable fill one Lua object, so their entries
+ * read as one table.
  *
- * `parseNestedTableInstalls` reads where each nameless call into a plain table
- * (keyed `<function>()`) installs that table, since the key does not say: under
- * the string `lua_pushstring` pushed just before the table opened, into the last
- * `lua_getglobal` table fetched before it; or with the first `lua_setfield(L, -2,
- * "<field>")` after the call, with nothing pushed, fetched or stored in between,
- * into the module a named call earlier in the same function opened, or into
- * whatever table the function's caller left below it. A plain table installed
- * neither way throws, since its Lua path cannot be read.
+ * `parsePlainTableCalls` reads each nameless call into a plain table on its own,
+ * since one function can fill several plain tables that all share its
+ * `<function>()` key: the functions and guards of that call alone, and where its
+ * store installs the table, which the key does not say. The store is the first Lua
+ * stack call after the register call, matched by exact API name so a file-local
+ * helper is not mistaken for it. A table keyed by the string pushed just before it
+ * opened must be stored with `lua_settable(L, -3)` or `lua_rawset(L, -3)`, into the
+ * last `lua_getglobal` table fetched before the key; one with no key pushed must be
+ * stored with `lua_setfield(L, -2, "<field>")`, into the module a named call
+ * earlier in the same function opened, or into whatever table the function's
+ * caller left below it. Any other store, or none, throws, since the table's Lua
+ * path cannot be read.
  */
 
 export interface NativeRegistration {
@@ -443,10 +449,12 @@ function readTableEntries(
 
 /**
  * The guard each registered function carries beyond its table's own, keyed like
- * the reader's tables: a named call by its module, a nameless one by its method
- * table key. Only guarded functions appear, and a table with none is absent. A
- * function an unguarded entry also registers is unguarded; one several guarded
- * entries register joins their distinct guards with ` || ` in source order.
+ * the reader's tables: a named call by its module, a call into a metatable by its
+ * method table key. A call into a plain table is read by `parsePlainTableCalls`,
+ * one record per call, and is absent here. Only guarded functions appear, and a
+ * table with none is absent. A function an unguarded entry also registers is
+ * unguarded; one several guarded entries register joins their distinct guards with
+ * ` || ` in source order.
  */
 export function parseRegistrationConditions(
   source: string,
@@ -454,34 +462,65 @@ export function parseRegistrationConditions(
 ): Record<string, Record<string, string>> {
   const scanned = scanSource(source);
   const guards = readGuards(scanned.live, file);
-  const byTable = new Map<string, Map<string, (string | null)[]>>();
+  const byTable = new Map<string, EntryGuards>();
   for (const call of scanned.calls) {
-    const nameless = isMethodTable(call);
-    const key = nameless
-      ? methodTableKey(scanned.code, scanned.structure, scanned.names, call, file)
-      : resolveName(call.nameArgument, scanned.names, "module", file);
-    const { declaration, entries } = readTableEntries(scanned.code, scanned.structure, call, file);
-    const outer = new Set(guards(declaration));
+    let key: string;
+    if (isMethodTable(call)) {
+      const opener = methodTableOpener(scanned.code, scanned.structure, scanned.names, call, file);
+      if (opener.plain) continue;
+      key = opener.key;
+    } else {
+      key = resolveName(call.nameArgument, scanned.names, "module", file);
+    }
     const functions = byTable.get(key) ?? new Map<string, (string | null)[]>();
     byTable.set(key, functions);
-    for (const { name, index } of entries) {
-      if (nameless && name.startsWith("__")) continue;
-      const own = guards(index).filter((branch) => !outer.has(branch));
-      const conditions = functions.get(name) ?? [];
-      conditions.push(own.length === 0 ? null : conjoin(own.map(({ condition }) => condition)));
-      functions.set(name, conditions);
+    for (const [name, conditions] of callEntryGuards(scanned, guards, call, file)) {
+      functions.set(name, [...(functions.get(name) ?? []), ...conditions]);
     }
   }
   const result: Record<string, Record<string, string>> = {};
   for (const [table, functions] of byTable) {
-    const guarded: Record<string, string> = {};
-    for (const [name, conditions] of functions) {
-      if (conditions.includes(null)) continue;
-      guarded[name] = disjoin([...new Set(conditions as string[])]);
-    }
+    const guarded = guardedOnly(functions);
     if (Object.keys(guarded).length > 0) result[table] = guarded;
   }
   return result;
+}
+
+/** Each name a table registers, with the guard each of its entries carries beyond
+ * the table's own: `null` for an entry with none, in source order. */
+type EntryGuards = Map<string, (string | null)[]>;
+
+/** One call's entries. A nameless call fills a method table, whose metamethods
+ * (`__gc`, `__index`, ...) are not functions a game calls, so they are dropped. */
+function callEntryGuards(
+  scanned: ScannedSource,
+  guards: (offset: number) => GuardBranch[],
+  call: RegisterCall,
+  file: string,
+): EntryGuards {
+  const nameless = isMethodTable(call);
+  const { declaration, entries } = readTableEntries(scanned.code, scanned.structure, call, file);
+  const outer = new Set(guards(declaration));
+  const functions: EntryGuards = new Map();
+  for (const { name, index } of entries) {
+    if (nameless && name.startsWith("__")) continue;
+    const own = guards(index).filter((branch) => !outer.has(branch));
+    const conditions = functions.get(name) ?? [];
+    conditions.push(own.length === 0 ? null : conjoin(own.map(({ condition }) => condition)));
+    functions.set(name, conditions);
+  }
+  return functions;
+}
+
+/** The names only guarded entries register, each with its entries' distinct guards
+ * joined by ` || `; a name any unguarded entry registers is unguarded and absent. */
+function guardedOnly(functions: EntryGuards): Record<string, string> {
+  const guarded: Record<string, string> = {};
+  for (const [name, conditions] of functions) {
+    if (conditions.includes(null)) continue;
+    guarded[name] = disjoin([...new Set(conditions as string[])]);
+  }
+  return guarded;
 }
 
 /** One branch of a preprocessor conditional group, compared by identity so two
@@ -647,62 +686,154 @@ export interface NestedTableInstall {
   parent?: string;
 }
 
+/** One nameless call into a plain table: where its store installs the table, the
+ * functions its `luaL_reg` table registers (metamethods dropped, sorted), and the
+ * guard each function only guarded entries register carries beyond the table's
+ * declaration. */
+export interface PlainTableCall {
+  install: NestedTableInstall;
+  functions: string[];
+  conditions: Record<string, string>;
+}
+
 const PUSHED_KEY = /\blua_push(?:string|literal)\s*\(\s*\w+\s*,\s*"([^"]*)"\s*\)\s*;\s*$/;
 const FETCHED_GLOBALS = /\blua_getglobal\s*\(\s*\w+\s*,\s*"([^"]*)"\s*\)/g;
-/** After a nameless call: the `lua_setfield(L, -2, "<field>")` that installs its
- * table, or any call that pushes, fetches or stores first and so loses track of it. */
-const INSTALL_EVENTS =
-  /\blua_setfield\s*\(\s*\w+\s*,\s*-2\s*,\s*"([^"]*)"\s*\)|\b(?:lua_(?:push\w*|newtable|createtable|get(?:global|field|table)|rawget\w*|set\w+|rawset\w*|pop|insert|remove|replace|settop)|luaL_(?:newmetatable|register|openlib))\s*\(/;
+/** Every Lua C API call that moves the stack, by its exact name followed directly by
+ * `(`, so a file-local helper such as `lua_setfieldstringint` is never read as the
+ * API call its name starts with. */
+const LUA_STACK_CALLS =
+  /\b(?:lua_(?:setfield|settable|rawset|push(?:nil|number|integer|boolean|string|lstring|literal|fstring|vfstring|value|cfunction|cclosure|lightuserdata|thread)|newtable|createtable|newuserdata|get(?:global|field|table|metatable|fenv)|rawget|rawgeti|setglobal|rawseti|setmetatable|setfenv|pop|settop|insert|remove|replace|call|pcall|concat|next|xmove)|luaL_(?:register|openlib|newmetatable|getmetatable|ref))\s*\(/;
+/** The store a table keyed by a string pushed before it needs. */
+const KEYED_STORE = /lua_(?:settable|rawset)\s*\(\s*\w+\s*,\s*-3\s*\)/y;
+/** The store a table with no key pushed needs. */
+const FIELD_STORE = /lua_setfield\s*\(\s*\w+\s*,\s*-2\s*,\s*"([^"]*)"\s*\)/y;
 
 /**
- * Where each nameless call into a plain table installs that table, keyed by its
- * method table key, in source order. Calls into metatables and `<Class>::push()`
- * tables have no install to read and are absent.
+ * Each nameless call into a plain table, keyed by its method table key, one record
+ * per call in source order. Calls into metatables and `<Class>::push()` tables are
+ * absent. A store the reader cannot verify throws, since the table's Lua path
+ * cannot be read.
  */
-export function parseNestedTableInstalls(
+export function parsePlainTableCalls(
   source: string,
   file: string,
-): Record<string, NestedTableInstall[]> {
+): Record<string, PlainTableCall[]> {
   const scanned = scanSource(source);
   const { code, structure, names } = scanned;
-  const installs: Record<string, NestedTableInstall[]> = {};
+  const guards = readGuards(scanned.live, file);
+  const calls: Record<string, PlainTableCall[]> = {};
   for (const call of scanned.calls.filter(isMethodTable)) {
-    const { key, plain, body, opener } = methodTableOpener(code, structure, names, call, file);
-    if (!plain) continue;
-    const close = matchingBrace(structure, body, file);
-    let install: NestedTableInstall | undefined;
-    const pushed = PUSHED_KEY.exec(code.slice(body + 1, opener));
-    if (pushed !== null) {
-      const pushedAt = body + 1 + pushed.index;
-      const parent = [...code.slice(body + 1, pushedAt).matchAll(FETCHED_GLOBALS)].at(-1)?.[1];
-      install = { field: pushed[1] as string, ...(parent === undefined ? {} : { parent }) };
-    } else {
-      const callEnd = structure.indexOf(")", call.index) + 1;
-      const first = INSTALL_EVENTS.exec(structure.slice(callEnd, close));
-      const field = first?.[1];
-      if (field !== undefined) {
-        const module = scanned.calls
-          .filter(
-            (named) =>
-              !isMethodTable(named) &&
-              named.index < call.index &&
-              enclosingOpenBrace(structure, named.index) === body,
-          )
-          .at(-1);
-        install =
-          module === undefined
-            ? { field }
-            : { field, parent: resolveName(module.nameArgument, names, "module", file) };
-      }
-    }
-    if (install === undefined) {
-      throw new Error(
-        `native registration: ${file} fills the plain table ${key} with a nameless register call, but installs it neither under a string pushed just before the table opens nor with a lua_setfield(L, -2, "<field>") after the call, so its Lua path cannot be read.`,
-      );
-    }
-    installs[key] = [...(installs[key] ?? []), install];
+    const opener = methodTableOpener(code, structure, names, call, file);
+    if (!opener.plain) continue;
+    const entries = callEntryGuards(scanned, guards, call, file);
+    calls[opener.key] = [
+      ...(calls[opener.key] ?? []),
+      {
+        install: readPlainTableStore(scanned, call, opener, file),
+        functions: [...entries.keys()].sort(),
+        conditions: guardedOnly(entries),
+      },
+    ];
   }
-  return installs;
+  return calls;
+}
+
+/**
+ * Where a plain table's store installs it. The store is the first Lua stack call
+ * after the register call in its function. A table keyed by a string pushed just
+ * before it opens must be stored by `lua_settable(L, -3)` or `lua_rawset(L, -3)`,
+ * under that string, into the last `lua_getglobal` table fetched before the key. A
+ * table with no key pushed must be stored by `lua_setfield(L, -2, "<field>")`, into
+ * the module a named call earlier in the same function opened, or into whatever
+ * table the function's caller left below it. Anything else throws.
+ */
+function readPlainTableStore(
+  scanned: ScannedSource,
+  call: RegisterCall,
+  { key, body, opener }: MethodTableOpener,
+  file: string,
+): NestedTableInstall {
+  const { code, structure, names } = scanned;
+  const callEnd = structure.indexOf(")", call.index) + 1;
+  const found = LUA_STACK_CALLS.exec(
+    structure.slice(callEnd, matchingBrace(structure, body, file)),
+  );
+  const at = found === null ? undefined : callEnd + found.index;
+  const store = (shape: RegExp): RegExpExecArray | null => {
+    if (at === undefined) return null;
+    shape.lastIndex = at;
+    return shape.exec(code);
+  };
+  const pushed = PUSHED_KEY.exec(code.slice(body + 1, opener));
+  if (pushed !== null) {
+    if (store(KEYED_STORE) !== null) {
+      const parent = [
+        ...code.slice(body + 1, body + 1 + pushed.index).matchAll(FETCHED_GLOBALS),
+      ].at(-1)?.[1];
+      return { field: pushed[1] as string, ...(parent === undefined ? {} : { parent }) };
+    }
+    throw unverifiedStore(
+      file,
+      key,
+      at,
+      scanned,
+      `the string "${pushed[1]}" pushed just before it`,
+      "lua_settable(L, -3) or lua_rawset(L, -3)",
+    );
+  }
+  const field = store(FIELD_STORE)?.[1];
+  if (field === undefined) {
+    throw unverifiedStore(
+      file,
+      key,
+      at,
+      scanned,
+      "no string pushed just before it",
+      'lua_setfield(L, -2, "<field>")',
+    );
+  }
+  const module = scanned.calls
+    .filter(
+      (named) =>
+        !isMethodTable(named) &&
+        named.index < call.index &&
+        enclosingOpenBrace(structure, named.index) === body,
+    )
+    .at(-1);
+  return module === undefined
+    ? { field }
+    : { field, parent: resolveName(module.nameArgument, names, "module", file) };
+}
+
+function unverifiedStore(
+  file: string,
+  key: string,
+  at: number | undefined,
+  { code, structure }: ScannedSource,
+  opened: string,
+  needs: string,
+): Error {
+  const ends =
+    at === undefined
+      ? "the end of the function comes before any Lua stack call after it"
+      : `the first Lua stack call after it is ${callText(code, structure, at)}`;
+  return new Error(
+    `native registration: ${file} fills the plain table ${key} with a nameless register call, but ${ends}, where a table opened with ${opened} needs ${needs}, so its Lua path cannot be read.`,
+  );
+}
+
+/** The call starting at `start` as written, through its closing parenthesis, with
+ * whitespace runs collapsed. */
+function callText(code: string, structure: string, start: number): string {
+  const open = structure.indexOf("(", start);
+  let depth = 0;
+  for (let i = open; i < structure.length; i++) {
+    if (structure[i] === "(") depth++;
+    else if (structure[i] === ")" && --depth === 0) {
+      return code.slice(start, i + 1).replace(/\s+/g, " ");
+    }
+  }
+  return code.slice(start, open).trimEnd();
 }
 
 function readConstants(structure: string, callIndex: number, file: string): string[] {
