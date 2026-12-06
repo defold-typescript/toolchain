@@ -116,5 +116,9 @@ describe("STRING_CONSTANTS provenance", () => {
     ]);
     const alternate = `lua_pushliteral(L, /* key */ "_VERSION");\n/* value */\n${push};\nlua_settable(L, -3);\n`;
     expect(sourceProblems(alternate, { binding, push }, fqn)).toEqual([]);
+    expect(sourceProblems(`/\\\n*\n${text}*/\n`, { binding, push }, fqn)).toEqual([
+      `${binding} no longer calls ${push}`,
+    ]);
+    expect(sourceProblems(`/*\n${text}*\\\n/\n${text}`, { binding, push }, fqn)).toEqual([]);
   });
 });

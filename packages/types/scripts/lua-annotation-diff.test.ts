@@ -367,7 +367,7 @@ describe("diffAnnotatedField", () => {
   });
 
   test("a nil-only value compares as nil on either side; a nil member is otherwise dropped", () => {
-    const both = (annotated: string, declared: string) => [
+    const both = (annotated: string, declared: string): ReturnType<typeof rules> => [
       { rule: "too-loose", slot: "value", annotated, declared },
       { rule: "too-narrow", slot: "value", annotated, declared },
     ];
