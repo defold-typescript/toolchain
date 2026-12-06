@@ -108,6 +108,33 @@ function withVendored(
   }
 }
 
+/** The source as committed and with its mapped tables in reverse order, so a
+ * pairing that follows manifest order reads differently between the two. */
+function inBothOrders(source: VendoredSource): VendoredSource[] {
+  return [source, { ...source, tables: [...(source.tables ?? [])].reverse() }];
+}
+
+interface FixtureRoot {
+  root: string;
+  key: string;
+  /** The fixture's path as a manifest entry gives it. */
+  file: string;
+}
+
+/** Runs `run` over a temporary vendored root holding `text` as the one source file
+ * of a fixture extension. */
+function withFixture(text: string, run: (fixture: FixtureRoot) => void): void {
+  const file = "github.com/defold/extension-fixture/0/src/fixture.cpp";
+  const root = mkdtempSync(join(tmpdir(), "registration-parity-fixture-"));
+  try {
+    mkdirSync(dirname(join(root, file)), { recursive: true });
+    writeFileSync(join(root, file), text);
+    run({ root, key: "github.com/defold/extension-fixture@0", file });
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
 describe("vendored registration sources", () => {
   test("every survey library with docs is vendored at its survey pin", () => {
     const misses = SURVEY.filter(({ key }) => {
@@ -314,6 +341,92 @@ describe("mapped paths match the C++ that installs them", () => {
       `registration parity: ${thermal.file} installs LuaInit() as adpf.thermal, which sources.json does not map.`,
     );
   });
+
+  const METHOD_TABLES = [
+    'static const luaL_reg A_methods[] = { {"start", A_Start}, {0, 0} };',
+    'static const luaL_reg B_methods[] = { {"stop", B_Stop}, {0, 0} };',
+  ].join("\n");
+
+  function serviceSource(file: string): VendoredSource {
+    return {
+      tables: [
+        { file, table: "Register()", path: "a.service" },
+        { file, table: "Register()", path: "b.service" },
+      ],
+      sha256: {},
+    };
+  }
+
+  test("two installs known only by the same field throw naming both candidates, whatever the manifest order", () => {
+    const text = `${METHOD_TABLES}
+static void Register(lua_State* L)
+{
+    lua_getglobal(L, "a");
+    lua_newtable(L);
+    luaL_register(L, 0, A_methods);
+    lua_setfield(L, -2, "service");
+    lua_pop(L, 1);
+    lua_getglobal(L, "b");
+    lua_newtable(L);
+    luaL_register(L, 0, B_methods);
+    lua_setfield(L, -2, "service");
+    lua_pop(L, 1);
+}
+`;
+    withFixture(text, ({ root, key, file }) => {
+      for (const ordered of inBothOrders(serviceSource(file))) {
+        expect(() => readRegisteredTables(root, key, ordered)).toThrow(
+          `registration parity: ${file} installs Register() as *.service, which matches more than one path sources.json maps: a.service, b.service.`,
+        );
+      }
+    });
+  });
+
+  test("rive.cmd's one field-only install with a second mapped path ending in its field throws naming both", () => {
+    const { library, source } = surveyed("extension-rive");
+    const cmd = source.tables?.find(({ path }) => path === "rive.cmd");
+    if (cmd === undefined) throw new Error("rive maps no rive.cmd table");
+    const extra: VendoredSource = {
+      ...source,
+      tables: [...(source.tables ?? []), { ...cmd, path: "extra.cmd" }],
+    };
+    for (const ordered of inBothOrders(extra)) {
+      expect(() => readRegisteredTables(UPSTREAM_EXTENSIONS_DIR, library.key, ordered)).toThrow(
+        `registration parity: ${cmd.file} installs ScriptCmdRegister() as *.cmd, which matches more than one path sources.json maps: extra.cmd, rive.cmd.`,
+      );
+    }
+  });
+
+  test("an install whose store names its parent claims its path before a field-only install picks", () => {
+    const text = `${METHOD_TABLES}
+static void Register(lua_State* L)
+{
+    lua_newtable(L);
+    luaL_register(L, 0, B_methods);
+    lua_setfield(L, -2, "service");
+    lua_getglobal(L, "a");
+    lua_pushstring(L, "service");
+    lua_newtable(L);
+    luaL_register(L, 0, A_methods);
+    lua_settable(L, -3);
+    lua_pop(L, 1);
+}
+`;
+    withFixture(text, ({ root, key, file }) => {
+      for (const ordered of inBothOrders(serviceSource(file))) {
+        const read = Object.fromEntries(
+          readRegisteredTables(root, key, ordered).map(({ path, functions, install }) => [
+            path,
+            { functions, install },
+          ]),
+        );
+        expect(read).toEqual({
+          "a.service": { functions: ["start"], install: { field: "service", parent: "a" } },
+          "b.service": { functions: ["stop"], install: { field: "service" } },
+        });
+      }
+    });
+  });
 });
 
 describe("registration findings", () => {
@@ -482,25 +595,27 @@ describe("registration findings", () => {
         const pages = readSurveyPages(LIBRARY_DATA_DIR, library);
         const description = pages.find(({ page }) => page === "adpf")?.descriptions[name];
         if (description === undefined) throw new Error(`${name} is not documented`);
-        expect(
-          registrationFindings(pages, readRegisteredTables(root, library.key, source)),
-        ).toEqual([
-          {
-            key: `adpf:conditional:${name}`,
-            kind: "conditional",
-            page: "adpf",
-            name,
-            files: ["adpf/src/adpf.cpp"],
-            condition: "defined(ADPF_HINT)",
-            description,
-          },
-        ]);
+        for (const ordered of inBothOrders(source)) {
+          expect(
+            registrationFindings(pages, readRegisteredTables(root, library.key, ordered)),
+          ).toEqual([
+            {
+              key: `adpf:conditional:${name}`,
+              kind: "conditional",
+              page: "adpf",
+              name,
+              files: ["adpf/src/adpf.cpp"],
+              condition: "defined(ADPF_HINT)",
+              description,
+            },
+          ]);
+        }
       },
     );
   });
 
   test("each plain-table path is compared with the functions of its own call", () => {
-    const { library } = surveyed("extension-adpf");
+    const { library, source } = surveyed("extension-adpf");
     const from = "adpf.thermal.get_status";
     const to = "adpf.hint.get_status";
     const committed = readSurveyPages(LIBRARY_DATA_DIR, library);
@@ -516,15 +631,17 @@ describe("registration findings", () => {
         descriptions,
       };
     });
-    expect(
-      registrationFindings(moved, vendoredTables("extension-adpf")).map(({ key, files }) => ({
-        key,
-        files,
-      })),
-    ).toEqual([
-      { key: `adpf:undocumented:${from}`, files: ["adpf/src/adpf.cpp"] },
-      { key: `adpf:unregistered:${to}`, files: ["adpf/src/adpf.cpp"] },
-    ]);
+    for (const ordered of inBothOrders(source)) {
+      expect(
+        registrationFindings(
+          moved,
+          readRegisteredTables(UPSTREAM_EXTENSIONS_DIR, library.key, ordered),
+        ).map(({ key, files }) => ({ key, files })),
+      ).toEqual([
+        { key: `adpf:undocumented:${from}`, files: ["adpf/src/adpf.cpp"] },
+        { key: `adpf:unregistered:${to}`, files: ["adpf/src/adpf.cpp"] },
+      ]);
+    }
   });
 
   test("a documented function under a path no table covers is unregistered", () => {
