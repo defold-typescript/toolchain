@@ -143,6 +143,7 @@ export {
 export {
   applyScriptApiCorrections,
   SCRIPT_API_CORRECTIONS,
+  type ScriptApiCall,
   type ScriptApiCorrection,
   scriptApiSignature,
 } from "./script-api-corrections";

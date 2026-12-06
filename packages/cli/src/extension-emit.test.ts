@@ -1,5 +1,8 @@
 import { describe, expect, test } from "bun:test";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
+import * as ts from "typescript";
 import { resolveTypesPackageRoot } from "./api-registry";
 import { emitExtensionDeclaration, emitExtensionDeclarationFromDoc } from "./extension-emit";
 
@@ -271,4 +274,92 @@ describe("emitExtensionDeclaration complete surface", () => {
     );
     expect(result.dropped).toEqual([]);
   });
+});
+
+const IMGUI_REPO = "github.com/defold/extension-imgui";
+const IMGUI_2_14 = `${IMGUI_REPO}@2.14.0`;
+
+const DRAG_DROP_USAGE = `
+imgui.begin_dragdrop_source();
+imgui.begin_dragdrop_source(0);
+imgui.accept_dragdrop_payload("type");
+imgui.accept_dragdrop_payload("type", 0);
+`;
+
+const TEXT_GETSIZE_USAGE = `
+declare const maybe: number | undefined;
+const measured: LuaMultiReturn<[number, number]> = imgui.text_getsize("text", 12);
+const measuredWith: LuaMultiReturn<[number, number]> = imgui.text_getsize("text", 12, 1);
+// @ts-expect-error
+imgui.text_getsize("text", 12, undefined);
+// @ts-expect-error
+imgui.text_getsize("text", 12, maybe);
+export { measured, measuredWith };
+`;
+
+function imguiUsage(source: string): string {
+  const body = source === IMGUI_2_14 ? DRAG_DROP_USAGE + TEXT_GETSIZE_USAGE : DRAG_DROP_USAGE;
+  return `import * as imgui from "imgui";\n${body}`;
+}
+
+function usageDiagnostics(typesRoot: string, dir: string, usage: string): string[] {
+  const usagePath = join(dir, "usage.ts");
+  writeFileSync(usagePath, usage);
+  const options: ts.CompilerOptions = {
+    strict: true,
+    noEmit: true,
+    skipLibCheck: true,
+    types: [],
+    target: ts.ScriptTarget.ESNext,
+    lib: ["lib.esnext.d.ts"],
+    module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+  };
+  const program = ts.createProgram(
+    [usagePath, join(typesRoot, "index.d.ts"), join(dir, "imgui.d.ts")],
+    options,
+    ts.createCompilerHost(options),
+  );
+  const sourceFile = program.getSourceFile(usagePath);
+  return [
+    ...program.getSyntacticDiagnostics(sourceFile),
+    ...program.getSemanticDiagnostics(sourceFile),
+  ].map((d) => `TS${d.code}: ${ts.flattenDiagnosticMessageText(d.messageText, "\n")}`);
+}
+
+describe("imgui corrections as resolve declares them", () => {
+  const typesRoot = resolveTypesPackageRoot();
+  if (typesRoot === null) throw new Error("@defold-typescript/types must resolve in the monorepo");
+  const upstream = join(typesRoot, "fixtures", "upstream-extensions");
+  const sources = JSON.parse(readFileSync(join(upstream, "sources.json"), "utf8")) as Record<
+    string,
+    { scriptApi: string }
+  >;
+  const refs = Object.keys(sources).filter((key) => key.startsWith(`${IMGUI_REPO}@`));
+
+  test("vendors the imgui ref whose text_getsize the table corrects", () => {
+    expect(refs).toContain(IMGUI_2_14);
+  });
+
+  for (const source of refs) {
+    test(`${source} type-checks the calls its C++ accepts and refuses the ones it raises on`, async () => {
+      const entry = sources[source];
+      if (entry === undefined) throw new Error(`no vendored source ${source}`);
+      const { namespace, contents } = await emitExtensionDeclaration(
+        readFileSync(join(upstream, entry.scriptApi), "utf8"),
+      );
+      expect(namespace).toBe("imgui");
+      const dir = mkdtempSync(join(tmpdir(), "imgui-emit-"));
+      try {
+        const coreTypes = join(typesRoot, "src", "core-types").replace(/\\/g, "/");
+        writeFileSync(
+          join(dir, "imgui.d.ts"),
+          contents.replaceAll('"../src/core-types"', JSON.stringify(coreTypes)),
+        );
+        expect(usageDiagnostics(typesRoot, dir, imguiUsage(source))).toEqual([]);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    }, 60_000);
+  }
 });

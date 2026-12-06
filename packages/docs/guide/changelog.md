@@ -13,7 +13,7 @@ What changed in each published `defold-typescript` toolchain release.
 
 > Summary:
 >
-> - **[imgui and adpf functions](./resolve.md#dependency-kinds)** are typed by the names and arguments their C++ registers, so a documented name the engine leaves `nil` no longer compiles.
+> - **[imgui and adpf functions](./resolve.md#dependency-kinds)** are typed by the names and arguments their C++ registers, so neither a documented name the engine leaves `nil` nor an `undefined` argument the C++ raises on compiles.
 
 ### Breaking
 
@@ -27,6 +27,7 @@ What changed in each published `defold-typescript` toolchain release.
   - **`imgui.want_mouse_input`**, `imgui.want_keyboard_input` and `imgui.want_text_input` return a `boolean`.
   - **`flags`** is optional on `imgui.begin_dragdrop_source` and `imgui.accept_dragdrop_payload`, and `imgui.accept_dragdrop_payload` returns `string | undefined`.
   - **`adpf.thermal.init`** takes no argument and returns a `number`, `1` when the Thermal API is available and `0` otherwise.
+  - **`imgui.text_getsize`**, where the doc names it `imgui.text_get_size`, takes `fontid` or leaves it out, and an `undefined` `fontid`, which its C++ raises on, does not compile.
 
 ## v0.74.0
 
