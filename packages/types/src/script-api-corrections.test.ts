@@ -22,12 +22,6 @@ const SOURCES = JSON.parse(readFileSync(join(UPSTREAM, "sources.json"), "utf8"))
   { scriptApi: string; registration: string }
 >;
 
-function sourceKey(repo: string): string {
-  const key = Object.keys(SOURCES).find((source) => source.startsWith(`${repo}@`));
-  if (key === undefined) throw new Error(`no vendored source for ${repo}`);
-  return key;
-}
-
 function docText(source: string): string {
   const entry = SOURCES[source];
   if (entry === undefined) throw new Error(`no vendored source ${source}`);
@@ -39,7 +33,6 @@ function rawDoc(source: string): RefDoc {
 }
 
 const IMGUI_2_14 = "github.com/defold/extension-imgui@2.14.0";
-const ADPF = sourceKey("github.com/defold/extension-adpf");
 
 function isFunction(element: RefDocElement): element is RefDocFunctionElement {
   return element.type === "FUNCTION";
@@ -62,27 +55,29 @@ function functionNamed(
 }
 
 describe("applyScriptApiCorrections", () => {
-  it("replaces a pinned element in place with the entry's name and slots, keeping upstream's prose", () => {
-    const raw = rawDoc(ADPF);
-    const expected = raw.elements.map((element) => {
-      const entry = entryPinning(element);
-      if (entry === undefined) return element;
-      return {
-        ...element,
-        name: entry.name,
-        parameters: entry.parameters,
-        returnvalues: entry.returnvalues,
-      };
+  for (const source of Object.keys(SOURCES)) {
+    it(`replaces each pinned element of ${source} in place with one element per call of its entry, keeping upstream's prose`, () => {
+      const raw = rawDoc(source);
+      const expected = raw.elements.flatMap((element) => {
+        const entry = entryPinning(element);
+        if (entry === undefined) return [element];
+        return entry.calls.map((call) => ({
+          ...element,
+          name: entry.name,
+          parameters: call.parameters,
+          returnvalues: call.returnvalues,
+        }));
+      });
+      const pinned = raw.elements.flatMap((element) => entryPinning(element) ?? []);
+      expect(pinned.length).toBeGreaterThan(0);
+
+      const { doc, applied } = applyScriptApiCorrections(raw);
+
+      expect(doc.info).toEqual(raw.info);
+      expect(doc.elements).toEqual(expected);
+      expect(applied).toEqual(pinned);
     });
-    const pinned = raw.elements.flatMap((element) => entryPinning(element) ?? []);
-    expect(pinned.length).toBeGreaterThan(0);
-
-    const { doc, applied } = applyScriptApiCorrections(raw);
-
-    expect(doc.info).toEqual(raw.info);
-    expect(doc.elements).toEqual(expected);
-    expect(applied).toEqual(pinned);
-  });
+  }
 
   it("leaves an element whose documented signature differs from every pin untouched", () => {
     const raw = rawDoc(IMGUI_2_14);

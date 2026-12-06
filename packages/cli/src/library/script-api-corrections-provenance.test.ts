@@ -84,14 +84,16 @@ function cFunctionBody(text: string, name: string): string {
   return text.slice(start, start + end);
 }
 
-function entrySignature(entry: ScriptApiCorrection): string {
-  return scriptApiSignature({
-    type: "FUNCTION",
-    name: entry.name,
-    description: "",
-    parameters: entry.parameters,
-    returnvalues: entry.returnvalues,
-  });
+function entrySignatures(entry: ScriptApiCorrection): string[] {
+  return entry.calls.map(({ parameters, returnvalues }) =>
+    scriptApiSignature({
+      type: "FUNCTION",
+      name: entry.name,
+      description: "",
+      parameters,
+      returnvalues,
+    }),
+  );
 }
 
 describe("vendored upstream extension copies", () => {
@@ -201,7 +203,7 @@ describe("committed Defold-extension survey pages", () => {
     expect(stale).toEqual([]);
   });
 
-  test("declare each corrected element whose source is the surveyed pin", () => {
+  test("declare every call of each corrected element whose source is the surveyed pin", () => {
     const { libraries } = JSON.parse(
       readFileSync(join(LIBRARY_DATA_DIR, "defold-extensions.json"), "utf8"),
     ) as { libraries: { repo: string; ref: string; docs: { page: string }[] }[] };
@@ -215,12 +217,16 @@ describe("committed Defold-extension survey pages", () => {
       entry.sources.flatMap((key) => {
         const pageNames = surveyed.get(key);
         if (pageNames === undefined) return [];
-        const declared = pageNames.some((page) =>
-          (pages.get(page)?.elements ?? [])
-            .filter(isFunction)
-            .some((element) => scriptApiSignature(element) === entrySignature(entry)),
+        const declared = new Set(
+          pageNames.flatMap((page) =>
+            (pages.get(page)?.elements ?? []).filter(isFunction).map(scriptApiSignature),
+          ),
         );
-        return [{ entry: entry.name, key, declared }];
+        return entrySignatures(entry).map((signature) => ({
+          key,
+          signature,
+          declared: declared.has(signature),
+        }));
       }),
     );
     expect(checked.length).toBeGreaterThan(0);

@@ -1589,14 +1589,50 @@
           "types": [
             "number"
           ]
+        }
+      ],
+      "returnvalues": [
+        {
+          "name": "width",
+          "doc": "The text's width.",
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "height",
+          "doc": "The text's height.",
+          "types": [
+            "number"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "FUNCTION",
+      "name": "imgui.text_getsize",
+      "description": "TextGetSize.\n",
+      "parameters": [
+        {
+          "name": "text",
+          "doc": "The text to measure.",
+          "types": [
+            "string"
+          ]
+        },
+        {
+          "name": "font_size",
+          "doc": "The font size to measure it at.",
+          "types": [
+            "number"
+          ]
         },
         {
           "name": "fontid",
-          "doc": "The font to measure it with; `0` when left out.",
+          "doc": "The font to measure it with; the call without it measures with font 0.",
           "types": [
             "number"
-          ],
-          "is_optional": "True"
+          ]
         }
       ],
       "returnvalues": [
