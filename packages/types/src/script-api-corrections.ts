@@ -1,7 +1,11 @@
 import { fnv1a64 } from "./fnv1a";
 import type { RefDoc, RefDocElement, RefDocFunctionElement, RefDocParameter } from "./script-api";
 
-/** One call the registering C++ accepts: the slots it reads and the values it pushes. */
+/**
+ * One call the registering C++ accepts: the slots it reads and the values it
+ * pushes. A parameter typed with `nil` and without `is_optional` must be passed
+ * and may be `nil`.
+ */
 export interface ScriptApiCall {
   parameters: RefDocParameter[];
   returnvalues: RefDocParameter[];
@@ -25,9 +29,10 @@ export interface ScriptApiReplacement {
    */
   calls: [ScriptApiCall, ...ScriptApiCall[]];
   /**
-   * Text the registering C++ contains: the `luaL_reg` entry that names the Lua
-   * function, and lines of the C function it registers that read or push each
-   * corrected slot.
+   * Evidence that the C++ registers the function: the `luaL_reg` entry that names
+   * it, and lines quoted from the C function that entry binds.
+   * `script-api-corrections-provenance.test.ts` proves the lines occur there; it
+   * does not compare `calls` with them.
    */
   binding: { registered: string; body: string[] };
 }
@@ -60,9 +65,10 @@ export interface ScriptApiAddition {
   /** One element per call, in order, as for a replace entry. */
   calls: [ScriptApiCall, ...ScriptApiCall[]];
   /**
-   * Text the registering C++ contains: the `luaL_reg` entry that names the Lua
-   * function, and lines of the C function it registers that read or push each
-   * slot.
+   * Evidence that the C++ registers the function: the `luaL_reg` entry that names
+   * it, and lines quoted from the C function that entry binds.
+   * `script-api-corrections-provenance.test.ts` proves the lines occur there; it
+   * does not compare `calls` with them.
    */
   binding: { registered: string; body: string[] };
 }
@@ -140,6 +146,13 @@ function protoDrop(signature: string): ScriptApiDrop {
  * once upstream documents the element differently. An add entry declares a
  * function the C++ registers that the doc omits, and applies only to a doc whose
  * `scriptApiSurface` equals one of its pins.
+ *
+ * Every replace or add entry passes the binding signature review before it
+ * lands or changes. Read the C function `binding.registered` binds and every
+ * helper it hands a slot to or pushes through. Check against `calls` each
+ * parameter's type, whether a call may leave it out (`is_optional`, or a second
+ * call), whether it may be `nil` (a `nil` type), and the values pushed on every
+ * return path, a path that pushes nothing included. No test performs it.
  */
 export const SCRIPT_API_CORRECTIONS: readonly ScriptApiCorrection[] = [
   {
@@ -485,12 +498,13 @@ export const SCRIPT_API_CORRECTIONS: readonly ScriptApiCorrection[] = [
     calls: [
       {
         // The C++ takes an explicit `nil` here but raises when the slot is left
-        // out, and a `nil` type would make the slot omissible.
+        // out, so the slot carries a `nil` type without `is_optional`: it must be
+        // passed and may be `nil`.
         parameters: [
           slot(
             "options",
-            ["table"],
-            "The decoder options: `loop` and `audio`, each a boolean. Pass `{}` for none; leaving it out raises.",
+            ["table", "nil"],
+            "The decoder options: `loop` and `audio`, each a boolean, or `nil` for none. Leaving it out raises.",
           ),
         ],
         returnvalues: [
@@ -569,6 +583,24 @@ export const SCRIPT_API_CORRECTIONS: readonly ScriptApiCorrection[] = [
     },
   },
 ];
+
+/**
+ * `<name>:param:<slot>` for each parameter of a replace or add entry's `calls`
+ * typed with `nil` and without `is_optional`: a slot the call must pass and may
+ * pass as `nil`. The emitter reads the `nil` type as omissible, so it consults
+ * this set to keep the slot required.
+ */
+export const SCRIPT_API_NIL_REQUIRED_SLOTS: ReadonlySet<string> = new Set(
+  SCRIPT_API_CORRECTIONS.flatMap((entry) =>
+    entry.kind === "drop"
+      ? []
+      : entry.calls.flatMap((call) =>
+          call.parameters
+            .filter((p) => p.types.includes("nil") && p.is_optional !== "True")
+            .map((p) => `${entry.name}:param:${p.name}`),
+        ),
+  ),
+);
 
 function copySlot(slot: RefDocParameter): RefDocParameter {
   const copy: RefDocParameter = { ...slot, types: [...slot.types] };

@@ -13,8 +13,9 @@ What changed in each published `defold-typescript` toolchain release.
 
 > Summary:
 >
-> - **[Defold extension functions](./resolve.md#dependency-kinds)** are declared only as their C++ registers them, so a documented name the engine leaves `nil` does not compile: imgui and adpf functions go by their registered names, proto's ten `testp3` text functions are gone, and imgui `2.14.0`'s `imgui.text_getsize` refuses an `undefined` `fontid`.
-> - **[Registered functions a `.script_api` omits](./resolve.md#dependency-kinds)** are declared too, such as `fusion.pop_log_event`, `imgui.image_free` and `mpeg.stream`.
+> - **[Defold extension functions](./resolve.md#dependency-kinds)** are declared only under the names their C++ registers, so a documented name the engine leaves `nil` does not compile: imgui and adpf functions go by their registered names, and proto's ten `testp3` text functions are gone.
+> - **[Registered functions a `.script_api` omits](./resolve.md#dependency-kinds)** are declared as their C++ reads and returns them, such as `fusion.pop_log_event`, `imgui.image_free` and `mpeg.stream`, which needs its options table or `undefined`.
+> - **[Registered imgui and adpf functions](./resolve.md#dependency-kinds)** take and return what their C++ reads and pushes, so imgui `2.14.0`'s `imgui.text_getsize` refuses an `undefined` `fontid`.
 
 ### Breaking
 
@@ -29,7 +30,7 @@ What changed in each published `defold-typescript` toolchain release.
   - **[fusion](https://defold-typescript.github.io/library-data/api/github.com/defold/extension-photon-fusion/fusion)**: `fusion.pop_log_event` returns the oldest queued log message, its severity and its domain, each `undefined` when none is queued.
   - **[iap](https://defold-typescript.github.io/library-data/api/github.com/defold/extension-iap/iap)**: `iap.process_pending_transactions` takes and returns nothing.
   - **[imgui](https://defold-typescript.github.io/library-data/api/github.com/defold/extension-imgui/imgui)**: `imgui.image_free` takes the texture id `imgui.image_load` returned.
-  - **[mpeg](https://defold-typescript.github.io/library-data/api/github.com/defold/extension-videoplayer-mpeg/mpeg)**: `mpeg.stream` takes an options table, which it raises without, and returns the video handle.
+  - **[mpeg](https://defold-typescript.github.io/library-data/api/github.com/defold/extension-videoplayer-mpeg/mpeg)**: `mpeg.stream` takes an options table or `undefined`, a call without the argument does not compile, and it returns the video handle.
   - **[realtime](https://defold-typescript.github.io/library-data/api/github.com/defold/extension-photon-realtime/realtime)**: `realtime.join_random_room` takes an optional `join_options` table.
   - **[steam](https://defold-typescript.github.io/library-data/api/github.com/defold/extension-steam/steam)**: `steam.apps_is_subscribed_app` returns `boolean | undefined`, `undefined` when Steam is not initialized, and `steam.user_stats_request_current_stats` takes and returns nothing.
 
