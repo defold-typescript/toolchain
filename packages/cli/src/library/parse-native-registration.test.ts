@@ -7,6 +7,7 @@ import {
   parseNativeRegistration,
   parsePlainTableCalls,
   parseRegistrationConditions,
+  parseRegistrationEntries,
 } from "./parse-native-registration";
 
 function vendored(path: string) {
@@ -1139,7 +1140,12 @@ describe("parsePlainTableCalls reads each nameless plain-table call: its store, 
     ].join("\n");
     expect(parsePlainTableCalls(source, "inline.cpp")).toEqual({
       "LuaInit()": [
-        { install: { field: "crash", parent: "fb" }, functions: ["log"], conditions: {} },
+        {
+          install: { field: "crash", parent: "fb" },
+          functions: ["log"],
+          conditions: {},
+          entries: [{ name: "log", text: '{"log", Log}' }],
+        },
       ],
     });
   });
@@ -1156,8 +1162,18 @@ describe("parsePlainTableCalls reads each nameless plain-table call: its store, 
     ].join("\n");
     expect(parsePlainTableCalls(source, "inline.cpp")).toEqual({
       "LuaInit()": [
-        { install: { field: "perf", parent: "fb" }, functions: ["trace"], conditions: {} },
-        { install: { field: "crash", parent: "fb" }, functions: ["log"], conditions: {} },
+        {
+          install: { field: "perf", parent: "fb" },
+          functions: ["trace"],
+          conditions: {},
+          entries: [{ name: "trace", text: '{"trace", Trace}' }],
+        },
+        {
+          install: { field: "crash", parent: "fb" },
+          functions: ["log"],
+          conditions: {},
+          entries: [{ name: "log", text: '{"log", Log}' }],
+        },
       ],
     });
   });
@@ -1176,7 +1192,12 @@ describe("parsePlainTableCalls reads each nameless plain-table call: its store, 
     ].join("\n");
     expect(parsePlainTableCalls(source, "inline.cpp")).toEqual({
       "LuaInit()": [
-        { install: { field: "crash", parent: "fb" }, functions: ["log"], conditions: {} },
+        {
+          install: { field: "crash", parent: "fb" },
+          functions: ["log"],
+          conditions: {},
+          entries: [{ name: "log", text: '{"log", Log}' }],
+        },
       ],
     });
   });
@@ -1208,11 +1229,19 @@ describe("parsePlainTableCalls reads each nameless plain-table call: its store, 
           install: { field: "hint", parent: "fb" },
           functions: ["init", "update"],
           conditions: { init: "defined(HINT)" },
+          entries: [
+            { name: "init", text: '{"init", HintInit}' },
+            { name: "update", text: '{"update", HintUpdate}' },
+          ],
         },
         {
           install: { field: "thermal", parent: "fb" },
           functions: ["init", "status"],
           conditions: {},
+          entries: [
+            { name: "init", text: '{"init", ThermalInit}' },
+            { name: "status", text: '{"status", ThermalStatus}' },
+          ],
         },
       ],
     });
@@ -1240,6 +1269,11 @@ describe("parsePlainTableCalls reads each nameless plain-table call: its store, 
           install: { field: "crash", parent: "fb" },
           functions: ["log", "test_java_crash"],
           conditions: { test_java_crash: "defined(DM_PLATFORM_ANDROID)" },
+          entries: [
+            { name: "log", text: '{"log", Log}' },
+            { name: "test_java_crash", text: '{"test_java_crash", TestJavaCrash}' },
+            { name: "__gc", text: '{"__gc", Gc}' },
+          ],
         },
       ],
     });
@@ -1270,7 +1304,12 @@ describe("parsePlainTableCalls reads each nameless plain-table call: its store, 
     ].join("\n");
     expect(parsePlainTableCalls(source, "inline.cpp")).toEqual({
       "LuaInit()": [
-        { install: { field: "perf", parent: "fb" }, functions: ["trace"], conditions: {} },
+        {
+          install: { field: "perf", parent: "fb" },
+          functions: ["trace"],
+          conditions: {},
+          entries: [{ name: "trace", text: '{"trace", Trace}' }],
+        },
       ],
     });
   });
@@ -1295,7 +1334,12 @@ describe("parsePlainTableCalls reads each nameless plain-table call: its store, 
     ].join("\n");
     expect(parsePlainTableCalls(source, "inline.cpp")).toEqual({
       "Register()": [
-        { install: { field: "svc", parent: "m" }, functions: ["trace"], conditions: {} },
+        {
+          install: { field: "svc", parent: "m" },
+          functions: ["trace"],
+          conditions: {},
+          entries: [{ name: "trace", text: '{"trace", Trace}' }],
+        },
       ],
     });
   });
@@ -1308,7 +1352,14 @@ describe("parsePlainTableCalls reads each nameless plain-table call: its store, 
       "}",
     ].join("\n");
     expect(parsePlainTableCalls(source, "inline.cpp")).toEqual({
-      "Register()": [{ install: { field: "svc" }, functions: ["trace"], conditions: {} }],
+      "Register()": [
+        {
+          install: { field: "svc" },
+          functions: ["trace"],
+          conditions: {},
+          entries: [{ name: "trace", text: '{"trace", Trace}' }],
+        },
+      ],
     });
   });
 
@@ -1372,5 +1423,86 @@ describe("parsePlainTableCalls reads each nameless plain-table call: its store, 
       "}",
     ].join("\n");
     expect(parsePlainTableCalls(source, "inline.cpp")).toEqual({});
+  });
+});
+
+describe("parseRegistrationEntries reads each registered table's luaL_reg entries as written", () => {
+  test("a named module and a metatable keep each entry's text, padding and metamethods included, in source order; a plain table and a push table are absent", () => {
+    const source = [
+      "static const luaL_reg Module_methods[] = {",
+      '  {"a", A},',
+      '  { "b", B },',
+      "  {0, 0}",
+      "};",
+      "static const luaL_reg Meta_methods[] = {",
+      '  {"__gc", Gc},',
+      '  {"get", Get},',
+      "  {0, 0}",
+      "};",
+      "static const luaL_reg Plain_methods[] = {",
+      '  {"plain", Plain},',
+      "  {0, 0}",
+      "};",
+      "static void Register(lua_State* L) {",
+      '  luaL_register(L, "m", Module_methods);',
+      "  lua_pop(L, 1);",
+      '  luaL_newmetatable(L, "Meta");',
+      "  luaL_register(L, 0, Meta_methods);",
+      "  lua_pop(L, 1);",
+      "}",
+      "static void Build(lua_State* L) {",
+      "  lua_newtable(L);",
+      "  luaL_register(L, 0, Plain_methods);",
+      '  lua_setfield(L, -2, "plain");',
+      "}",
+      "void Thing::push(lua_State* L) {",
+      "  lua_newtable(L);",
+      "  lua_pushcfunction(L, Go);",
+      '  lua_setfield(L, -2, "go");',
+      "}",
+    ].join("\n");
+    expect(parseRegistrationEntries(source, "inline.cpp")).toEqual({
+      m: [
+        { name: "a", text: '{"a", A}' },
+        { name: "b", text: '{ "b", B }' },
+      ],
+      Meta: [
+        { name: "__gc", text: '{"__gc", Gc}' },
+        { name: "get", text: '{"get", Get}' },
+      ],
+    });
+  });
+
+  test("several calls into one metatable read as one list, in source order, a repeated entry kept", () => {
+    const source = [
+      "static const luaL_reg First_methods[] = {",
+      '  {"first", First},',
+      '  {"shared", Shared},',
+      "  {0, 0}",
+      "};",
+      "static const luaL_reg Second_methods[] = {",
+      '  {"second", Second},',
+      '  {"shared", Shared},',
+      "  {0, 0}",
+      "};",
+      "static void RegisterFirst(lua_State* L) {",
+      '  luaL_newmetatable(L, "Meta");',
+      "  luaL_register(L, 0, First_methods);",
+      "  lua_pop(L, 1);",
+      "}",
+      "static void RegisterSecond(lua_State* L) {",
+      '  luaL_newmetatable(L, "Meta");',
+      "  luaL_register(L, 0, Second_methods);",
+      "  lua_pop(L, 1);",
+      "}",
+    ].join("\n");
+    expect(parseRegistrationEntries(source, "inline.cpp")).toEqual({
+      Meta: [
+        { name: "first", text: '{"first", First}' },
+        { name: "shared", text: '{"shared", Shared}' },
+        { name: "second", text: '{"second", Second}' },
+        { name: "shared", text: '{"shared", Shared}' },
+      ],
+    });
   });
 });
