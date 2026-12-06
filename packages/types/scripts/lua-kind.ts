@@ -518,6 +518,8 @@ export function isFunctionKinds(kinds: DeclaredKinds): boolean {
 // `Branch` reads `Branch`'s fields beside `Leaf`'s. `seen` holds the members
 // being read on the current path, and the reader stops descending only when
 // every member is already among them, which is what ends a recursive type.
+// Every member counts toward a field's holders, an already-read one included,
+// so a field every member requires stays required.
 function readRecord(
   types: readonly ts.Type[],
   checker: ts.TypeChecker,

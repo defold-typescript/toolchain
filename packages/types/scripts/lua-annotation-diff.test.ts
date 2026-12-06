@@ -609,10 +609,12 @@ describe("a recursive record union", () => {
       name: "tree.lua",
       text: [
         "---@class tree.branch",
+        "---@field id integer",
         "---@field name string",
         "---@field children (tree.branch|tree.leaf)[]",
         "",
         "---@class tree.leaf",
+        "---@field id integer",
         "---@field value integer",
         "",
       ].join("\n"),
@@ -623,10 +625,10 @@ describe("a recursive record union", () => {
 
   const fileName = "/recursive-record-union.ts";
   const source = [
-    "interface Leaf { value: number }",
-    "interface Branch { name: string; children: (Branch | Leaf)[] }",
-    "interface StringLeaf { value: string }",
-    "interface StringBranch { name: string; children: (StringBranch | StringLeaf)[] }",
+    "interface Leaf { id: number; value: number }",
+    "interface Branch { id: number; name: string; children: (Branch | Leaf)[] }",
+    "interface StringLeaf { id: number; value: string }",
+    "interface StringBranch { id: number; name: string; children: (StringBranch | StringLeaf)[] }",
     "export declare const branch: Branch;",
     "export declare const stringBranch: StringBranch;",
   ].join("\n");
