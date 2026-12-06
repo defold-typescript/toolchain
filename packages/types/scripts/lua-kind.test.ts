@@ -2,7 +2,12 @@ import { describe, expect, test } from "bun:test";
 import ts from "typescript";
 import {
   type DeclaredFunction,
+  type DeclaredRecord,
   declaredKinds,
+  declaredMembers,
+  declaredRecord,
+  declaredSignatures,
+  declaredSlotTypes,
   readDeclaredSurface,
   surfaceProgram,
   UnmappedLuaKindError,
@@ -133,5 +138,120 @@ describe("declaredKinds", () => {
       ...program.getSemanticDiagnostics(source),
     ].map((d) => ts.flattenDiagnosticMessageText(d.messageText, " "));
     expect(diagnostics).toEqual([]);
+  });
+});
+
+describe("declaredRecord on the default surface", () => {
+  const checker = program.getTypeChecker();
+  const functions = declaredMembers(program, [
+    "factory",
+    "material",
+    "physics",
+    "resource",
+    "sys",
+    "timer",
+  ]).functions;
+
+  function slotTypes(fqn: string) {
+    const symbol = functions.get(fqn);
+    if (!symbol) throw new Error(`${fqn} is not declared on the default surface`);
+    return declaredSlotTypes(
+      declaredSignatures([checker.getTypeOfSymbol(symbol)], checker),
+      checker,
+    );
+  }
+
+  function record(types: readonly ts.Type[] | undefined, label: string): DeclaredRecord {
+    if (!types) throw new Error(`${label} declares no such slot`);
+    const unmapped: string[] = [];
+    const found = declaredRecord(types, checker, unmapped, label);
+    expect(unmapped).toEqual([]);
+    if (!found) throw new Error(`${label} names no fields`);
+    return found;
+  }
+
+  test("a returned interface reads each field's kind and optionality", () => {
+    const info = record(slotTypes("sys.get_sys_info").returns.get(1), "sys.get_sys_info return1");
+    expect(info.get("device_model")).toEqual({ kinds: ["string"], optional: false, record: null });
+    expect(info.get("gmt_offset")).toEqual({ kinds: ["number"], optional: false, record: null });
+  });
+
+  test("a field one union member lacks is optional, one every member names is required", () => {
+    const shape = record(slotTypes("physics.set_shape").params.get(3), "physics.set_shape 3");
+    expect(shape.get("diameter")).toMatchObject({ kinds: ["number"], optional: true });
+    expect(shape.get("height")).toMatchObject({ kinds: ["number"], optional: true });
+    expect(shape.get("dimensions")).toMatchObject({ kinds: ["vector3"], optional: true });
+    expect(shape.get("type")).toMatchObject({ kinds: ["number"], optional: false });
+  });
+
+  test("tuple elements and intersection members are read as the record they hold", () => {
+    const atlas = record(
+      slotTypes("resource.create_atlas").params.get(2),
+      "resource.create_atlas 2",
+    );
+    expect(atlas.get("texture")).toEqual({
+      kinds: ["hash", "string"],
+      optional: false,
+      record: null,
+    });
+    const animations = atlas.get("animations");
+    expect(animations).toMatchObject({ kinds: ["table"], optional: false });
+    expect(animations?.record?.get("id")).toEqual({
+      kinds: ["string"],
+      optional: false,
+      record: null,
+    });
+    expect(animations?.record?.get("frames")).toMatchObject({ kinds: ["table"], optional: true });
+    expect(animations?.record?.get("frame_start")).toMatchObject({
+      kinds: ["number"],
+      optional: true,
+    });
+    const geometries = atlas.get("geometries")?.record;
+    expect(geometries?.get("vertices")).toMatchObject({ kinds: ["table"], optional: false });
+    expect(geometries?.get("id")).toMatchObject({ kinds: ["string"], optional: true });
+  });
+
+  test("a keyed table is read as the record its values hold, with no TSTL brand as a field", () => {
+    const textures = record(
+      slotTypes("material.get_textures").returns.get(1),
+      "material.get_textures return1",
+    );
+    expect(textures.get("handle")).toEqual({ kinds: ["userdata"], optional: false, record: null });
+    expect(textures.get("path")).toMatchObject({ kinds: ["hash"], optional: true });
+    expect([...textures.keys()].some((name) => name.startsWith("__"))).toBe(false);
+  });
+
+  test("a plain table's `__tstlIterable` brand is not a field", () => {
+    const properties = slotTypes("factory.create").params.get(4) ?? [];
+    const members = properties.flatMap((type) => (type.isUnion() ? type.types : [type]));
+    const branded = members.filter((member) =>
+      checker.getPropertiesOfType(member).some((property) => property.name === "__tstlIterable"),
+    );
+    expect(branded.length).toBeGreaterThan(0);
+    expect(declaredRecord(properties, checker)).toBeNull();
+  });
+
+  test("an unknown callback parameter names no fields", () => {
+    const callback = slotTypes("timer.delay").params.get(3);
+    if (!callback) throw new Error("timer.delay declares no callback");
+    const self = declaredSlotTypes(declaredSignatures(callback, checker), checker).params.get(1);
+    expect(self?.map((type) => checker.typeToString(type))).toEqual(["unknown"]);
+    expect(declaredRecord(self ?? [], checker)).toBeNull();
+  });
+
+  test("an index-signature table names no fields, and a function property is not a field", () => {
+    const http = declaredMembers(program, ["http"]).functions.get("http.request");
+    if (!http) throw new Error("http.request is not declared");
+    const signatures = declaredSignatures([checker.getTypeOfSymbol(http)], checker);
+    const slots = declaredSlotTypes(signatures, checker);
+    expect(declaredRecord(slots.params.get(4) ?? [], checker)).toBeNull();
+    const response = declaredSlotTypes(
+      declaredSignatures(slots.params.get(3) ?? [], checker),
+      checker,
+    ).params.get(3);
+    const fields = record(response, "http.request 3.arg3");
+    expect(fields.get("headers")).toEqual({ kinds: ["table"], optional: true, record: null });
+    expect(fields.get("status")).toMatchObject({ kinds: ["number"], optional: true });
+    expect([...fields.keys()].some((name) => name.startsWith("__@"))).toBe(false);
   });
 });

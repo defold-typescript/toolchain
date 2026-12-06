@@ -15,19 +15,25 @@ import {
   diffAllAnnotated,
   diffAnnotated,
   diffAnnotatedField,
+  diffAnnotatedRecord,
   readAnnotationVerdicts,
   type SlotCorrection,
   seedAnnotationVerdicts,
 } from "./lua-annotation-diff";
 import {
+  type AnnotatedClass,
   type AnnotatedField,
   type AnnotatedFunction,
   type AnnotatedParam,
   type AnnotationModel,
+  type AnnotationSurface,
   loadAnnotations,
 } from "./lua-annotations";
 import {
+  type DeclaredField,
   type DeclaredFunction,
+  type DeclaredKinds,
+  type DeclaredRecord,
   type DeclaredSlot,
   readDeclaredSurface,
   surfaceProgram,
@@ -395,6 +401,201 @@ describe("diffAnnotatedField", () => {
   });
 });
 
+function vendoredClass(surface: AnnotationSurface, name: string): AnnotatedClass {
+  const cls = model.classes.get(`${surface}:${name}`);
+  if (!cls) throw new Error(`${name} is not annotated on the ${surface} surface`);
+  return cls;
+}
+
+function dfield(
+  kinds: DeclaredKinds,
+  optional = false,
+  record: DeclaredRecord | null = null,
+): DeclaredField {
+  return { kinds, optional, record };
+}
+
+function edited(
+  fields: readonly (readonly [string, DeclaredField])[],
+  change: (record: Map<string, DeclaredField>) => void = () => {},
+): DeclaredRecord {
+  const record = new Map(fields);
+  change(record);
+  return record;
+}
+
+const SYS_INFO = [
+  ["device_model", dfield(["string"], true)],
+  ["manufacturer", dfield(["string"], true)],
+  ["system_name", dfield(["string"])],
+  ["system_version", dfield(["string"])],
+  ["api_version", dfield(["string"])],
+  ["language", dfield(["string"])],
+  ["device_language", dfield(["string"])],
+  ["territory", dfield(["string"])],
+  ["gmt_offset", dfield(["number"])],
+  ["device_ident", dfield(["string"], true)],
+  ["user_agent", dfield(["string"], true)],
+] as const;
+
+describe("diffAnnotatedRecord", () => {
+  const info = vendoredClass("runtime", "sys.sys_info");
+  const sysBase = { surface: "runtime", name: "sys.get_sys_info", slot: "return1" } as const;
+  const sysDiff = (change?: (record: Map<string, DeclaredField>) => void) =>
+    diffAnnotatedRecord(sysBase, info, edited(SYS_INFO, change), model, "runtime");
+
+  test("an agreeing record reports nothing", () => {
+    expect(sysDiff()).toEqual([]);
+  });
+
+  test("a field annotated and not declared is a missing field", () => {
+    const found = sysDiff((record) => record.delete("device_model"));
+    expect(rules(found)).toEqual([
+      {
+        rule: "missing-field",
+        slot: "return1.device_model",
+        annotated: "string",
+        declared: "absent",
+      },
+    ]);
+    expect(found.map(annotationMismatchKey)).toEqual([
+      "runtime:sys.get_sys_info:missing-field:return1.device_model",
+    ]);
+  });
+
+  test("a field declared and not annotated is an undeclared field", () => {
+    const found = sysDiff((record) => record.set("bytes_free", dfield(["number"], true)));
+    expect(rules(found)).toEqual([
+      {
+        rule: "undeclared-field",
+        slot: "return1.bytes_free",
+        annotated: "absent",
+        declared: "number",
+      },
+    ]);
+  });
+
+  test("optionality is compared from each side", () => {
+    const found = sysDiff((record) => {
+      record.set("device_model", dfield(["string"]));
+      record.set("system_name", dfield(["string"], true));
+    });
+    expect(rules(found)).toEqual([
+      {
+        rule: "optional-as-required",
+        slot: "return1.device_model",
+        annotated: "optional",
+        declared: "required",
+      },
+      {
+        rule: "required-as-optional",
+        slot: "return1.system_name",
+        annotated: "required",
+        declared: "optional",
+      },
+    ]);
+  });
+
+  test("a mismatch carries no parameter name, so no slot correction can seed it", () => {
+    const found = sysDiff((record) => record.set("device_model", dfield(["string"])));
+    expect(found.map((m) => m.param)).toEqual([undefined]);
+  });
+
+  test("a declaration naming no fields is an untyped record", () => {
+    const found = diffAnnotatedRecord(sysBase, info, null, model, "runtime");
+    expect(rules(found)).toEqual([
+      { rule: "untyped-record", slot: "return1", annotated: "sys.sys_info", declared: "no fields" },
+    ]);
+  });
+
+  describe("a nested class", () => {
+    const adapter = vendoredClass("runtime", "graphics.adapter_info");
+    const limitNames = vendoredClass("runtime", "graphics.adapter_limits").fields.map(
+      (f) => f.name,
+    );
+    const base = {
+      surface: "runtime",
+      name: "graphics.get_adapter_info",
+      slot: "return1",
+    } as const;
+    const adapterRecord = (
+      limits: DeclaredRecord,
+      change?: (record: Map<string, DeclaredField>) => void,
+    ) =>
+      edited(
+        [
+          ["family", dfield(["string"])],
+          ["version_major", dfield(["number"])],
+          ["version_minor", dfield(["number"])],
+          ["limits", dfield(["table"], false, limits)],
+          ["extensions", dfield(["table"])],
+          ["features", dfield(["table"])],
+        ],
+        change,
+      );
+    const limits = new Map(limitNames.map((name) => [name, dfield(["number"])]));
+
+    test("recurses into the fields of a field both sides type as a record", () => {
+      expect(limitNames).toContain("max_texture_size_2d");
+      expect(diffAnnotatedRecord(base, adapter, adapterRecord(limits), model, "runtime")).toEqual(
+        [],
+      );
+      const dropped = new Map(limits);
+      dropped.delete("max_texture_size_2d");
+      const found = diffAnnotatedRecord(base, adapter, adapterRecord(dropped), model, "runtime");
+      expect(found.map(annotationMismatchKey)).toEqual([
+        "runtime:graphics.get_adapter_info:missing-field:return1.limits.max_texture_size_2d",
+      ]);
+    });
+
+    test("a field declared string against an annotated integer is too loose and too narrow", () => {
+      const record = adapterRecord(limits, (r) => r.set("version_major", dfield(["string"])));
+      expect(rules(diffAnnotatedRecord(base, adapter, record, model, "runtime"))).toEqual([
+        {
+          rule: "too-loose",
+          slot: "return1.version_major",
+          annotated: "number",
+          declared: "string",
+        },
+        {
+          rule: "too-narrow",
+          slot: "return1.version_major",
+          annotated: "number",
+          declared: "string",
+        },
+      ]);
+    });
+  });
+
+  test("function fields, index fields and function-typed declared properties are not compared", () => {
+    const options = vendoredClass("editor", "editor.command.options");
+    expect(options.fields.map((f) => f.name)).toEqual(
+      expect.arrayContaining(["active", "run", "label"]),
+    );
+    const editorBase = { surface: "editor", name: "editor.command", slot: "1" } as const;
+    const declaredOptions = edited([
+      ["label", dfield(["string", "userdata"])],
+      ["locations", dfield(["table"])],
+      ["query", dfield(["table"], true)],
+      ["id", dfield(["string"], true)],
+      ["on_close", dfield(["function"], true)],
+    ]);
+    expect(diffAnnotatedRecord(editorBase, options, declaredOptions, model, "editor")).toEqual([]);
+
+    const request = vendoredClass("editor", "http.server.request");
+    expect(request.fields.some((f) => f.name.startsWith("["))).toBe(true);
+    const declaredRequest = edited([
+      ["path", dfield(["string"])],
+      ["method", dfield(["string"])],
+      ["headers", dfield(["table"])],
+      ["query", dfield(["string"], true)],
+      ["body", dfield("any", true)],
+    ]);
+    const serverBase = { surface: "editor", name: "http.server.route", slot: "3.arg1" } as const;
+    expect(diffAnnotatedRecord(serverBase, request, declaredRequest, model, "editor")).toEqual([]);
+  });
+});
+
 describe("declared return slots", () => {
   const sys = readDeclaredSurface(surfaceProgram(DEFAULT_TARGET), ["sys"]).functions;
 
@@ -664,11 +865,38 @@ describe("correctionAgreement", () => {
 });
 
 describe("annotation verdict gate", () => {
-  const { mismatches, unmapped, model: diffModel } = diffAllAnnotated();
+  const { mismatches, unmapped, recordSlots, model: diffModel } = diffAllAnnotated();
   const verdicts = readAnnotationVerdicts();
 
   test("every declared slot type maps to a Lua kind", () => {
     expect(unmapped).toEqual([]);
+  });
+
+  test("record fields are compared at returns, parameters and callback parameters", () => {
+    expect(recordSlots).toEqual(
+      expect.arrayContaining([
+        "runtime:sys.get_sys_info:return1",
+        "runtime:sys.get_sys_info:1",
+        "runtime:http.request:3.arg3",
+        "runtime:http.request:6",
+      ]),
+    );
+    const alwaysPushed = "runtime:sys.get_sys_info:optional-as-required:return1.device_model";
+    expect(mismatches.get(alwaysPushed)).toMatchObject({
+      annotated: "optional",
+      declared: "required",
+    });
+    expect(verdicts[alwaysPushed]?.verdict).toBe("accepted");
+    const progressUrl = "runtime:http.request:undeclared-field:3.arg3.url";
+    expect(mismatches.get(progressUrl)).toMatchObject({ annotated: "absent", declared: "string" });
+    expect(verdicts[progressUrl]?.verdict).toBe("accepted");
+  });
+
+  test("editor.command's options are compared and agree with upstream", () => {
+    expect(recordSlots).toContain("editor:editor.command:1");
+    expect(
+      [...mismatches.keys()].filter((key) => key.startsWith("editor:editor.command:")),
+    ).toEqual([]);
   });
 
   test("sys.get_config_string's default_value matches its declaration", () => {

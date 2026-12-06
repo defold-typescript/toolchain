@@ -18,6 +18,7 @@ import {
   readAnnotationVerdicts,
 } from "./lua-annotation-verdicts";
 import {
+  type AnnotatedClass,
   type AnnotatedField,
   type AnnotatedFunction,
   type AnnotatedGeneric,
@@ -25,13 +26,19 @@ import {
   type AnnotationModel,
   type AnnotationSurface,
   loadAnnotations,
+  parseFunSignature,
 } from "./lua-annotations";
 import {
   type DeclaredFunction,
   type DeclaredKinds,
+  type DeclaredRecord,
   declaredKinds,
   declaredMembers,
+  declaredRecord,
+  declaredSignatures,
+  declaredSlotTypes,
   editorSurfaceProgram,
+  isFunctionKinds,
   readDeclaredSurface,
   surfaceProgram,
   UnmappedLuaKindError,
@@ -195,6 +202,9 @@ export type AnnotationRule =
   | "return-count"
   | "missing-annotation"
   | "missing-declaration"
+  | "missing-field"
+  | "undeclared-field"
+  | "untyped-record"
   | "unmapped";
 
 export interface AnnotationMismatch {
@@ -475,6 +485,208 @@ export function diffAnnotatedField(
   );
 }
 
+const FUN_TYPE = /^fun\s*\(/;
+
+// A field typed only as a function is behavior, not data, and is compared by
+// neither side.
+function isFunctionField(field: AnnotatedField): boolean {
+  const present = field.types.filter((type) => type !== "nil");
+  return present.length > 0 && present.every((type) => FUN_TYPE.test(type) || type === "function");
+}
+
+// `---@field [string] any` is an index signature, not a named field.
+function isNamedField(field: AnnotatedField): boolean {
+  return !field.name.startsWith("[");
+}
+
+function isRecordClass(cls: AnnotatedClass): boolean {
+  return (
+    !cls.name.startsWith(NAMESPACE_CLASS) &&
+    cls.parents.length === 0 &&
+    cls.fields.some((field) => isNamedField(field) && !isFunctionField(field))
+  );
+}
+
+// The record class a slot's annotated types name once nil is removed and each
+// `[]` unwrapped, when they name exactly one. A builtin value type such as
+// `vector3` is its kind even where `meta.lua` declares it as a class with
+// fields, as `resolveType` reads it.
+function recordClassOf(
+  types: readonly string[],
+  model: AnnotationModel,
+  surface: AnnotationSurface,
+): AnnotatedClass | undefined {
+  const names = new Set<string>();
+  for (const raw of types) {
+    let type = raw.trim();
+    if (type === "nil") continue;
+    while (type.endsWith("[]")) {
+      type = type.slice(0, -2).trim();
+      if (type.startsWith("(") && matchBracket(type, 0) === type.length - 1) {
+        type = type.slice(1, -1).trim();
+      }
+    }
+    names.add(type);
+  }
+  const [name] = names;
+  if (names.size !== 1 || name === undefined || BUILTIN_KINDS.has(name)) return undefined;
+  const cls = model.classes.get(`${surface}:${name}`);
+  return cls && isRecordClass(cls) ? cls : undefined;
+}
+
+type RecordBase = Pick<AnnotationMismatch, "surface" | "name" | "slot">;
+
+function byKey(a: AnnotationMismatch, b: AnnotationMismatch): number {
+  return annotationMismatchKey(a).localeCompare(annotationMismatchKey(b));
+}
+
+// A record class's named value fields against the declared record at `base`'s
+// slot, each field under `<slot>.<field>`. A field both sides type as a record
+// is compared the same way, one level down. A mismatch carries no `param`, so
+// no slot correction is ever seeded for one.
+export function diffAnnotatedRecord(
+  base: RecordBase,
+  cls: AnnotatedClass,
+  declared: DeclaredRecord | null,
+  model: AnnotationModel,
+  surface: AnnotationSurface = base.surface,
+): AnnotationMismatch[] {
+  const { name } = base;
+  const at = base.slot ?? "";
+  if (declared === null) {
+    return [
+      {
+        surface,
+        name,
+        slot: at,
+        rule: "untyped-record",
+        annotated: cls.name,
+        declared: "no fields",
+      },
+    ];
+  }
+  const out: AnnotationMismatch[] = [];
+  const annotatedNames = new Set<string>();
+  for (const field of cls.fields) {
+    if (!isNamedField(field)) continue;
+    annotatedNames.add(field.name);
+    if (isFunctionField(field)) continue;
+    const slot = `${at}.${field.name}`;
+    const target = declared.get(field.name);
+    if (!target) {
+      out.push({
+        surface,
+        name,
+        slot,
+        rule: "missing-field",
+        annotated: field.types.join("|"),
+        declared: "absent",
+      });
+      continue;
+    }
+    const resolved = annotationKinds(model, surface, field.types);
+    out.push(
+      ...kindMismatches({ surface, name, slot }, resolved, valueKinds(target.kinds), presentOrNil),
+    );
+    const optional =
+      field.optional ||
+      field.types.includes("nil") ||
+      (resolved.kinds !== "any" && resolved.kinds.includes("nil"));
+    if (optional && !target.optional) {
+      out.push({
+        surface,
+        name,
+        slot,
+        rule: "optional-as-required",
+        annotated: "optional",
+        declared: "required",
+      });
+    } else if (!optional && target.optional) {
+      out.push({
+        surface,
+        name,
+        slot,
+        rule: "required-as-optional",
+        annotated: "required",
+        declared: "optional",
+      });
+    }
+    const nested = recordClassOf(field.types, model, surface);
+    if (nested && target.record) {
+      out.push(...diffAnnotatedRecord({ surface, name, slot }, nested, target.record, model));
+    }
+  }
+  for (const [field, target] of declared) {
+    if (annotatedNames.has(field) || isFunctionKinds(target.kinds)) continue;
+    out.push({
+      surface,
+      name,
+      slot: `${at}.${field}`,
+      rule: "undeclared-field",
+      annotated: "absent",
+      declared: kindsText(target.kinds),
+    });
+  }
+  return out.sort(byKey);
+}
+
+interface RecordSlot {
+  readonly slot: string;
+  readonly cls: AnnotatedClass;
+  readonly declared: readonly ts.Type[];
+}
+
+// Every record class an annotated function's fixed parameters, return positions
+// and callback parameters name, beside the types the declared signatures hold
+// there: a parameter is its index, a return `return<N>`, and a callback's
+// parameter appends `.arg<M>`. Each slot path is compared once, for the first
+// signature naming a record there; a slot only the annotation has is left to the
+// arity and return-count rules.
+function recordSlots(
+  fn: AnnotatedFunction,
+  symbol: ts.Symbol,
+  checker: ts.TypeChecker,
+  model: AnnotationModel,
+): RecordSlot[] {
+  const declared = declaredSlotTypes(
+    declaredSignatures([checker.getTypeOfSymbol(symbol)], checker),
+    checker,
+  );
+  const found = new Map<string, RecordSlot>();
+  const visit = (
+    slot: string,
+    types: readonly string[],
+    declaredTypes: readonly ts.Type[] | undefined,
+  ) => {
+    if (found.has(slot) || declaredTypes === undefined) return;
+    const cls = recordClassOf(types, model, fn.surface);
+    if (cls) found.set(slot, { slot, cls, declared: declaredTypes });
+  };
+  for (const signature of [fn, ...fn.overloads]) {
+    signature.params.forEach((param, i) => {
+      if (param.vararg) return;
+      const index = i + 1;
+      const declaredTypes = declared.params.get(index);
+      visit(String(index), param.types, declaredTypes);
+      const callbacks = param.types.filter((type) => FUN_TYPE.test(type));
+      if (callbacks.length === 0 || declaredTypes === undefined) return;
+      const callbackSlots = declaredSlotTypes(declaredSignatures(declaredTypes, checker), checker);
+      for (const callback of callbacks) {
+        parseFunSignature(callback).params.forEach((arg, j) => {
+          if (!arg.vararg)
+            visit(`${index}.arg${j + 1}`, arg.types, callbackSlots.params.get(j + 1));
+        });
+      }
+    });
+    signature.returns.forEach((returned, i) => {
+      if (!isVarargReturn(returned)) {
+        visit(`return${i + 1}`, returned.types, declared.returns.get(i + 1));
+      }
+    });
+  }
+  return [...found.values()];
+}
+
 export function defaultTarget(): ApiTarget {
   const target = loadApiTargets().find((candidate) => candidate.default === true);
   if (!target) throw new Error("api-targets.json: no default target");
@@ -491,6 +703,9 @@ export interface AnnotationDiff {
   readonly mismatches: Map<string, AnnotationMismatch>;
   // Declared slot types with no Lua kind.
   readonly unmapped: string[];
+  // `<surface>:<fqn>:<slot>` of every slot whose record class was compared
+  // field by field.
+  readonly recordSlots: string[];
   readonly model: AnnotationModel;
 }
 
@@ -530,7 +745,8 @@ function declaredValueKinds(
 // functions and namespace values are compared within the target's modules;
 // editor ones within the namespaces upstream annotates functions in, read from
 // the editor-script surface so the editor overlays count. A value is a
-// `---@field` of the namespace's `defold_api.<ns>` class.
+// `---@field` of the namespace's `defold_api.<ns>` class. A function both sides
+// declare also has each record class its slots name compared field by field.
 export function diffAllAnnotated(target: ApiTarget = defaultTarget()): AnnotationDiff {
   const model = loadAnnotations(target);
   const annotatedNamespaces = (surface: AnnotationSurface) =>
@@ -544,10 +760,13 @@ export function diffAllAnnotated(target: ApiTarget = defaultTarget()): Annotatio
   ];
   const mismatches: AnnotationMismatch[] = [];
   const unmapped: string[] = [];
+  const records: string[] = [];
   for (const [surface, namespaces, program] of surfaces) {
     const compared = new Set(namespaces);
     const checked = program();
+    const checker = checked.getTypeChecker();
     const declared = readDeclaredSurface(checked, namespaces);
+    const symbols = declaredMembers(checked, namespaces).functions;
     const classes = [...model.classes.values()].filter(
       (cls) =>
         cls.surface === surface &&
@@ -578,20 +797,23 @@ export function diffAllAnnotated(target: ApiTarget = defaultTarget()): Annotatio
       }
     }
     for (const name of names) {
-      mismatches.push(
-        ...diffAnnotated(
-          model.functions.get(`${surface}:${name}`),
-          declared.functions.get(name),
-          model,
-          surface,
-        ),
-      );
+      const annotated = model.functions.get(`${surface}:${name}`);
+      mismatches.push(...diffAnnotated(annotated, declared.functions.get(name), model, surface));
+      const symbol = symbols.get(name);
+      if (!annotated || !symbol) continue;
+      for (const { slot, cls, declared: types } of recordSlots(annotated, symbol, checker, model)) {
+        const recordUnmapped: string[] = [];
+        const record = declaredRecord(types, checker, recordUnmapped, `${name} ${slot}`);
+        unmapped.push(...recordUnmapped.map((entry) => `${surface}: ${entry}`));
+        records.push(`${surface}:${name}:${slot}`);
+        mismatches.push(...diffAnnotatedRecord({ surface, name, slot }, cls, record, model));
+      }
     }
   }
   const entries = mismatches
     .map((m): [string, AnnotationMismatch] => [annotationMismatchKey(m), m])
     .sort(([a], [b]) => a.localeCompare(b));
-  return { mismatches: new Map(entries), unmapped, model };
+  return { mismatches: new Map(entries), unmapped, recordSlots: records.sort(), model };
 }
 
 export type SlotCorrection =

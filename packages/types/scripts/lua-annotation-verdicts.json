@@ -17,6 +17,18 @@
     "annotated": "optional",
     "declared": "required"
   },
+  "editor:zip.unpack:required-as-optional:2.on_conflict": {
+    "verdict": "accepted",
+    "reason": "the editor's zip.unpack coercer marks on_conflict :opt (editor/src/clj/editor/editor_extensions/zip.clj:150, tag 1.14.1) and defaults it to :error (:162); the annotation's own opts doc says conflict handling defaults to zip.ON_CONFLICT.ERROR",
+    "annotated": "required",
+    "declared": "optional"
+  },
+  "editor:zip.unpack:required-as-optional:3.on_conflict": {
+    "verdict": "accepted",
+    "reason": "the editor's zip.unpack coercer marks on_conflict :opt (editor/src/clj/editor/editor_extensions/zip.clj:150, tag 1.14.1) and defaults it to :error (:162); the annotation's own opts doc says conflict handling defaults to zip.ON_CONFLICT.ERROR",
+    "annotated": "required",
+    "declared": "optional"
+  },
   "runtime:b2d.body.create_fixture:arity": {
     "verdict": "accepted",
     "reason": "engine binding takes 2..2: Body_CreateFixture (script_box2d_body_v2.cpp) passes slot 2 to CheckFixtureDef, which runs luaL_checktype(L, 2, LUA_TTABLE), so the annotation's `(body, shape, density)` overload raises",
@@ -262,6 +274,114 @@
     "reason": "positional merge of the (body, shape_index, ...) overload: CheckShape and GetShapeValueIndex in script_box2d_shape_v3.cpp shift every value argument one slot right when slot 1 is a body; each overload alone matches the annotation",
     "annotated": "boolean",
     "declared": "boolean|table"
+  },
+  "runtime:b2d.world.cast_ray_closest:required-as-optional:return1.fixture": {
+    "verdict": "accepted",
+    "reason": "`fixture` exists only on the Box2D v2 b2d.fixture_cast_hit; the declaration's Box2dBackendResult unions both backends' hits, so the field is optional there. The annotation types the v3 b2d.shape_cast_hit in an @overload, and the report compares the primary signature's v2 class",
+    "annotated": "required",
+    "declared": "optional"
+  },
+  "runtime:b2d.world.cast_ray_closest:undeclared-field:return1.shape.is_chain_segment": {
+    "verdict": "accepted",
+    "reason": "is_chain_segment, material and shape_id exist only on the Box2D v3 b2d.shape_info, which the annotation types in an @overload; the declaration's Box2dBackendResult unions both backends' results, and the report compares the primary signature's v2 b2d.fixture_info",
+    "annotated": "absent",
+    "declared": "boolean"
+  },
+  "runtime:b2d.world.cast_ray_closest:undeclared-field:return1.shape.material": {
+    "verdict": "accepted",
+    "reason": "is_chain_segment, material and shape_id exist only on the Box2D v3 b2d.shape_info, which the annotation types in an @overload; the declaration's Box2dBackendResult unions both backends' results, and the report compares the primary signature's v2 b2d.fixture_info",
+    "annotated": "absent",
+    "declared": "number"
+  },
+  "runtime:b2d.world.cast_ray_closest:undeclared-field:return1.shape.shape_id": {
+    "verdict": "accepted",
+    "reason": "is_chain_segment, material and shape_id exist only on the Box2D v3 b2d.shape_info, which the annotation types in an @overload; the declaration's Box2dBackendResult unions both backends' results, and the report compares the primary signature's v2 b2d.fixture_info",
+    "annotated": "absent",
+    "declared": "userdata"
+  },
+  "runtime:b2d.world.cast_ray:required-as-optional:return1.fixture": {
+    "verdict": "accepted",
+    "reason": "`fixture` exists only on the Box2D v2 b2d.fixture_cast_hit; the declaration's Box2dBackendResult unions both backends' hits, so the field is optional there. The annotation types the v3 b2d.shape_cast_hit in an @overload, and the report compares the primary signature's v2 class",
+    "annotated": "required",
+    "declared": "optional"
+  },
+  "runtime:b2d.world.cast_ray:undeclared-field:return1.shape.is_chain_segment": {
+    "verdict": "accepted",
+    "reason": "is_chain_segment, material and shape_id exist only on the Box2D v3 b2d.shape_info, which the annotation types in an @overload; the declaration's Box2dBackendResult unions both backends' results, and the report compares the primary signature's v2 b2d.fixture_info",
+    "annotated": "absent",
+    "declared": "boolean"
+  },
+  "runtime:b2d.world.cast_ray:undeclared-field:return1.shape.material": {
+    "verdict": "accepted",
+    "reason": "is_chain_segment, material and shape_id exist only on the Box2D v3 b2d.shape_info, which the annotation types in an @overload; the declaration's Box2dBackendResult unions both backends' results, and the report compares the primary signature's v2 b2d.fixture_info",
+    "annotated": "absent",
+    "declared": "number"
+  },
+  "runtime:b2d.world.cast_ray:undeclared-field:return1.shape.shape_id": {
+    "verdict": "accepted",
+    "reason": "is_chain_segment, material and shape_id exist only on the Box2D v3 b2d.shape_info, which the annotation types in an @overload; the declaration's Box2dBackendResult unions both backends' results, and the report compares the primary signature's v2 b2d.fixture_info",
+    "annotated": "absent",
+    "declared": "userdata"
+  },
+  "runtime:b2d.world.cast_shape:required-as-optional:return1.fixture": {
+    "verdict": "accepted",
+    "reason": "`fixture` exists only on the Box2D v2 b2d.fixture_cast_hit; the declaration's Box2dBackendResult unions both backends' hits, so the field is optional there. The annotation types the v3 b2d.shape_cast_hit in an @overload, and the report compares the primary signature's v2 class",
+    "annotated": "required",
+    "declared": "optional"
+  },
+  "runtime:b2d.world.cast_shape:undeclared-field:return1.shape.is_chain_segment": {
+    "verdict": "accepted",
+    "reason": "is_chain_segment, material and shape_id exist only on the Box2D v3 b2d.shape_info, which the annotation types in an @overload; the declaration's Box2dBackendResult unions both backends' results, and the report compares the primary signature's v2 b2d.fixture_info",
+    "annotated": "absent",
+    "declared": "boolean"
+  },
+  "runtime:b2d.world.cast_shape:undeclared-field:return1.shape.material": {
+    "verdict": "accepted",
+    "reason": "is_chain_segment, material and shape_id exist only on the Box2D v3 b2d.shape_info, which the annotation types in an @overload; the declaration's Box2dBackendResult unions both backends' results, and the report compares the primary signature's v2 b2d.fixture_info",
+    "annotated": "absent",
+    "declared": "number"
+  },
+  "runtime:b2d.world.cast_shape:undeclared-field:return1.shape.shape_id": {
+    "verdict": "accepted",
+    "reason": "is_chain_segment, material and shape_id exist only on the Box2D v3 b2d.shape_info, which the annotation types in an @overload; the declaration's Box2dBackendResult unions both backends' results, and the report compares the primary signature's v2 b2d.fixture_info",
+    "annotated": "absent",
+    "declared": "userdata"
+  },
+  "runtime:b2d.world.overlap_aabb:undeclared-field:return1.is_chain_segment": {
+    "verdict": "accepted",
+    "reason": "is_chain_segment, material and shape_id exist only on the Box2D v3 b2d.shape_info, which the annotation types in an @overload; the declaration's Box2dBackendResult unions both backends' results, and the report compares the primary signature's v2 b2d.fixture_info",
+    "annotated": "absent",
+    "declared": "boolean"
+  },
+  "runtime:b2d.world.overlap_aabb:undeclared-field:return1.material": {
+    "verdict": "accepted",
+    "reason": "is_chain_segment, material and shape_id exist only on the Box2D v3 b2d.shape_info, which the annotation types in an @overload; the declaration's Box2dBackendResult unions both backends' results, and the report compares the primary signature's v2 b2d.fixture_info",
+    "annotated": "absent",
+    "declared": "number"
+  },
+  "runtime:b2d.world.overlap_aabb:undeclared-field:return1.shape_id": {
+    "verdict": "accepted",
+    "reason": "is_chain_segment, material and shape_id exist only on the Box2D v3 b2d.shape_info, which the annotation types in an @overload; the declaration's Box2dBackendResult unions both backends' results, and the report compares the primary signature's v2 b2d.fixture_info",
+    "annotated": "absent",
+    "declared": "userdata"
+  },
+  "runtime:b2d.world.overlap_shape:undeclared-field:return1.is_chain_segment": {
+    "verdict": "accepted",
+    "reason": "is_chain_segment, material and shape_id exist only on the Box2D v3 b2d.shape_info, which the annotation types in an @overload; the declaration's Box2dBackendResult unions both backends' results, and the report compares the primary signature's v2 b2d.fixture_info",
+    "annotated": "absent",
+    "declared": "boolean"
+  },
+  "runtime:b2d.world.overlap_shape:undeclared-field:return1.material": {
+    "verdict": "accepted",
+    "reason": "is_chain_segment, material and shape_id exist only on the Box2D v3 b2d.shape_info, which the annotation types in an @overload; the declaration's Box2dBackendResult unions both backends' results, and the report compares the primary signature's v2 b2d.fixture_info",
+    "annotated": "absent",
+    "declared": "number"
+  },
+  "runtime:b2d.world.overlap_shape:undeclared-field:return1.shape_id": {
+    "verdict": "accepted",
+    "reason": "is_chain_segment, material and shape_id exist only on the Box2D v3 b2d.shape_info, which the annotation types in an @overload; the declaration's Box2dBackendResult unions both backends' results, and the report compares the primary signature's v2 b2d.fixture_info",
+    "annotated": "absent",
+    "declared": "userdata"
   },
   "runtime:buffer.get_bytes:arity": {
     "verdict": "accepted",
@@ -527,6 +647,18 @@
     "annotated": "hash|string|url",
     "declared": "string|url"
   },
+  "runtime:compute.get_textures:too-loose:return1.handle": {
+    "verdict": "accepted",
+    "reason": "PushTextureInfo (gamesys_script.cpp:165) pushes the texture handle as a number asset handle; the declaration keeps the Opaque<\"texture\"> brand so a texture handle is never passed where a plain number or another handle is expected, as the accepted render.render_target verdicts do for render targets",
+    "annotated": "number",
+    "declared": "userdata"
+  },
+  "runtime:compute.get_textures:too-narrow:return1.handle": {
+    "verdict": "accepted",
+    "reason": "PushTextureInfo (gamesys_script.cpp:165) pushes the texture handle as a number asset handle; the declaration keeps the Opaque<\"texture\"> brand so a texture handle is never passed where a plain number or another handle is expected, as the accepted render.render_target verdicts do for render targets",
+    "annotated": "number",
+    "declared": "userdata"
+  },
   "runtime:factory.create:too-narrow:1": {
     "verdict": "corrected",
     "correction": "PARAM_TYPE_CORRECTIONS:factory.create:param:url",
@@ -629,6 +761,12 @@
     "annotated": "hash|string|table|url",
     "declared": "boolean|hash|string|table|url"
   },
+  "runtime:go.get:too-loose:3.key": {
+    "verdict": "accepted",
+    "reason": "go.get, go.set, gui.get and gui.set read their options table through LuaToPropertyOptions (gameobject_script.cpp:888 and :1040, gui_script.cpp:990 and :1167), whose ParsePropertyOptionKey and ParsePropertyOptionKeys read `key` and each `keys` entry with dmScript::CheckHashOrString (gameobject_script_util.cpp:91, :150); the annotation types `key` as a hash only",
+    "annotated": "hash",
+    "declared": "hash|string"
+  },
   "runtime:go.get:too-loose:return1": {
     "verdict": "accepted",
     "reason": "the annotation omits matrix4 and table: LuaPushVar (gameobject_props_lua.cpp) pushes a PROPERTY_TYPE_MATRIX4 property through dmScript::PushMatrix4, and gameobject_script.cpp:Script_Get reads an array property without `index` into a table it fills with lua_newtable and lua_rawseti from 1 (:866-885), which the declaration types as Vector4[]",
@@ -652,6 +790,12 @@
     "reason": "Script_Set (gameobject_script.cpp) iterates a table at slot 3 with lua_istable and LuaToVar per element, so the declared Vector4[] array value is real, and LuaToVar (gameobject_props_lua.cpp) takes a Matrix4 through dmScript::ToMatrix4",
     "annotated": "boolean|hash|number|quat|string|url|userdata|vector3|vector4",
     "declared": "boolean|hash|matrix4|number|quat|string|table|url|vector3|vector4"
+  },
+  "runtime:go.set:too-loose:4.key": {
+    "verdict": "accepted",
+    "reason": "go.get, go.set, gui.get and gui.set read their options table through LuaToPropertyOptions (gameobject_script.cpp:888 and :1040, gui_script.cpp:990 and :1167), whose ParsePropertyOptionKey and ParsePropertyOptionKeys read `key` and each `keys` entry with dmScript::CheckHashOrString (gameobject_script_util.cpp:91, :150); the annotation types `key` as a hash only",
+    "annotated": "hash",
+    "declared": "hash|string"
   },
   "runtime:go.set:too-narrow:3": {
     "verdict": "accepted",
@@ -682,6 +826,12 @@
     "correction": "OPTIONAL_SLOT_CORRECTIONS:go.world_to_local_transform:param:url",
     "annotated": "required",
     "declared": "optional"
+  },
+  "runtime:graphics.get_adapter_info:undeclared-field:return1.limits.max_storage_buffers_per_stage": {
+    "verdict": "accepted",
+    "reason": "the engine pushes max_storage_buffers_per_stage with PUSH_LIMIT beside the other limits (script_graphics.cpp:445); the annotation's graphics.adapter_limits omits it",
+    "annotated": "absent",
+    "declared": "number"
   },
   "runtime:gui.animate:too-narrow:2": {
     "verdict": "accepted",
@@ -941,17 +1091,53 @@
     "annotated": "number|quat|vector3|vector4",
     "declared": "hash|matrix4|number|quat|vector3|vector4"
   },
+  "runtime:gui.set:too-loose:4.key": {
+    "verdict": "accepted",
+    "reason": "go.get, go.set, gui.get and gui.set read their options table through LuaToPropertyOptions (gameobject_script.cpp:888 and :1040, gui_script.cpp:990 and :1167), whose ParsePropertyOptionKey and ParsePropertyOptionKeys read `key` and each `keys` entry with dmScript::CheckHashOrString (gameobject_script_util.cpp:91, :150); the annotation types `key` as a hash only",
+    "annotated": "hash",
+    "declared": "hash|string"
+  },
   "runtime:gui.set:too-narrow:2": {
     "verdict": "accepted",
     "reason": "gui-overloads.d.ts takes a node property name, a gui.PROP_* constant or a hash: gui_script.cpp:LuaSet reads the property with CheckHashOrString(L, 2) (:1116), which raises on a number, and SETPROP (:5173) pushes each gui.PROP_* with lua_pushliteral, a string, so the annotation's integer enum is the generator default",
     "annotated": "hash|number|string",
     "declared": "hash|string"
   },
+  "runtime:gui.set:undeclared-field:4.keys": {
+    "verdict": "accepted",
+    "reason": "gui.set reads its options table through LuaToPropertyOptions (gui_script.cpp:1167), whose ParsePropertyOptionKeys reads a `keys` list of hashes or strings (gameobject_script_util.cpp:127-150); the annotation's gui.set options leave `keys` out",
+    "annotated": "absent",
+    "declared": "table"
+  },
   "runtime:html5.set_interaction_listener:arity": {
     "verdict": "accepted",
     "reason": "engine binding takes 1..1: luaL_checkany(L, 1) raises on an omitted argument; nil is passed explicitly to remove the listener",
     "annotated": "0..1",
     "declared": "1..1"
+  },
+  "runtime:http.request:required-as-optional:3.arg3.status": {
+    "verdict": "accepted",
+    "reason": "the callback also receives progress events: PostProgress (script_http.cpp:179-190) posts an HttpRequestProgress with no status, so the declaration's response (src/http-overloads.d.ts) makes status optional; the annotation's http.response types only the final response",
+    "annotated": "required",
+    "declared": "optional"
+  },
+  "runtime:http.request:undeclared-field:3.arg3.bytes_sent": {
+    "verdict": "accepted",
+    "reason": "PostProgress sets bytes_sent on a progress event (script_http.cpp:182); the annotation's http.response omits it",
+    "annotated": "absent",
+    "declared": "number"
+  },
+  "runtime:http.request:undeclared-field:3.arg3.url": {
+    "verdict": "accepted",
+    "reason": "the engine sets url on the final response (script_http.cpp:164) and on a progress event (:185); the annotation's http.response omits it",
+    "annotated": "absent",
+    "declared": "string"
+  },
+  "runtime:http.request:undeclared-field:6.proxy": {
+    "verdict": "accepted",
+    "reason": "the engine reads a `proxy` string from the options table (script_http.cpp:448); the annotation's http.request_options omits it",
+    "annotated": "absent",
+    "declared": "string"
   },
   "runtime:label.get_layout_objects:too-narrow:1": {
     "verdict": "corrected",
@@ -964,6 +1150,18 @@
     "correction": "PARAM_TYPE_CORRECTIONS:label.get_text:param:url",
     "annotated": "hash|string|url",
     "declared": "string|url"
+  },
+  "runtime:material.get_textures:too-loose:return1.handle": {
+    "verdict": "accepted",
+    "reason": "PushTextureInfo (gamesys_script.cpp:165) pushes the texture handle as a number asset handle; the declaration keeps the Opaque<\"texture\"> brand so a texture handle is never passed where a plain number or another handle is expected, as the accepted render.render_target verdicts do for render targets",
+    "annotated": "number",
+    "declared": "userdata"
+  },
+  "runtime:material.get_textures:too-narrow:return1.handle": {
+    "verdict": "accepted",
+    "reason": "PushTextureInfo (gamesys_script.cpp:165) pushes the texture handle as a number asset handle; the declaration keeps the Opaque<\"texture\"> brand so a texture handle is never passed where a plain number or another handle is expected, as the accepted render.render_target verdicts do for render targets",
+    "annotated": "number",
+    "declared": "userdata"
   },
   "runtime:model.get_aabb:too-narrow:1": {
     "verdict": "corrected",
@@ -1096,6 +1294,12 @@
     "correction": "PARAM_TYPE_CORRECTIONS:physics.get_shape:param:url",
     "annotated": "hash|string|url",
     "declared": "string|url"
+  },
+  "runtime:physics.raycast:missing-field:return1.request_id": {
+    "verdict": "accepted",
+    "reason": "the synchronous physics.raycast result carries fraction, position, normal, group and id only (PushRayCastResponse, script_physics.cpp:458-475); request_id belongs to the asynchronous ray_cast_response message, whose shape the annotation shares",
+    "annotated": "integer",
+    "declared": "absent"
   },
   "runtime:physics.set_group:too-loose:2": {
     "verdict": "corrected",
@@ -1289,6 +1493,18 @@
     "annotated": "optional",
     "declared": "required"
   },
+  "runtime:resource.create_sound_data:optional-as-required:2.data": {
+    "verdict": "accepted",
+    "reason": "CreateSoundData reads data with CheckBufferOrString (script_resource.cpp:2901-2902), which takes a buffer or a string and raises on anything else, nil included (:2818-2836); the annotation types it as an optional string",
+    "annotated": "optional",
+    "declared": "required"
+  },
+  "runtime:resource.create_sound_data:too-loose:2.data": {
+    "verdict": "accepted",
+    "reason": "CreateSoundData reads data with CheckBufferOrString (script_resource.cpp:2901-2902), which takes a buffer or a string and raises on anything else, nil included (:2818-2836); the annotation types it as an optional string",
+    "annotated": "string",
+    "declared": "buffer|string"
+  },
   "runtime:resource.create_texture_async:arity": {
     "verdict": "accepted",
     "reason": "engine binding takes 4..4: CreateCallback runs luaL_checktype(L, 4, LUA_TFUNCTION) despite the binding's 'callback is optional' comment, so slot 4 cannot be omitted and slot 3 (`buffer`, read only when not nil) must be passed positionally",
@@ -1319,6 +1535,30 @@
     "annotated": "hash|number|string",
     "declared": "hash|number|string|userdata"
   },
+  "runtime:resource.get_render_target_info:too-loose:return1.attachments.handle": {
+    "verdict": "accepted",
+    "reason": "PushTextureInfo (gamesys_script.cpp:165) pushes the texture handle as a number asset handle; the declaration keeps the Opaque<\"texture\"> brand so a texture handle is never passed where a plain number or another handle is expected, as the accepted render.render_target verdicts do for render targets",
+    "annotated": "number",
+    "declared": "userdata"
+  },
+  "runtime:resource.get_render_target_info:too-loose:return1.handle": {
+    "verdict": "accepted",
+    "reason": "GetRenderTargetInfo pushes the render target handle as a number asset handle (script_resource.cpp:1793); the declaration keeps the Opaque<\"render_target\"> brand, as the accepted render.render_target verdicts do",
+    "annotated": "number",
+    "declared": "userdata"
+  },
+  "runtime:resource.get_render_target_info:too-narrow:return1.attachments.handle": {
+    "verdict": "accepted",
+    "reason": "PushTextureInfo (gamesys_script.cpp:165) pushes the texture handle as a number asset handle; the declaration keeps the Opaque<\"texture\"> brand so a texture handle is never passed where a plain number or another handle is expected, as the accepted render.render_target verdicts do for render targets",
+    "annotated": "number",
+    "declared": "userdata"
+  },
+  "runtime:resource.get_render_target_info:too-narrow:return1.handle": {
+    "verdict": "accepted",
+    "reason": "GetRenderTargetInfo pushes the render target handle as a number asset handle (script_resource.cpp:1793); the declaration keeps the Opaque<\"render_target\"> brand, as the accepted render.render_target verdicts do",
+    "annotated": "number",
+    "declared": "userdata"
+  },
   "runtime:resource.get_text_metrics:too-loose:1": {
     "verdict": "corrected",
     "correction": "PARAM_TYPE_CORRECTIONS:resource.get_text_metrics:param:url",
@@ -1330,6 +1570,18 @@
     "correction": "PARAM_TYPE_CORRECTIONS:resource.get_texture_info:param:path",
     "annotated": "hash|number|string",
     "declared": "hash|number|string|userdata"
+  },
+  "runtime:resource.get_texture_info:too-loose:return1.handle": {
+    "verdict": "accepted",
+    "reason": "PushTextureInfo (gamesys_script.cpp:165) pushes the texture handle as a number asset handle; the declaration keeps the Opaque<\"texture\"> brand so a texture handle is never passed where a plain number or another handle is expected, as the accepted render.render_target verdicts do for render targets",
+    "annotated": "number",
+    "declared": "userdata"
+  },
+  "runtime:resource.get_texture_info:too-narrow:return1.handle": {
+    "verdict": "accepted",
+    "reason": "PushTextureInfo (gamesys_script.cpp:165) pushes the texture handle as a number asset handle; the declaration keeps the Opaque<\"texture\"> brand so a texture handle is never passed where a plain number or another handle is expected, as the accepted render.render_target verdicts do for render targets",
+    "annotated": "number",
+    "declared": "userdata"
   },
   "runtime:resource.material:too-loose:return1": {
     "verdict": "accepted",
@@ -1478,6 +1730,42 @@
   "runtime:sound.set_pan:optional-as-required:2": {
     "verdict": "corrected",
     "correction": "REQUIRED_SLOT_CORRECTIONS:sound.set_pan:param:pan",
+    "annotated": "optional",
+    "declared": "required"
+  },
+  "runtime:sound.stop:required-as-optional:2.play_id": {
+    "verdict": "accepted",
+    "reason": "CheckPlayId (script_sound.cpp:592-604) reads play_id only when it is not nil and otherwise stops every voice; the annotation marks it required",
+    "annotated": "required",
+    "declared": "optional"
+  },
+  "runtime:sys.get_ifaddrs:undeclared-field:return1.family": {
+    "verdict": "accepted",
+    "reason": "the engine sets family to \"ipv4\" or \"ipv6\", or nil for another address family (script_sys.cpp:1037-1049), which the declaration types as optional; the annotation's sys.interface_info omits it",
+    "annotated": "absent",
+    "declared": "string"
+  },
+  "runtime:sys.get_sys_info:optional-as-required:return1.device_ident": {
+    "verdict": "accepted",
+    "reason": "Sys_GetSysInfo (script_sys.cpp:833-865) pushes device_model, manufacturer, device_ident and user_agent unconditionally; ignore_secure only skips filling them (:827-830), each is a string (user_agent falls back to \"\"), so the field is always present",
+    "annotated": "optional",
+    "declared": "required"
+  },
+  "runtime:sys.get_sys_info:optional-as-required:return1.device_model": {
+    "verdict": "accepted",
+    "reason": "Sys_GetSysInfo (script_sys.cpp:833-865) pushes device_model, manufacturer, device_ident and user_agent unconditionally; ignore_secure only skips filling them (:827-830), each is a string (user_agent falls back to \"\"), so the field is always present",
+    "annotated": "optional",
+    "declared": "required"
+  },
+  "runtime:sys.get_sys_info:optional-as-required:return1.manufacturer": {
+    "verdict": "accepted",
+    "reason": "Sys_GetSysInfo (script_sys.cpp:833-865) pushes device_model, manufacturer, device_ident and user_agent unconditionally; ignore_secure only skips filling them (:827-830), each is a string (user_agent falls back to \"\"), so the field is always present",
+    "annotated": "optional",
+    "declared": "required"
+  },
+  "runtime:sys.get_sys_info:optional-as-required:return1.user_agent": {
+    "verdict": "accepted",
+    "reason": "Sys_GetSysInfo (script_sys.cpp:833-865) pushes device_model, manufacturer, device_ident and user_agent unconditionally; ignore_secure only skips filling them (:827-830), each is a string (user_agent falls back to \"\"), so the field is always present",
     "annotated": "optional",
     "declared": "required"
   },

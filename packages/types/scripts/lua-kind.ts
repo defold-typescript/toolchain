@@ -360,6 +360,216 @@ interface SlotAccumulator {
   fields: Set<string> | null;
 }
 
+// `go.get<P>()(url, key)`: the empty call only applies a type argument and the
+// transpiler erases it, so the inner call is the one Lua sees.
+function appliesTypeArgumentOnly(signature: ts.Signature): boolean {
+  return (
+    signature.getParameters().length === 0 &&
+    (signature.getTypeParameters()?.length ?? 0) > 0 &&
+    signature.getReturnType().getCallSignatures().length > 0
+  );
+}
+
+// The call signatures Lua sees across `types`, nil members dropped and each
+// union member read on its own, so `callback?: A | B` yields both A's and B's.
+export function declaredSignatures(
+  types: readonly ts.Type[],
+  checker: ts.TypeChecker,
+): ts.Signature[] {
+  const out: ts.Signature[] = [];
+  for (const type of types) {
+    const present = checker.getNonNullableType(type);
+    for (const member of present.isUnion() ? present.types : [present]) {
+      for (const signature of member.getCallSignatures()) {
+        if (!appliesTypeArgumentOnly(signature)) out.push(signature);
+      }
+    }
+  }
+  return out;
+}
+
+export interface DeclaredSlotTypes {
+  // The type each signature declares at a fixed 1-based argument position; a
+  // variadic tail has no fixed position and is left out.
+  readonly params: ReadonlyMap<number, readonly ts.Type[]>;
+  // The type each signature returns at a 1-based position, a multi-return per
+  // fixed element.
+  readonly returns: ReadonlyMap<number, readonly ts.Type[]>;
+}
+
+export function declaredSlotTypes(
+  signatures: readonly ts.Signature[],
+  checker: ts.TypeChecker,
+): DeclaredSlotTypes {
+  const params = new Map<number, ts.Type[]>();
+  const returns = new Map<number, ts.Type[]>();
+  const add = (map: Map<number, ts.Type[]>, index: number, types: readonly ts.Type[]) => {
+    const list = map.get(index) ?? [];
+    for (const type of types) if (!list.includes(type)) list.push(type);
+    map.set(index, list);
+  };
+  for (const signature of signatures) {
+    signaturePositions(signature.getParameters(), checker).forEach((position, i) => {
+      if (position && !position.rest) add(params, i + 1, position.types);
+    });
+    returnTypes(signature, checker).forEach((type, i) => {
+      add(returns, i + 1, [type]);
+    });
+  }
+  return { params, returns };
+}
+
+export interface DeclaredField {
+  // Nil removed unless nil is all the field holds; `optional` carries the rest.
+  readonly kinds: DeclaredKinds;
+  // Some member lacks the field, marks it `?`, or lets it hold `undefined`.
+  readonly optional: boolean;
+  // The field's own fields, when its type is a record too.
+  readonly record: DeclaredRecord | null;
+}
+
+export type DeclaredRecord = ReadonlyMap<string, DeclaredField>;
+
+const KEYED_TABLES: ReadonlySet<string> = new Set([
+  "LuaMap",
+  "ReadonlyLuaMap",
+  "LuaTable",
+  "LuaPairsIterable",
+]);
+
+// A TSTL keyed table holds its values the way an array holds its elements:
+// `material.get_textures` declares the sparse list it returns as
+// `LuaMap<number, T>`.
+function keyedTableValue(type: ts.Type, checker: ts.TypeChecker): ts.Type | undefined {
+  const symbol = type.getSymbol();
+  if (!symbol || !KEYED_TABLES.has(symbol.name)) return undefined;
+  const file = symbol.declarations?.[0]?.getSourceFile().fileName.replaceAll("\\", "/");
+  if (!file?.includes("/@typescript-to-lua/language-extensions/")) return undefined;
+  return checker.getTypeArguments(type as ts.TypeReference)[1];
+}
+
+// TSTL's `__tstlIterable`-style brands and symbol-keyed members exist only in
+// the type system.
+function isTypeOnlyMember(name: string): boolean {
+  return name.startsWith("__@") || name.startsWith("__tstl");
+}
+
+const RESOLVED_THROUGH_CONSTRAINT =
+  ts.TypeFlags.TypeParameter |
+  ts.TypeFlags.IndexedAccess |
+  ts.TypeFlags.Conditional |
+  ts.TypeFlags.Substitution;
+
+// The table types a caller's object literal is checked against: nil dropped,
+// generics read through their constraint, unions flattened, and an array, tuple
+// or keyed table read as the element types it holds. A member whose kind is
+// anything but `table` (a core type, a branded primitive, a function) is not a
+// record.
+function recordMembers(
+  types: readonly ts.Type[],
+  checker: ts.TypeChecker,
+  out: ts.Type[] = [],
+): ts.Type[] {
+  for (const type of types) {
+    if (type.flags & (ts.TypeFlags.Undefined | ts.TypeFlags.Null | ts.TypeFlags.Void)) continue;
+    if (type.isUnion()) {
+      recordMembers(type.types, checker, out);
+      continue;
+    }
+    if (type.flags & RESOLVED_THROUGH_CONSTRAINT) {
+      const constraint = checker.getBaseConstraintOfType(type);
+      if (constraint && constraint !== type) recordMembers([constraint], checker, out);
+      continue;
+    }
+    if (checker.isArrayType(type) || checker.isTupleType(type)) {
+      recordMembers(checker.getTypeArguments(type as ts.TypeReference), checker, out);
+      continue;
+    }
+    const value = keyedTableValue(type, checker);
+    if (value) {
+      recordMembers([value], checker, out);
+      continue;
+    }
+    let kinds: DeclaredKinds;
+    try {
+      kinds = declaredKinds(type, checker);
+    } catch (error) {
+      if (error instanceof UnmappedLuaKindError) continue;
+      throw error;
+    }
+    if (kinds !== "any" && kinds.length === 1 && kinds[0] === "table" && !out.includes(type)) {
+      out.push(type);
+    }
+  }
+  return out;
+}
+
+export function isFunctionKinds(kinds: DeclaredKinds): boolean {
+  if (kinds === "any") return false;
+  const present = kinds.filter((kind) => kind !== "nil");
+  return present.length > 0 && present.every((kind) => kind === "function");
+}
+
+function readRecord(
+  types: readonly ts.Type[],
+  checker: ts.TypeChecker,
+  unmapped: string[],
+  label: string,
+  seen: Set<ts.Type>,
+): DeclaredRecord | null {
+  const members = recordMembers(types, checker).filter((member) => !seen.has(member));
+  if (members.length === 0) return null;
+  const byName = new Map<string, { types: ts.Type[]; marked: boolean; holders: number }>();
+  for (const member of members) {
+    for (const property of checker.getPropertiesOfType(member)) {
+      if (isTypeOnlyMember(property.name)) continue;
+      const entry = byName.get(property.name) ?? { types: [], marked: false, holders: 0 };
+      entry.types.push(checker.getTypeOfSymbol(property));
+      entry.marked ||= (property.flags & ts.SymbolFlags.Optional) !== 0;
+      entry.holders += 1;
+      byName.set(property.name, entry);
+    }
+  }
+  for (const member of members) seen.add(member);
+  const record = new Map<string, DeclaredField>();
+  for (const [name, entry] of [...byName].sort(([a], [b]) => a.localeCompare(b))) {
+    const fieldLabel = `${label}.${name}`;
+    const kinds = new Set<LuaKind>();
+    let any = false;
+    for (const type of entry.types) {
+      const found = mappedKinds(type, checker, unmapped, fieldLabel);
+      if (found === "any") any = true;
+      else for (const kind of found) kinds.add(kind);
+    }
+    const all: DeclaredKinds = any ? "any" : [...kinds].sort();
+    if (isFunctionKinds(all)) continue;
+    const present = all === "any" ? all : all.filter((kind) => kind !== "nil");
+    record.set(name, {
+      kinds: present === "any" || present.length > 0 ? present : all,
+      optional:
+        entry.marked || entry.holders < members.length || (all !== "any" && kinds.has("nil")),
+      record: readRecord(entry.types, checker, unmapped, fieldLabel, seen),
+    });
+  }
+  for (const member of members) seen.delete(member);
+  return record.size > 0 ? record : null;
+}
+
+// The fields a value of `types` holds, read the way TypeScript checks a
+// caller's object literal against it, or `null` when no member names a field (a
+// `Record`, `unknown` or core type reads whatever it is given). Function-typed,
+// symbol-keyed and TSTL brand members are not fields. An unmapped field type
+// joins `unmapped` under `<label>.<field>`.
+export function declaredRecord(
+  types: ts.Type | readonly ts.Type[],
+  checker: ts.TypeChecker,
+  unmapped: string[] = [],
+  label = "",
+): DeclaredRecord | null {
+  const list: readonly ts.Type[] = Array.isArray(types) ? types : [types as ts.Type];
+  return readRecord(list, checker, unmapped, label, new Set());
+}
+
 function readFunction(
   name: string,
   symbol: ts.Symbol,
@@ -377,15 +587,7 @@ function readFunction(
 
   for (const signature of signatures) {
     const params = signature.getParameters();
-    // `go.get<P>()(url, key)`: the empty call only applies a type argument and
-    // the transpiler erases it, so the inner call is the one Lua sees.
-    if (
-      params.length === 0 &&
-      (signature.getTypeParameters()?.length ?? 0) > 0 &&
-      signature.getReturnType().getCallSignatures().length > 0
-    ) {
-      continue;
-    }
+    if (appliesTypeArgumentOnly(signature)) continue;
     let required = 0;
     let variadic = false;
     const positions = signaturePositions(params, checker);
