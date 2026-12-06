@@ -195,7 +195,7 @@ describe("vendored registration sources", () => {
       expect(() => parseVendoredSources(raw(), "sources.json")).not.toThrow();
     });
 
-    test("an entry with no scriptApi and registration, no tables and no lua", () => {
+    test("an entry with no scriptApi, no tables and no lua", () => {
       expect(
         refuse(review, (entry) => {
           delete entry.tables;
@@ -219,12 +219,21 @@ describe("vendored registration sources", () => {
       ).toThrow(new RegExp(`${review}.*review/src/review\\.cpp.*digest`));
     });
 
-    test("a scriptApi with no registration", () => {
+    test("a scriptApi with neither a registration file nor tables", () => {
       expect(
         refuse(adpf, (entry) => {
-          delete entry.registration;
+          delete entry.tables;
         }),
-      ).toThrow(new RegExp(`${adpf}.*registration`));
+      ).toThrow(new RegExp(`${adpf}.*neither`));
+    });
+
+    test("a scriptApi with both a registration file and tables", () => {
+      expect(
+        refuse(adpf, (entry) => {
+          const [table] = entry.tables as { file: string }[];
+          entry.registration = table?.file;
+        }),
+      ).toThrow(new RegExp(`${adpf}.*both`));
     });
 
     test("a file vendored under another pin", () => {

@@ -344,7 +344,7 @@ export function convertChunks(
   return docs;
 }
 
-function writeApiDoc(dataDir: string, page: string, doc: unknown): void {
+export function writeApiDoc(dataDir: string, page: string, doc: unknown): void {
   writeFileSync(
     join(dataDir, "defold-extensions", "api-doc", `${page}.json`),
     `${JSON.stringify(doc, null, 2)}\n`,

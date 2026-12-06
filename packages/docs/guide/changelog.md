@@ -13,13 +13,14 @@ What changed in each published `defold-typescript` toolchain release.
 
 > Summary:
 >
-> - **[imgui and adpf functions](./resolve.md#dependency-kinds)** are declared by the names their C++ registers, so a documented name the engine leaves `nil` does not compile, and imgui `2.14.0`'s `imgui.text_getsize` refuses an `undefined` `fontid`, which its C++ raises on.
+> - **[Defold extension functions](./resolve.md#dependency-kinds)** are declared only as their C++ registers them, so a documented name the engine leaves `nil` does not compile: imgui and adpf functions go by their registered names, proto's ten `testp3` text functions are gone, and imgui `2.14.0`'s `imgui.text_getsize` refuses an `undefined` `fontid`, which its C++ raises on.
 
 ### Breaking
 
-- `resolve` no longer declares the imgui and adpf functions whose `.script_api` names something the extension's C++ never registers, which the engine leaves `nil`. Call the registered name instead:
-  - **[imgui](https://defold-typescript.github.io/library-data/api/github.com/defold/extension-imgui/imgui)**: `imgui.begin_dragdrop_source`, `imgui.end_dragdrop_source`, `imgui.begin_dragdrop_target`, `imgui.end_dragdrop_target`, `imgui.set_dragdrop_payload` and `imgui.accept_dragdrop_payload` for the `drag_drop` spellings, and, where the doc uses the older names, `imgui.text_getsize` for `imgui.text_get_size`, `imgui.draw_progress` for `imgui.draw_progress_bar`, and `imgui.want_mouse_input`, `imgui.want_keyboard_input` and `imgui.want_text_input` for the `want_capture_*` names.
-  - **[adpf](https://defold-typescript.github.io/library-data/api/github.com/defold/extension-adpf/adpf)**: `adpf.hint.init` and `adpf.thermal.init` for `adpf.hint.initialize` and `adpf.thermal.initialize`.
+- `resolve` no longer declares functions a Defold extension's `.script_api` documents under a name its C++ never registers, which the engine leaves `nil`:
+  - **[imgui](https://defold-typescript.github.io/library-data/api/github.com/defold/extension-imgui/imgui)**: call `imgui.begin_dragdrop_source`, `imgui.end_dragdrop_source`, `imgui.begin_dragdrop_target`, `imgui.end_dragdrop_target`, `imgui.set_dragdrop_payload` and `imgui.accept_dragdrop_payload` for the `drag_drop` spellings, and, where the doc uses the older names, `imgui.text_getsize` for `imgui.text_get_size`, `imgui.draw_progress` for `imgui.draw_progress_bar`, and `imgui.want_mouse_input`, `imgui.want_keyboard_input` and `imgui.want_text_input` for the `want_capture_*` names.
+  - **[adpf](https://defold-typescript.github.io/library-data/api/github.com/defold/extension-adpf/adpf)**: call `adpf.hint.init` and `adpf.thermal.init` for `adpf.hint.initialize` and `adpf.thermal.initialize`.
+  - **[proto](https://defold-typescript.github.io/library-data/api/github.com/defold/extension-proto/proto)**: `proto.encode_testp3_scalars_totext`, `proto.decode_testp3_scalars_fromtext`, `proto.encode_testp3_outer_totext`, `proto.decode_testp3_outer_fromtext`, `proto.encode_testp3_basic_totext`, `proto.decode_testp3_basic_fromtext`, `proto.encode_testp3_container_totext`, `proto.decode_testp3_container_fromtext`, `proto.encode_testp3_oneof_totext` and `proto.decode_testp3_oneof_fromtext` have no registered counterpart, since only the `testp2` messages have text encoding.
 
 ### Fixed
 

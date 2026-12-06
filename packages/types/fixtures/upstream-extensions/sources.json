@@ -1,7 +1,6 @@
 {
   "github.com/defold/extension-imgui@2.14.0": {
     "scriptApi": "github.com/defold/extension-imgui/2.14.0/imgui/api/imgui.script_api",
-    "registration": "github.com/defold/extension-imgui/2.14.0/imgui/src/extension_imgui.cpp",
     "tables": [
       {
         "file": "github.com/defold/extension-imgui/2.14.0/imgui/src/extension_imgui.cpp",
@@ -24,7 +23,6 @@
   },
   "github.com/defold/extension-adpf@5d64f0249109295d3019e457c5228806050ee871": {
     "scriptApi": "github.com/defold/extension-adpf/5d64f0249109295d3019e457c5228806050ee871/adpf/api/adpf.script_api",
-    "registration": "github.com/defold/extension-adpf/5d64f0249109295d3019e457c5228806050ee871/adpf/src/adpf.cpp",
     "tables": [
       {
         "file": "github.com/defold/extension-adpf/5d64f0249109295d3019e457c5228806050ee871/adpf/src/adpf.cpp",
@@ -360,6 +358,7 @@
     }
   },
   "github.com/defold/extension-proto@c9db0928cc5a452caf71d3c30cbff00b567c08d3": {
+    "scriptApi": "github.com/defold/extension-proto/c9db0928cc5a452caf71d3c30cbff00b567c08d3/extension-proto/api/extension-proto.script_api",
     "tables": [
       {
         "file": "github.com/defold/extension-proto/c9db0928cc5a452caf71d3c30cbff00b567c08d3/extension-proto/src/proto.cpp",
@@ -368,6 +367,7 @@
       }
     ],
     "sha256": {
+      "github.com/defold/extension-proto/c9db0928cc5a452caf71d3c30cbff00b567c08d3/extension-proto/api/extension-proto.script_api": "b37452bdb7b00463fec373c6951c222763ef0396ad172538baa3fb3f27847edc",
       "github.com/defold/extension-proto/c9db0928cc5a452caf71d3c30cbff00b567c08d3/extension-proto/src/proto.cpp": "6fbc723a018811cd43c7ed885835a4bce8056d0a61a10f78afb68c362d385eb9"
     }
   },

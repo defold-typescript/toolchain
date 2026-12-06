@@ -53,52 +53,6 @@
     },
     {
       "type": "FUNCTION",
-      "name": "proto.encode_testp3_scalars_totext",
-      "description": "",
-      "parameters": [
-        {
-          "name": "msg",
-          "doc": "",
-          "types": [
-            "table"
-          ]
-        }
-      ],
-      "returnvalues": [
-        {
-          "name": "msg",
-          "doc": "",
-          "types": [
-            "string"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "FUNCTION",
-      "name": "proto.decode_testp3_scalars_fromtext",
-      "description": "",
-      "parameters": [
-        {
-          "name": "msg",
-          "doc": "",
-          "types": [
-            "string"
-          ]
-        }
-      ],
-      "returnvalues": [
-        {
-          "name": "msg",
-          "doc": "",
-          "types": [
-            "table"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "FUNCTION",
       "name": "proto.encode_testp3_outer",
       "description": "",
       "parameters": [
@@ -123,52 +77,6 @@
     {
       "type": "FUNCTION",
       "name": "proto.decode_testp3_outer",
-      "description": "",
-      "parameters": [
-        {
-          "name": "msg",
-          "doc": "",
-          "types": [
-            "string"
-          ]
-        }
-      ],
-      "returnvalues": [
-        {
-          "name": "msg",
-          "doc": "",
-          "types": [
-            "table"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "FUNCTION",
-      "name": "proto.encode_testp3_outer_totext",
-      "description": "",
-      "parameters": [
-        {
-          "name": "msg",
-          "doc": "",
-          "types": [
-            "table"
-          ]
-        }
-      ],
-      "returnvalues": [
-        {
-          "name": "msg",
-          "doc": "",
-          "types": [
-            "string"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "FUNCTION",
-      "name": "proto.decode_testp3_outer_fromtext",
       "description": "",
       "parameters": [
         {
@@ -237,52 +145,6 @@
     },
     {
       "type": "FUNCTION",
-      "name": "proto.encode_testp3_basic_totext",
-      "description": "",
-      "parameters": [
-        {
-          "name": "msg",
-          "doc": "",
-          "types": [
-            "table"
-          ]
-        }
-      ],
-      "returnvalues": [
-        {
-          "name": "msg",
-          "doc": "",
-          "types": [
-            "string"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "FUNCTION",
-      "name": "proto.decode_testp3_basic_fromtext",
-      "description": "",
-      "parameters": [
-        {
-          "name": "msg",
-          "doc": "",
-          "types": [
-            "string"
-          ]
-        }
-      ],
-      "returnvalues": [
-        {
-          "name": "msg",
-          "doc": "",
-          "types": [
-            "table"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "FUNCTION",
       "name": "proto.encode_testp3_container",
       "description": "",
       "parameters": [
@@ -329,52 +191,6 @@
     },
     {
       "type": "FUNCTION",
-      "name": "proto.encode_testp3_container_totext",
-      "description": "",
-      "parameters": [
-        {
-          "name": "msg",
-          "doc": "",
-          "types": [
-            "table"
-          ]
-        }
-      ],
-      "returnvalues": [
-        {
-          "name": "msg",
-          "doc": "",
-          "types": [
-            "string"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "FUNCTION",
-      "name": "proto.decode_testp3_container_fromtext",
-      "description": "",
-      "parameters": [
-        {
-          "name": "msg",
-          "doc": "",
-          "types": [
-            "string"
-          ]
-        }
-      ],
-      "returnvalues": [
-        {
-          "name": "msg",
-          "doc": "",
-          "types": [
-            "table"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "FUNCTION",
       "name": "proto.encode_testp3_oneof",
       "description": "",
       "parameters": [
@@ -399,52 +215,6 @@
     {
       "type": "FUNCTION",
       "name": "proto.decode_testp3_oneof",
-      "description": "",
-      "parameters": [
-        {
-          "name": "msg",
-          "doc": "",
-          "types": [
-            "string"
-          ]
-        }
-      ],
-      "returnvalues": [
-        {
-          "name": "msg",
-          "doc": "",
-          "types": [
-            "table"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "FUNCTION",
-      "name": "proto.encode_testp3_oneof_totext",
-      "description": "",
-      "parameters": [
-        {
-          "name": "msg",
-          "doc": "",
-          "types": [
-            "table"
-          ]
-        }
-      ],
-      "returnvalues": [
-        {
-          "name": "msg",
-          "doc": "",
-          "types": [
-            "string"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "FUNCTION",
-      "name": "proto.decode_testp3_oneof_fromtext",
       "description": "",
       "parameters": [
         {

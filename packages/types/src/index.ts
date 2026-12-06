@@ -145,6 +145,8 @@ export {
   SCRIPT_API_CORRECTIONS,
   type ScriptApiCall,
   type ScriptApiCorrection,
+  type ScriptApiDrop,
+  type ScriptApiReplacement,
   scriptApiSignature,
 } from "./script-api-corrections";
 export {

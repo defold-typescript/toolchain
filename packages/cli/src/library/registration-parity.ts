@@ -43,7 +43,12 @@ import {
   parsePlainTableCalls,
   parseRegistrationConditions,
 } from "./parse-native-registration";
-import type { DefoldExtensionsManifest } from "./sync-defold-extensions";
+import {
+  type ApiDocJson,
+  convertChunks,
+  type DefoldExtensionsManifest,
+  type SyncApiDocsModule,
+} from "./sync-defold-extensions";
 
 export const UPSTREAM_EXTENSIONS_DIR = join(
   import.meta.dir,
@@ -68,10 +73,12 @@ export interface MappedTable {
 }
 
 /**
- * A vendored upstream source, keyed `github.com/defold/<repo>@<ref>`. A
- * correction source pairs a `scriptApi` with its `registration`; a survey pin
- * maps its registering files in `tables`, or names in `lua` the Lua that
- * implements an extension with no C or C++. Every file is relative to the
+ * A vendored upstream source, keyed `github.com/defold/<repo>@<ref>`. A survey
+ * pin maps its registering files in `tables`, or names in `lua` the Lua that
+ * implements an extension with no C or C++. A source with a `scriptApi` is one a
+ * correction can list, and its doc is measured against exactly one account of
+ * the C++ that registers it: a survey pin's `tables`, or, at a pin the survey
+ * does not list, the one `registration` file. Every file is relative to the
  * vendored root, sits under the key's `github.com/defold/<repo>/<ref>/`, and has
  * its digest in `sha256`.
  */
@@ -114,11 +121,14 @@ export function parseVendoredSources(raw: unknown, file: string): Record<string,
     const named: string[] = [];
     const hasScriptApi = entry.scriptApi !== undefined;
     const hasRegistration = entry.registration !== undefined;
-    if (hasScriptApi !== hasRegistration) {
+    const hasTables = entry.tables !== undefined;
+    if (hasRegistration && !hasScriptApi) fail("names a registration file with no scriptApi");
+    if (hasScriptApi && !hasRegistration && !hasTables) {
+      fail("names a scriptApi with neither a registration file nor tables to measure it against");
+    }
+    if (hasScriptApi && hasRegistration && hasTables) {
       fail(
-        hasScriptApi
-          ? "names a scriptApi with no registration file to measure it against"
-          : "names a registration file with no scriptApi",
+        "names a scriptApi with both a registration file and tables; a survey pin is measured by its tables",
       );
     }
     for (const field of ["scriptApi", "registration"] as const) {
@@ -126,10 +136,10 @@ export function parseVendoredSources(raw: unknown, file: string): Record<string,
       if (typeof entry[field] !== "string") fail(`has a ${field} that is not a path`);
       named.push(entry[field] as string);
     }
-    if (entry.tables !== undefined && entry.lua !== undefined) {
+    if (hasTables && entry.lua !== undefined) {
       fail("has both tables and lua; a pin is measured by its C++ tables or by its Lua, not both");
     }
-    if (entry.tables !== undefined) {
+    if (hasTables) {
       if (!Array.isArray(entry.tables) || entry.tables.length === 0) {
         fail("has tables that are not a non-empty list");
       }
@@ -148,8 +158,8 @@ export function parseVendoredSources(raw: unknown, file: string): Record<string,
     if (entry.lua !== undefined && typeof entry.lua !== "string") {
       fail("has a lua that is not text");
     }
-    if (!hasScriptApi && entry.tables === undefined && entry.lua === undefined) {
-      fail("has neither a scriptApi with its registration, nor tables, nor lua");
+    if (!hasScriptApi && !hasTables && entry.lua === undefined) {
+      fail("has neither a scriptApi, nor tables, nor lua");
     }
     for (const path of named) {
       if (!path.startsWith(prefix)) {
@@ -225,7 +235,8 @@ export interface SurveyLibrary {
   /** `github.com/defold/<repo>`. */
   repo: string;
   ref: string;
-  docs: { page: string; namespace: string }[];
+  /** Each page, with the `.script_api` it is lowered from, relative to the repo. */
+  docs: { page: string; namespace: string; path: string }[];
 }
 
 /** The survey libraries that ship a `.script_api`, in manifest order. */
@@ -241,7 +252,7 @@ export function readSurveyLibraries(dataDir: string): SurveyLibrary[] {
         key: `${name}@${ref}`,
         repo: name,
         ref,
-        docs: docs.map(({ page, namespace }) => ({ page, namespace })),
+        docs: docs.map(({ page, namespace, path }) => ({ page, namespace, path })),
       };
     });
 }
@@ -271,6 +282,44 @@ export function readSurveyPages(dataDir: string, library: SurveyLibrary): DocPag
         functions.map(({ name, description }) => [name, description]),
       ),
     };
+  });
+}
+
+/**
+ * Each survey page whose library vendors its `.script_api` at the survey pin,
+ * lowered from that copy the way the survey lowers it: what the committed
+ * `defold-extensions/api-doc/<page>.json` must be. A page lowered from another
+ * file, or whose namespace the copy does not declare, throws naming it.
+ */
+export function vendoredSurveyPages(
+  upstreamRoot: string,
+  dataDir: string,
+  toFixtureJson: SyncApiDocsModule["scriptApiToFixtureJson"],
+): { page: string; doc: ApiDocJson }[] {
+  const sources = readVendoredSources(upstreamRoot);
+  return readSurveyLibraries(dataDir).flatMap((library) => {
+    const scriptApi = sources[library.key]?.scriptApi;
+    if (scriptApi === undefined) return [];
+    const vendoredPath = scriptApi.slice(`${library.repo}/${library.ref}/`.length);
+    const chunks = convertChunks(
+      readFileSync(join(upstreamRoot, scriptApi), "utf8"),
+      library.key,
+      toFixtureJson,
+    );
+    return library.docs.map(({ page, namespace, path }) => {
+      if (path !== vendoredPath) {
+        throw new Error(
+          `registration parity: page ${page} is lowered from ${path}, but ${library.key} vendors ${vendoredPath}.`,
+        );
+      }
+      const doc = chunks.find((chunk) => chunk.info.namespace === namespace);
+      if (doc === undefined) {
+        throw new Error(
+          `registration parity: page ${page} is the ${namespace} table, which ${scriptApi} does not declare.`,
+        );
+      }
+      return { page, doc };
+    });
   });
 }
 
