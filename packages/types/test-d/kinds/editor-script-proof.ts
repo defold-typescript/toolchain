@@ -61,6 +61,7 @@ declare const sharedSelectionQuery:
       selection: { type: "resource"; cardinality: "many" };
       active_view: { type: "code" };
     };
+declare const argumentUnionQuery: { argument: true } | { active_view: { type: "code" } };
 
 const widenedQuery: EditorCommandQuery = { active_view: { type: "code" } };
 
@@ -171,6 +172,16 @@ export default defineEditorScript({
         void nodes;
         // @ts-expect-error the selection-only branch carries no active view
         void editor.get(opts.active_view, "text");
+      },
+    }),
+    defineEditorCommand({
+      label: "Union Query Argument Branch",
+      locations: ["Bundle", "Code"],
+      query: argumentUnionQuery,
+      run: (opts) => {
+        void opts.argument;
+        const _argumentMayBeOmitted: typeof opts = {};
+        void _argumentMayBeOmitted;
       },
     }),
     defineEditorCommand({
