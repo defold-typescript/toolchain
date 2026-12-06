@@ -1,0 +1,26 @@
+{
+  "github.com/defold/extension-imgui@2.14.0": {
+    "scriptApi": "github.com/defold/extension-imgui/2.14.0/imgui/api/imgui.script_api",
+    "registration": "github.com/defold/extension-imgui/2.14.0/imgui/src/extension_imgui.cpp",
+    "sha256": {
+      "github.com/defold/extension-imgui/2.14.0/imgui/api/imgui.script_api": "30d65fc2f945590e5b8518f672c589c9e75f2de5dc3ea87ca1b7e1f2d55ab01b",
+      "github.com/defold/extension-imgui/2.14.0/imgui/src/extension_imgui.cpp": "91a4bef6571ca0938af9b65cda637236fdfb75a75d97609a2517df1d32ebf8a7"
+    }
+  },
+  "github.com/defold/extension-imgui@3.1.1": {
+    "scriptApi": "github.com/defold/extension-imgui/3.1.1/imgui/api/imgui.script_api",
+    "registration": "github.com/defold/extension-imgui/3.1.1/imgui/src/extension_imgui.cpp",
+    "sha256": {
+      "github.com/defold/extension-imgui/3.1.1/imgui/api/imgui.script_api": "7e5e5031e6344d6c4590305edd1d0c6c416995edfc2c6c4fd4f59cabf0f07f5c",
+      "github.com/defold/extension-imgui/3.1.1/imgui/src/extension_imgui.cpp": "386d99a8814fb414bf20460633d7d61cfd1c7867585d073095444f5d038be34f"
+    }
+  },
+  "github.com/defold/extension-adpf@5d64f0249109295d3019e457c5228806050ee871": {
+    "scriptApi": "github.com/defold/extension-adpf/5d64f0249109295d3019e457c5228806050ee871/adpf/api/adpf.script_api",
+    "registration": "github.com/defold/extension-adpf/5d64f0249109295d3019e457c5228806050ee871/adpf/src/adpf.cpp",
+    "sha256": {
+      "github.com/defold/extension-adpf/5d64f0249109295d3019e457c5228806050ee871/adpf/api/adpf.script_api": "e32983b3f661988ca8515dd6e7cd75e765150e6fd7c5a68bf7bd25e8656485e4",
+      "github.com/defold/extension-adpf/5d64f0249109295d3019e457c5228806050ee871/adpf/src/adpf.cpp": "ebd57c77649d759e40f597e3c549b57eedc3c23017e7282d65a89a6e95c54ab1"
+    }
+  }
+}
