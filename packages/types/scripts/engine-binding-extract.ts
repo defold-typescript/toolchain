@@ -97,6 +97,13 @@ interface Token {
   readonly value?: string;
 }
 
+// C joins continued lines before it reads comments, and deletes each
+// backslash-newline pair rather than leaving a space, so a `/` and a `*` on two
+// continued lines open a comment.
+function spliceLines(source: string): string {
+  return source.replace(/\\\r?\n/g, "");
+}
+
 function stripComments(source: string): string {
   let out = "";
   let i = 0;
@@ -104,10 +111,7 @@ function stripComments(source: string): string {
     const c = source[i];
     const next = source[i + 1];
     if (c === "/" && next === "/") {
-      while (i < source.length && source[i] !== "\n") {
-        if (source[i] === "\\" && source[i + 1] === "\n") i++;
-        i++;
-      }
+      while (i < source.length && source[i] !== "\n") i++;
     } else if (c === "/" && next === "*") {
       const end = source.indexOf("*/", i + 2);
       const stop = end === -1 ? source.length : end + 2;
@@ -233,7 +237,7 @@ function readLines(
   skippedGuards: ReadonlySet<string> = NO_GUARDS,
   marksConditionals = false,
 ): Array<Token[] | DirectiveToken> {
-  const joined = stripComments(source).replace(/\\\r?\n/g, " ");
+  const joined = stripComments(spliceLines(source));
   const out: Array<Token[] | DirectiveToken> = [];
   const stack: Array<{ active: boolean; taken: boolean }> = [];
   const active = () => stack.every((frame) => frame.active);
