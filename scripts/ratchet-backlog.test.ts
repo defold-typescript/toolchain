@@ -13,6 +13,10 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { FLOOR_MANIFEST_FILE } from "../packages/cli/src/library/fidelity-floor.ts";
 import { LIBRARY_DATA_DIR } from "../packages/cli/src/library/package-root.ts";
+import {
+  REGISTRATION_VERDICTS_DIR,
+  REGISTRATION_VERDICTS_FILE_NAME,
+} from "../packages/cli/src/library/registration-parity.ts";
 import type {
   AssetPortalManifest,
   PortalEntry,
@@ -59,6 +63,8 @@ const LINE_SHAPES: Record<string, RegExp> = {
   "asset-portal-candidates":
     /^[A-Za-z0-9._-]+\.json: (script-api|native-untyped|pure-lua-annotated|pure-lua):[^\s:]+:https?:\/\/\S+$/,
   "replacement-pin-baseline": /^replacement-pin-baseline\.json: [A-Z_]+:\S+$/,
+  "registration-parity-open":
+    /^registration-parity-verdicts\.json: [^\s:]+:(unregistered|undocumented):\S+ open \(files [^()]+\)$/,
 };
 
 // Where the replacement-pin gate reads the baseline, relative to the repo root,
@@ -132,6 +138,7 @@ function tempRoot(
   aliases: Record<string, string> = {},
   verdicts: Record<string, string> = {},
   replacementBaseline: unknown = [],
+  registrationVerdicts: unknown = {},
 ): string {
   const root = mkdtempSync(join(tmpdir(), "ratchet-backlog-"));
   const data = dataOf(root);
@@ -232,6 +239,12 @@ function tempRoot(
   );
   mkdirSync(join(root, dirname(BASELINE_PATH)), { recursive: true });
   writeFileSync(join(root, BASELINE_PATH), `${JSON.stringify(replacementBaseline, null, 2)}\n`);
+  const registrationDir = join(root, REGISTRATION_VERDICTS_DIR);
+  mkdirSync(registrationDir, { recursive: true });
+  writeFileSync(
+    join(registrationDir, REGISTRATION_VERDICTS_FILE_NAME),
+    `${JSON.stringify(registrationVerdicts, null, 2)}\n`,
+  );
   return root;
 }
 
@@ -435,6 +448,66 @@ describe("engine-binding-open — open verdicts as backlog", () => {
     const root = tempRoot(...atTarget, { "*:gui.animate:arity": { verdict: "later" } });
     try {
       expect(() => collectOpenSlots(root, dataOf(root), "engine-binding-open")).toThrow(/verdict/);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("registration-parity-open — open registration findings as backlog", () => {
+  const atTarget = [{ "fidelity/a.json": 1 }, { b: { callable: 1, field: 1 } }] as const;
+  const withRegistration = (verdicts: unknown) =>
+    tempRoot(...atTarget, {}, {}, {}, portalManifest([]), {}, {}, [], verdicts);
+
+  test("one line per open verdict, none for accepted ones", () => {
+    const root = withRegistration({
+      "iap:undocumented:iap.process_pending_transactions": {
+        verdict: "open",
+        files: ["extension-iap/src/iap_android.cpp", "extension-iap/src/iap_ios.mm"],
+      },
+      "extension-proto:unregistered:proto.decode_testp3_basic_fromtext": {
+        verdict: "open",
+        files: [],
+      },
+      "review:undocumented:review.isSupported": {
+        verdict: "accepted",
+        reason: "camelCase alias",
+        files: ["review/src/review.cpp"],
+      },
+    });
+    try {
+      expect(collectOpenSlots(root, dataOf(root), "registration-parity-open")).toEqual([
+        `${REGISTRATION_VERDICTS_FILE_NAME}: iap:undocumented:iap.process_pending_transactions open (files extension-iap/src/iap_android.cpp, extension-iap/src/iap_ios.mm)`,
+        `${REGISTRATION_VERDICTS_FILE_NAME}: extension-proto:unregistered:proto.decode_testp3_basic_fromtext open (files none)`,
+      ]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("no open verdict left prints nothing", () => {
+    const root = withRegistration({
+      "review:undocumented:review.isSupported": {
+        verdict: "accepted",
+        reason: "camelCase alias",
+        files: ["review/src/review.cpp"],
+      },
+    });
+    try {
+      expect(collectOpenSlots(root, dataOf(root), "registration-parity-open")).toEqual([]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("a verdict with no known verdict throws rather than reading as satisfied", () => {
+    const root = withRegistration({
+      "review:undocumented:review.isSupported": { verdict: "manual", files: [] },
+    });
+    try {
+      expect(() => collectOpenSlots(root, dataOf(root), "registration-parity-open")).toThrow(
+        /verdict/,
+      );
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

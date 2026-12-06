@@ -16,35 +16,34 @@ import { scriptApiToFixtureJson } from "@defold-typescript/types/cli-runtime";
 import { parse } from "yaml";
 import { LIBRARY_DATA_DIR } from "./package-root";
 import { parseNativeMethodTables, parseNativeRegistration } from "./parse-native-registration";
+import { readVendoredSources, UPSTREAM_EXTENSIONS_DIR as UPSTREAM } from "./registration-parity";
 
-const UPSTREAM = join(
-  import.meta.dir,
-  "..",
-  "..",
-  "..",
-  "types",
-  "fixtures",
-  "upstream-extensions",
-);
+const SOURCES = readVendoredSources(UPSTREAM);
 
-interface VendoredSource {
+interface CorrectionSource {
   scriptApi: string;
   registration: string;
-  sha256: Record<string, string>;
 }
 
-const SOURCES = JSON.parse(readFileSync(join(UPSTREAM, "sources.json"), "utf8")) as Record<
-  string,
-  VendoredSource
->;
+// The sources a correction entry can list: those with a `.script_api` and the
+// registering C++ it is measured against. The survey's parity sources map only
+// their registering C++.
+const CORRECTION_SOURCES: [string, CorrectionSource][] = Object.entries(SOURCES).flatMap(
+  ([key, { scriptApi, registration }]) =>
+    scriptApi === undefined || registration === undefined
+      ? []
+      : [[key, { scriptApi, registration }] as [string, CorrectionSource]],
+);
 
 function read(path: string): string {
   return readFileSync(join(UPSTREAM, path), "utf8");
 }
 
-function source(key: string): VendoredSource {
-  const entry = SOURCES[key];
-  if (entry === undefined) throw new Error(`${key} is not vendored in sources.json`);
+function source(key: string): CorrectionSource {
+  const entry = CORRECTION_SOURCES.find(([candidate]) => candidate === key)?.[1];
+  if (entry === undefined) {
+    throw new Error(`${key} is not vendored in sources.json with a scriptApi and registration`);
+  }
   return entry;
 }
 
@@ -104,8 +103,13 @@ describe("vendored upstream extension copies", () => {
         .filter((path) => path !== "sources.json")
         .sort(),
     ).toEqual(recorded.sort());
-    for (const { scriptApi, registration, sha256 } of Object.values(SOURCES)) {
-      expect(Object.keys(sha256).sort()).toEqual([registration, scriptApi].sort());
+    for (const [key, { scriptApi, registration, tables, sha256 }] of Object.entries(SOURCES)) {
+      const named = new Set([scriptApi, registration, ...(tables ?? []).map(({ file }) => file)]);
+      named.delete(undefined);
+      expect({ key, digests: Object.keys(sha256).sort() }).toEqual({
+        key,
+        digests: [...named].sort() as string[],
+      });
     }
   });
 
@@ -124,7 +128,7 @@ describe("vendored upstream extension copies", () => {
 });
 
 describe("corrected vendored docs", () => {
-  for (const [key, { scriptApi, registration }] of Object.entries(SOURCES)) {
+  for (const [key, { scriptApi, registration }] of CORRECTION_SOURCES) {
     test(`${key} declares only functions its C++ registers`, () => {
       const registered = registeredFunctions(read(registration), registration);
       const doc = JSON.parse(scriptApiToFixtureJson(read(scriptApi))) as RefDoc;
@@ -152,7 +156,7 @@ describe("SCRIPT_API_CORRECTIONS", () => {
 
   test("every vendored source is listed by some entry", () => {
     const listed = new Set(SCRIPT_API_CORRECTIONS.flatMap((entry) => entry.sources));
-    expect(Object.keys(SOURCES).filter((key) => !listed.has(key))).toEqual([]);
+    expect(CORRECTION_SOURCES.map(([key]) => key).filter((key) => !listed.has(key))).toEqual([]);
   });
 
   test("every entry's evidence occurs in the C function its registered name binds", () => {

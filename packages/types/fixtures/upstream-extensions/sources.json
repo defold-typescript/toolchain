@@ -2,6 +2,13 @@
   "github.com/defold/extension-imgui@2.14.0": {
     "scriptApi": "github.com/defold/extension-imgui/2.14.0/imgui/api/imgui.script_api",
     "registration": "github.com/defold/extension-imgui/2.14.0/imgui/src/extension_imgui.cpp",
+    "tables": [
+      {
+        "file": "github.com/defold/extension-imgui/2.14.0/imgui/src/extension_imgui.cpp",
+        "table": "imgui",
+        "path": "imgui"
+      }
+    ],
     "sha256": {
       "github.com/defold/extension-imgui/2.14.0/imgui/api/imgui.script_api": "30d65fc2f945590e5b8518f672c589c9e75f2de5dc3ea87ca1b7e1f2d55ab01b",
       "github.com/defold/extension-imgui/2.14.0/imgui/src/extension_imgui.cpp": "91a4bef6571ca0938af9b65cda637236fdfb75a75d97609a2517df1d32ebf8a7"
@@ -18,9 +25,522 @@
   "github.com/defold/extension-adpf@5d64f0249109295d3019e457c5228806050ee871": {
     "scriptApi": "github.com/defold/extension-adpf/5d64f0249109295d3019e457c5228806050ee871/adpf/api/adpf.script_api",
     "registration": "github.com/defold/extension-adpf/5d64f0249109295d3019e457c5228806050ee871/adpf/src/adpf.cpp",
+    "tables": [
+      {
+        "file": "github.com/defold/extension-adpf/5d64f0249109295d3019e457c5228806050ee871/adpf/src/adpf.cpp",
+        "table": "LuaInit()",
+        "path": "adpf.hint"
+      },
+      {
+        "file": "github.com/defold/extension-adpf/5d64f0249109295d3019e457c5228806050ee871/adpf/src/adpf.cpp",
+        "table": "LuaInit()",
+        "path": "adpf.thermal"
+      }
+    ],
     "sha256": {
       "github.com/defold/extension-adpf/5d64f0249109295d3019e457c5228806050ee871/adpf/api/adpf.script_api": "e32983b3f661988ca8515dd6e7cd75e765150e6fd7c5a68bf7bd25e8656485e4",
       "github.com/defold/extension-adpf/5d64f0249109295d3019e457c5228806050ee871/adpf/src/adpf.cpp": "ebd57c77649d759e40f597e3c549b57eedc3c23017e7282d65a89a6e95c54ab1"
+    }
+  },
+  "github.com/defold/extension-adinfo@3.0.3": {
+    "tables": [
+      {
+        "file": "github.com/defold/extension-adinfo/3.0.3/extension-adinfo/src/adinfo.cpp",
+        "table": "adinfo",
+        "path": "adinfo"
+      }
+    ],
+    "sha256": {
+      "github.com/defold/extension-adinfo/3.0.3/extension-adinfo/src/adinfo.cpp": "47d43b1cecb0d2fff23d2f87157d2aa2e507acba5bffbfaa7ee0b0165a552921"
+    }
+  },
+  "github.com/defold/extension-admob@4.2.2": {
+    "tables": [
+      {
+        "file": "github.com/defold/extension-admob/4.2.2/extension-admob/src/admob.cpp",
+        "table": "admob",
+        "path": "admob"
+      }
+    ],
+    "sha256": {
+      "github.com/defold/extension-admob/4.2.2/extension-admob/src/admob.cpp": "9daccdbea47252867fe65b15be5db3a58fc1007b661bf32528dc61625d792f07"
+    }
+  },
+  "github.com/defold/extension-camera@2.2.3": {
+    "tables": [
+      {
+        "file": "github.com/defold/extension-camera/2.2.3/camera/src/camera.cpp",
+        "table": "camera",
+        "path": "camera"
+      }
+    ],
+    "sha256": {
+      "github.com/defold/extension-camera/2.2.3/camera/src/camera.cpp": "e5d430b6c5b1b436f6df3d871548e3f9105911fb025a1a29aae1b1ee7cfb3888"
+    }
+  },
+  "github.com/defold/extension-crazygames@1.3.0": {
+    "tables": [
+      {
+        "file": "github.com/defold/extension-crazygames/1.3.0/crazygames/src/crazygames.cpp",
+        "table": "crazygames",
+        "path": "crazygames"
+      }
+    ],
+    "sha256": {
+      "github.com/defold/extension-crazygames/1.3.0/crazygames/src/crazygames.cpp": "7d1894f2fc34407d33672fa6227bc0039c012545f3275550b37334b584ac9db9"
+    }
+  },
+  "github.com/defold/extension-crypt@1.1.0": {
+    "tables": [
+      {
+        "file": "github.com/defold/extension-crypt/1.1.0/crypt/src/crypt.cpp",
+        "table": "crypt",
+        "path": "crypt"
+      }
+    ],
+    "sha256": {
+      "github.com/defold/extension-crypt/1.1.0/crypt/src/crypt.cpp": "5beaf264c974eb6942f0f96bceaafd76446657961210ecb903ec9596f95ccfdb"
+    }
+  },
+  "github.com/defold/extension-facebook@9.0.2": {
+    "tables": [
+      {
+        "file": "github.com/defold/extension-facebook/9.0.2/facebook/src/facebook.cpp",
+        "table": "facebook",
+        "path": "facebook"
+      }
+    ],
+    "sha256": {
+      "github.com/defold/extension-facebook/9.0.2/facebook/src/facebook.cpp": "436b1b8b573c013354307aba14a135cef659c9b6ccb541c70ce16dbf0fff9e80"
+    }
+  },
+  "github.com/defold/extension-firebase-analytics@3.3.1": {
+    "tables": [
+      {
+        "file": "github.com/defold/extension-firebase-analytics/3.3.1/firebase_analytics/src/firebase_analytics.cpp",
+        "table": "LuaInit()",
+        "path": "firebase.analytics"
+      }
+    ],
+    "sha256": {
+      "github.com/defold/extension-firebase-analytics/3.3.1/firebase_analytics/src/firebase_analytics.cpp": "0034f820154b5db802255dc4d48822597ceddeaefd407fd8db921013c7637b27"
+    }
+  },
+  "github.com/defold/extension-firebase-crashlytics@1.0.3": {
+    "tables": [
+      {
+        "file": "github.com/defold/extension-firebase-crashlytics/1.0.3/firebase_crashlytics/src/firebase_crashlytics.cpp",
+        "table": "LuaInit()",
+        "path": "firebase.crashlytics"
+      }
+    ],
+    "sha256": {
+      "github.com/defold/extension-firebase-crashlytics/1.0.3/firebase_crashlytics/src/firebase_crashlytics.cpp": "2a480c05f9c079428717bad4f14be500ebe6ade99503f15b2ece3cd965862d91"
+    }
+  },
+  "github.com/defold/extension-firebase-remoteconfig@2.3.1": {
+    "tables": [
+      {
+        "file": "github.com/defold/extension-firebase-remoteconfig/2.3.1/firebase_remoteconfig/src/firebase_remoteconfig.cpp",
+        "table": "LuaInit()",
+        "path": "firebase.remoteconfig"
+      }
+    ],
+    "sha256": {
+      "github.com/defold/extension-firebase-remoteconfig/2.3.1/firebase_remoteconfig/src/firebase_remoteconfig.cpp": "8eb86b8a67bfa33c0958f89f9969854ad7c2a97930dada47e8ad2ed16179b326"
+    }
+  },
+  "github.com/defold/extension-firebase@2.3.1": {
+    "tables": [
+      {
+        "file": "github.com/defold/extension-firebase/2.3.1/firebase/src/firebase.cpp",
+        "table": "firebase",
+        "path": "firebase"
+      }
+    ],
+    "sha256": {
+      "github.com/defold/extension-firebase/2.3.1/firebase/src/firebase.cpp": "9082eaded110b77ee6535559cb2320859065f37135ddf0d05c300630a7a7fce8"
+    }
+  },
+  "github.com/defold/extension-fontgen@0.9": {
+    "tables": [
+      {
+        "file": "github.com/defold/extension-fontgen/0.9/fontgen/src/extension.cpp",
+        "table": "fontgen",
+        "path": "fontgen"
+      }
+    ],
+    "sha256": {
+      "github.com/defold/extension-fontgen/0.9/fontgen/src/extension.cpp": "bbd7b95d1cd854a4c2217e13a313fb485542e3e16c0d91cedd6ae2db988a831c"
+    }
+  },
+  "github.com/defold/extension-gpgs@5.0.1": {
+    "tables": [
+      {
+        "file": "github.com/defold/extension-gpgs/5.0.1/gpgs/src/gpgs_extension.cpp",
+        "table": "gpgs",
+        "path": "gpgs"
+      }
+    ],
+    "sha256": {
+      "github.com/defold/extension-gpgs/5.0.1/gpgs/src/gpgs_extension.cpp": "c24db183c9c6eb741524b2636be30d4b48f99b6da841bfd97d399d70745afa76"
+    }
+  },
+  "github.com/defold/extension-iac@1.5.0": {
+    "tables": [
+      {
+        "file": "github.com/defold/extension-iac/1.5.0/extension-iac/src/iac.cpp",
+        "table": "iac",
+        "path": "iac"
+      }
+    ],
+    "sha256": {
+      "github.com/defold/extension-iac/1.5.0/extension-iac/src/iac.cpp": "6b3b175637ad984f01e173d3b0a761587142ae09c6e0032774f7bf253e90dc8e"
+    }
+  },
+  "github.com/defold/extension-iap@8.4.1": {
+    "tables": [
+      {
+        "file": "github.com/defold/extension-iap/8.4.1/extension-iap/src/iap_android.cpp",
+        "table": "iap",
+        "path": "iap"
+      },
+      {
+        "file": "github.com/defold/extension-iap/8.4.1/extension-iap/src/iap_ios.mm",
+        "table": "iap",
+        "path": "iap"
+      },
+      {
+        "file": "github.com/defold/extension-iap/8.4.1/extension-iap/src/iap_emscripten.cpp",
+        "table": "iap",
+        "path": "iap"
+      }
+    ],
+    "sha256": {
+      "github.com/defold/extension-iap/8.4.1/extension-iap/src/iap_android.cpp": "8850b9caac0dcb62e0b85db2a305f16389726a179539a840bde4f30bc720ac16",
+      "github.com/defold/extension-iap/8.4.1/extension-iap/src/iap_ios.mm": "bd72765a5ba4f8f5448f41949a863e9da15c465a9b661e2ec851baea08dd8de8",
+      "github.com/defold/extension-iap/8.4.1/extension-iap/src/iap_emscripten.cpp": "54a567f18e605a0be61e924a559022b844282f30bd45bb1b09118aa7c39a6720"
+    }
+  },
+  "github.com/defold/extension-kaiads@2.0.0": {
+    "tables": [
+      {
+        "file": "github.com/defold/extension-kaiads/2.0.0/kaiads/src/kaiads.cpp",
+        "table": "kaiads",
+        "path": "kaiads"
+      }
+    ],
+    "sha256": {
+      "github.com/defold/extension-kaiads/2.0.0/kaiads/src/kaiads.cpp": "c6d56d0dffdccdf5a0cfdfa805420d430b1eced7bb5621182c3a64ed0141b668"
+    }
+  },
+  "github.com/defold/extension-levelplay@2.0.1": {
+    "tables": [
+      {
+        "file": "github.com/defold/extension-levelplay/2.0.1/extension-levelplay/src/levelplay.cpp",
+        "table": "levelplay",
+        "path": "levelplay"
+      }
+    ],
+    "sha256": {
+      "github.com/defold/extension-levelplay/2.0.1/extension-levelplay/src/levelplay.cpp": "0f075591ba5e21d7cfff60f379e499a6890504da81e710c428f41a80e12bd63a"
+    }
+  },
+  "github.com/defold/extension-network-info@8820f43f9e24aaeb57542a102aced11db04198d9": {
+    "tables": [
+      {
+        "file": "github.com/defold/extension-network-info/8820f43f9e24aaeb57542a102aced11db04198d9/extension-network-info/src/networkinfo.cpp",
+        "table": "networkinfo",
+        "path": "networkinfo"
+      }
+    ],
+    "sha256": {
+      "github.com/defold/extension-network-info/8820f43f9e24aaeb57542a102aced11db04198d9/extension-network-info/src/networkinfo.cpp": "8922c0fd511287145df6899c2af4b68fe522ac8ef3852b684980c5845fb4d071"
+    }
+  },
+  "github.com/defold/extension-odin@1.0.0": {
+    "tables": [
+      {
+        "file": "github.com/defold/extension-odin/1.0.0/odin/src/odin.cpp",
+        "table": "odin",
+        "path": "odin"
+      }
+    ],
+    "sha256": {
+      "github.com/defold/extension-odin/1.0.0/odin/src/odin.cpp": "f530b4c08d2e6c104f56c04d9b070fb128dd8ae7c1900c0e51318479a654fed7"
+    }
+  },
+  "github.com/defold/extension-onion-runtime@ad12c4bba8dd286cb39be1151dfc5abcd8d87f70": {
+    "tables": [
+      {
+        "file": "github.com/defold/extension-onion-runtime/ad12c4bba8dd286cb39be1151dfc5abcd8d87f70/agl-onion/src/script_onion.cpp",
+        "table": "onion",
+        "path": "onion"
+      },
+      {
+        "file": "github.com/defold/extension-onion-runtime/ad12c4bba8dd286cb39be1151dfc5abcd8d87f70/agl-onion/src/script_onion.cpp",
+        "table": "ScriptOnionGoRegister()",
+        "path": "onion.service"
+      }
+    ],
+    "sha256": {
+      "github.com/defold/extension-onion-runtime/ad12c4bba8dd286cb39be1151dfc5abcd8d87f70/agl-onion/src/script_onion.cpp": "ae92084e5313d084cdff43fa84b2459ceceb3d2c5262e00ed08058b4945e3186"
+    }
+  },
+  "github.com/defold/extension-pad@1.0.2": {
+    "tables": [
+      {
+        "file": "github.com/defold/extension-pad/1.0.2/pad/src/pad.cpp",
+        "table": "pad",
+        "path": "pad"
+      }
+    ],
+    "sha256": {
+      "github.com/defold/extension-pad/1.0.2/pad/src/pad.cpp": "db3d8fc416e29693018ea3da5a5d9423d93ae010b7b2e298ab1714056c71937d"
+    }
+  },
+  "github.com/defold/extension-permissions@1.1.1": {
+    "tables": [
+      {
+        "file": "github.com/defold/extension-permissions/1.1.1/extension-permissions/src/permissions.cpp",
+        "table": "permissions",
+        "path": "permissions"
+      }
+    ],
+    "sha256": {
+      "github.com/defold/extension-permissions/1.1.1/extension-permissions/src/permissions.cpp": "9a81232711dc94f9e9097e5089aae5b8c389018add3535fa033ec7efadc36a60"
+    }
+  },
+  "github.com/defold/extension-photon-fusion@1.0": {
+    "tables": [
+      {
+        "file": "github.com/defold/extension-photon-fusion/1.0/fusion/src/fusion.cpp",
+        "table": "fusion",
+        "path": "fusion"
+      }
+    ],
+    "sha256": {
+      "github.com/defold/extension-photon-fusion/1.0/fusion/src/fusion.cpp": "f9f2273ce3e90521df287083ba8410ecd8fe6543919affcc3ede082d1b80fe7f"
+    }
+  },
+  "github.com/defold/extension-photon-realtime@1.0.0": {
+    "tables": [
+      {
+        "file": "github.com/defold/extension-photon-realtime/1.0.0/realtime/src/realtime.cpp",
+        "table": "realtime",
+        "path": "realtime"
+      }
+    ],
+    "sha256": {
+      "github.com/defold/extension-photon-realtime/1.0.0/realtime/src/realtime.cpp": "3dc155216fd624668aa85f03050c1563484b57dadbad96422276ca6cc0bf531b"
+    }
+  },
+  "github.com/defold/extension-playables@b1122a7a81dd23a573856a263003c3dcebf2cbb5": {
+    "tables": [
+      {
+        "file": "github.com/defold/extension-playables/b1122a7a81dd23a573856a263003c3dcebf2cbb5/playables/src/playables.cpp",
+        "table": "playables",
+        "path": "playables"
+      }
+    ],
+    "sha256": {
+      "github.com/defold/extension-playables/b1122a7a81dd23a573856a263003c3dcebf2cbb5/playables/src/playables.cpp": "832736e0ded65b85cca7e153c0a4e3e3f6b06937d96a38c4b0e45ced7df6dd65"
+    }
+  },
+  "github.com/defold/extension-poki-sdk@4.1.0": {
+    "tables": [
+      {
+        "file": "github.com/defold/extension-poki-sdk/4.1.0/poki-sdk/src/pokisdk.cpp",
+        "table": "poki_sdk",
+        "path": "poki_sdk"
+      }
+    ],
+    "sha256": {
+      "github.com/defold/extension-poki-sdk/4.1.0/poki-sdk/src/pokisdk.cpp": "a3b893d154dc5a9b210d674edcf6becb2ff939e19885174ac47e2d7e2bddf0d1"
+    }
+  },
+  "github.com/defold/extension-proto@c9db0928cc5a452caf71d3c30cbff00b567c08d3": {
+    "tables": [
+      {
+        "file": "github.com/defold/extension-proto/c9db0928cc5a452caf71d3c30cbff00b567c08d3/extension-proto/src/proto.cpp",
+        "table": "proto",
+        "path": "proto"
+      }
+    ],
+    "sha256": {
+      "github.com/defold/extension-proto/c9db0928cc5a452caf71d3c30cbff00b567c08d3/extension-proto/src/proto.cpp": "6fbc723a018811cd43c7ed885835a4bce8056d0a61a10f78afb68c362d385eb9"
+    }
+  },
+  "github.com/defold/extension-push@4.2.1": {
+    "tables": [
+      {
+        "file": "github.com/defold/extension-push/4.2.1/extension-push/src/push_android.cpp",
+        "table": "push",
+        "path": "push"
+      },
+      {
+        "file": "github.com/defold/extension-push/4.2.1/extension-push/src/push_ios.mm",
+        "table": "push",
+        "path": "push"
+      }
+    ],
+    "sha256": {
+      "github.com/defold/extension-push/4.2.1/extension-push/src/push_android.cpp": "5f9263d77f7c0733a445a979ba29a4d0955486bc12f1eb2373325f0e5795c0fa",
+      "github.com/defold/extension-push/4.2.1/extension-push/src/push_ios.mm": "c6972ef033ae9fcb96bd2e6902e5c7ef3062cec70b81dc64501cfb095bb165d2"
+    }
+  },
+  "github.com/defold/extension-review@3.2.3": {
+    "tables": [
+      {
+        "file": "github.com/defold/extension-review/3.2.3/review/src/review.cpp",
+        "table": "review",
+        "path": "review"
+      }
+    ],
+    "sha256": {
+      "github.com/defold/extension-review/3.2.3/review/src/review.cpp": "4faf8961ffa1427c422cbf3761b92175b51deda985b80cbca79b2713a7d3a9ec"
+    }
+  },
+  "github.com/defold/extension-rive@13.1.0": {
+    "tables": [
+      {
+        "file": "github.com/defold/extension-rive/13.1.0/defold-rive/src/script_rive.cpp",
+        "table": "rive",
+        "path": "rive"
+      },
+      {
+        "file": "github.com/defold/extension-rive/13.1.0/defold-rive/src/script_rive_cmd.cpp",
+        "table": "ScriptCmdRegister()",
+        "path": "rive.cmd"
+      }
+    ],
+    "sha256": {
+      "github.com/defold/extension-rive/13.1.0/defold-rive/src/script_rive.cpp": "6b5619759a21df5055143a2afc17b22691c3300d20187fbf9802a5c1558f5433",
+      "github.com/defold/extension-rive/13.1.0/defold-rive/src/script_rive_cmd.cpp": "8c896071e203ce5cda0336df529f76eccdf0e7b6ef470af3446f3c091f43f81a"
+    }
+  },
+  "github.com/defold/extension-safearea@1.5.2": {
+    "tables": [
+      {
+        "file": "github.com/defold/extension-safearea/1.5.2/safearea/src/safearea.cpp",
+        "table": "safearea",
+        "path": "safearea"
+      }
+    ],
+    "sha256": {
+      "github.com/defold/extension-safearea/1.5.2/safearea/src/safearea.cpp": "9d28d6037b702317721b3693f53c12d0260a8af882189321bb21c86cc1c9a705"
+    }
+  },
+  "github.com/defold/extension-siwa@1.2.0": {
+    "tables": [
+      {
+        "file": "github.com/defold/extension-siwa/1.2.0/siwa/src/siwa.cpp",
+        "table": "siwa",
+        "path": "siwa"
+      }
+    ],
+    "sha256": {
+      "github.com/defold/extension-siwa/1.2.0/siwa/src/siwa.cpp": "aaaec387bc58052e34265a5b4322e1ee4e6f58ad05f773fffe06c94aa140a146"
+    }
+  },
+  "github.com/defold/extension-spine@4.8.0": {
+    "tables": [
+      {
+        "file": "github.com/defold/extension-spine/4.8.0/defold-spine/src/script_spine.cpp",
+        "table": "spine",
+        "path": "spine"
+      },
+      {
+        "file": "github.com/defold/extension-spine/4.8.0/defold-spine/src/script_spine_gui.cpp",
+        "table": "gui",
+        "path": "gui"
+      },
+      {
+        "file": "github.com/defold/extension-spine/4.8.0/defold-spine/src/script_spine_resource.cpp",
+        "table": "resource",
+        "path": "resource"
+      }
+    ],
+    "sha256": {
+      "github.com/defold/extension-spine/4.8.0/defold-spine/src/script_spine.cpp": "cdfb4edb1b74e7a0dd50b5fcc8a3e5cdb186a1763711fd7122ec48a178f7f5d0",
+      "github.com/defold/extension-spine/4.8.0/defold-spine/src/script_spine_gui.cpp": "064e94c879539fd8e89e3dd3454a65ac0ce7b16f19af5f2feeffc9b572dfc245",
+      "github.com/defold/extension-spine/4.8.0/defold-spine/src/script_spine_resource.cpp": "087c77518ef94be2121eb2a9ad85b6b67625dce035a0a73f4137ad1aa221404b"
+    }
+  },
+  "github.com/defold/extension-steam@1.15.0": {
+    "tables": [
+      {
+        "file": "github.com/defold/extension-steam/1.15.0/steam/src/steam.cpp",
+        "table": "steam",
+        "path": "steam"
+      }
+    ],
+    "sha256": {
+      "github.com/defold/extension-steam/1.15.0/steam/src/steam.cpp": "cb40ad8fa27511a71b1daa1257875fcccb4657932738a3275a5b4d9948a21140"
+    }
+  },
+  "github.com/defold/extension-videoplayer-mpeg@1.1.1": {
+    "tables": [
+      {
+        "file": "github.com/defold/extension-videoplayer-mpeg/1.1.1/mpeg/src/mpeg.cpp",
+        "table": "mpeg",
+        "path": "mpeg"
+      }
+    ],
+    "sha256": {
+      "github.com/defold/extension-videoplayer-mpeg/1.1.1/mpeg/src/mpeg.cpp": "468cd8d46c6d6db4dc50983d22ef1471c4f3ea43cb18d82a650b7fc11c045c63"
+    }
+  },
+  "github.com/defold/extension-videoplayer-native@1.4.0": {
+    "tables": [
+      {
+        "file": "github.com/defold/extension-videoplayer-native/1.4.0/videoplayer/src/videoplayer.cpp",
+        "table": "videoplayer",
+        "path": "videoplayer"
+      }
+    ],
+    "sha256": {
+      "github.com/defold/extension-videoplayer-native/1.4.0/videoplayer/src/videoplayer.cpp": "625f66cbfc3a405a611fe817994520570b1dadab09414eeaee3dbf4ac70e5bde"
+    }
+  },
+  "github.com/defold/extension-websocket@4.2.4": {
+    "tables": [
+      {
+        "file": "github.com/defold/extension-websocket/4.2.4/websocket/src/websocket.cpp",
+        "table": "websocket",
+        "path": "websocket"
+      }
+    ],
+    "sha256": {
+      "github.com/defold/extension-websocket/4.2.4/websocket/src/websocket.cpp": "d706762583472c7742e97f0e0444d54484f34a64f190812b7c491285867043d9"
+    }
+  },
+  "github.com/defold/extension-webview@1.5.1": {
+    "tables": [
+      {
+        "file": "github.com/defold/extension-webview/1.5.1/webview/src/webview_common.cpp",
+        "table": "webview",
+        "path": "webview"
+      }
+    ],
+    "sha256": {
+      "github.com/defold/extension-webview/1.5.1/webview/src/webview_common.cpp": "edc2a4a0d6f4161f064c0e9482b14ada2a0b0dbd251ddf1de11e20d3de313115"
+    }
+  },
+  "github.com/defold/extension-xsolla@1.2.0": {
+    "lua": "xsolla/shop.lua implements shop; the repo has no C or C++ source",
+    "sha256": {}
+  },
+  "github.com/defold/extension-zendesk@1.0.1": {
+    "tables": [
+      {
+        "file": "github.com/defold/extension-zendesk/1.0.1/zendesk/src/zendesk.cpp",
+        "table": "zendesk",
+        "path": "zendesk"
+      }
+    ],
+    "sha256": {
+      "github.com/defold/extension-zendesk/1.0.1/zendesk/src/zendesk.cpp": "d7dd65eee36b8dfb8bdd50b31d0c0c08d200a8873cbcafbf6e1c96db6745f468"
     }
   }
 }

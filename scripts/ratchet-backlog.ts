@@ -12,6 +12,12 @@ import { join } from "node:path";
 import { FLOOR_MANIFEST_FILE, tokenFloors } from "../packages/cli/src/library/fidelity-floor.ts";
 import { readLibraryData } from "../packages/cli/src/library/library-data.ts";
 import { parityFloorsByReport } from "../packages/cli/src/library/library-floors.ts";
+import {
+  openRegistrationVerdictSlots,
+  parseRegistrationVerdicts,
+  REGISTRATION_VERDICTS_DIR,
+  REGISTRATION_VERDICTS_FILE_NAME,
+} from "../packages/cli/src/library/registration-parity.ts";
 import { toolDataFromArgv } from "../packages/cli/src/library/tool-data-flag.ts";
 import {
   openVerdictSlots,
@@ -133,6 +139,13 @@ export const RATCHET_SOURCES: readonly RatchetSource[] = [
     parse: (raw, path) =>
       Object.fromEntries(parseReplacementPinBaseline(raw, path).map((line) => [line, true])),
     collect: (file, parsed) => Object.keys(parsed).map((line) => `${file}: ${line}`),
+  },
+  {
+    id: "registration-parity-open",
+    dir: REGISTRATION_VERDICTS_DIR,
+    file: REGISTRATION_VERDICTS_FILE_NAME,
+    parse: parseRegistrationVerdicts,
+    collect: openRegistrationVerdictSlots,
   },
 ];
 
