@@ -12,8 +12,10 @@
  * against the C++: a named module's path is its module name, and a nameless plain
  * table's paths pair one to one with the register calls that fill it, each matched
  * by where the call's store installs its table: the field it is stored under and,
- * where the same function names it, the table it is stored into. A mapping the C++
- * disagrees with throws, and so does a store the reader cannot verify. Each plain
+ * where the same function names it, the table it is stored into. A call whose store
+ * names only the field pairs only with the one path left that ends in it. A mapping
+ * the C++ disagrees with throws, and so do a store the reader cannot verify and a
+ * field-only store more than one mapped path could take. Each plain
  * table path is then compared with its own call's functions and guards, so one
  * function that fills several plain tables never lends one call's entries to
  * another's path.
@@ -374,8 +376,10 @@ function installMatches({ field, parent }: NestedTableInstall, path: string): bo
 }
 
 /** Pairs each mapped path with the call whose install it matches. An install with a
- * parent matches one path exactly, so those calls claim their paths before an
- * install known only by its field picks among the rest. */
+ * parent matches one path exactly, so those calls claim their paths first. An
+ * install known only by its field then pairs only with its one unclaimed
+ * candidate, and throws when more than one remains, so manifest order never
+ * decides which call a path reads. */
 function pairInstalls(
   file: string,
   table: string,
@@ -389,9 +393,15 @@ function pairInstalls(
   const claimed = new Map<string, PlainTableCall>();
   const unmapped: NestedTableInstall[] = [];
   for (const call of ordered) {
-    const path = paths.find(
+    const candidates = paths.filter(
       (candidate) => !claimed.has(candidate) && installMatches(call.install, candidate),
     );
+    const [path] = candidates;
+    if (candidates.length > 1) {
+      throw new Error(
+        `registration parity: ${file} installs ${table} as ${renderInstall(call.install)}, which matches more than one path sources.json maps: ${candidates.sort().join(", ")}.`,
+      );
+    }
     if (path === undefined) unmapped.push(call.install);
     else claimed.set(path, call);
   }
