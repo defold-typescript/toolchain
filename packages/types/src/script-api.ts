@@ -1,4 +1,5 @@
 import { parse } from "yaml";
+import { applyScriptApiCorrections } from "./script-api-corrections";
 
 export interface RefDocParameter {
   name: string;
@@ -289,6 +290,11 @@ export function scriptApiToRefDoc(parsed: unknown): RefDoc {
   return doc;
 }
 
+/**
+ * Lower a `.script_api` YAML text with `scriptApiToRefDoc`, then apply
+ * `SCRIPT_API_CORRECTIONS`, so every consumer reads a documented element the
+ * extension's C++ registers otherwise as the C++ registers it.
+ */
 export function parseScriptApi(yamlText: string): RefDoc {
-  return scriptApiToRefDoc(parse(yamlText));
+  return applyScriptApiCorrections(scriptApiToRefDoc(parse(yamlText))).doc;
 }

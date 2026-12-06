@@ -9,6 +9,25 @@ What changed in each published `defold-typescript` toolchain release.
 > [!TIP]
 > [Upgrading the toolchain](./upgrade.md) and upgrading your [pinned Defold target](./pinning-defold-target.md) are independent moves.
 
+## v0.75.0
+
+> Summary:
+>
+> - **[imgui and adpf functions](./resolve.md#dependency-kinds)** are typed by the names and arguments their C++ registers, so a documented name the engine leaves `nil` no longer compiles.
+
+### Breaking
+
+- `resolve` no longer declares the imgui and adpf functions whose `.script_api` names something the extension's C++ never registers, which the engine leaves `nil`. Call the registered name instead:
+  - **[imgui](https://defold-typescript.github.io/library-data/api/github.com/defold/extension-imgui/imgui)**: `imgui.begin_dragdrop_source`, `imgui.end_dragdrop_source`, `imgui.begin_dragdrop_target`, `imgui.end_dragdrop_target`, `imgui.set_dragdrop_payload` and `imgui.accept_dragdrop_payload` for the `drag_drop` spellings, and, where the doc uses the older names, `imgui.text_getsize` for `imgui.text_get_size`, `imgui.draw_progress` for `imgui.draw_progress_bar`, and `imgui.want_mouse_input`, `imgui.want_keyboard_input` and `imgui.want_text_input` for the `want_capture_*` names.
+  - **[adpf](https://defold-typescript.github.io/library-data/api/github.com/defold/extension-adpf/adpf)**: `adpf.hint.init` and `adpf.thermal.init` for `adpf.hint.initialize` and `adpf.thermal.initialize`.
+
+### Fixed
+
+- The registered imgui and adpf functions take and return what their C++ reads and pushes:
+  - **`imgui.want_mouse_input`**, `imgui.want_keyboard_input` and `imgui.want_text_input` return a `boolean`.
+  - **`flags`** is optional on `imgui.begin_dragdrop_source` and `imgui.accept_dragdrop_payload`, and `imgui.accept_dragdrop_payload` returns `string | undefined`.
+  - **`adpf.thermal.init`** takes no argument and returns a `number`, `1` when the Thermal API is available and `0` otherwise.
+
 ## v0.74.0
 
 > Summary:

@@ -7,12 +7,12 @@
   "elements": [
     {
       "type": "FUNCTION",
-      "name": "adpf.hint.initialize",
+      "name": "adpf.hint.init",
       "description": "Initialise performance hints",
       "parameters": [
         {
           "name": "target_fps_nanos",
-          "doc": "",
+          "doc": "The target frame time, in nanoseconds.",
           "types": [
             "number"
           ]
@@ -21,7 +21,7 @@
       "returnvalues": [
         {
           "name": "available",
-          "doc": "Return true if the PerformanceHintManager API is available on the device",
+          "doc": "`true` when the PerformanceHintManager API is available on the device.",
           "types": [
             "boolean"
           ]
@@ -45,18 +45,18 @@
     },
     {
       "type": "FUNCTION",
-      "name": "adpf.thermal.initialize",
+      "name": "adpf.thermal.init",
       "description": "Initialise thermal",
-      "parameters": [
+      "parameters": [],
+      "returnvalues": [
         {
           "name": "available",
-          "doc": "Return true if the Thermal API is available on the device",
+          "doc": "`1` when the Thermal API is available on the device and `0` otherwise; both are truthy in Lua.",
           "types": [
-            "boolean"
+            "number"
           ]
         }
-      ],
-      "returnvalues": []
+      ]
     },
     {
       "type": "FUNCTION",

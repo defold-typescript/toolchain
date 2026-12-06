@@ -3,3 +3,7 @@
 # LF; without this, Windows checks them out as CRLF and the byte-for-byte regen
 # drift guard fails. text=auto leaves detected-binary files untouched.
 * text=auto eol=lf
+
+# Vendored upstream sources are digest-pinned byte for byte, line endings
+# included (adpf.cpp ships CRLF), so they are never normalized.
+packages/types/fixtures/upstream-extensions/github.com/** -text

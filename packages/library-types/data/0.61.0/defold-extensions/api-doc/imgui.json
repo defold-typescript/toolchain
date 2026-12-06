@@ -1162,21 +1162,22 @@
     },
     {
       "type": "FUNCTION",
-      "name": "imgui.begin_drag_drop_source",
+      "name": "imgui.begin_dragdrop_source",
       "description": "BeginDragDropSource.\n",
       "parameters": [
         {
           "name": "flags",
-          "doc": "",
+          "doc": "`ImGuiDragDropFlags` bits; `0` when left out.",
           "types": [
             "number"
-          ]
+          ],
+          "is_optional": "True"
         }
       ],
       "returnvalues": [
         {
           "name": "result",
-          "doc": "",
+          "doc": "`true` while the last item is dragged; then call `imgui.set_dragdrop_payload` and `imgui.end_dragdrop_source`.",
           "types": [
             "boolean"
           ]
@@ -1185,20 +1186,20 @@
     },
     {
       "type": "FUNCTION",
-      "name": "imgui.end_drag_drop_source",
+      "name": "imgui.end_dragdrop_source",
       "description": "EndDragDropSource.\n",
       "parameters": [],
       "returnvalues": []
     },
     {
       "type": "FUNCTION",
-      "name": "imgui.begin_drag_drop_target",
+      "name": "imgui.begin_dragdrop_target",
       "description": "BeginDragDropTarget.\n",
       "parameters": [],
       "returnvalues": [
         {
           "name": "result",
-          "doc": "",
+          "doc": "`true` while a payload is dragged over the last item; then call `imgui.accept_dragdrop_payload` and `imgui.end_dragdrop_target`.",
           "types": [
             "boolean"
           ]
@@ -1207,26 +1208,26 @@
     },
     {
       "type": "FUNCTION",
-      "name": "imgui.end_drag_drop_target",
+      "name": "imgui.end_dragdrop_target",
       "description": "EndDragDropTarget.\n",
       "parameters": [],
       "returnvalues": []
     },
     {
       "type": "FUNCTION",
-      "name": "imgui.set_drag_drop_payload",
+      "name": "imgui.set_dragdrop_payload",
       "description": "SetDragDropPayload.\n",
       "parameters": [
         {
           "name": "type",
-          "doc": "",
+          "doc": "The payload type, a name of at most 32 characters.",
           "types": [
             "string"
           ]
         },
         {
           "name": "payload",
-          "doc": "",
+          "doc": "The payload data.",
           "types": [
             "string"
           ]
@@ -1235,7 +1236,7 @@
       "returnvalues": [
         {
           "name": "result",
-          "doc": "",
+          "doc": "`true` once a target has accepted the payload.",
           "types": [
             "boolean"
           ]
@@ -1244,30 +1245,32 @@
     },
     {
       "type": "FUNCTION",
-      "name": "imgui.accept_drag_drop_payload",
+      "name": "imgui.accept_dragdrop_payload",
       "description": "AcceptDragDropPayload.\n",
       "parameters": [
         {
           "name": "type",
-          "doc": "",
+          "doc": "The payload type to accept.",
           "types": [
             "string"
           ]
         },
         {
           "name": "flags",
-          "doc": "",
+          "doc": "`ImGuiDragDropFlags` bits; `0` when left out.",
           "types": [
             "number"
-          ]
+          ],
+          "is_optional": "True"
         }
       ],
       "returnvalues": [
         {
           "name": "payload",
-          "doc": "",
+          "doc": "The payload data, or `nil` when no payload of `type` was dropped on the target.",
           "types": [
-            "string"
+            "string",
+            "nil"
           ]
         }
       ]
@@ -1570,26 +1573,26 @@
     },
     {
       "type": "FUNCTION",
-      "name": "imgui.text_get_size",
+      "name": "imgui.text_getsize",
       "description": "TextGetSize.\n",
       "parameters": [
         {
           "name": "text",
-          "doc": "",
+          "doc": "The text to measure.",
           "types": [
             "string"
           ]
         },
         {
           "name": "font_size",
-          "doc": "",
+          "doc": "The font size to measure it at.",
           "types": [
             "number"
           ]
         },
         {
           "name": "fontid",
-          "doc": "",
+          "doc": "The font to measure it with; `0` when left out.",
           "types": [
             "number"
           ],
@@ -1599,14 +1602,14 @@
       "returnvalues": [
         {
           "name": "width",
-          "doc": "",
+          "doc": "The text's width.",
           "types": [
             "number"
           ]
         },
         {
           "name": "height",
-          "doc": "",
+          "doc": "The text's height.",
           "types": [
             "number"
           ]
@@ -3766,26 +3769,26 @@
     },
     {
       "type": "FUNCTION",
-      "name": "imgui.draw_progress_bar",
+      "name": "imgui.draw_progress",
       "description": "DrawProgressBar.\n",
       "parameters": [
         {
           "name": "progress",
-          "doc": "",
+          "doc": "The filled fraction, from `0` to `1`.",
           "types": [
             "number"
           ]
         },
         {
           "name": "xsize",
-          "doc": "",
+          "doc": "The bar's width.",
           "types": [
             "number"
           ]
         },
         {
           "name": "ysize",
-          "doc": "",
+          "doc": "The bar's height.",
           "types": [
             "number"
           ]
@@ -3810,24 +3813,48 @@
     },
     {
       "type": "FUNCTION",
-      "name": "imgui.want_capture_mouse",
+      "name": "imgui.want_mouse_input",
       "description": "WantCaptureMouse.\n",
       "parameters": [],
-      "returnvalues": []
+      "returnvalues": [
+        {
+          "name": "want_mouse",
+          "doc": "`true` when imgui uses the mouse input, so the game should not.",
+          "types": [
+            "boolean"
+          ]
+        }
+      ]
     },
     {
       "type": "FUNCTION",
-      "name": "imgui.want_capture_keyboard",
+      "name": "imgui.want_keyboard_input",
       "description": "WantCaptureKeyboard.\n",
       "parameters": [],
-      "returnvalues": []
+      "returnvalues": [
+        {
+          "name": "want_keyboard",
+          "doc": "`true` when imgui uses the keyboard input, so the game should not.",
+          "types": [
+            "boolean"
+          ]
+        }
+      ]
     },
     {
       "type": "FUNCTION",
-      "name": "imgui.want_capture_text",
+      "name": "imgui.want_text_input",
       "description": "WantCaptureText.\n",
       "parameters": [],
-      "returnvalues": []
+      "returnvalues": [
+        {
+          "name": "want_text",
+          "doc": "`true` while an imgui text field takes text input.",
+          "types": [
+            "boolean"
+          ]
+        }
+      ]
     },
     {
       "type": "FUNCTION",

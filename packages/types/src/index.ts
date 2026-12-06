@@ -134,6 +134,19 @@ export {
   wrapAsModule,
 } from "./publish-dts";
 export {
+  type RefDoc,
+  type RefDocElement,
+  type RefDocFunctionElement,
+  type RefDocParameter,
+  scriptApiToRefDoc,
+} from "./script-api";
+export {
+  applyScriptApiCorrections,
+  SCRIPT_API_CORRECTIONS,
+  type ScriptApiCorrection,
+  scriptApiSignature,
+} from "./script-api-corrections";
+export {
   lookupSignature,
   type SignatureOverride,
   type SignatureStore,
