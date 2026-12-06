@@ -262,9 +262,12 @@ describe("declaredRecord on recursive types", () => {
     "type Children = Children[];",
     "type Tree = { name: string } | Tree[];",
     "type Grid = { cell: number } | [Grid, Grid];",
+    "interface Leaf { value: number }",
+    "interface Linked { children: (Linked | Leaf)[]; parent: Linked }",
     "export declare const children: Children;",
     "export declare const tree: Tree;",
     "export declare const grid: Grid;",
+    "export declare const linked: Linked;",
   ].join("\n");
   const options: ts.CompilerOptions = { strict: true, noEmit: true };
   const host = ts.createCompilerHost(options);
@@ -315,6 +318,26 @@ describe("declaredRecord on recursive types", () => {
   test("a union of a record and a tuple of itself reads the record's fields", () => {
     expect(declaredRecord(constantType("grid"), checker)).toEqual(
       new Map([["cell", { kinds: ["number"], optional: false, record: null }]]),
+    );
+  });
+
+  test("a field after a union naming the enclosing record still stops at that record", () => {
+    expect(declaredRecord(constantType("linked"), checker)).toEqual(
+      new Map([
+        [
+          "children",
+          {
+            kinds: ["table"],
+            optional: false,
+            record: new Map([
+              ["children", { kinds: ["table"], optional: true, record: null }],
+              ["parent", { kinds: ["table"], optional: true, record: null }],
+              ["value", { kinds: ["number"], optional: true, record: null }],
+            ]),
+          },
+        ],
+        ["parent", { kinds: ["table"], optional: false, record: null }],
+      ]),
     );
   });
 });

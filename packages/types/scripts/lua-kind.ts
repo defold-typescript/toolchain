@@ -514,6 +514,10 @@ export function isFunctionKinds(kinds: DeclaredKinds): boolean {
   return present.length > 0 && present.every((kind) => kind === "function");
 }
 
+// A union keeps every member's fields, so `children: (Branch | Leaf)[]` inside
+// `Branch` reads `Branch`'s fields beside `Leaf`'s. `seen` holds the members
+// being read on the current path, and the reader stops descending only when
+// every member is already among them, which is what ends a recursive type.
 function readRecord(
   types: readonly ts.Type[],
   checker: ts.TypeChecker,
@@ -521,8 +525,9 @@ function readRecord(
   label: string,
   seen: Set<ts.Type>,
 ): DeclaredRecord | null {
-  const members = recordMembers(types, checker).filter((member) => !seen.has(member));
-  if (members.length === 0) return null;
+  const members = recordMembers(types, checker);
+  const entered = members.filter((member) => !seen.has(member));
+  if (entered.length === 0) return null;
   const byName = new Map<string, { types: ts.Type[]; marked: boolean; holders: number }>();
   for (const member of members) {
     for (const property of checker.getPropertiesOfType(member)) {
@@ -534,7 +539,7 @@ function readRecord(
       byName.set(property.name, entry);
     }
   }
-  for (const member of members) seen.add(member);
+  for (const member of entered) seen.add(member);
   const record = new Map<string, DeclaredField>();
   for (const [name, entry] of [...byName].sort(([a], [b]) => a.localeCompare(b))) {
     const fieldLabel = `${label}.${name}`;
@@ -555,7 +560,7 @@ function readRecord(
       record: readRecord(entry.types, checker, unmapped, fieldLabel, seen),
     });
   }
-  for (const member of members) seen.delete(member);
+  for (const member of entered) seen.delete(member);
   return record.size > 0 ? record : null;
 }
 
