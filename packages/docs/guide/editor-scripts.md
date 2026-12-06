@@ -85,7 +85,7 @@ A query declares any of three keys, and the command is available only while ever
 
 A `"one"` selection binds `opts.selection` to a single `EditorNode` — a resource path or an internal node id, the argument `editor.get` and the `editor.tx.*` builders take. A `"many"` selection binds it to `EditorNode[]`. Reading a member the query never declared — `opts.argument` on either command above — is a compile error, and so is passing a `"many"` selection where a single node is expected.
 
-A `query` passed as a value whose type may omit a key — one typed `EditorCommandQuery`, or a union whose branches request different keys — makes each opts member some branch requests optional, so check it before use. A member every branch requests stays required, one no branch requests is absent, and a selection is a node or a list when the branches ask for both cardinalities.
+A `query` passed as a value whose type may omit a key — one typed `EditorCommandQuery`, or a union whose branches request different keys — makes each opts member some branch requests optional, so check it before use. An `opts.selection` or `opts.active_view` every branch requests stays required, a member no branch requests is absent, and a selection is a node or a list when the branches ask for both cardinalities. `opts.argument` stays optional even when every branch requests it.
 
 Defold 1.13.0's editor accepts neither the `"Code"` location nor `active_view`; the types accept both on every target.
 
