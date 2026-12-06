@@ -53,9 +53,10 @@ A native extension's `.script_api` can name a function differently from the C++
 that registers it, or misstate what the function takes and returns. `resolve`
 types the few such functions known in Defold's own extensions as the C++
 registers them: imgui's drag-and-drop functions (`imgui.begin_dragdrop_source`
-and its siblings), `imgui.text_getsize`, `imgui.draw_progress` and the three
-`want_*_input` functions, and adpf's `adpf.hint.init` and `adpf.thermal.init`.
-The documented names, which the engine leaves `nil`, are not declared.
+and its siblings), `imgui.text_getsize` at imgui `2.14.0`, `imgui.draw_progress`
+and the three `want_*_input` functions, and adpf's `adpf.hint.init` and
+`adpf.thermal.init`. The documented names, which the engine leaves `nil`, are
+not declared.
 
 A skipped **asset-only** archive is never a failure — `resolve` still exits `0`
 and materializes types for the dependencies that do carry them. A typical run:
