@@ -10,7 +10,8 @@ export interface ScriptApiCall {
  * A `.script_api` function element whose documented name or slots contradict the
  * extension's C++, and the element that C++ registers in its place.
  */
-export interface ScriptApiCorrection {
+export interface ScriptApiReplacement {
+  kind: "replace";
   /** `github.com/<owner>/<repo>@<ref>`, each vendored under `fixtures/upstream-extensions/`. */
   sources: string[];
   /** `scriptApiSignature` of each documented element the entry replaces. */
@@ -29,6 +30,19 @@ export interface ScriptApiCorrection {
    */
   binding: { registered: string; body: string[] };
 }
+
+/** A `.script_api` function element the extension's C++ registers under no
+ * name, so the field a game would call is `nil`. */
+export interface ScriptApiDrop {
+  kind: "drop";
+  /** `github.com/<owner>/<repo>@<ref>`, each vendored under `fixtures/upstream-extensions/`. */
+  sources: string[];
+  /** The `scriptApiSignature` pins of the one documented element the entry drops. */
+  upstream: string[];
+}
+
+/** One entry of `SCRIPT_API_CORRECTIONS`: an element to replace or to drop. */
+export type ScriptApiCorrection = ScriptApiReplacement | ScriptApiDrop;
 
 function slotSignature(slot: RefDocParameter): string {
   const optional = slot.is_optional === "True" ? "?" : "";
@@ -54,6 +68,7 @@ function slot(name: string, types: string[], doc: string, optional = false): Ref
 const IMGUI_2_14 = "github.com/defold/extension-imgui@2.14.0";
 const IMGUI_3_1 = "github.com/defold/extension-imgui@3.1.1";
 const ADPF = "github.com/defold/extension-adpf@5d64f0249109295d3019e457c5228806050ee871";
+const PROTO = "github.com/defold/extension-proto@c9db0928cc5a452caf71d3c30cbff00b567c08d3";
 
 const DRAG_DROP_FLAGS = "`ImGuiDragDropFlags` bits; `0` when left out.";
 
@@ -66,14 +81,21 @@ const TEXT_GETSIZE_SIZE = [
   slot("height", ["number"], "The text's height."),
 ];
 
+function protoDrop(signature: string): ScriptApiDrop {
+  return { kind: "drop", sources: [PROTO], upstream: [signature] };
+}
+
 /**
  * Elements whose `.script_api` names a function the extension's C++ never
- * registers, or misstates its slots, each replaced by what the C++ registers.
- * An entry applies only to an element whose `scriptApiSignature` equals one of
- * its pins, so it goes inert once upstream documents the element differently.
+ * registers, or misstates its slots. A replace entry puts what the C++
+ * registers in the element's place; a drop entry, for a function the C++ does
+ * not register under any name, leaves it out. An entry applies only to an
+ * element whose `scriptApiSignature` equals one of its pins, so it goes inert
+ * once upstream documents the element differently.
  */
 export const SCRIPT_API_CORRECTIONS: readonly ScriptApiCorrection[] = [
   {
+    kind: "replace",
     sources: [IMGUI_2_14, IMGUI_3_1],
     upstream: ["imgui.begin_drag_drop_source(flags: number) -> (result: boolean)"],
     name: "imgui.begin_dragdrop_source",
@@ -95,6 +117,7 @@ export const SCRIPT_API_CORRECTIONS: readonly ScriptApiCorrection[] = [
     },
   },
   {
+    kind: "replace",
     sources: [IMGUI_2_14, IMGUI_3_1],
     upstream: ["imgui.end_drag_drop_source() -> ()"],
     name: "imgui.end_dragdrop_source",
@@ -107,6 +130,7 @@ export const SCRIPT_API_CORRECTIONS: readonly ScriptApiCorrection[] = [
     binding: { registered: '{"end_dragdrop_source", imgui_EndDragDropSource}', body: [] },
   },
   {
+    kind: "replace",
     sources: [IMGUI_2_14, IMGUI_3_1],
     upstream: ["imgui.begin_drag_drop_target() -> (result: boolean)"],
     name: "imgui.begin_dragdrop_target",
@@ -125,6 +149,7 @@ export const SCRIPT_API_CORRECTIONS: readonly ScriptApiCorrection[] = [
     binding: { registered: '{"begin_dragdrop_target", imgui_BeginDragDropTarget}', body: [] },
   },
   {
+    kind: "replace",
     sources: [IMGUI_2_14, IMGUI_3_1],
     upstream: ["imgui.end_drag_drop_target() -> ()"],
     name: "imgui.end_dragdrop_target",
@@ -137,6 +162,7 @@ export const SCRIPT_API_CORRECTIONS: readonly ScriptApiCorrection[] = [
     binding: { registered: '{"end_dragdrop_target", imgui_EndDragDropTarget}', body: [] },
   },
   {
+    kind: "replace",
     sources: [IMGUI_2_14, IMGUI_3_1],
     upstream: ["imgui.set_drag_drop_payload(type: string, payload: string) -> (result: boolean)"],
     name: "imgui.set_dragdrop_payload",
@@ -154,6 +180,7 @@ export const SCRIPT_API_CORRECTIONS: readonly ScriptApiCorrection[] = [
     binding: { registered: '{"set_dragdrop_payload", imgui_SetDragDropPayload}', body: [] },
   },
   {
+    kind: "replace",
     sources: [IMGUI_2_14, IMGUI_3_1],
     upstream: ["imgui.accept_drag_drop_payload(type: string, flags: number) -> (payload: string)"],
     name: "imgui.accept_dragdrop_payload",
@@ -178,6 +205,7 @@ export const SCRIPT_API_CORRECTIONS: readonly ScriptApiCorrection[] = [
     },
   },
   {
+    kind: "replace",
     sources: [IMGUI_2_14],
     upstream: [
       "imgui.text_get_size(text: string, font_size: number, fontid?: number) -> (width: number, height: number)",
@@ -203,6 +231,7 @@ export const SCRIPT_API_CORRECTIONS: readonly ScriptApiCorrection[] = [
     },
   },
   {
+    kind: "replace",
     sources: [IMGUI_2_14],
     upstream: ["imgui.draw_progress_bar(progress: number, xsize: number, ysize: number) -> ()"],
     name: "imgui.draw_progress",
@@ -219,6 +248,7 @@ export const SCRIPT_API_CORRECTIONS: readonly ScriptApiCorrection[] = [
     binding: { registered: '{"draw_progress", imgui_DrawProgressBar}', body: [] },
   },
   {
+    kind: "replace",
     sources: [IMGUI_2_14, IMGUI_3_1],
     upstream: ["imgui.want_capture_mouse() -> ()", "imgui.want_mouse_input() -> ()"],
     name: "imgui.want_mouse_input",
@@ -240,6 +270,7 @@ export const SCRIPT_API_CORRECTIONS: readonly ScriptApiCorrection[] = [
     },
   },
   {
+    kind: "replace",
     sources: [IMGUI_2_14, IMGUI_3_1],
     upstream: ["imgui.want_capture_keyboard() -> ()", "imgui.want_keyboard_input() -> ()"],
     name: "imgui.want_keyboard_input",
@@ -261,6 +292,7 @@ export const SCRIPT_API_CORRECTIONS: readonly ScriptApiCorrection[] = [
     },
   },
   {
+    kind: "replace",
     sources: [IMGUI_2_14, IMGUI_3_1],
     upstream: ["imgui.want_capture_text() -> ()", "imgui.want_text_input() -> ()"],
     name: "imgui.want_text_input",
@@ -278,6 +310,7 @@ export const SCRIPT_API_CORRECTIONS: readonly ScriptApiCorrection[] = [
     },
   },
   {
+    kind: "replace",
     sources: [ADPF],
     upstream: ["adpf.hint.initialize(target_fps_nanos: number) -> (available: boolean)"],
     name: "adpf.hint.init",
@@ -301,6 +334,7 @@ export const SCRIPT_API_CORRECTIONS: readonly ScriptApiCorrection[] = [
     },
   },
   {
+    kind: "replace",
     sources: [ADPF],
     upstream: ["adpf.thermal.initialize(available: boolean) -> ()"],
     name: "adpf.thermal.init",
@@ -318,6 +352,18 @@ export const SCRIPT_API_CORRECTIONS: readonly ScriptApiCorrection[] = [
     ],
     binding: { registered: '{"init", Thermal_Init}', body: ["lua_pushnumber(L, available);"] },
   },
+  // proto's `Module_methods` registers the `_totext`/`_fromtext` pair for the
+  // `testp2` messages only; its `.script_api` documents one for `testp3` too.
+  protoDrop("proto.encode_testp3_scalars_totext(msg: table) -> (msg: string)"),
+  protoDrop("proto.decode_testp3_scalars_fromtext(msg: string) -> (msg: table)"),
+  protoDrop("proto.encode_testp3_outer_totext(msg: table) -> (msg: string)"),
+  protoDrop("proto.decode_testp3_outer_fromtext(msg: string) -> (msg: table)"),
+  protoDrop("proto.encode_testp3_basic_totext(msg: table) -> (msg: string)"),
+  protoDrop("proto.decode_testp3_basic_fromtext(msg: string) -> (msg: table)"),
+  protoDrop("proto.encode_testp3_container_totext(msg: table) -> (msg: string)"),
+  protoDrop("proto.decode_testp3_container_fromtext(msg: string) -> (msg: table)"),
+  protoDrop("proto.encode_testp3_oneof_totext(msg: table) -> (msg: string)"),
+  protoDrop("proto.decode_testp3_oneof_fromtext(msg: string) -> (msg: table)"),
 ];
 
 function copySlot(slot: RefDocParameter): RefDocParameter {
@@ -327,11 +373,13 @@ function copySlot(slot: RefDocParameter): RefDocParameter {
 }
 
 /**
- * Replace each function element whose `scriptApiSignature` equals an entry's
- * pin with one element per call of the entry, under its name and with its
- * slots, keeping the element's prose and its place. A replacement that would
- * give the entry's name to an element some other element already bears is
- * skipped. Every other element is returned as it was.
+ * Correct each function element whose `scriptApiSignature` equals an entry's
+ * pin, the first such entry deciding. A replace entry puts one element per call
+ * in its place, under the entry's name and with its slots, keeping the
+ * element's prose; a replacement that would give the entry's name to an
+ * element some other element already bears is skipped. A drop entry leaves the
+ * element out. `applied` lists the entry once per element it corrected. Every
+ * other element is returned as it was.
  */
 export function applyScriptApiCorrections(doc: RefDoc): {
   doc: RefDoc;
@@ -341,6 +389,10 @@ export function applyScriptApiCorrections(doc: RefDoc): {
   const applied: ScriptApiCorrection[] = [];
   doc.elements.forEach((element, index) => {
     const entry = element.type === "FUNCTION" ? pinningEntry(element) : undefined;
+    if (entry?.kind === "drop") {
+      applied.push(entry);
+      return;
+    }
     const bearsName = (other: RefDocElement) => other.name === entry?.name;
     if (
       element.type !== "FUNCTION" ||

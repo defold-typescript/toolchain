@@ -56,7 +56,11 @@ registers them: imgui's drag-and-drop functions (`imgui.begin_dragdrop_source`
 and its siblings), `imgui.text_getsize` at imgui `2.14.0`, `imgui.draw_progress`
 and the three `want_*_input` functions, and adpf's `adpf.hint.init` and
 `adpf.thermal.init`. The documented names, which the engine leaves `nil`, are
-not declared.
+not declared. Nor is a function a `.script_api` documents but its C++ never
+registers under any name: proto's ten `testp3` text functions
+(`proto.encode_testp3_scalars_totext`, `proto.decode_testp3_scalars_fromtext`
+and their siblings) are left out, since proto gives text encoding to its
+`testp2` messages only.
 
 A skipped **asset-only** archive is never a failure — `resolve` still exits `0`
 and materializes types for the dependencies that do carry them. A typical run:

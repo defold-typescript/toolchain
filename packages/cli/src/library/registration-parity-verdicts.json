@@ -1,44 +1,4 @@
 {
-  "extension-proto:unregistered:proto.decode_testp3_basic_fromtext": {
-    "verdict": "open",
-    "files": ["extension-proto/src/proto.cpp"]
-  },
-  "extension-proto:unregistered:proto.decode_testp3_container_fromtext": {
-    "verdict": "open",
-    "files": ["extension-proto/src/proto.cpp"]
-  },
-  "extension-proto:unregistered:proto.decode_testp3_oneof_fromtext": {
-    "verdict": "open",
-    "files": ["extension-proto/src/proto.cpp"]
-  },
-  "extension-proto:unregistered:proto.decode_testp3_outer_fromtext": {
-    "verdict": "open",
-    "files": ["extension-proto/src/proto.cpp"]
-  },
-  "extension-proto:unregistered:proto.decode_testp3_scalars_fromtext": {
-    "verdict": "open",
-    "files": ["extension-proto/src/proto.cpp"]
-  },
-  "extension-proto:unregistered:proto.encode_testp3_basic_totext": {
-    "verdict": "open",
-    "files": ["extension-proto/src/proto.cpp"]
-  },
-  "extension-proto:unregistered:proto.encode_testp3_container_totext": {
-    "verdict": "open",
-    "files": ["extension-proto/src/proto.cpp"]
-  },
-  "extension-proto:unregistered:proto.encode_testp3_oneof_totext": {
-    "verdict": "open",
-    "files": ["extension-proto/src/proto.cpp"]
-  },
-  "extension-proto:unregistered:proto.encode_testp3_outer_totext": {
-    "verdict": "open",
-    "files": ["extension-proto/src/proto.cpp"]
-  },
-  "extension-proto:unregistered:proto.encode_testp3_scalars_totext": {
-    "verdict": "open",
-    "files": ["extension-proto/src/proto.cpp"]
-  },
   "firebase-crashlytics:conditional:firebase.crashlytics.test_java_crash": {
     "verdict": "accepted",
     "reason": "registered only on Android, which the doc states",
