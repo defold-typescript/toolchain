@@ -52,29 +52,43 @@ export interface EditorCommandQuery {
   selection?: { type: "resource" | "outline" | "scene"; cardinality: "one" | "many" };
   /** The active editor view, requested by the kind of view it must be. */
   active_view?: { type: "code" | "scene" | "html" | "form" };
-  /** Set to `true` to receive the command argument. */
+  /**
+   * Set to `true` to receive the command argument as `opts.argument`. Only
+   * commands in the `"Bundle"` location receive one.
+   */
   argument?: true;
 }
 
+// One opts member for query key `K`: absent when `Q` lacks the key, required
+// when `Q` guarantees it, optional when `Q`'s type may omit it.
+type QueryMember<Q, K extends keyof EditorCommandQuery, V> = K extends keyof Q
+  ? Record<never, never> extends Pick<Q, K>
+    ? { [P in K]?: V }
+    : { [P in K]: V }
+  : Record<never, never>;
+
 /**
- * The opts bag the editor populates for a command whose query is `Q` — exactly
- * the members `Q` declared, and no others.
+ * The opts bag the editor populates for a command whose query is `Q` — the
+ * members `Q` declared, and no others.
  *
- * Each member branches on *key presence* (`"selection" extends keyof Q`) rather
- * than on the property type: an optional property is still in `keyof`, so
- * presence is what separates a declared query from the erased one. The
- * cardinality test is wrapped in a one-tuple so a union (or `never`) does not
- * distribute across the conditional.
+ * A member is absent when `Q` lacks its key, required when `Q` guarantees it (a
+ * literal query, whose `const` inference makes every written key required), and
+ * optional when `Q`'s type may omit it, as a value typed `EditorCommandQuery`
+ * does. `argument` is always an optional `unknown`: the editor passes `nil`
+ * outside the `"Bundle"` menu. The cardinality test is wrapped in a one-tuple so
+ * a union (or `never`) does not distribute across the conditional.
  */
-export type EditorCommandOpts<Q extends EditorCommandQuery> = ("selection" extends keyof Q
-  ? {
-      selection: [NonNullable<Q["selection"]>["cardinality"]] extends ["many"]
-        ? EditorNode[]
-        : EditorNode;
-    }
-  : Record<never, never>) &
-  ("active_view" extends keyof Q ? { active_view: Opaque<"userdata"> } : Record<never, never>) &
-  ("argument" extends keyof Q ? { argument: Record<string, unknown> } : Record<never, never>);
+export type EditorCommandOpts<Q extends EditorCommandQuery> = QueryMember<
+  Q,
+  "selection",
+  [NonNullable<Q["selection"]>["cardinality"]] extends ["many"]
+    ? EditorNode[]
+    : [NonNullable<Q["selection"]>["cardinality"]] extends ["one"]
+      ? EditorNode
+      : EditorNode | EditorNode[]
+> &
+  QueryMember<Q, "active_view", Opaque<"userdata">> &
+  ("argument" extends keyof Q ? { argument?: unknown } : Record<never, never>);
 
 /**
  * A single command an editor script contributes: a label, the editor UI
