@@ -442,7 +442,7 @@ describe("diffAnnotatedRecord", () => {
   const info = vendoredClass("runtime", "sys.sys_info");
   const sysBase = { surface: "runtime", name: "sys.get_sys_info", slot: "return1" } as const;
   const sysDiff = (change?: (record: Map<string, DeclaredField>) => void) =>
-    diffAnnotatedRecord(sysBase, info, edited(SYS_INFO, change), model, "runtime");
+    diffAnnotatedRecord(sysBase, [info], edited(SYS_INFO, change), model, "runtime");
 
   test("an agreeing record reports nothing", () => {
     expect(sysDiff()).toEqual([]);
@@ -502,7 +502,7 @@ describe("diffAnnotatedRecord", () => {
   });
 
   test("a declaration naming no fields is an untyped record", () => {
-    const found = diffAnnotatedRecord(sysBase, info, null, model, "runtime");
+    const found = diffAnnotatedRecord(sysBase, [info], null, model, "runtime");
     expect(rules(found)).toEqual([
       { rule: "untyped-record", slot: "return1", annotated: "sys.sys_info", declared: "no fields" },
     ]);
@@ -537,12 +537,12 @@ describe("diffAnnotatedRecord", () => {
 
     test("recurses into the fields of a field both sides type as a record", () => {
       expect(limitNames).toContain("max_texture_size_2d");
-      expect(diffAnnotatedRecord(base, adapter, adapterRecord(limits), model, "runtime")).toEqual(
+      expect(diffAnnotatedRecord(base, [adapter], adapterRecord(limits), model, "runtime")).toEqual(
         [],
       );
       const dropped = new Map(limits);
       dropped.delete("max_texture_size_2d");
-      const found = diffAnnotatedRecord(base, adapter, adapterRecord(dropped), model, "runtime");
+      const found = diffAnnotatedRecord(base, [adapter], adapterRecord(dropped), model, "runtime");
       expect(found.map(annotationMismatchKey)).toEqual([
         "runtime:graphics.get_adapter_info:missing-field:return1.limits.max_texture_size_2d",
       ]);
@@ -550,7 +550,7 @@ describe("diffAnnotatedRecord", () => {
 
     test("a field declared string against an annotated integer is too loose and too narrow", () => {
       const record = adapterRecord(limits, (r) => r.set("version_major", dfield(["string"])));
-      expect(rules(diffAnnotatedRecord(base, adapter, record, model, "runtime"))).toEqual([
+      expect(rules(diffAnnotatedRecord(base, [adapter], record, model, "runtime"))).toEqual([
         {
           rule: "too-loose",
           slot: "return1.version_major",
@@ -580,7 +580,9 @@ describe("diffAnnotatedRecord", () => {
       ["id", dfield(["string"], true)],
       ["on_close", dfield(["function"], true)],
     ]);
-    expect(diffAnnotatedRecord(editorBase, options, declaredOptions, model, "editor")).toEqual([]);
+    expect(diffAnnotatedRecord(editorBase, [options], declaredOptions, model, "editor")).toEqual(
+      [],
+    );
 
     const request = vendoredClass("editor", "http.server.request");
     expect(request.fields.some((f) => f.name.startsWith("["))).toBe(true);
@@ -592,7 +594,9 @@ describe("diffAnnotatedRecord", () => {
       ["body", dfield("any", true)],
     ]);
     const serverBase = { surface: "editor", name: "http.server.route", slot: "3.arg1" } as const;
-    expect(diffAnnotatedRecord(serverBase, request, declaredRequest, model, "editor")).toEqual([]);
+    expect(diffAnnotatedRecord(serverBase, [request], declaredRequest, model, "editor")).toEqual(
+      [],
+    );
   });
 });
 
@@ -890,6 +894,53 @@ describe("annotation verdict gate", () => {
     const progressUrl = "runtime:http.request:undeclared-field:3.arg3.url";
     expect(mismatches.get(progressUrl)).toMatchObject({ annotated: "absent", declared: "string" });
     expect(verdicts[progressUrl]?.verdict).toBe("accepted");
+  });
+
+  test("a slot's record classes from every signature are compared as one union", () => {
+    expect(recordSlots).toEqual(
+      expect.arrayContaining([
+        "runtime:b2d.world.cast_ray_closest:return1",
+        "runtime:b2d.world.overlap_aabb:return1",
+      ]),
+    );
+    expect(
+      [...mismatches.keys()].filter(
+        (key) =>
+          key.startsWith("runtime:b2d.world.cast_ray_closest:") ||
+          key.startsWith("runtime:b2d.world.overlap_aabb:"),
+      ),
+    ).toEqual([]);
+  });
+
+  test("a field upstream adds to a class only an overload names is reported", () => {
+    const key = "runtime:b2d.shape_info";
+    const shapeInfo = diffModel.classes.get(key);
+    if (!shapeInfo) throw new Error(`${key} is not annotated`);
+    const classes = new Map(diffModel.classes);
+    classes.set(key, {
+      ...shapeInfo,
+      fields: [...shapeInfo.fields, { name: "probe_v3_only", types: ["integer"], optional: false }],
+    });
+    const mutated = diffAllAnnotated(DEFAULT_TARGET, { ...diffModel, classes }).mismatches;
+    expect(
+      mutated.get("runtime:b2d.world.cast_ray_closest:missing-field:return1.shape.probe_v3_only"),
+    ).toMatchObject({ annotated: "integer", declared: "absent" });
+    expect(
+      mutated.get("runtime:b2d.world.overlap_aabb:missing-field:return1.probe_v3_only"),
+    ).toMatchObject({ annotated: "integer", declared: "absent" });
+  });
+
+  test("a record class beside a non-record type or as a keyed table's value is compared", () => {
+    expect(recordSlots).toEqual(
+      expect.arrayContaining(["runtime:image.load:2", "runtime:material.set_vertex_attributes:2"]),
+    );
+    expect(
+      [...mismatches.keys()].filter(
+        (key) =>
+          key.startsWith("runtime:image.load:") ||
+          key.startsWith("runtime:material.set_vertex_attributes:"),
+      ),
+    ).toEqual([]);
   });
 
   test("editor.command's options are compared and agree with upstream", () => {

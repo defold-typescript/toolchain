@@ -255,3 +255,66 @@ describe("declaredRecord on the default surface", () => {
     expect([...fields.keys()].some((name) => name.startsWith("__@"))).toBe(false);
   });
 });
+
+describe("declaredRecord on recursive types", () => {
+  const fileName = "/recursive-types.ts";
+  const source = [
+    "type Children = Children[];",
+    "type Tree = { name: string } | Tree[];",
+    "type Grid = { cell: number } | [Grid, Grid];",
+    "export declare const children: Children;",
+    "export declare const tree: Tree;",
+    "export declare const grid: Grid;",
+  ].join("\n");
+  const options: ts.CompilerOptions = { strict: true, noEmit: true };
+  const host = ts.createCompilerHost(options);
+  const isFixture = (name: string) => name.replaceAll("\\", "/").endsWith(fileName);
+  const { fileExists, getSourceFile, readFile } = host;
+  host.fileExists = (name) => isFixture(name) || fileExists.call(host, name);
+  host.readFile = (name) => (isFixture(name) ? source : readFile.call(host, name));
+  host.getSourceFile = (name, languageVersion, ...rest) =>
+    isFixture(name)
+      ? ts.createSourceFile(name, source, languageVersion)
+      : getSourceFile.call(host, name, languageVersion, ...rest);
+  const recursive = ts.createProgram([fileName], options, host);
+  const checker = recursive.getTypeChecker();
+  const file = recursive.getSourceFiles().find((candidate) => isFixture(candidate.fileName));
+  if (!file) throw new Error(`${fileName} is not in the program`);
+
+  function constantType(name: string): ts.Type {
+    for (const statement of file?.statements ?? []) {
+      if (!ts.isVariableStatement(statement)) continue;
+      for (const declaration of statement.declarationList.declarations) {
+        if (ts.isIdentifier(declaration.name) && declaration.name.text === name) {
+          const symbol = checker.getSymbolAtLocation(declaration.name);
+          if (symbol) return checker.getTypeOfSymbol(symbol);
+        }
+      }
+    }
+    throw new Error(`${fileName} declares no ${name}`);
+  }
+
+  test("the fixture type-checks", () => {
+    const diagnostics = [
+      ...recursive.getSyntacticDiagnostics(file),
+      ...recursive.getSemanticDiagnostics(file),
+    ].map((d) => ts.flattenDiagnosticMessageText(d.messageText, " "));
+    expect(diagnostics).toEqual([]);
+  });
+
+  test("a type holding only itself names no fields", () => {
+    expect(declaredRecord(constantType("children"), checker)).toBeNull();
+  });
+
+  test("a union of a record and an array of itself reads the record's fields", () => {
+    expect(declaredRecord(constantType("tree"), checker)).toEqual(
+      new Map([["name", { kinds: ["string"], optional: false, record: null }]]),
+    );
+  });
+
+  test("a union of a record and a tuple of itself reads the record's fields", () => {
+    expect(declaredRecord(constantType("grid"), checker)).toEqual(
+      new Map([["cell", { kinds: ["number"], optional: false, record: null }]]),
+    );
+  });
+});

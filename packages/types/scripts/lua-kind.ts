@@ -464,30 +464,34 @@ const RESOLVED_THROUGH_CONSTRAINT =
 // generics read through their constraint, unions flattened, and an array, tuple
 // or keyed table read as the element types it holds. A member whose kind is
 // anything but `table` (a core type, a branded primitive, a function) is not a
-// record.
+// record. Each type is read once, so a recursive alias such as
+// `type Tree = { name: string } | Tree[]` ends.
 function recordMembers(
   types: readonly ts.Type[],
   checker: ts.TypeChecker,
   out: ts.Type[] = [],
+  visited: Set<ts.Type> = new Set(),
 ): ts.Type[] {
   for (const type of types) {
+    if (visited.has(type)) continue;
+    visited.add(type);
     if (type.flags & (ts.TypeFlags.Undefined | ts.TypeFlags.Null | ts.TypeFlags.Void)) continue;
     if (type.isUnion()) {
-      recordMembers(type.types, checker, out);
+      recordMembers(type.types, checker, out, visited);
       continue;
     }
     if (type.flags & RESOLVED_THROUGH_CONSTRAINT) {
       const constraint = checker.getBaseConstraintOfType(type);
-      if (constraint && constraint !== type) recordMembers([constraint], checker, out);
+      if (constraint && constraint !== type) recordMembers([constraint], checker, out, visited);
       continue;
     }
     if (checker.isArrayType(type) || checker.isTupleType(type)) {
-      recordMembers(checker.getTypeArguments(type as ts.TypeReference), checker, out);
+      recordMembers(checker.getTypeArguments(type as ts.TypeReference), checker, out, visited);
       continue;
     }
     const value = keyedTableValue(type, checker);
     if (value) {
-      recordMembers([value], checker, out);
+      recordMembers([value], checker, out, visited);
       continue;
     }
     let kinds: DeclaredKinds;
