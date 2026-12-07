@@ -83,6 +83,7 @@ function extensionBundle(url: string): ExtensionDeclarations {
     identity: { files: "stub" },
     archivePath: "archive.zip",
     declarations: [],
+    scriptApiCount: 0,
     luaModules: [],
     sharesLua: false,
     manifestDirs: [],

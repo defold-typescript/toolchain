@@ -449,7 +449,10 @@ describe("committed Defold-extension survey pages", () => {
   );
 
   test("equal the lowering of their vendored .script_api", () => {
-    const lowered = vendoredSurveyPages(UPSTREAM, LIBRARY_DATA_DIR, scriptApiToFixtureJson);
+    const lowered = vendoredSurveyPages(UPSTREAM, LIBRARY_DATA_DIR, {
+      scriptApiToFixtureJson,
+      splitTopLevelEntries,
+    });
     expect(lowered.length).toBeGreaterThan(0);
     const stale = lowered
       .filter(({ page, doc }) => !isDeepStrictEqual(pages.get(page), doc))

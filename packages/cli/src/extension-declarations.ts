@@ -1,11 +1,12 @@
 // The bridge slice of the `[dependencies]`-driven extension typing pipeline: it
 // joins the resolver (extension-archive.ts, URL -> located `.script_api` paths +
 // provenance + cached archive) to the emitter (extension-emit.ts, one
-// `.script_api` text -> ambient-namespace `.d.ts`). For each resolved extension it
-// re-opens the cached archive, reads each located doc's bytes, and emits its
-// declaration, returning one bundle per declared dependency. Asset-only deps carry
-// an empty `declarations` list and are reported, not failed. Writing into
-// `.defold-types/` and the CLI `resolve` verb stay later slices.
+// `.script_api` text -> a `.d.ts` per top-level table). For each resolved
+// extension it re-opens the cached archive, reads each located doc's bytes, and
+// emits a declaration for each of its tables, returning one bundle per declared
+// dependency. Asset-only deps carry an empty `declarations` list and are
+// reported, not failed. Writing into `.defold-types/` and the CLI `resolve` verb
+// live elsewhere.
 
 import {
   archiveGameProjectEntry,
@@ -21,7 +22,7 @@ import {
   resolveExtensions,
 } from "./extension-archive";
 import type { ExtensionDependency } from "./extension-deps";
-import { type EmittedExtension, emitExtensionDeclaration } from "./extension-emit";
+import { type EmittedExtension, emitExtensionDeclarations } from "./extension-emit";
 import { curatedIndexPages, loadCuratedExtensionManifest } from "./extension-index-pages";
 import type { ArchiveIdentity } from "./extension-version";
 import { isApiPath } from "./library/library-evidence";
@@ -39,6 +40,9 @@ export interface ExtensionDeclarations {
   // Why a cached copy was served without being revalidated, when it was.
   readonly warning?: string;
   readonly declarations: EmittedExtension[];
+  // How many `.script_api` files the archive carries; one file may declare
+  // several tables, each its own entry in `declarations`.
+  readonly scriptApiCount: number;
   // Dotted Lua require paths the archive actually ships (`a/b/c.lua` -> `a.b.c`,
   // leading GitHub archive-wrapper dir stripped). Downstream library matching
   // verifies a repo-name match against these before emitting.
@@ -170,6 +174,7 @@ export async function resolveExtensionDeclarations(
         archivePath: archive.archivePath,
         ...warning,
         declarations: [],
+        scriptApiCount: archive.scriptApis.length,
         luaModules,
         sharesLua,
         manifestDirs,
@@ -184,7 +189,12 @@ export async function resolveExtensionDeclarations(
     for (const scriptApi of archive.scriptApis) {
       const pages = curatedIndexPages(archive.url, scriptApi, zip.entries(), manifest);
       declarations.push(
-        await emitExtensionDeclaration(zip.read(scriptApi), pages, classifications),
+        ...(await emitExtensionDeclarations(
+          zip.read(scriptApi),
+          `${archive.url}#${scriptApi}`,
+          pages,
+          classifications,
+        )),
       );
     }
     bundles.push({
@@ -195,6 +205,7 @@ export async function resolveExtensionDeclarations(
       archivePath: archive.archivePath,
       ...warning,
       declarations,
+      scriptApiCount: archive.scriptApis.length,
       luaModules,
       sharesLua,
       manifestDirs,

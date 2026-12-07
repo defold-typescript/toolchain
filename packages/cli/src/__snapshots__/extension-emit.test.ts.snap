@@ -1,6 +1,6 @@
 // Bun Snapshot v1, https://bun.sh/docs/test/snapshots
 
-exports[`emitExtensionDeclaration reads the namespace from the doc and emits a @globalTable module with no ambient global 1`] = `
+exports[`emitExtensionDeclarations reads the namespace from the doc and emits a @globalTable module with no ambient global 1`] = `
 "/** @noSelfInFile */
 /**
  * A sample native extension.
@@ -22,7 +22,7 @@ declare module "myext" {
 "
 `;
 
-exports[`emitExtensionDeclaration a dotted namespace emits the dotted module id 1`] = `
+exports[`emitExtensionDeclarations a dotted namespace emits the dotted module id 1`] = `
 "/** @noSelfInFile */
 /**
  * Rive commands.
@@ -37,7 +37,7 @@ declare module "rive.cmd" {
 "
 `;
 
-exports[`emitExtensionDeclaration a namespace the engine declares emits its ambient form alone 1`] = `
+exports[`emitExtensionDeclarations a namespace the engine declares emits its ambient form alone 1`] = `
 "/** @noSelfInFile */
 import type { Vector3 } from "../src/core-types";
 

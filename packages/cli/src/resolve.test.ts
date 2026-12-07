@@ -5512,3 +5512,65 @@ describe("runResolve points an untyped Lua-sharing dependency at the guide", () 
     expect(result.extensions[0]?.typeSurface).toBe("none");
   });
 });
+
+const TWIN = `
+- name: twin
+  type: table
+  desc: Twin functions.
+  members:
+  - name: greet
+    type: function
+    desc: Greets.
+- name: twin.cmd
+  type: table
+  desc: Twin commands.
+  members:
+  - name: send
+    type: function
+    desc: Sends.
+`;
+
+const LOOSE = `
+- name: loose
+  type: function
+  desc: A function with no table around it.
+`;
+
+describe("runResolve declares each top-level table of a .script_api", () => {
+  async function resolveArchive(contents: Record<string, string>) {
+    const cwd = tmp();
+    const url = "https://example.com/twin.zip";
+    writeProject(cwd, `[project]\ntitle = Test\ndependencies#0 = ${url}\n`);
+    const result = await runResolve({
+      libraryDataDir: null,
+      cwd,
+      cacheDir: tmp(),
+      download: someBytes,
+      readZip: makeReadZip({
+        [extensionArchiveKey(url)]: { entries: Object.keys(contents), contents },
+      }),
+    });
+    return { cwd, result };
+  }
+
+  test("a file with two tables writes a module for each and counts one file", async () => {
+    const { cwd, result } = await resolveArchive({ "ext/api/twin.script_api": TWIN });
+
+    expect(result.ok).toBe(true);
+    expect(result.extensions[0]?.namespaces).toEqual(["twin", "twin.cmd"]);
+    expect(result.extensions[0]?.scriptApiCount).toBe(1);
+    expect(existsSync(join(cwd, ".defold-types", "extensions", "twin.d.ts"))).toBe(true);
+    expect(existsSync(join(cwd, ".defold-types", "extensions", "twin.cmd.d.ts"))).toBe(true);
+  });
+
+  test("a file with no top-level table declares nothing and still counts", async () => {
+    const { result } = await resolveArchive({
+      "ext/api/twin.script_api": TWIN,
+      "ext/api/loose.script_api": LOOSE,
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.extensions[0]?.namespaces).toEqual(["twin", "twin.cmd"]);
+    expect(result.extensions[0]?.scriptApiCount).toBe(2);
+  });
+});

@@ -34,6 +34,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { RefDoc, RefDocFunctionElement } from "@defold-typescript/types";
+import { type ApiDocJson, convertChunks, type ScriptApiLowering } from "../extension-emit";
 import { API_DOC_DIR, DEFOLD_EXTENSIONS_FILE } from "./library-data";
 import {
   type NestedTableInstall,
@@ -45,12 +46,7 @@ import {
   parseRegistrationEntries,
   type RegistrationEntry,
 } from "./parse-native-registration";
-import {
-  type ApiDocJson,
-  convertChunks,
-  type DefoldExtensionsManifest,
-  type SyncApiDocsModule,
-} from "./sync-defold-extensions";
+import type { DefoldExtensionsManifest } from "./sync-defold-extensions";
 
 export const UPSTREAM_EXTENSIONS_DIR = join(
   import.meta.dir,
@@ -333,7 +329,7 @@ export function readSurveyPages(dataDir: string, library: SurveyLibrary): DocPag
 export function vendoredSurveyPages(
   upstreamRoot: string,
   dataDir: string,
-  toFixtureJson: SyncApiDocsModule["scriptApiToFixtureJson"],
+  lowering: ScriptApiLowering,
 ): { page: string; doc: ApiDocJson }[] {
   const sources = readVendoredSources(upstreamRoot);
   return readManifestLibraries(dataDir).flatMap((library) => {
@@ -349,7 +345,8 @@ export function vendoredSurveyPages(
     const chunks = convertChunks(
       readFileSync(join(upstreamRoot, scriptApi), "utf8"),
       library.key,
-      toFixtureJson,
+      lowering,
+      "defold-extensions",
     );
     return kept.map(({ page, namespace }) => {
       const doc = chunks.find((chunk) => chunk.info.namespace === namespace);

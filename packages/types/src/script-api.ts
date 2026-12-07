@@ -293,17 +293,27 @@ export function scriptApiToRefDoc(parsed: unknown): RefDoc {
 /**
  * One `.script_api` may declare several top-level tables (`extension-rive`
  * ships `rive` and `rive.cmd` in one file), which `scriptApiToRefDoc` rejects.
- * Each column-0 list item is split into its own one-entry document, so each
- * table lowers on its own; a chunk holding no list item is dropped.
+ * The root sequence's indentation is that of the first list item, and each item
+ * at that indentation, whether `- name:` or a bare `-` line, is split into its
+ * own one-entry document, so each table lowers on its own; a chunk holding no
+ * list item is dropped. CRLF line endings are read as LF, since a chunk cut
+ * before a CRLF would end in a lone `\r` that YAML keeps in the last value.
  */
 export function splitTopLevelEntries(text: string): string[] {
+  const lines = text.replaceAll("\r\n", "\n").split("\n");
+  const indent = lines.map((line) => LIST_ITEM.exec(line)?.[1]).find((i) => i !== undefined);
+  if (indent === undefined) return [];
+  const startsItem = (line: string): boolean =>
+    line.startsWith(`${indent}-`) && /^(?: |$)/.test(line.slice(indent.length + 1));
   const chunks: string[][] = [];
-  for (const line of text.split("\n")) {
-    if (line.startsWith("- ") || chunks.length === 0) chunks.push([]);
+  for (const line of lines) {
+    if (startsItem(line) || chunks.length === 0) chunks.push([]);
     chunks.at(-1)?.push(line);
   }
-  return chunks.map((lines) => lines.join("\n")).filter((chunk) => /^- /m.test(chunk));
+  return chunks.filter((chunk) => chunk.some(startsItem)).map((chunk) => chunk.join("\n"));
 }
+
+const LIST_ITEM = /^( *)-(?: |$)/;
 
 /**
  * Lower a `.script_api` YAML text with `scriptApiToRefDoc`, then apply

@@ -1,14 +1,14 @@
 // Pure parse->emit core of the `[dependencies]`-driven extension typing pipeline.
-// Given one extension `.script_api` (YAML) text it produces the `.d.ts`
-// declaration — a `@globalTable` module, or an engine namespace's ambient form —
-// through `scriptApiToFixtureJson` (YAML ->
-// core ref-doc JSON) feeding `generateGlobalTableDeclaration`, the same call
-// regen uses to write the committed extension goldens
-// (`packages/types/extension-goldens/`). The
-// namespace is read from the doc's own top-level table `name`, never a caller
-// argument. Reading bytes out of a resolved archive, writing into
-// `.defold-types/`, and the CLI `resolve` verb are later slices; this stays
-// text-pure and IO-free.
+// Given one extension `.script_api` (YAML) text it produces one `.d.ts`
+// declaration per top-level table — a `@globalTable` module, or an engine
+// namespace's ambient form — lowering each table through `convertChunks`, the
+// survey's own per-table lowering (`splitTopLevelEntries` then
+// `scriptApiToFixtureJson`, YAML -> core ref-doc JSON), and feeding it to
+// `generateGlobalTableDeclaration`, the same call regen uses to write the
+// committed extension goldens (`packages/types/extension-goldens/`). Each
+// namespace is read from its table's own `name`, never a caller argument.
+// Reading bytes out of a resolved archive, writing into `.defold-types/`, and the
+// CLI `resolve` verb live elsewhere; this stays text-pure and IO-free.
 
 import type { LibraryIndexSlotClassifications, SymbolSignature } from "@defold-typescript/types";
 import { loadApiTargetsRegistry, type RegistryTargetModule } from "./api-registry";
@@ -24,8 +24,14 @@ export interface EmittedExtension {
   dropped: string[];
 }
 
-interface ScriptApiToFixtureJson {
+// The `cli-runtime` functions that lower a `.script_api` table by table.
+export interface ScriptApiLowering {
   scriptApiToFixtureJson: (text: string) => string;
+  splitTopLevelEntries: (text: string) => string[];
+}
+
+export interface ApiDocJson {
+  info: { namespace: string };
 }
 
 interface RegenEntry {
@@ -61,9 +67,31 @@ export function engineNamespaces(): ReadonlySet<string> {
 // reached through the types package's `cli-runtime` export, which each runtime
 // resolves to the entry its condition names. The import stays dynamic so
 // `regen.ts`'s fixture-reading module graph loads only when a verb needs it.
-async function loadEmitter(): Promise<ScriptApiToFixtureJson & RegenModule> {
-  return (await import("@defold-typescript/types/cli-runtime")) as ScriptApiToFixtureJson &
-    RegenModule;
+async function loadEmitter(): Promise<ScriptApiLowering & RegenModule> {
+  return (await import("@defold-typescript/types/cli-runtime")) as ScriptApiLowering & RegenModule;
+}
+
+// Lower every top-level table in one `.script_api` to ref-doc JSON, each its own
+// doc as `b2d` and `b2d.body` are, skipping chunks that declare no table and
+// naming the `label` and `source` on any other error. `resolve`, the survey and
+// registration parity all lower through here, so a survey page shows what
+// `resolve` declares for its table.
+export function convertChunks(
+  text: string,
+  source: string,
+  lowering: ScriptApiLowering,
+  label: string,
+): ApiDocJson[] {
+  const docs: ApiDocJson[] = [];
+  for (const chunk of lowering.splitTopLevelEntries(text)) {
+    try {
+      docs.push(JSON.parse(lowering.scriptApiToFixtureJson(chunk)));
+    } catch (error) {
+      if (/no top-level `type: table`/.test((error as Error).message)) continue;
+      throw new Error(`${label}: ${source}: ${(error as Error).message}`);
+    }
+  }
+  return docs;
 }
 
 // The regen entry for one extension doc, shared by its declaration and its
@@ -119,15 +147,21 @@ export async function emitExtensionSignaturesFromDoc(doc: {
   return generateModuleSignatures(extensionEntry(doc));
 }
 
-export async function emitExtensionDeclaration(
+// One declaration per top-level table of `scriptApiYaml`, in file order; a file
+// with no table declares nothing. `source` names the file in an error. Each
+// table is handed every curated page of the file: an index classification is
+// keyed by its element's full name, so a table notes only its own slots.
+export async function emitExtensionDeclarations(
   scriptApiYaml: string,
+  source: string,
   pages: readonly string[] = [],
   classifications: LibraryIndexSlotClassifications = new Map(),
   engine: ReadonlySet<string> = engineNamespaces(),
-): Promise<EmittedExtension> {
-  const { scriptApiToFixtureJson } = await loadEmitter();
-  const doc = JSON.parse(scriptApiToFixtureJson(scriptApiYaml)) as {
-    info: { namespace: string };
-  };
-  return emitExtensionDeclarationFromDoc(doc, pages, classifications, engine);
+): Promise<EmittedExtension[]> {
+  const docs = convertChunks(scriptApiYaml, source, await loadEmitter(), "resolve");
+  const emitted: EmittedExtension[] = [];
+  for (const doc of docs) {
+    emitted.push(await emitExtensionDeclarationFromDoc(doc, pages, classifications, engine));
+  }
+  return emitted;
 }

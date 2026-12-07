@@ -23,7 +23,7 @@ export type ExtensionArchiveProvenance = "defold" | "cache" | "download";
 
 // The accessor methods this pipeline needs: `entries()` lists the archive (fed to
 // the pure `classifyExtension`), `read(entry)` returns one entry's text (fed to
-// `emitExtensionDeclaration`), and `bytes(entry)` and `comment()` feed the pin.
+// `emitExtensionDeclarations`), and `bytes(entry)` and `comment()` feed the pin.
 // The shared `ZipArchive` (sync-api-docs.ts) is a structural superset of all
 // four, so its `readZip` satisfies this without a cast.
 export interface ExtensionZip {
