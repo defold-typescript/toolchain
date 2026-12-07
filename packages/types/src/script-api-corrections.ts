@@ -181,16 +181,17 @@ function onionCommand(
 }
 
 /**
- * One rive listener setter. `description` and `callbackDoc` keep the setter's
- * C++ doc comment in `script_rive.cpp`; `events` and `data` come from the
- * handlers of its listener class in the vendored `script_rive_listeners.cpp`,
- * which call the stored callback.
+ * One rive listener setter. `description` keeps the setter's C++ doc comment in
+ * `script_rive.cpp`; `events` and `data` come from the handlers of its listener
+ * class in the vendored `script_rive_listeners.cpp`, which call the stored
+ * callback. Every `callback` slot carries `RIVE_LISTENER_CALLBACK`, because that
+ * comment's `@param callback` line names events the dispatch code may never
+ * deliver.
  */
 interface RiveListener {
   name: string;
   /** The setter's C++ doc comment, and a sentence when rive calls the callback for fewer events than the class handles. */
   description: string;
-  callbackDoc: string;
   /** The events the class's handlers deliver to Lua, in source order. */
   events: string[];
   /** The fields the delivered events set, each doc naming the events that set it. */
@@ -213,7 +214,9 @@ interface RiveListener {
  * because `SetupCallback` pushes it with `dmScript::PushHash`. `data` lists
  * exactly the fields the listed handlers set with `lua_setfield(L, -2, ...)`,
  * including those set by the `Push*` helpers they call, each typed as pushed.
- * No test performs it.
+ * The `callback` slot's doc is `RIVE_LISTENER_CALLBACK`, which names no event,
+ * and the setter's description names no event outside the list. No test
+ * performs it.
  */
 function riveListener(listener: RiveListener): ScriptApiAddition {
   const [first] = listener.events;
@@ -234,7 +237,7 @@ function riveListener(listener: RiveListener): ScriptApiAddition {
       {
         parameters: [
           {
-            ...slot("callback", ["function(self, event, data)", "nil"], listener.callbackDoc),
+            ...slot("callback", ["function(self, event, data)", "nil"], RIVE_LISTENER_CALLBACK),
             fields: [
               slot("self", ["object"], "The calling script instance."),
               slot("event", ["hash"], eventDoc),
@@ -253,6 +256,9 @@ function riveListener(listener: RiveListener): ScriptApiAddition {
 }
 
 const RIVE_UNCALLED = "Rive `13.1.0` stores the callback but calls it for no event.";
+
+const RIVE_LISTENER_CALLBACK =
+  "The function to store as this listener, or `nil` to clear the stored one. Pass one or the other: leaving the argument out raises an error.";
 
 /**
  * Elements whose `.script_api` names a function the extension's C++ never
@@ -876,7 +882,6 @@ export const SCRIPT_API_CORRECTIONS: readonly ScriptApiCorrection[] = [
     name: "rive.set_artboard_listener",
     description:
       "Sets or clears the artboard listener callback. Rive `13.1.0` calls it only when a state machine is instantiated.",
-    callbackDoc: "Callback invoked for artboard-related events; pass nil to disable.",
     events: ["onStateMachineInstantiated"],
     data: [
       slot(
@@ -896,7 +901,6 @@ export const SCRIPT_API_CORRECTIONS: readonly ScriptApiCorrection[] = [
   riveListener({
     name: "rive.set_state_machine_listener",
     description: `Sets or clears the state machine listener callback. ${RIVE_UNCALLED}`,
-    callbackDoc: "Callback invoked for state machine events; pass nil to disable.",
     events: [],
     data: [],
     registered: '{"set_state_machine_listener",      Script_SetStateMachineListener}',
@@ -905,7 +909,6 @@ export const SCRIPT_API_CORRECTIONS: readonly ScriptApiCorrection[] = [
   riveListener({
     name: "rive.set_view_model_instance_listener",
     description: "Sets or clears the view model instance listener callback.",
-    callbackDoc: "Callback invoked for view model instance events; pass nil to disable.",
     events: [
       "onViewModelInstanceViewModelNameReceived",
       "onViewModelInstanceError",
@@ -949,7 +952,6 @@ export const SCRIPT_API_CORRECTIONS: readonly ScriptApiCorrection[] = [
   riveListener({
     name: "rive.set_render_image_listener",
     description: `Sets or clears the render image listener callback. ${RIVE_UNCALLED}`,
-    callbackDoc: "Callback invoked for render image events; pass nil to disable.",
     events: [],
     data: [],
     registered: '{"set_render_image_listener",       Script_SetRenderImageListener}',
@@ -958,7 +960,6 @@ export const SCRIPT_API_CORRECTIONS: readonly ScriptApiCorrection[] = [
   riveListener({
     name: "rive.set_audio_source_listener",
     description: `Sets or clears the audio source listener callback. ${RIVE_UNCALLED}`,
-    callbackDoc: "Callback invoked for audio source events; pass nil to disable.",
     events: [],
     data: [],
     registered: '{"set_audio_source_listener",       Script_SetAudioSourceListener}',
@@ -967,7 +968,6 @@ export const SCRIPT_API_CORRECTIONS: readonly ScriptApiCorrection[] = [
   riveListener({
     name: "rive.set_font_listener",
     description: `Sets or clears the font listener callback. ${RIVE_UNCALLED}`,
-    callbackDoc: "Callback invoked for font events; pass nil to disable.",
     events: [],
     data: [],
     registered: '{"set_font_listener",               Script_SetFontListener}',

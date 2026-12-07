@@ -463,7 +463,7 @@
       "parameters": [
         {
           "name": "callback",
-          "doc": "Callback invoked for artboard-related events; pass nil to disable.",
+          "doc": "The function to store as this listener, or `nil` to clear the stored one. Pass one or the other: leaving the argument out raises an error.",
           "types": [
             "function(self, event, data)",
             "nil"
@@ -518,7 +518,7 @@
       "parameters": [
         {
           "name": "callback",
-          "doc": "Callback invoked for state machine events; pass nil to disable.",
+          "doc": "The function to store as this listener, or `nil` to clear the stored one. Pass one or the other: leaving the argument out raises an error.",
           "types": [
             "function(self, event, data)",
             "nil"
@@ -557,7 +557,7 @@
       "parameters": [
         {
           "name": "callback",
-          "doc": "Callback invoked for view model instance events; pass nil to disable.",
+          "doc": "The function to store as this listener, or `nil` to clear the stored one. Pass one or the other: leaving the argument out raises an error.",
           "types": [
             "function(self, event, data)",
             "nil"
@@ -649,7 +649,7 @@
       "parameters": [
         {
           "name": "callback",
-          "doc": "Callback invoked for render image events; pass nil to disable.",
+          "doc": "The function to store as this listener, or `nil` to clear the stored one. Pass one or the other: leaving the argument out raises an error.",
           "types": [
             "function(self, event, data)",
             "nil"
@@ -688,7 +688,7 @@
       "parameters": [
         {
           "name": "callback",
-          "doc": "Callback invoked for audio source events; pass nil to disable.",
+          "doc": "The function to store as this listener, or `nil` to clear the stored one. Pass one or the other: leaving the argument out raises an error.",
           "types": [
             "function(self, event, data)",
             "nil"
@@ -727,7 +727,7 @@
       "parameters": [
         {
           "name": "callback",
-          "doc": "Callback invoked for font events; pass nil to disable.",
+          "doc": "The function to store as this listener, or `nil` to clear the stored one. Pass one or the other: leaving the argument out raises an error.",
           "types": [
             "function(self, event, data)",
             "nil"
