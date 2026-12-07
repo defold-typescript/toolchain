@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ApiPage, LibraryMeta } from "@defold-typescript/docs-render/api-surface";
+import { emittedSignatureMaps } from "@defold-typescript/docs-render/combined-surface";
 import { repoTreeUrl } from "@defold-typescript/docs-render/forge";
 import { parseFrontmatter } from "@defold-typescript/docs-render/frontmatter";
 import {
@@ -17,6 +18,7 @@ import {
   type LibraryIndexSlotClassifications,
   parseDefoldApiDoc,
   parseLibraryIndexSlotClassifications,
+  type SymbolSignature,
 } from "@defold-typescript/types";
 import {
   type DefoldEngineRelease,
@@ -30,11 +32,15 @@ import { type LibraryListing, type LibraryOrigin, libraryLineage } from "./nav";
 // Where a build reads from: `dataDir` is the data folder, `modelDir` the API model
 // `library check --api-doc-out` wrote, and `typesDir` the published types package,
 // whose engine namespaces a library doc can extend. A dir with no `typesDir`
-// extends nothing.
+// extends nothing. `scriptApiSignatures` is the file `scripts/build-model.ts`
+// writes, page key to the signatures `resolve`'s emitter declares for each
+// `.script_api` page's doc; a dir without it renders those pages from their
+// ref-doc tokens.
 export interface LibraryDirs {
   dataDir: string;
   modelDir: string;
   typesDir?: string;
+  scriptApiSignatures?: string;
 }
 
 interface LibraryClassification {
@@ -143,6 +149,33 @@ function portalScriptApiDocs(
     }
   }
   return docs;
+}
+
+// Each `.script_api` page's ref-doc JSON, Defold's and the portal's, keyed by
+// page. The loader renders these docs and the build signs them, so both read a
+// page from the same file. A key both manifests claim keeps its Defold doc,
+// which the loader then refuses as a route collision.
+export function scriptApiPageDocs(dirs: LibraryDirs): Map<string, unknown> {
+  const docs = new Map<string, unknown>();
+  const lanes = [
+    [defoldExtensionDocs(dirs), join(dirs.dataDir, "defold-extensions", "api-doc")],
+    [portalScriptApiDocs(dirs), join(dirs.dataDir, "asset-portal-script-api", "api-doc")],
+  ] as const;
+  for (const [pages, apiDocDir] of lanes) {
+    for (const page of pages.keys()) {
+      if (docs.has(page)) continue;
+      docs.set(page, JSON.parse(readFileSync(join(apiDocDir, `${page}.json`), "utf8")));
+    }
+  }
+  return docs;
+}
+
+// The signatures file `scripts/build-model.ts` writes, page key to the
+// signatures `resolve` declares for that page's doc.
+function loadScriptApiSignatures(path: string): Map<string, SymbolSignature[]> {
+  if (!existsSync(path)) throw new Error(`${path} is missing; run \`bun run build-model\``);
+  const pages = JSON.parse(readFileSync(path, "utf8")) as Record<string, SymbolSignature[]>;
+  return new Map(Object.entries(pages));
 }
 
 function portalEntryUrl(id: string): string {
@@ -755,7 +788,6 @@ export function loadLibraryPageSources(dirs: LibraryDirs): { page: ApiPage; doc:
     }
     namespaces.push(page);
   }
-  const defoldApiDocDir = join(dirs.dataDir, "defold-extensions", "api-doc");
 
   // A native namespace is a Lua global, so it shares the same route space and
   // must not land on a page another lane already owns.
@@ -776,7 +808,6 @@ export function loadLibraryPageSources(dirs: LibraryDirs): { page: ApiPage; doc:
   // maps and the toolchain link index, so a hand edit that breaks either would
   // drop or replace another page.
   const portalDocs = portalScriptApiDocs(dirs);
-  const portalApiDocDir = join(dirs.dataDir, "asset-portal-script-api", "api-doc");
   const engine = engineNamespaces(dirs);
   for (const [page, { entry }] of portalDocs) {
     if (namespaces.includes(page) || engine.has(page)) {
@@ -786,6 +817,11 @@ export function loadLibraryPageSources(dirs: LibraryDirs): { page: ApiPage; doc:
     }
     namespaces.push(page);
   }
+  const scriptApiDocs = scriptApiPageDocs(dirs);
+  const scriptApiSignatures =
+    dirs.scriptApiSignatures === undefined
+      ? undefined
+      : loadScriptApiSignatures(dirs.scriptApiSignatures);
 
   // Modules-per-repo count drives whether the display label keeps its `· <leaf>`
   // distinguisher; a single-module repo drops it. It is the same count the
@@ -807,14 +843,11 @@ export function loadLibraryPageSources(dirs: LibraryDirs): { page: ApiPage; doc:
   for (const namespace of namespaces) {
     const defold = defoldDocs.get(namespace);
     const portal = portalDocs.get(namespace);
-    const docDir = defold
-      ? defoldApiDocDir
-      : portal
-        ? portalApiDocDir
-        : nativeNamespaces.has(namespace)
-          ? nativeApiDocDir
-          : apiDocDir;
-    const doc: unknown = JSON.parse(readFileSync(join(docDir, `${namespace}.json`), "utf8"));
+    const isScriptApi = defold !== undefined || portal !== undefined;
+    const docDir = nativeNamespaces.has(namespace) ? nativeApiDocDir : apiDocDir;
+    const doc: unknown = isScriptApi
+      ? scriptApiDocs.get(namespace)
+      : JSON.parse(readFileSync(join(docDir, `${namespace}.json`), "utf8"));
     const module = parseDefoldApiDoc(doc);
     const dir = moduleDir.get(namespace);
     const scriptApiEntry = defold?.entry ?? portal?.entry;
@@ -845,6 +878,19 @@ export function loadLibraryPageSources(dirs: LibraryDirs): { page: ApiPage; doc:
     const displayName =
       displayOverrides.get(namespace) ??
       libraryDisplayName(namespace, repo, owner, repoCounts.get(repo) ?? 1);
+    // A `.script_api` page's tokens are Lua, so its rows show what `resolve`
+    // declares for its doc. A page the build did not sign means the signatures
+    // file is stale, which fails the build rather than render the tokens.
+    let emitted: ReturnType<typeof emittedSignatureMaps> | undefined;
+    if (isScriptApi && scriptApiSignatures !== undefined) {
+      const signatures = scriptApiSignatures.get(namespace);
+      if (signatures === undefined) {
+        throw new Error(
+          `${dirs.scriptApiSignatures}: no emitted signatures for page "${namespace}"; run \`bun run build-model\``,
+        );
+      }
+      emitted = emittedSignatureMaps(signatures);
+    }
     pages.push({
       page: {
         namespace,
@@ -857,6 +903,7 @@ export function loadLibraryPageSources(dirs: LibraryDirs): { page: ApiPage; doc:
         libraryMeta: meta,
         displayName,
         indexSlots,
+        ...emitted,
       },
       doc,
     });

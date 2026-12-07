@@ -18,7 +18,7 @@ import {
 } from "@defold-typescript/docs-render/api-page-render";
 import { apiModuleSymbols, exampleMarkdownFor } from "@defold-typescript/docs-render/api-surface";
 import { processDocsMarkdown } from "@defold-typescript/docs-render/docs-markdown";
-import { hashExampleSource } from "@defold-typescript/types";
+import { hashExampleSource, symbolIdentityKey } from "@defold-typescript/types";
 import type { Nodes } from "hast";
 import { toHtml } from "hast-util-to-html";
 import { siteDirs, untypedListings } from "./api-content";
@@ -31,6 +31,7 @@ import {
   loadLibraryPageSources,
   loadLibraryProvenance,
   portalListingsFromManifest,
+  scriptApiPageDocs,
 } from "./api-surface-loader";
 import { type LibraryListing, libraryOwnerGroups } from "./nav";
 
@@ -365,12 +366,12 @@ describe("loadApiSurface — browser_io library page", () => {
       .filter((s) => s.kind === "function" && forms.has(s.name))
       .map((s) => s.signature);
     expect(signatures).toEqual([
-      "browser_io.open_file(callback: function): number",
-      "browser_io.open_file(options: table | undefined, callback: function): number",
-      "browser_io.save_file(filename: string, data: string, callback: function): number",
-      "browser_io.save_file(filename: string, data: string, options: table | undefined, callback: function): number",
-      "browser_io.set_drop_listener(callback: function): boolean",
-      "browser_io.set_drop_listener(options: table | undefined, callback: function): boolean",
+      "browser_io.open_file(callback: (...args: unknown[]) => unknown): number",
+      "browser_io.open_file(options: PlainTable | undefined, callback: (...args: unknown[]) => unknown): number",
+      "browser_io.save_file(filename: string, data: string, callback: (...args: unknown[]) => unknown): number",
+      "browser_io.save_file(filename: string, data: string, options: PlainTable | undefined, callback: (...args: unknown[]) => unknown): number",
+      "browser_io.set_drop_listener(callback: (...args: unknown[]) => unknown): boolean",
+      "browser_io.set_drop_listener(options: PlainTable | undefined, callback: (...args: unknown[]) => unknown): boolean",
     ]);
   });
 });
@@ -498,6 +499,36 @@ const ENGINE_RELEASES = [
   { version: "1.9.0", date: "2024-06-25T11:35:28Z" },
 ];
 
+function libraryTypesWithDefoldPages(pages: string[], dating: PinDating = {}): LibraryDirs {
+  const root = mkdtempSync(join(tmpdir(), "defold-extensions-loader-"));
+  cpSync(FIXTURE_ROOT, root, { recursive: true });
+  const dirs = dirsAt(root);
+  const dir = dirs.dataDir;
+  mkdirSync(join(dir, "defold-extensions", "api-doc"), { recursive: true });
+  for (const page of pages) {
+    writeFileSync(
+      join(dir, "defold-extensions", "api-doc", `${page}.json`),
+      JSON.stringify({ info: { namespace: page, brief: "", description: "" }, elements: [] }),
+    );
+  }
+  writeFileSync(
+    join(dir, "defold-extensions.json"),
+    JSON.stringify({
+      libraries: pages.map((page, index) => ({
+        repo: `https://github.com/defold/extension-${index}`,
+        ref: "1.0.0",
+        refKind: "release",
+        ...(dating.refDate ? { refDate: dating.refDate } : {}),
+        license: "MIT",
+        description: "",
+        docs: [{ path: `api/${page}.script_api`, namespace: page, page }],
+      })),
+    }),
+  );
+  writeEngineReleases(dir, dating);
+  return dirs;
+}
+
 describe("Defold extensions under Libraries", () => {
   test("each Defold doc is a library page owned by defold", () => {
     const pages = loadPages(REAL_DIRS);
@@ -522,36 +553,6 @@ describe("Defold extensions under Libraries", () => {
       official: true,
     });
   });
-
-  function libraryTypesWithDefoldPages(pages: string[], dating: PinDating = {}): LibraryDirs {
-    const root = mkdtempSync(join(tmpdir(), "defold-extensions-loader-"));
-    cpSync(FIXTURE_ROOT, root, { recursive: true });
-    const dirs = dirsAt(root);
-    const dir = dirs.dataDir;
-    mkdirSync(join(dir, "defold-extensions", "api-doc"), { recursive: true });
-    for (const page of pages) {
-      writeFileSync(
-        join(dir, "defold-extensions", "api-doc", `${page}.json`),
-        JSON.stringify({ info: { namespace: page, brief: "", description: "" }, elements: [] }),
-      );
-    }
-    writeFileSync(
-      join(dir, "defold-extensions.json"),
-      JSON.stringify({
-        libraries: pages.map((page, index) => ({
-          repo: `https://github.com/defold/extension-${index}`,
-          ref: "1.0.0",
-          refKind: "release",
-          ...(dating.refDate ? { refDate: dating.refDate } : {}),
-          license: "MIT",
-          description: "",
-          docs: [{ path: `api/${page}.script_api`, namespace: page, page }],
-        })),
-      }),
-    );
-    writeEngineReleases(dir, dating);
-    return dirs;
-  }
 
   test("every untyped Defold library yields a listing with its page route, api kind, lead and steps", () => {
     const manifest = JSON.parse(
@@ -806,6 +807,71 @@ describe("Defold extensions under Libraries", () => {
     expect(() => loadPages(libraryTypesWithDefoldPages(["fresh"]))).not.toThrow();
     expect(() => loadPages(libraryTypesWithDefoldPages(["demo.one"]))).toThrow(/demo\.one/);
     expect(() => loadPages(libraryTypesWithDefoldPages(["twice", "twice"]))).toThrow(/twice/);
+  });
+});
+
+describe("loadApiSurface — .script_api pages show resolve's declarations", () => {
+  test("the mpeg page shows mpeg.stream's options as a required table or undefined", () => {
+    const page = loadPages(REAL_DIRS).find(
+      (p) => p.route === "/api/github.com/defold/extension-videoplayer-mpeg/mpeg",
+    );
+    if (!page) throw new Error("mpeg page missing");
+    const stream = apiModuleSymbols(page).find((s) => s.name === "mpeg.stream");
+    expect(stream?.signature).toBe(
+      "mpeg.stream(options: PlainTable | undefined): LuaMultiReturn<[number, undefined]>",
+    );
+    expect(stream?.parameters.map((p) => [p.name, p.types, p.isOptional])).toEqual([
+      ["options", ["PlainTable | undefined"], false],
+    ]);
+    expect(stream?.returnValues.map((r) => [r.name, r.types])).toEqual([
+      ["handle", ["number"]],
+      ["err", ["undefined"]],
+    ]);
+  });
+
+  test("every function and constant on a .script_api page renders its emitted signature", () => {
+    const docs = scriptApiPageDocs(REAL_DIRS);
+    const pages = loadPages(REAL_DIRS);
+    expect(docs.size).toBeGreaterThan(0);
+    // The pages that link a `.script_api` as their source are the pages the
+    // signature build signs, so no such page is left out of the check below.
+    expect(
+      pages
+        .filter((page) => page.libraryMeta?.sourceUrl.endsWith(".script_api"))
+        .map((page) => page.namespace)
+        .sort(),
+    ).toEqual([...docs.keys()].sort());
+    const offenders: string[] = [];
+    for (const page of pages) {
+      if (!docs.has(page.namespace)) continue;
+      for (const symbol of apiModuleSymbols(page)) {
+        if (symbol.kind !== "function" && symbol.kind !== "constant") continue;
+        const identity =
+          symbol.kind === "function"
+            ? symbol.declarationIdentity
+            : symbolIdentityKey({
+                namespace: page.module.namespace,
+                kind: "CONSTANT",
+                name: symbol.name,
+                signature: "",
+              });
+        const emitted =
+          identity === undefined ? undefined : page.authoritativeSignatures?.get(identity);
+        if (emitted !== symbol.signature) offenders.push(`${page.namespace} ${symbol.name}`);
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  test("a .script_api page the signature file has no entry for fails the load", () => {
+    const dirs = libraryTypesWithDefoldPages(["fresh"]);
+    const scriptApiSignatures = join(dirs.modelDir, "..", "script-api-signatures.json");
+    writeFileSync(scriptApiSignatures, JSON.stringify({ fresh: [] }));
+    expect(() => loadLibraryPageSources({ ...dirs, scriptApiSignatures })).not.toThrow();
+    writeFileSync(scriptApiSignatures, "{}");
+    expect(() => loadLibraryPageSources({ ...dirs, scriptApiSignatures })).toThrow(
+      /no emitted signatures for page "fresh"/,
+    );
   });
 });
 

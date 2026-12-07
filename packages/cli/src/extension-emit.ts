@@ -10,7 +10,7 @@
 // `.defold-types/`, and the CLI `resolve` verb are later slices; this stays
 // text-pure and IO-free.
 
-import type { LibraryIndexSlotClassifications } from "@defold-typescript/types";
+import type { LibraryIndexSlotClassifications, SymbolSignature } from "@defold-typescript/types";
 import { loadApiTargetsRegistry, type RegistryTargetModule } from "./api-registry";
 
 // Shared with the committed extension goldens, which import branded engine
@@ -43,6 +43,7 @@ interface RegenEntry {
 interface RegenModule {
   generateModuleDeclaration: (entry: RegenEntry) => { contents: string; dropped: string[] };
   generateGlobalTableDeclaration: (entry: RegenEntry) => { contents: string; dropped: string[] };
+  generateModuleSignatures: (entry: RegenEntry) => SymbolSignature[];
 }
 
 // Every namespace a registered engine target declares. A doc adding members to
@@ -65,25 +66,17 @@ async function loadEmitter(): Promise<ScriptApiToFixtureJson & RegenModule> {
     RegenModule;
 }
 
-// Doc-level core shared by the YAML entrypoint and the extension golden parity
-// guard. The doc is the post-`scriptApiToFixtureJson` ref-doc JSON, so passing a
-// committed `fixtures/<ns>_doc.json` reproduces the committed
-// `extension-goldens/<ns>.d.ts` byte-for-byte (regen writes the same
-// `generateGlobalTableDeclaration` output with no formatting pass). `pages` are the
-// curated library pages documenting this doc, whose indexes `classifications`
-// classifies and the declaration notes; an uncurated extension has none and
-// gains no note. The declaration owns no constant-union alias: an extension
-// declaring an engine namespace (`gui`) would otherwise re-declare the engine
-// module's aliases. Any other namespace is a `@globalTable` module.
-export async function emitExtensionDeclarationFromDoc(
+// The regen entry for one extension doc, shared by its declaration and its
+// signatures so the two cannot be emitted from different preparations. The
+// declaration owns no constant-union alias: an extension declaring an engine
+// namespace (`gui`) would otherwise re-declare the engine module's aliases.
+function extensionEntry(
   doc: { info: { namespace: string } },
   pages: readonly string[] = [],
   classifications: LibraryIndexSlotClassifications = new Map(),
-  engine: ReadonlySet<string> = engineNamespaces(),
-): Promise<EmittedExtension> {
-  const { generateGlobalTableDeclaration, generateModuleDeclaration } = await loadEmitter();
+): RegenEntry {
   const namespace = doc.info.namespace;
-  const entry: RegenEntry = {
+  return {
     namespace,
     doc,
     outFile: `${namespace}.d.ts`,
@@ -91,10 +84,39 @@ export async function emitExtensionDeclarationFromDoc(
     indexBaseSource: { pages, classifications },
     ownsConstantUnionAliases: false,
   };
-  const { contents, dropped } = engine.has(namespace)
+}
+
+// Doc-level core shared by the YAML entrypoint and the extension golden parity
+// guard. The doc is the post-`scriptApiToFixtureJson` ref-doc JSON, so passing a
+// committed `fixtures/<ns>_doc.json` reproduces the committed
+// `extension-goldens/<ns>.d.ts` byte-for-byte (regen writes the same
+// `generateGlobalTableDeclaration` output with no formatting pass). `pages` are the
+// curated library pages documenting this doc, whose indexes `classifications`
+// classifies and the declaration notes; an uncurated extension has none and
+// gains no note. A namespace an engine target declares stays ambient; any other
+// is a `@globalTable` module.
+export async function emitExtensionDeclarationFromDoc(
+  doc: { info: { namespace: string } },
+  pages: readonly string[] = [],
+  classifications: LibraryIndexSlotClassifications = new Map(),
+  engine: ReadonlySet<string> = engineNamespaces(),
+): Promise<EmittedExtension> {
+  const { generateGlobalTableDeclaration, generateModuleDeclaration } = await loadEmitter();
+  const entry = extensionEntry(doc, pages, classifications);
+  const { contents, dropped } = engine.has(entry.namespace)
     ? generateModuleDeclaration(entry)
     : generateGlobalTableDeclaration(entry);
-  return { namespace, contents, dropped };
+  return { namespace: entry.namespace, contents, dropped };
+}
+
+// Each symbol's signature and slot types as the declaration above writes them,
+// for a reference page to show. The ambient and `@globalTable` forms wrap one
+// emitted module body, so the signatures need no engine-namespace branch.
+export async function emitExtensionSignaturesFromDoc(doc: {
+  info: { namespace: string };
+}): Promise<SymbolSignature[]> {
+  const { generateModuleSignatures } = await loadEmitter();
+  return generateModuleSignatures(extensionEntry(doc));
 }
 
 export async function emitExtensionDeclaration(

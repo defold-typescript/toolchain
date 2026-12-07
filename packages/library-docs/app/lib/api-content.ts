@@ -22,8 +22,8 @@ import {
 } from "./nav";
 import { pointAtToolchainDocs, withToolchainLinks } from "./toolchain-links";
 
-// The folder and model `scripts/build-model.ts` recorded, so model and inputs
-// always agree. The site never picks the newest folder itself. The root defaults to
+// The folder, model and `.script_api` signatures `scripts/build-model.ts`
+// recorded, so model and inputs always agree. The site never picks the newest folder itself. The root defaults to
 // the working directory, which the build runs from; root `bun test` runs from the
 // repo root, so a test passes the package directory.
 export function siteDirs(root: string = process.cwd()): LibraryDirs {
@@ -36,6 +36,7 @@ export function siteDirs(root: string = process.cwd()): LibraryDirs {
     dataDir: dataFolder,
     modelDir: join(root, ".generated", "api-doc"),
     typesDir: join(root, "node_modules", "@defold-typescript", "types"),
+    scriptApiSignatures: join(root, ".generated", "script-api-signatures.json"),
   };
 }
 

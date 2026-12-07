@@ -381,6 +381,8 @@ mpeg.stream({});
 mpeg.stream({ loop: true, audio: false });
 // @ts-expect-error
 mpeg.stream();
+// @ts-expect-error
+mpeg.stream(123);
 export { id, none };
 `;
 
@@ -393,7 +395,7 @@ describe("mpeg corrections as resolve declares them", () => {
     { scriptApi?: string }
   >;
 
-  test("mpeg.stream takes an options table or nil and refuses a call without it", async () => {
+  test("mpeg.stream takes an options table or undefined and refuses a number or a call without it", async () => {
     const scriptApi = sources[MPEG_1_1_1]?.scriptApi;
     if (scriptApi === undefined) throw new Error(`no vendored .script_api for ${MPEG_1_1_1}`);
     const { namespace, contents } = await emitExtensionDeclaration(

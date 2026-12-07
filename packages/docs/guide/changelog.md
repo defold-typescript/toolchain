@@ -13,9 +13,10 @@ What changed in each published `defold-typescript` toolchain release.
 
 > Summary:
 >
-> - **[Defold extension functions](./resolve.md#dependency-kinds)** are declared only under the names their C++ registers, so a documented name the engine leaves `nil` does not compile: imgui and adpf functions go by their registered names, and proto's ten `testp3` text functions are gone.
+> - **[Defold extension functions](./resolve.md#dependency-kinds)** are declared only under the names their C++ registers: the renamed imgui and adpf functions go by those names, and proto's ten `testp3` text functions are gone.
 > - **[Registered functions a `.script_api` omits](./resolve.md#dependency-kinds)** are declared as their C++ reads and returns them, such as `fusion.pop_log_event`, `mpeg.stream` and onion's `onion.service` functions, and rive's API page lists its six listener setters.
-> - **[Registered imgui and adpf functions](./resolve.md#dependency-kinds)** take and return what their C++ reads and pushes, so imgui `2.14.0`'s `imgui.text_getsize` refuses an `undefined` `fontid`.
+> - **[Library reference pages](./extensions.md#browsing-defolds-own-extensions)** for Defold extensions and Asset Portal libraries show the signatures `resolve` declares, such as `mpeg.stream`'s required `options: PlainTable | undefined`.
+> - **[The imgui and adpf functions under Fixed](./resolve.md#dependency-kinds)** take and return what their C++ reads and pushes, so imgui `2.14.0`'s `imgui.text_getsize` refuses an `undefined` `fontid`.
 
 ### Breaking
 
@@ -35,6 +36,7 @@ What changed in each published `defold-typescript` toolchain release.
   - **[realtime](https://defold-typescript.github.io/library-data/api/github.com/defold/extension-photon-realtime/realtime)**: `realtime.join_random_room` takes an optional `join_options` table.
   - **[rive](https://defold-typescript.github.io/library-data/api/github.com/defold/extension-rive/rive)**: the API page lists `rive.set_artboard_listener`, `rive.set_state_machine_listener`, `rive.set_view_model_instance_listener`, `rive.set_render_image_listener`, `rive.set_audio_source_listener` and `rive.set_font_listener`, each taking a callback or `nil`, and `rive.debug_set_blit_mode`.
   - **[steam](https://defold-typescript.github.io/library-data/api/github.com/defold/extension-steam/steam)**: `steam.apps_is_subscribed_app` returns `boolean | undefined`, `undefined` when Steam is not initialized, and `steam.user_stats_request_current_stats` takes and returns nothing.
+- [Library reference pages](./extensions.md#browsing-defolds-own-extensions) for Defold extensions and Asset Portal `.script_api` libraries show each function's signature, parameter types and return types, and each constant's type, as `resolve` declares them, such as `mpeg.stream`'s required `options: PlainTable | undefined`.
 
 ### Fixed
 

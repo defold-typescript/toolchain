@@ -14,7 +14,11 @@ export {
   renderMaterializedKindIndex,
   targetKindManifest,
 } from "./materialize-version";
-export { generateGlobalTableDeclaration, generateModuleDeclaration } from "./regen";
+export {
+  generateGlobalTableDeclaration,
+  generateModuleDeclaration,
+  generateModuleSignatures,
+} from "./regen";
 export {
   readZip,
   scriptApiToFixtureJson,
