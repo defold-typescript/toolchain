@@ -130,7 +130,7 @@
       "parameters": [
         {
           "name": "texture_id",
-          "doc": "Texture id\n",
+          "doc": "A texture id `imgui.image_load` returned.",
           "types": [
             "number"
           ]
@@ -139,23 +139,26 @@
       "returnvalues": [
         {
           "name": "texture_id",
-          "doc": "Texture id\n",
+          "doc": "The texture id, or `nil` when no loaded image has it.",
           "types": [
-            "number"
+            "number",
+            "nil"
           ]
         },
         {
           "name": "width",
-          "doc": "Image width\n",
+          "doc": "The image's width, or `nil` when no loaded image has the id.",
           "types": [
-            "number"
+            "number",
+            "nil"
           ]
         },
         {
-          "name": "Image",
-          "doc": "Height\n",
+          "name": "height",
+          "doc": "The image's height, or `nil` when no loaded image has the id.",
           "types": [
-            "height"
+            "number",
+            "nil"
           ]
         }
       ]
@@ -615,20 +618,29 @@
       "parameters": [
         {
           "name": "text",
-          "doc": "",
+          "doc": "The node's label.",
           "types": [
             "string"
           ]
         },
         {
           "name": "flags",
-          "doc": "",
+          "doc": "`ImGuiTreeNodeFlags` bits; `0` when left out.",
           "types": [
             "number"
-          ]
+          ],
+          "is_optional": "True"
         }
       ],
-      "returnvalues": []
+      "returnvalues": [
+        {
+          "name": "open",
+          "doc": "`true` while the node is expanded; then call `imgui.tree_pop`.",
+          "types": [
+            "boolean"
+          ]
+        }
+      ]
     },
     {
       "type": "FUNCTION",
@@ -644,21 +656,76 @@
       "parameters": [
         {
           "name": "label",
-          "doc": "",
+          "doc": "The header's label.",
+          "types": [
+            "string"
+          ]
+        }
+      ],
+      "returnvalues": [
+        {
+          "name": "open",
+          "doc": "`true` while the header is expanded.",
+          "types": [
+            "boolean"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "FUNCTION",
+      "name": "imgui.collapsing_header",
+      "description": "CollapsingHeader.\n",
+      "parameters": [
+        {
+          "name": "label",
+          "doc": "The header's label.",
           "types": [
             "string"
           ]
         },
         {
           "name": "visible",
-          "doc": "Optional; if omitted or nil, no close button is shown.\n",
+          "doc": "A boolean shows a close button, and `false` hides the header; `nil` shows no close button.",
+          "types": [
+            "boolean",
+            "nil"
+          ]
+        }
+      ],
+      "returnvalues": [
+        {
+          "name": "open",
+          "doc": "`true` while the header is expanded.",
           "types": [
             "boolean"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "FUNCTION",
+      "name": "imgui.collapsing_header",
+      "description": "CollapsingHeader.\n",
+      "parameters": [
+        {
+          "name": "label",
+          "doc": "The header's label.",
+          "types": [
+            "string"
+          ]
+        },
+        {
+          "name": "visible",
+          "doc": "A boolean shows a close button, and `false` hides the header; `nil` shows no close button.",
+          "types": [
+            "boolean",
+            "nil"
           ]
         },
         {
           "name": "flags",
-          "doc": "Optional.\n",
+          "doc": "`ImGuiTreeNodeFlags` bits.",
           "types": [
             "number"
           ]
@@ -667,9 +734,9 @@
       "returnvalues": [
         {
           "name": "open",
-          "doc": "",
+          "doc": "`true` while the header is expanded.",
           "types": [
-            "bool"
+            "boolean"
           ]
         }
       ]
@@ -703,39 +770,41 @@
       "parameters": [
         {
           "name": "title",
-          "doc": "",
+          "doc": "The window's title, which also identifies it.",
           "types": [
             "string"
           ]
         },
         {
           "name": "is_open",
-          "doc": "",
+          "doc": "`true` shows a close button; `false` or leaving it out shows none.",
           "types": [
             "boolean"
-          ]
+          ],
+          "is_optional": "True"
         },
         {
           "name": "flags",
-          "doc": "",
+          "doc": "`ImGuiWindowFlags` bits; `0` when left out.",
           "types": [
             "number"
-          ]
+          ],
+          "is_optional": "True"
         }
       ],
       "returnvalues": [
         {
           "name": "result",
-          "doc": "",
+          "doc": "`false` while the window is collapsed or hidden; call `imgui.end_window` either way.",
           "types": [
-            "bool"
+            "boolean"
           ]
         },
         {
           "name": "is_open",
-          "doc": "",
+          "doc": "`false` once the user clicks the close button.",
           "types": [
-            "bool"
+            "boolean"
           ]
         }
       ]
@@ -916,9 +985,9 @@
       "returnvalues": [
         {
           "name": "result",
-          "doc": "",
+          "doc": "`true` while the mouse is over the current window.",
           "types": [
-            "bool"
+            "boolean"
           ]
         }
       ]
@@ -931,9 +1000,9 @@
       "returnvalues": [
         {
           "name": "result",
-          "doc": "",
+          "doc": "`true` on the frame the current window appears.",
           "types": [
-            "bool"
+            "boolean"
           ]
         }
       ]
@@ -989,39 +1058,48 @@
       "parameters": [
         {
           "name": "title",
-          "doc": "",
+          "doc": "The child window's id.",
           "types": [
             "string"
           ]
         },
         {
           "name": "width",
-          "doc": "",
+          "doc": "The child window's width.",
+          "types": [
+            "number"
+          ]
+        },
+        {
+          "name": "height",
+          "doc": "The child window's height.",
           "types": [
             "number"
           ]
         },
         {
           "name": "border",
-          "doc": "",
+          "doc": "`1` draws a border; none when left out.",
           "types": [
             "number"
-          ]
+          ],
+          "is_optional": "True"
         },
         {
           "name": "flags",
-          "doc": "",
+          "doc": "`ImGuiWindowFlags` bits; `0` when left out.",
           "types": [
             "number"
-          ]
+          ],
+          "is_optional": "True"
         }
       ],
       "returnvalues": [
         {
           "name": "result",
-          "doc": "",
+          "doc": "`true` when the child window is visible; call `imgui.end_child` either way.",
           "types": [
-            "bool"
+            "boolean"
           ]
         }
       ]
@@ -1123,28 +1201,21 @@
       "parameters": [
         {
           "name": "id",
-          "doc": "",
+          "doc": "The id of the popup to open.",
           "types": [
             "string"
           ]
         },
         {
           "name": "flags",
-          "doc": "",
+          "doc": "`ImGuiPopupFlags` bits; `0` when left out.",
           "types": [
             "number"
-          ]
+          ],
+          "is_optional": "True"
         }
       ],
-      "returnvalues": [
-        {
-          "name": "result",
-          "doc": "",
-          "types": [
-            "boolean"
-          ]
-        }
-      ]
+      "returnvalues": []
     },
     {
       "type": "FUNCTION",
@@ -1524,8 +1595,24 @@
       "type": "FUNCTION",
       "name": "imgui.begin_tab_bar",
       "description": "BeginTabBar.\n",
-      "parameters": [],
-      "returnvalues": []
+      "parameters": [
+        {
+          "name": "id",
+          "doc": "The tab bar's id.",
+          "types": [
+            "string"
+          ]
+        }
+      ],
+      "returnvalues": [
+        {
+          "name": "open",
+          "doc": "`true` when the tab bar is visible; then call `imgui.end_tab_bar`.",
+          "types": [
+            "boolean"
+          ]
+        }
+      ]
     },
     {
       "type": "FUNCTION",
@@ -1538,8 +1625,47 @@
       "type": "FUNCTION",
       "name": "imgui.begin_tab_item",
       "description": "BeginTabItem.\n",
-      "parameters": [],
-      "returnvalues": []
+      "parameters": [
+        {
+          "name": "label",
+          "doc": "The tab's label.",
+          "types": [
+            "string"
+          ]
+        },
+        {
+          "name": "open",
+          "doc": "A boolean shows a close button, and `false` hides the tab; no close button when left out.",
+          "types": [
+            "boolean"
+          ],
+          "is_optional": "True"
+        },
+        {
+          "name": "flags",
+          "doc": "`ImGuiTabItemFlags` bits; `0` when left out.",
+          "types": [
+            "number"
+          ],
+          "is_optional": "True"
+        }
+      ],
+      "returnvalues": [
+        {
+          "name": "selected",
+          "doc": "`true` while the tab is selected; then call `imgui.end_tab_item`.",
+          "types": [
+            "boolean"
+          ]
+        },
+        {
+          "name": "open",
+          "doc": "`false` once the user clicks the tab's close button.",
+          "types": [
+            "boolean"
+          ]
+        }
+      ]
     },
     {
       "type": "FUNCTION",
@@ -1924,35 +2050,35 @@
       "parameters": [
         {
           "name": "label",
-          "doc": "",
+          "doc": "The widget's label.",
           "types": [
             "string"
           ]
         },
         {
           "name": "v1",
-          "doc": "",
+          "doc": "The value the widget shows.",
           "types": [
             "number"
           ]
         },
         {
           "name": "v2",
-          "doc": "",
+          "doc": "The value the widget shows.",
           "types": [
             "number"
           ]
         },
         {
           "name": "v3",
-          "doc": "",
+          "doc": "The value the widget shows.",
           "types": [
             "number"
           ]
         },
         {
           "name": "v4",
-          "doc": "",
+          "doc": "The value the widget shows.",
           "types": [
             "number"
           ]
@@ -1960,31 +2086,42 @@
       ],
       "returnvalues": [
         {
-          "name": "v1",
-          "doc": "",
+          "name": "changed",
+          "doc": "`true` when the user changed the value this frame.",
           "types": [
-            "number"
+            "boolean"
+          ]
+        },
+        {
+          "name": "v1",
+          "doc": "The edited value when `changed` is `true`, else `nil`.",
+          "types": [
+            "number",
+            "nil"
           ]
         },
         {
           "name": "v2",
-          "doc": "",
+          "doc": "The edited value when `changed` is `true`, else `nil`.",
           "types": [
-            "number"
+            "number",
+            "nil"
           ]
         },
         {
           "name": "v3",
-          "doc": "",
+          "doc": "The edited value when `changed` is `true`, else `nil`.",
           "types": [
-            "number"
+            "number",
+            "nil"
           ]
         },
         {
           "name": "v4",
-          "doc": "",
+          "doc": "The edited value when `changed` is `true`, else `nil`.",
           "types": [
-            "number"
+            "number",
+            "nil"
           ]
         }
       ]
@@ -1996,21 +2133,21 @@
       "parameters": [
         {
           "name": "label",
-          "doc": "",
+          "doc": "The widget's label.",
           "types": [
             "string"
           ]
         },
         {
           "name": "v1",
-          "doc": "",
+          "doc": "The value the widget shows.",
           "types": [
             "number"
           ]
         },
         {
           "name": "v2",
-          "doc": "",
+          "doc": "The value the widget shows.",
           "types": [
             "number"
           ]
@@ -2018,17 +2155,26 @@
       ],
       "returnvalues": [
         {
-          "name": "v1",
-          "doc": "",
+          "name": "changed",
+          "doc": "`true` when the user changed the value this frame.",
           "types": [
-            "number"
+            "boolean"
+          ]
+        },
+        {
+          "name": "v1",
+          "doc": "The edited value when `changed` is `true`, else `nil`.",
+          "types": [
+            "number",
+            "nil"
           ]
         },
         {
           "name": "v2",
-          "doc": "",
+          "doc": "The edited value when `changed` is `true`, else `nil`.",
           "types": [
-            "number"
+            "number",
+            "nil"
           ]
         }
       ]
@@ -2040,28 +2186,28 @@
       "parameters": [
         {
           "name": "label",
-          "doc": "",
+          "doc": "The widget's label.",
           "types": [
             "string"
           ]
         },
         {
           "name": "v1",
-          "doc": "",
+          "doc": "The value the widget shows.",
           "types": [
             "number"
           ]
         },
         {
           "name": "v2",
-          "doc": "",
+          "doc": "The value the widget shows.",
           "types": [
             "number"
           ]
         },
         {
           "name": "v3",
-          "doc": "",
+          "doc": "The value the widget shows.",
           "types": [
             "number"
           ]
@@ -2069,24 +2215,34 @@
       ],
       "returnvalues": [
         {
-          "name": "v1",
-          "doc": "",
+          "name": "changed",
+          "doc": "`true` when the user changed the value this frame.",
           "types": [
-            "number"
+            "boolean"
+          ]
+        },
+        {
+          "name": "v1",
+          "doc": "The edited value when `changed` is `true`, else `nil`.",
+          "types": [
+            "number",
+            "nil"
           ]
         },
         {
           "name": "v2",
-          "doc": "",
+          "doc": "The edited value when `changed` is `true`, else `nil`.",
           "types": [
-            "number"
+            "number",
+            "nil"
           ]
         },
         {
           "name": "v3",
-          "doc": "",
+          "doc": "The edited value when `changed` is `true`, else `nil`.",
           "types": [
-            "number"
+            "number",
+            "nil"
           ]
         }
       ]
@@ -2098,35 +2254,35 @@
       "parameters": [
         {
           "name": "label",
-          "doc": "",
+          "doc": "The widget's label.",
           "types": [
             "string"
           ]
         },
         {
           "name": "v1",
-          "doc": "",
+          "doc": "The value the widget shows.",
           "types": [
             "number"
           ]
         },
         {
           "name": "v2",
-          "doc": "",
+          "doc": "The value the widget shows.",
           "types": [
             "number"
           ]
         },
         {
           "name": "v3",
-          "doc": "",
+          "doc": "The value the widget shows.",
           "types": [
             "number"
           ]
         },
         {
           "name": "v4",
-          "doc": "",
+          "doc": "The value the widget shows.",
           "types": [
             "number"
           ]
@@ -2134,31 +2290,42 @@
       ],
       "returnvalues": [
         {
-          "name": "v1",
-          "doc": "",
+          "name": "changed",
+          "doc": "`true` when the user changed the value this frame.",
           "types": [
-            "number"
+            "boolean"
+          ]
+        },
+        {
+          "name": "v1",
+          "doc": "The edited value when `changed` is `true`, else `nil`.",
+          "types": [
+            "number",
+            "nil"
           ]
         },
         {
           "name": "v2",
-          "doc": "",
+          "doc": "The edited value when `changed` is `true`, else `nil`.",
           "types": [
-            "number"
+            "number",
+            "nil"
           ]
         },
         {
           "name": "v3",
-          "doc": "",
+          "doc": "The edited value when `changed` is `true`, else `nil`.",
           "types": [
-            "number"
+            "number",
+            "nil"
           ]
         },
         {
           "name": "v4",
-          "doc": "",
+          "doc": "The edited value when `changed` is `true`, else `nil`.",
           "types": [
-            "number"
+            "number",
+            "nil"
           ]
         }
       ]
@@ -2170,53 +2337,62 @@
       "parameters": [
         {
           "name": "label",
-          "doc": "",
+          "doc": "The widget's label.",
           "types": [
             "string"
           ]
         },
         {
           "name": "value",
-          "doc": "",
+          "doc": "The value the widget shows.",
           "types": [
             "number"
           ]
         },
         {
           "name": "speed",
-          "doc": "",
+          "doc": "How much the value changes per pixel dragged.",
           "types": [
             "number"
           ]
         },
         {
           "name": "min",
-          "doc": "",
+          "doc": "The lowest value.",
           "types": [
             "number"
           ]
         },
         {
           "name": "max",
-          "doc": "",
+          "doc": "The highest value.",
           "types": [
             "number"
           ]
         },
         {
           "name": "precision",
-          "doc": "",
+          "doc": "The number of decimals shown; `6` when left out.",
           "types": [
             "number"
-          ]
+          ],
+          "is_optional": "True"
         }
       ],
       "returnvalues": [
         {
-          "name": "value",
-          "doc": "",
+          "name": "changed",
+          "doc": "`true` when the user changed the value this frame.",
           "types": [
-            "number"
+            "boolean"
+          ]
+        },
+        {
+          "name": "value",
+          "doc": "The edited value when `changed` is `true`, else `nil`.",
+          "types": [
+            "number",
+            "nil"
           ]
         }
       ]
@@ -2228,46 +2404,55 @@
       "parameters": [
         {
           "name": "label",
-          "doc": "",
+          "doc": "The widget's label.",
           "types": [
             "string"
           ]
         },
         {
           "name": "value",
-          "doc": "",
+          "doc": "The value the widget shows.",
           "types": [
             "number"
           ]
         },
         {
           "name": "min",
-          "doc": "",
+          "doc": "The lowest value.",
           "types": [
             "number"
           ]
         },
         {
           "name": "max",
-          "doc": "",
+          "doc": "The highest value.",
           "types": [
             "number"
           ]
         },
         {
           "name": "precision",
-          "doc": "",
+          "doc": "The number of decimals shown; `6` when left out.",
           "types": [
             "number"
-          ]
+          ],
+          "is_optional": "True"
         }
       ],
       "returnvalues": [
         {
-          "name": "value",
-          "doc": "",
+          "name": "changed",
+          "doc": "`true` when the user changed the value this frame.",
           "types": [
-            "number"
+            "boolean"
+          ]
+        },
+        {
+          "name": "value",
+          "doc": "The edited value when `changed` is `true`, else `nil`.",
+          "types": [
+            "number",
+            "nil"
           ]
         }
       ]
@@ -2279,74 +2464,85 @@
       "parameters": [
         {
           "name": "label",
-          "doc": "",
+          "doc": "The widget's label.",
           "types": [
             "string"
           ]
         },
         {
           "name": "value1",
-          "doc": "",
+          "doc": "The value the widget shows.",
           "types": [
             "number"
           ]
         },
         {
           "name": "value2",
-          "doc": "",
+          "doc": "The value the widget shows.",
           "types": [
             "number"
           ]
         },
         {
           "name": "value3",
-          "doc": "",
+          "doc": "The value the widget shows.",
           "types": [
             "number"
           ]
         },
         {
           "name": "min",
-          "doc": "",
+          "doc": "The lowest value.",
           "types": [
             "number"
           ]
         },
         {
           "name": "max",
-          "doc": "",
+          "doc": "The highest value.",
           "types": [
             "number"
           ]
         },
         {
           "name": "precision",
-          "doc": "",
+          "doc": "The number of decimals shown; `6` when left out.",
           "types": [
             "number"
-          ]
+          ],
+          "is_optional": "True"
         }
       ],
       "returnvalues": [
         {
-          "name": "value1",
-          "doc": "",
+          "name": "changed",
+          "doc": "`true` when the user changed the value this frame.",
           "types": [
-            "number"
+            "boolean"
+          ]
+        },
+        {
+          "name": "value1",
+          "doc": "The edited value when `changed` is `true`, else `nil`.",
+          "types": [
+            "number",
+            "nil"
           ]
         },
         {
           "name": "value2",
-          "doc": "",
+          "doc": "The edited value when `changed` is `true`, else `nil`.",
           "types": [
-            "number"
+            "number",
+            "nil"
           ]
         },
         {
           "name": "value3",
-          "doc": "",
+          "doc": "The edited value when `changed` is `true`, else `nil`.",
           "types": [
-            "number"
+            "number",
+            "nil"
           ]
         }
       ]
@@ -2358,88 +2554,100 @@
       "parameters": [
         {
           "name": "label",
-          "doc": "",
+          "doc": "The widget's label.",
           "types": [
             "string"
           ]
         },
         {
           "name": "value1",
-          "doc": "",
+          "doc": "The value the widget shows.",
           "types": [
             "number"
           ]
         },
         {
           "name": "value2",
-          "doc": "",
+          "doc": "The value the widget shows.",
           "types": [
             "number"
           ]
         },
         {
           "name": "value3",
-          "doc": "",
+          "doc": "The value the widget shows.",
           "types": [
             "number"
           ]
         },
         {
           "name": "value4",
-          "doc": "",
+          "doc": "The value the widget shows.",
           "types": [
             "number"
           ]
         },
         {
           "name": "min",
-          "doc": "",
+          "doc": "The lowest value.",
           "types": [
             "number"
           ]
         },
         {
           "name": "max",
-          "doc": "",
+          "doc": "The highest value.",
           "types": [
             "number"
           ]
         },
         {
           "name": "precision",
-          "doc": "",
+          "doc": "The number of decimals shown; `6` when left out.",
           "types": [
             "number"
-          ]
+          ],
+          "is_optional": "True"
         }
       ],
       "returnvalues": [
         {
-          "name": "value1",
-          "doc": "",
+          "name": "changed",
+          "doc": "`true` when the user changed the value this frame.",
           "types": [
-            "number"
+            "boolean"
+          ]
+        },
+        {
+          "name": "value1",
+          "doc": "The edited value when `changed` is `true`, else `nil`.",
+          "types": [
+            "number",
+            "nil"
           ]
         },
         {
           "name": "value2",
-          "doc": "",
+          "doc": "The edited value when `changed` is `true`, else `nil`.",
           "types": [
-            "number"
+            "number",
+            "nil"
           ]
         },
         {
           "name": "value3",
-          "doc": "",
+          "doc": "The edited value when `changed` is `true`, else `nil`.",
           "types": [
-            "number"
+            "number",
+            "nil"
           ]
         },
         {
           "name": "value4",
-          "doc": "",
+          "doc": "The edited value when `changed` is `true`, else `nil`.",
           "types": [
-            "number"
+            "number",
+            "nil"
           ]
         }
       ]
@@ -2451,24 +2659,25 @@
       "parameters": [
         {
           "name": "label",
-          "doc": "",
+          "doc": "The widget's label.",
           "types": [
             "string"
           ]
         },
         {
           "name": "color",
-          "doc": "",
+          "doc": "The color to edit, as red, green, blue and alpha; the call writes the edit back into it.",
           "types": [
-            "vec4"
+            "vector4"
           ]
         },
         {
           "name": "flags",
-          "doc": "",
+          "doc": "`ImGuiColorEditFlags` bits; `0` when left out.",
           "types": [
             "number"
-          ]
+          ],
+          "is_optional": "True"
         }
       ],
       "returnvalues": []
@@ -2525,32 +2734,53 @@
       "parameters": [
         {
           "name": "text",
-          "doc": "",
+          "doc": "The button's label.",
+          "types": [
+            "string"
+          ]
+        }
+      ],
+      "returnvalues": [
+        {
+          "name": "pushed",
+          "doc": "`true` on the frame the button is clicked.",
+          "types": [
+            "boolean"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "FUNCTION",
+      "name": "imgui.button",
+      "description": "Button.\n",
+      "parameters": [
+        {
+          "name": "text",
+          "doc": "The button's label.",
           "types": [
             "string"
           ]
         },
         {
           "name": "width",
-          "doc": "",
+          "doc": "The button's width; the call without a size fits the button to its label.",
           "types": [
             "number"
-          ],
-          "is_optional": "True"
+          ]
         },
         {
           "name": "height",
-          "doc": "",
+          "doc": "The button's height.",
           "types": [
             "number"
-          ],
-          "is_optional": "True"
+          ]
         }
       ],
       "returnvalues": [
         {
           "name": "pushed",
-          "doc": "",
+          "doc": "`true` on the frame the button is clicked.",
           "types": [
             "boolean"
           ]
@@ -2587,32 +2817,53 @@
       "parameters": [
         {
           "name": "texture_id",
-          "doc": "",
+          "doc": "A texture id `imgui.image_load` returned.",
+          "types": [
+            "number"
+          ]
+        }
+      ],
+      "returnvalues": [
+        {
+          "name": "pushed",
+          "doc": "`true` on the frame the button is clicked.",
+          "types": [
+            "boolean"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "FUNCTION",
+      "name": "imgui.button_image",
+      "description": "ButtonImage.\n",
+      "parameters": [
+        {
+          "name": "texture_id",
+          "doc": "A texture id `imgui.image_load` returned.",
           "types": [
             "number"
           ]
         },
         {
           "name": "width",
-          "doc": "",
+          "doc": "The image's width; the call without a size draws it `0` by `0`.",
           "types": [
             "number"
-          ],
-          "is_optional": "True"
+          ]
         },
         {
           "name": "height",
-          "doc": "",
+          "doc": "The image's height.",
           "types": [
             "number"
-          ],
-          "is_optional": "True"
+          ]
         }
       ],
       "returnvalues": [
         {
           "name": "pushed",
-          "doc": "",
+          "doc": "`true` on the frame the button is clicked.",
           "types": [
             "boolean"
           ]
@@ -2626,14 +2877,14 @@
       "parameters": [
         {
           "name": "label",
-          "doc": "",
+          "doc": "The button's id.",
           "types": [
             "string"
           ]
         },
         {
           "name": "direction",
-          "doc": "",
+          "doc": "An `imgui.DIR_*` direction for the arrow.",
           "types": [
             "number"
           ]
@@ -2642,9 +2893,9 @@
       "returnvalues": [
         {
           "name": "pushed",
-          "doc": "",
+          "doc": "`true` on the frame the button is clicked.",
           "types": [
-            "bool"
+            "boolean"
           ]
         }
       ]
@@ -3132,11 +3383,19 @@
       "type": "FUNCTION",
       "name": "imgui.is_item_clicked",
       "description": "IsItemClicked.\n",
-      "parameters": [],
+      "parameters": [
+        {
+          "name": "button",
+          "doc": "An `imgui.MOUSEBUTTON_*` button.",
+          "types": [
+            "number"
+          ]
+        }
+      ],
       "returnvalues": [
         {
           "name": "clicked",
-          "doc": "",
+          "doc": "`true` on the frame `button` clicks the last item.",
           "types": [
             "boolean"
           ]
@@ -3147,11 +3406,19 @@
       "type": "FUNCTION",
       "name": "imgui.is_item_double_clicked",
       "description": "IsItemDoubleClicked.\n",
-      "parameters": [],
+      "parameters": [
+        {
+          "name": "button",
+          "doc": "An `imgui.MOUSEBUTTON_*` button.",
+          "types": [
+            "number"
+          ]
+        }
+      ],
       "returnvalues": [
         {
           "name": "double_clicked",
-          "doc": "",
+          "doc": "`true` on the frame `button` double-clicks the last item.",
           "types": [
             "boolean"
           ]
@@ -3348,16 +3615,17 @@
       "parameters": [
         {
           "name": "style_var",
-          "doc": "Enum for the style to be pushed\n",
+          "doc": "An `imgui.STYLEVAR_*` style variable.",
           "types": [
             "number"
           ]
         },
         {
           "name": "value",
-          "doc": "Number or vmath.vector3 specifying the value of the style var\n",
+          "doc": "A number for a one-value style variable, or a `vmath.vector3` whose x and y set a two-value one.",
           "types": [
-            "None"
+            "number",
+            "vector3"
           ]
         }
       ],
@@ -3526,32 +3794,34 @@
       "parameters": [
         {
           "name": "filename",
-          "doc": "",
+          "doc": "The path of a TTF font file on disk.",
           "types": [
             "string"
           ]
         },
         {
           "name": "font_size",
-          "doc": "",
+          "doc": "The font's size in pixels.",
           "types": [
             "number"
           ]
         },
         {
           "name": "glyph_ranges",
-          "doc": "",
+          "doc": "An `imgui.GLYPH_RANGES_*` set of glyphs to load; imgui's default set when left out or `nil`.",
           "types": [
-            "string"
-          ]
+            "number"
+          ],
+          "is_optional": "True"
         }
       ],
       "returnvalues": [
         {
           "name": "font_index",
-          "doc": "",
+          "doc": "The font's id for `imgui.font_push`, or `nil` when the font fails to load.",
           "types": [
-            "number"
+            "number",
+            "nil"
           ]
         }
       ]
@@ -3563,39 +3833,48 @@
       "parameters": [
         {
           "name": "ttf_data",
-          "doc": "",
+          "doc": "The contents of a TTF font file.",
           "types": [
             "string"
           ]
         },
         {
+          "name": "data_size",
+          "doc": "The number of bytes of `ttf_data` to load.",
+          "types": [
+            "number"
+          ]
+        },
+        {
           "name": "font_size",
-          "doc": "",
+          "doc": "Required but unused; `font_pixels` sets the size.",
           "types": [
             "number"
           ]
         },
         {
           "name": "font_pixels",
-          "doc": "",
+          "doc": "The font's size in pixels.",
           "types": [
             "number"
           ]
         },
         {
           "name": "glyph_ranges",
-          "doc": "",
+          "doc": "An `imgui.GLYPH_RANGES_*` set of glyphs to load; imgui's default set when left out or `nil`.",
           "types": [
-            "string"
-          ]
+            "number"
+          ],
+          "is_optional": "True"
         }
       ],
       "returnvalues": [
         {
           "name": "font_index",
-          "doc": "",
+          "doc": "The font's id for `imgui.font_push`, or `nil` when the font fails to load.",
           "types": [
-            "number"
+            "number",
+            "nil"
           ]
         }
       ]
@@ -3672,7 +3951,15 @@
       "name": "imgui.get_frame_height",
       "description": "GetFrameHeight.\n",
       "parameters": [],
-      "returnvalues": []
+      "returnvalues": [
+        {
+          "name": "height",
+          "doc": "The height of a framed widget, such as a button or an input.",
+          "types": [
+            "number"
+          ]
+        }
+      ]
     },
     {
       "type": "FUNCTION",

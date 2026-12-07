@@ -320,6 +320,7 @@ describe("emitExtensionDeclarations complete surface", () => {
 
 const IMGUI_REPO = "github.com/defold/extension-imgui";
 const IMGUI_2_14 = `${IMGUI_REPO}@2.14.0`;
+const IMGUI_3_1 = `${IMGUI_REPO}@3.1.1`;
 
 const DRAG_DROP_USAGE = `
 imgui.begin_dragdrop_source();
@@ -341,8 +342,39 @@ imgui.text_getsize("text", 12, maybe);
 export { measured, measuredWith };
 `;
 
+const FAILING_CALLS_USAGE = `
+const tabs: boolean = imgui.begin_tab_bar("tabs");
+// @ts-expect-error
+imgui.begin_tab_bar();
+imgui.button("b");
+imgui.button("b", 10, 20);
+// @ts-expect-error
+imgui.button("b", 10);
+// @ts-expect-error
+imgui.button("b", undefined, undefined);
+const [changed, x] = imgui.input_int2("v", 1, 2);
+const c: boolean = changed;
+const xs: number | undefined = x;
+// @ts-expect-error
+const xn: number = x;
+imgui.open_popup("id");
+// @ts-expect-error
+const popup: boolean = imgui.open_popup("id");
+imgui.collapsing_header("h");
+imgui.collapsing_header("h", undefined, 0);
+// @ts-expect-error
+imgui.collapsing_header("h", true, undefined);
+export { tabs, c, xs, xn, popup };
+`;
+
+const MOUSE_POS_USAGE = `
+const [mx, my]: LuaMultiReturn<[number, number]> = imgui.get_mouse_pos();
+export { mx, my };
+`;
+
 function imguiUsage(source: string): string {
-  const body = source === IMGUI_2_14 ? DRAG_DROP_USAGE + TEXT_GETSIZE_USAGE : DRAG_DROP_USAGE;
+  const shared = DRAG_DROP_USAGE + TEXT_GETSIZE_USAGE + FAILING_CALLS_USAGE;
+  const body = source === IMGUI_3_1 ? shared + MOUSE_POS_USAGE : shared;
   return `import * as imgui from "imgui";\n${body}`;
 }
 
@@ -386,8 +418,9 @@ describe("imgui corrections as resolve declares them", () => {
   >;
   const refs = Object.keys(sources).filter((key) => key.startsWith(`${IMGUI_REPO}@`));
 
-  test("vendors the imgui ref whose text_getsize the table corrects", () => {
+  test("vendors both imgui refs the usage below is written for", () => {
     expect(refs).toContain(IMGUI_2_14);
+    expect(refs).toContain(IMGUI_3_1);
   });
 
   for (const source of refs) {

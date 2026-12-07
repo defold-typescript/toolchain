@@ -181,31 +181,32 @@ describe("applyScriptApiCorrections", () => {
 
     const { doc, applied } = applyScriptApiCorrections(raw);
 
-    expect(doc.elements[index]).toEqual(retyped);
+    expect(doc.elements.filter(({ name }) => name === element.name)).toEqual([retyped]);
     expect(applied).not.toContain(entry);
   });
 
   it("never gives two elements the same name", () => {
     const raw = rawDoc(IMGUI_2_14);
-    const { index, element } = functionNamed(raw, "imgui.end_drag_drop_target");
+    const { element } = functionNamed(raw, "imgui.end_drag_drop_target");
     const entry = replacementPinning(element);
     raw.elements.push({ ...element, name: entry.name });
 
     const { doc, applied } = applyScriptApiCorrections(raw);
 
-    expect(doc.elements[index]).toEqual(element);
+    expect(doc.elements.filter(({ name }) => name === element.name)).toEqual([element]);
     expect(applied).not.toContain(entry);
   });
 
   it("corrects only the first of two elements that document the same pinned signature", () => {
     const raw = rawDoc(IMGUI_2_14);
-    const { index, element } = functionNamed(raw, "imgui.end_drag_drop_target");
+    const { element } = functionNamed(raw, "imgui.end_drag_drop_target");
     const entry = replacementPinning(element);
     raw.elements.push({ ...element });
 
     const { doc, applied } = applyScriptApiCorrections(raw);
 
-    expect(doc.elements[index]?.name).toBe(entry.name);
+    expect(doc.elements.filter(({ name }) => name === entry.name)).toHaveLength(1);
+    expect(doc.elements.filter(({ name }) => name === element.name)).toEqual([element]);
     expect(doc.elements.at(-1)).toEqual(element);
     expect(applied.filter((candidate) => candidate === entry)).toHaveLength(1);
   });

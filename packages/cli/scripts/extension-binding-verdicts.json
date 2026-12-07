@@ -1,19 +1,4 @@
 {
-  "github.com/defold/extension-imgui@2.14.0:imgui.begin_child:arity": {
-    "verdict": "open",
-    "extracted": "3..5",
-    "declared": "4..4"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.begin_child:optional-as-required:4": {
-    "verdict": "open",
-    "extracted": "optional",
-    "declared": "required"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.begin_child:return-kind:1": {
-    "verdict": "open",
-    "extracted": "boolean",
-    "declared": "any"
-  },
   "github.com/defold/extension-imgui@2.14.0:imgui.begin_popup_context_item:optional-as-required:1": {
     "verdict": "open",
     "extracted": "optional",
@@ -39,155 +24,23 @@
     "extracted": "optional",
     "declared": "required"
   },
-  "github.com/defold/extension-imgui@2.14.0:imgui.begin_tab_bar:arity": {
-    "verdict": "open",
-    "extracted": "1..1",
-    "declared": "0..0"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.begin_tab_bar:return-count": {
-    "verdict": "open",
-    "extracted": "1",
-    "declared": "0"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.begin_tab_item:arity": {
-    "verdict": "open",
-    "extracted": "1..3",
-    "declared": "0..0"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.begin_tab_item:return-count": {
-    "verdict": "open",
-    "extracted": "2",
-    "declared": "0"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.begin_window:arity": {
-    "verdict": "open",
-    "extracted": "1..3",
-    "declared": "3..3"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.begin_window:optional-as-required:2": {
-    "verdict": "open",
-    "extracted": "optional",
-    "declared": "required"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.begin_window:optional-as-required:3": {
-    "verdict": "open",
-    "extracted": "optional",
-    "declared": "required"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.begin_window:return-kind:1": {
-    "verdict": "open",
-    "extracted": "boolean",
-    "declared": "any"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.begin_window:return-kind:2": {
-    "verdict": "open",
-    "extracted": "boolean",
-    "declared": "any"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.button_arrow:return-kind:1": {
-    "verdict": "open",
-    "extracted": "boolean",
-    "declared": "any"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.button_image:nil-raises:2": {
-    "verdict": "open",
-    "extracted": "absent only",
-    "declared": "nil"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.button_image:nil-raises:3": {
-    "verdict": "open",
-    "extracted": "absent only",
-    "declared": "nil"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.button:nil-raises:2": {
-    "verdict": "open",
-    "extracted": "absent only",
-    "declared": "nil"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.button:nil-raises:3": {
-    "verdict": "open",
-    "extracted": "absent only",
-    "declared": "nil"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.collapsing_header:arity": {
-    "verdict": "open",
-    "extracted": "1..3",
-    "declared": "3..3"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.collapsing_header:optional-as-required:2": {
-    "verdict": "open",
-    "extracted": "optional",
-    "declared": "required"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.collapsing_header:optional-as-required:3": {
-    "verdict": "open",
-    "extracted": "optional",
-    "declared": "required"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.collapsing_header:return-kind:1": {
-    "verdict": "open",
-    "extracted": "boolean",
-    "declared": "any"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.color_edit4:arity": {
-    "verdict": "open",
-    "extracted": "2..3",
-    "declared": "3..3"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.color_edit4:optional-as-required:3": {
-    "verdict": "open",
-    "extracted": "optional",
-    "declared": "required"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.color_edit4:too-loose:2": {
-    "verdict": "open",
-    "extracted": "vector4",
-    "declared": "any"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.drag_float:arity": {
-    "verdict": "open",
-    "extracted": "5..6",
-    "declared": "6..6"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.drag_float:optional-as-required:6": {
-    "verdict": "open",
-    "extracted": "optional",
-    "declared": "required"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.drag_float:return-count": {
-    "verdict": "open",
-    "extracted": "2",
-    "declared": "1"
+  "github.com/defold/extension-imgui@2.14.0:imgui.drag_float:return-kind:1": {
+    "verdict": "accepted",
+    "reason": "extractor misread: the C++ pushes `lua_pushboolean(L, changed);` first, then `lua_pushnumber(L, value);` under `if (changed)` or `lua_pushnil(L);` otherwise, and the extractor reads that branch push into position 1",
+    "extracted": "number",
+    "declared": "boolean"
   },
   "github.com/defold/extension-imgui@2.14.0:imgui.font_add_ttf_data:arity": {
-    "verdict": "open",
+    "verdict": "accepted",
+    "reason": "extractor misread: `LuaToGlyphRanges(L, 5)` reads the slot only through `if (!lua_isnil(L, index))` and `lua_tointeger(L, index)`, which returns 0 (`ExtImGuiGlyphRanges_Default`) for an absent slot without raising, so a call may leave `glyph_ranges` out; the extractor reads the `lua_isnil` guard as taking nil but not absence",
     "extracted": "5..5",
-    "declared": "4..4"
+    "declared": "4..5"
   },
-  "github.com/defold/extension-imgui@2.14.0:imgui.font_add_ttf_data:too-narrow:4": {
-    "verdict": "open",
-    "extracted": "number",
-    "declared": "string"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.font_add_ttf_file:optional-as-required:3": {
-    "verdict": "open",
-    "extracted": "optional",
-    "declared": "required"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.font_add_ttf_file:too-narrow:3": {
-    "verdict": "open",
-    "extracted": "number",
-    "declared": "string"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.get_frame_height:return-count": {
-    "verdict": "open",
-    "extracted": "1",
-    "declared": "0"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.image_get:return-kind:3": {
-    "verdict": "open",
-    "extracted": "number",
-    "declared": "any"
+  "github.com/defold/extension-imgui@2.14.0:imgui.font_add_ttf_file:arity": {
+    "verdict": "accepted",
+    "reason": "extractor misread: `LuaToGlyphRanges(L, 3)` reads the slot only through `if (!lua_isnil(L, index))` and `lua_tointeger(L, index)`, which returns 0 (`ExtImGuiGlyphRanges_Default`) for an absent slot without raising, so a call may leave `glyph_ranges` out; the extractor reads the `lua_isnil` guard as taking nil but not absence",
+    "extracted": "3..3",
+    "declared": "2..3"
   },
   "github.com/defold/extension-imgui@2.14.0:imgui.input_double:arity": {
     "verdict": "open",
@@ -241,15 +94,17 @@
     "extracted": "number",
     "declared": "boolean"
   },
-  "github.com/defold/extension-imgui@2.14.0:imgui.input_float3:return-count": {
-    "verdict": "open",
-    "extracted": "4",
-    "declared": "3"
+  "github.com/defold/extension-imgui@2.14.0:imgui.input_float3:return-kind:1": {
+    "verdict": "accepted",
+    "reason": "extractor misread: the C++ pushes `lua_pushboolean(L, changed);` first, then `lua_pushnumber(L, v[0]);` through `lua_pushnumber(L, v[2]);` under `if (changed)` or as many `lua_pushnil(L);` otherwise, and the extractor reads those branch pushes into position 1",
+    "extracted": "number",
+    "declared": "boolean"
   },
-  "github.com/defold/extension-imgui@2.14.0:imgui.input_float4:return-count": {
-    "verdict": "open",
-    "extracted": "5",
-    "declared": "4"
+  "github.com/defold/extension-imgui@2.14.0:imgui.input_float4:return-kind:1": {
+    "verdict": "accepted",
+    "reason": "extractor misread: the C++ pushes `lua_pushboolean(L, changed);` first, then `lua_pushnumber(L, v[0]);` through `lua_pushnumber(L, v[3]);` under `if (changed)` or as many `lua_pushnil(L);` otherwise, and the extractor reads those branch pushes into position 1",
+    "extracted": "number",
+    "declared": "boolean"
   },
   "github.com/defold/extension-imgui@2.14.0:imgui.input_int:arity": {
     "verdict": "open",
@@ -262,36 +117,23 @@
     "extracted": "number",
     "declared": "boolean"
   },
-  "github.com/defold/extension-imgui@2.14.0:imgui.input_int2:return-count": {
-    "verdict": "open",
-    "extracted": "3",
-    "declared": "2"
+  "github.com/defold/extension-imgui@2.14.0:imgui.input_int2:return-kind:1": {
+    "verdict": "accepted",
+    "reason": "extractor misread: the C++ pushes `lua_pushboolean(L, changed);` first, then `lua_pushnumber(L, v[0]);` through `lua_pushnumber(L, v[1]);` under `if (changed)` or as many `lua_pushnil(L);` otherwise, and the extractor reads those branch pushes into position 1",
+    "extracted": "number",
+    "declared": "boolean"
   },
-  "github.com/defold/extension-imgui@2.14.0:imgui.input_int4:return-count": {
-    "verdict": "open",
-    "extracted": "5",
-    "declared": "4"
+  "github.com/defold/extension-imgui@2.14.0:imgui.input_int4:return-kind:1": {
+    "verdict": "accepted",
+    "reason": "extractor misread: the C++ pushes `lua_pushboolean(L, changed);` first, then `lua_pushnumber(L, v[0]);` through `lua_pushnumber(L, v[3]);` under `if (changed)` or as many `lua_pushnil(L);` otherwise, and the extractor reads those branch pushes into position 1",
+    "extracted": "number",
+    "declared": "boolean"
   },
   "github.com/defold/extension-imgui@2.14.0:imgui.input_text:return-kind:1": {
     "verdict": "accepted",
     "reason": "extractor misread: the C++ pushes `lua_pushboolean(L, changed);` first, then `lua_pushstring(L, g_imgui_TextBuffer);` under `if (changed)` or `lua_pushnil(L);` otherwise, and the extractor reads that branch push into position 1",
     "extracted": "string",
     "declared": "boolean"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.is_item_clicked:arity": {
-    "verdict": "open",
-    "extracted": "1..1",
-    "declared": "0..0"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.is_item_double_clicked:arity": {
-    "verdict": "open",
-    "extracted": "1..1",
-    "declared": "0..0"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.is_window_appearing:return-kind:1": {
-    "verdict": "open",
-    "extracted": "boolean",
-    "declared": "any"
   },
   "github.com/defold/extension-imgui@2.14.0:imgui.is_window_focused:arity": {
     "verdict": "open",
@@ -302,26 +144,6 @@
     "verdict": "open",
     "extracted": "optional",
     "declared": "required"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.is_window_hovered:return-kind:1": {
-    "verdict": "open",
-    "extracted": "boolean",
-    "declared": "any"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.open_popup:arity": {
-    "verdict": "open",
-    "extracted": "1..2",
-    "declared": "2..2"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.open_popup:optional-as-required:2": {
-    "verdict": "open",
-    "extracted": "optional",
-    "declared": "required"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.open_popup:return-count": {
-    "verdict": "open",
-    "extracted": "0",
-    "declared": "1"
   },
   "github.com/defold/extension-imgui@2.14.0:imgui.pop_style_color:arity": {
     "verdict": "open",
@@ -342,11 +164,6 @@
     "verdict": "open",
     "extracted": "optional",
     "declared": "required"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.push_style_var:too-loose:2": {
-    "verdict": "open",
-    "extracted": "number|vector3",
-    "declared": "any"
   },
   "github.com/defold/extension-imgui@2.14.0:imgui.set_next_window_collapsed:arity": {
     "verdict": "open",
@@ -393,80 +210,23 @@
     "extracted": "optional",
     "declared": "required"
   },
-  "github.com/defold/extension-imgui@2.14.0:imgui.slider_float:arity": {
-    "verdict": "open",
-    "extracted": "4..5",
-    "declared": "5..5"
+  "github.com/defold/extension-imgui@2.14.0:imgui.slider_float:return-kind:1": {
+    "verdict": "accepted",
+    "reason": "extractor misread: the C++ pushes `lua_pushboolean(L, changed);` first, then `lua_pushnumber(L, value);` under `if (changed)` or `lua_pushnil(L);` otherwise, and the extractor reads that branch push into position 1",
+    "extracted": "number",
+    "declared": "boolean"
   },
-  "github.com/defold/extension-imgui@2.14.0:imgui.slider_float:optional-as-required:5": {
-    "verdict": "open",
-    "extracted": "optional",
-    "declared": "required"
+  "github.com/defold/extension-imgui@2.14.0:imgui.slider_float3:return-kind:1": {
+    "verdict": "accepted",
+    "reason": "extractor misread: the C++ pushes `lua_pushboolean(L, changed);` first, then `lua_pushnumber(L, v[0]);` through `lua_pushnumber(L, v[2]);` under `if (changed)` or as many `lua_pushnil(L);` otherwise, and the extractor reads those branch pushes into position 1",
+    "extracted": "number",
+    "declared": "boolean"
   },
-  "github.com/defold/extension-imgui@2.14.0:imgui.slider_float:return-count": {
-    "verdict": "open",
-    "extracted": "2",
-    "declared": "1"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.slider_float3:arity": {
-    "verdict": "open",
-    "extracted": "6..7",
-    "declared": "7..7"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.slider_float3:optional-as-required:7": {
-    "verdict": "open",
-    "extracted": "optional",
-    "declared": "required"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.slider_float3:return-count": {
-    "verdict": "open",
-    "extracted": "4",
-    "declared": "3"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.slider_float4:arity": {
-    "verdict": "open",
-    "extracted": "7..8",
-    "declared": "8..8"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.slider_float4:optional-as-required:8": {
-    "verdict": "open",
-    "extracted": "optional",
-    "declared": "required"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.slider_float4:return-count": {
-    "verdict": "open",
-    "extracted": "5",
-    "declared": "4"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.tree_node:arity": {
-    "verdict": "open",
-    "extracted": "1..2",
-    "declared": "2..2"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.tree_node:optional-as-required:2": {
-    "verdict": "open",
-    "extracted": "optional",
-    "declared": "required"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.tree_node:return-count": {
-    "verdict": "open",
-    "extracted": "1",
-    "declared": "0"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.begin_child:arity": {
-    "verdict": "open",
-    "extracted": "3..5",
-    "declared": "4..4"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.begin_child:optional-as-required:4": {
-    "verdict": "open",
-    "extracted": "optional",
-    "declared": "required"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.begin_child:return-kind:1": {
-    "verdict": "open",
-    "extracted": "boolean",
-    "declared": "any"
+  "github.com/defold/extension-imgui@2.14.0:imgui.slider_float4:return-kind:1": {
+    "verdict": "accepted",
+    "reason": "extractor misread: the C++ pushes `lua_pushboolean(L, changed);` first, then `lua_pushnumber(L, v[0]);` through `lua_pushnumber(L, v[3]);` under `if (changed)` or as many `lua_pushnil(L);` otherwise, and the extractor reads those branch pushes into position 1",
+    "extracted": "number",
+    "declared": "boolean"
   },
   "github.com/defold/extension-imgui@3.1.1:imgui.begin_popup_context_item:optional-as-required:1": {
     "verdict": "open",
@@ -493,165 +253,23 @@
     "extracted": "optional",
     "declared": "required"
   },
-  "github.com/defold/extension-imgui@3.1.1:imgui.begin_tab_bar:arity": {
-    "verdict": "open",
-    "extracted": "1..1",
-    "declared": "0..0"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.begin_tab_bar:return-count": {
-    "verdict": "open",
-    "extracted": "1",
-    "declared": "0"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.begin_tab_item:arity": {
-    "verdict": "open",
-    "extracted": "1..3",
-    "declared": "0..0"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.begin_tab_item:return-count": {
-    "verdict": "open",
-    "extracted": "2",
-    "declared": "0"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.begin_window:arity": {
-    "verdict": "open",
-    "extracted": "1..3",
-    "declared": "3..3"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.begin_window:optional-as-required:2": {
-    "verdict": "open",
-    "extracted": "optional",
-    "declared": "required"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.begin_window:optional-as-required:3": {
-    "verdict": "open",
-    "extracted": "optional",
-    "declared": "required"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.begin_window:return-kind:1": {
-    "verdict": "open",
-    "extracted": "boolean",
-    "declared": "any"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.begin_window:return-kind:2": {
-    "verdict": "open",
-    "extracted": "boolean",
-    "declared": "any"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.button_arrow:return-kind:1": {
-    "verdict": "open",
-    "extracted": "boolean",
-    "declared": "any"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.button_image:nil-raises:2": {
-    "verdict": "open",
-    "extracted": "absent only",
-    "declared": "nil"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.button_image:nil-raises:3": {
-    "verdict": "open",
-    "extracted": "absent only",
-    "declared": "nil"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.button:nil-raises:2": {
-    "verdict": "open",
-    "extracted": "absent only",
-    "declared": "nil"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.button:nil-raises:3": {
-    "verdict": "open",
-    "extracted": "absent only",
-    "declared": "nil"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.collapsing_header:arity": {
-    "verdict": "open",
-    "extracted": "1..3",
-    "declared": "3..3"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.collapsing_header:optional-as-required:2": {
-    "verdict": "open",
-    "extracted": "optional",
-    "declared": "required"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.collapsing_header:optional-as-required:3": {
-    "verdict": "open",
-    "extracted": "optional",
-    "declared": "required"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.collapsing_header:return-kind:1": {
-    "verdict": "open",
-    "extracted": "boolean",
-    "declared": "any"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.color_edit4:arity": {
-    "verdict": "open",
-    "extracted": "2..3",
-    "declared": "3..3"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.color_edit4:optional-as-required:3": {
-    "verdict": "open",
-    "extracted": "optional",
-    "declared": "required"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.color_edit4:too-loose:2": {
-    "verdict": "open",
-    "extracted": "vector4",
-    "declared": "any"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.drag_float:arity": {
-    "verdict": "open",
-    "extracted": "5..6",
-    "declared": "6..6"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.drag_float:optional-as-required:6": {
-    "verdict": "open",
-    "extracted": "optional",
-    "declared": "required"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.drag_float:return-count": {
-    "verdict": "open",
-    "extracted": "2",
-    "declared": "1"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.font_add_ttf_data:optional-as-required:5": {
-    "verdict": "open",
-    "extracted": "optional",
-    "declared": "required"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.font_add_ttf_file:optional-as-required:3": {
-    "verdict": "open",
-    "extracted": "optional",
-    "declared": "required"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.font_add_ttf_file:too-narrow:3": {
-    "verdict": "open",
+  "github.com/defold/extension-imgui@3.1.1:imgui.drag_float:return-kind:1": {
+    "verdict": "accepted",
+    "reason": "extractor misread: the C++ pushes `lua_pushboolean(L, changed);` first, then `lua_pushnumber(L, value);` under `if (changed)` or `lua_pushnil(L);` otherwise, and the extractor reads that branch push into position 1",
     "extracted": "number",
-    "declared": "string"
+    "declared": "boolean"
   },
-  "github.com/defold/extension-imgui@3.1.1:imgui.get_frame_height:return-count": {
-    "verdict": "open",
-    "extracted": "1",
-    "declared": "0"
+  "github.com/defold/extension-imgui@3.1.1:imgui.font_add_ttf_data:arity": {
+    "verdict": "accepted",
+    "reason": "extractor misread: `LuaToGlyphRanges(L, 5)` reads the slot only through `if (!lua_isnil(L, index))` and `lua_tointeger(L, index)`, which returns 0 (`ExtImGuiGlyphRanges_Default`) for an absent slot without raising, so a call may leave `glyph_ranges` out; the extractor reads the `lua_isnil` guard as taking nil but not absence",
+    "extracted": "5..5",
+    "declared": "4..5"
   },
-  "github.com/defold/extension-imgui@3.1.1:imgui.get_mouse_pos:return-count": {
-    "verdict": "open",
-    "extracted": "2",
-    "declared": "0"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.get_scroll_max_y:return-count": {
-    "verdict": "open",
-    "extracted": "1",
-    "declared": "0"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.get_scroll_y:return-count": {
-    "verdict": "open",
-    "extracted": "1",
-    "declared": "0"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.image_get:return-kind:3": {
-    "verdict": "open",
-    "extracted": "number",
-    "declared": "any"
+  "github.com/defold/extension-imgui@3.1.1:imgui.font_add_ttf_file:arity": {
+    "verdict": "accepted",
+    "reason": "extractor misread: `LuaToGlyphRanges(L, 3)` reads the slot only through `if (!lua_isnil(L, index))` and `lua_tointeger(L, index)`, which returns 0 (`ExtImGuiGlyphRanges_Default`) for an absent slot without raising, so a call may leave `glyph_ranges` out; the extractor reads the `lua_isnil` guard as taking nil but not absence",
+    "extracted": "3..3",
+    "declared": "2..3"
   },
   "github.com/defold/extension-imgui@3.1.1:imgui.input_double:arity": {
     "verdict": "open",
@@ -705,15 +323,17 @@
     "extracted": "number",
     "declared": "boolean"
   },
-  "github.com/defold/extension-imgui@3.1.1:imgui.input_float3:return-count": {
-    "verdict": "open",
-    "extracted": "4",
-    "declared": "3"
+  "github.com/defold/extension-imgui@3.1.1:imgui.input_float3:return-kind:1": {
+    "verdict": "accepted",
+    "reason": "extractor misread: the C++ pushes `lua_pushboolean(L, changed);` first, then `lua_pushnumber(L, v[0]);` through `lua_pushnumber(L, v[2]);` under `if (changed)` or as many `lua_pushnil(L);` otherwise, and the extractor reads those branch pushes into position 1",
+    "extracted": "number",
+    "declared": "boolean"
   },
-  "github.com/defold/extension-imgui@3.1.1:imgui.input_float4:return-count": {
-    "verdict": "open",
-    "extracted": "5",
-    "declared": "4"
+  "github.com/defold/extension-imgui@3.1.1:imgui.input_float4:return-kind:1": {
+    "verdict": "accepted",
+    "reason": "extractor misread: the C++ pushes `lua_pushboolean(L, changed);` first, then `lua_pushnumber(L, v[0]);` through `lua_pushnumber(L, v[3]);` under `if (changed)` or as many `lua_pushnil(L);` otherwise, and the extractor reads those branch pushes into position 1",
+    "extracted": "number",
+    "declared": "boolean"
   },
   "github.com/defold/extension-imgui@3.1.1:imgui.input_int:arity": {
     "verdict": "open",
@@ -726,46 +346,23 @@
     "extracted": "number",
     "declared": "boolean"
   },
-  "github.com/defold/extension-imgui@3.1.1:imgui.input_int2:return-count": {
-    "verdict": "open",
-    "extracted": "3",
-    "declared": "2"
+  "github.com/defold/extension-imgui@3.1.1:imgui.input_int2:return-kind:1": {
+    "verdict": "accepted",
+    "reason": "extractor misread: the C++ pushes `lua_pushboolean(L, changed);` first, then `lua_pushnumber(L, v[0]);` through `lua_pushnumber(L, v[1]);` under `if (changed)` or as many `lua_pushnil(L);` otherwise, and the extractor reads those branch pushes into position 1",
+    "extracted": "number",
+    "declared": "boolean"
   },
-  "github.com/defold/extension-imgui@3.1.1:imgui.input_int4:return-count": {
-    "verdict": "open",
-    "extracted": "5",
-    "declared": "4"
+  "github.com/defold/extension-imgui@3.1.1:imgui.input_int4:return-kind:1": {
+    "verdict": "accepted",
+    "reason": "extractor misread: the C++ pushes `lua_pushboolean(L, changed);` first, then `lua_pushnumber(L, v[0]);` through `lua_pushnumber(L, v[3]);` under `if (changed)` or as many `lua_pushnil(L);` otherwise, and the extractor reads those branch pushes into position 1",
+    "extracted": "number",
+    "declared": "boolean"
   },
   "github.com/defold/extension-imgui@3.1.1:imgui.input_text:return-kind:1": {
     "verdict": "accepted",
     "reason": "extractor misread: the C++ pushes `lua_pushboolean(L, changed);` first, then `lua_pushstring(L, g_imgui_TextBuffer);` under `if (changed)` or `lua_pushnil(L);` otherwise, and the extractor reads that branch push into position 1",
     "extracted": "string",
     "declared": "boolean"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.is_item_clicked:arity": {
-    "verdict": "open",
-    "extracted": "1..1",
-    "declared": "0..0"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.is_item_double_clicked:arity": {
-    "verdict": "open",
-    "extracted": "1..1",
-    "declared": "0..0"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.is_mouse_down:arity": {
-    "verdict": "open",
-    "extracted": "1..1",
-    "declared": "0..0"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.is_mouse_down:return-count": {
-    "verdict": "open",
-    "extracted": "1",
-    "declared": "0"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.is_window_appearing:return-kind:1": {
-    "verdict": "open",
-    "extracted": "boolean",
-    "declared": "any"
   },
   "github.com/defold/extension-imgui@3.1.1:imgui.is_window_focused:arity": {
     "verdict": "open",
@@ -776,26 +373,6 @@
     "verdict": "open",
     "extracted": "optional",
     "declared": "required"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.is_window_hovered:return-kind:1": {
-    "verdict": "open",
-    "extracted": "boolean",
-    "declared": "any"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.open_popup:arity": {
-    "verdict": "open",
-    "extracted": "1..2",
-    "declared": "2..2"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.open_popup:optional-as-required:2": {
-    "verdict": "open",
-    "extracted": "optional",
-    "declared": "required"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.open_popup:return-count": {
-    "verdict": "open",
-    "extracted": "0",
-    "declared": "1"
   },
   "github.com/defold/extension-imgui@3.1.1:imgui.pop_style_color:arity": {
     "verdict": "open",
@@ -817,16 +394,6 @@
     "extracted": "optional",
     "declared": "required"
   },
-  "github.com/defold/extension-imgui@3.1.1:imgui.push_style_var:too-loose:2": {
-    "verdict": "open",
-    "extracted": "number|vector3",
-    "declared": "any"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.render_to_texture:return-count": {
-    "verdict": "open",
-    "extracted": "1",
-    "declared": "0"
-  },
   "github.com/defold/extension-imgui@3.1.1:imgui.set_next_window_collapsed:arity": {
     "verdict": "open",
     "extracted": "1..2",
@@ -836,11 +403,6 @@
     "verdict": "open",
     "extracted": "optional",
     "declared": "required"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.set_next_window_content_size:arity": {
-    "verdict": "open",
-    "extracted": "2..2",
-    "declared": "0..0"
   },
   "github.com/defold/extension-imgui@3.1.1:imgui.set_next_window_pos:arity": {
     "verdict": "open",
@@ -862,11 +424,6 @@
     "extracted": "optional",
     "declared": "required"
   },
-  "github.com/defold/extension-imgui@3.1.1:imgui.set_next_window_scroll:arity": {
-    "verdict": "open",
-    "extracted": "2..2",
-    "declared": "0..0"
-  },
   "github.com/defold/extension-imgui@3.1.1:imgui.set_next_window_size:arity": {
     "verdict": "open",
     "extracted": "2..3",
@@ -877,79 +434,27 @@
     "extracted": "optional",
     "declared": "required"
   },
-  "github.com/defold/extension-imgui@3.1.1:imgui.set_scroll_y:arity": {
-    "verdict": "open",
-    "extracted": "1..1",
-    "declared": "0..0"
-  },
   "github.com/defold/extension-imgui@3.1.1:imgui.set_style:optional-as-required:1": {
     "verdict": "open",
     "extracted": "optional",
     "declared": "required"
   },
-  "github.com/defold/extension-imgui@3.1.1:imgui.slider_float:arity": {
-    "verdict": "open",
-    "extracted": "4..5",
-    "declared": "5..5"
+  "github.com/defold/extension-imgui@3.1.1:imgui.slider_float:return-kind:1": {
+    "verdict": "accepted",
+    "reason": "extractor misread: the C++ pushes `lua_pushboolean(L, changed);` first, then `lua_pushnumber(L, value);` under `if (changed)` or `lua_pushnil(L);` otherwise, and the extractor reads that branch push into position 1",
+    "extracted": "number",
+    "declared": "boolean"
   },
-  "github.com/defold/extension-imgui@3.1.1:imgui.slider_float:optional-as-required:5": {
-    "verdict": "open",
-    "extracted": "optional",
-    "declared": "required"
+  "github.com/defold/extension-imgui@3.1.1:imgui.slider_float3:return-kind:1": {
+    "verdict": "accepted",
+    "reason": "extractor misread: the C++ pushes `lua_pushboolean(L, changed);` first, then `lua_pushnumber(L, v[0]);` through `lua_pushnumber(L, v[2]);` under `if (changed)` or as many `lua_pushnil(L);` otherwise, and the extractor reads those branch pushes into position 1",
+    "extracted": "number",
+    "declared": "boolean"
   },
-  "github.com/defold/extension-imgui@3.1.1:imgui.slider_float:return-count": {
-    "verdict": "open",
-    "extracted": "2",
-    "declared": "1"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.slider_float3:arity": {
-    "verdict": "open",
-    "extracted": "6..7",
-    "declared": "7..7"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.slider_float3:optional-as-required:7": {
-    "verdict": "open",
-    "extracted": "optional",
-    "declared": "required"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.slider_float3:return-count": {
-    "verdict": "open",
-    "extracted": "4",
-    "declared": "3"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.slider_float4:arity": {
-    "verdict": "open",
-    "extracted": "7..8",
-    "declared": "8..8"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.slider_float4:optional-as-required:8": {
-    "verdict": "open",
-    "extracted": "optional",
-    "declared": "required"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.slider_float4:return-count": {
-    "verdict": "open",
-    "extracted": "5",
-    "declared": "4"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.text_getsize:nil-raises:3": {
-    "verdict": "open",
-    "extracted": "absent only",
-    "declared": "nil"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.tree_node:arity": {
-    "verdict": "open",
-    "extracted": "1..2",
-    "declared": "2..2"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.tree_node:optional-as-required:2": {
-    "verdict": "open",
-    "extracted": "optional",
-    "declared": "required"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.tree_node:return-count": {
-    "verdict": "open",
-    "extracted": "1",
-    "declared": "0"
+  "github.com/defold/extension-imgui@3.1.1:imgui.slider_float4:return-kind:1": {
+    "verdict": "accepted",
+    "reason": "extractor misread: the C++ pushes `lua_pushboolean(L, changed);` first, then `lua_pushnumber(L, v[0]);` through `lua_pushnumber(L, v[3]);` under `if (changed)` or as many `lua_pushnil(L);` otherwise, and the extractor reads those branch pushes into position 1",
+    "extracted": "number",
+    "declared": "boolean"
   }
 }
