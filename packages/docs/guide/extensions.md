@@ -65,8 +65,9 @@ iap.set_listener((self, transaction, error) => {
 ```
 
 `tsc` picks the surface up through the `"extensions"` entry in
-`compilerOptions.types`. A dotted namespace imports by its full name, as in
-`import * as cmd from "rive.cmd"`. The namespace is not a global: a bare
+`compilerOptions.types`. A dotted namespace imports by its full name: a doc
+declaring `mylib.cmd` imports as `import * as cmd from "mylib.cmd"`. The
+namespace is not a global: a bare
 `iap.set_listener(...)` with no import fails with `Cannot find name 'iap'`.
 
 ## Extensions that extend an engine namespace
@@ -142,9 +143,14 @@ read from — the latest release, else the newest tag, else a commit. A release
 or tag pin also names the Defold version that was current when it was cut, as a
 hint about its age, not a promise that it works with that version. That pin
 only fixes what the page shows: which version your project depends on is still
-your choice in `game.project`, and `resolve` types whichever one you pick. A
-page's signatures, parameter types and return types are the ones `resolve`
-declares for its doc at that pin.
+your choice in `game.project`, and `resolve` types whichever one you pick. When
+a page's `.script_api` declares one top-level table, its signatures, parameter
+types and return types are the ones `resolve` declares for that doc at that pin.
+rive `13.1.0`'s one `.script_api` declares both `rive` and `rive.cmd`, and
+`resolve` stops with an error on a file that declares more than one table, so
+the [rive](https://defold-typescript.github.io/library-data/api/github.com/defold/extension-rive/rive) and
+[rive.cmd](https://defold-typescript.github.io/library-data/api/github.com/defold/extension-rive/rive.cmd) pages are reference only:
+each is typed as `resolve` would declare that table in a file of its own.
 
 Defold libraries that ship no `.script_api` have pages there too, such as
 [extension-qrcode](https://defold-typescript.github.io/library-data/libraries/github.com/defold/extension-qrcode) and
