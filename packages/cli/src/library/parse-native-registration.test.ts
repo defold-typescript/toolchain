@@ -1505,4 +1505,28 @@ describe("parseRegistrationEntries reads each registered table's luaL_reg entrie
       ],
     });
   });
+
+  test("an entry's text keeps repeated spaces and LF and CRLF line breaks inside its braces", () => {
+    const source = [
+      "static const luaL_reg Module_methods[] = {",
+      '  {"wide",   Wide},',
+      '  {"split",',
+      "      Split},",
+      '  {"crlf",\r',
+      "      Crlf},",
+      "  {0, 0}",
+      "};",
+      "static void Register(lua_State* L) {",
+      '  luaL_register(L, "m", Module_methods);',
+      "  lua_pop(L, 1);",
+      "}",
+    ].join("\n");
+    expect(parseRegistrationEntries(source, "inline.cpp")).toEqual({
+      m: [
+        { name: "wide", text: '{"wide",   Wide}' },
+        { name: "split", text: '{"split",\n      Split}' },
+        { name: "crlf", text: '{"crlf",\r\n      Crlf}' },
+      ],
+    });
+  });
 });

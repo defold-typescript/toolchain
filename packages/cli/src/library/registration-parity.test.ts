@@ -604,6 +604,12 @@ describe("vendoredSurveyPages selects the pages lowered from the vendored .scrip
     );
   });
 
+  test("a library listed with no pages whose .script_api is vendored throws the no-page error", () => {
+    expect(() => lowerSurvey([])).toThrow(
+      `registration parity: ${key} vendors fixture/api/fixture.script_api, which no survey page of it is lowered from.`,
+    );
+  });
+
   test("a page lowered from the vendored file whose namespace the file does not declare throws naming it", () => {
     const extra = {
       page: "fixture.extra",
