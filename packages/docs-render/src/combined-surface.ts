@@ -10,6 +10,7 @@ import {
   normalizedFunctionSignature,
   type SignatureStore,
   type SlotTypes,
+  type SymbolSignature,
   signatureTransitionNames,
   symbolIdentityKey,
   symbolNameKey,
@@ -214,8 +215,7 @@ export function combinedNamespaceToApiPage(ns: CombinedNamespace): ApiPage {
     signatures: ns.signatureStore ?? {},
     category: "engine",
     availability: ns.availability,
-    authoritativeSignatures: combinedAuthoritativeSignatures(ns),
-    authoritativeSlotTypes: combinedAuthoritativeSlotTypes(ns),
+    ...reducedSignatureMaps(combinedDeclarations(ns)),
     authoritativeArms: combinedAuthoritativeArms(ns),
     authoritativeArmElements: combinedAuthoritativeArmElements(ns),
     authoredArmSpans: combinedAuthoredArmSpans(ns),
@@ -415,26 +415,61 @@ export function combinedAuthoritativeArmElements(
 export function combinedAuthoritativeSlotTypes(
   ns: CombinedNamespace,
 ): ReadonlyMap<string, SlotTypes> {
-  const map = new Map<string, SlotTypes>();
-  for (const entry of ns.entries) {
-    if (entry.slotTypes === undefined) continue;
-    // A declaration the render layer cannot reduce to its inner form is dropped
-    // from the signature map, so its slots must drop with it.
-    if (!innerRenderSignature(entry.identity, entry.authoritativeSignature)) continue;
-    map.set(symbolIdentityKey(entry.identity), entry.slotTypes);
-  }
-  return map;
+  return reducedSignatureMaps(combinedDeclarations(ns)).authoritativeSlotTypes;
 }
 
 export function combinedAuthoritativeSignatures(
   ns: CombinedNamespace,
 ): ReadonlyMap<string, string> {
-  const map = new Map<string, string>();
-  for (const entry of ns.entries) {
-    const inner = innerRenderSignature(entry.identity, entry.authoritativeSignature);
-    if (inner) map.set(symbolIdentityKey(entry.identity), inner);
+  return reducedSignatureMaps(combinedDeclarations(ns)).authoritativeSignatures;
+}
+
+/**
+ * The signature and slot-type maps a `.script_api` library page carries, built
+ * from the signatures `resolve`'s emitter writes for that page's doc under the
+ * same rule as a Combined page's.
+ */
+export function emittedSignatureMaps(
+  signatures: readonly SymbolSignature[],
+): Required<Pick<ApiPage, "authoritativeSignatures" | "authoritativeSlotTypes">> {
+  return reducedSignatureMaps(
+    signatures.map(({ identity, tsSignature, slotTypes }) => ({
+      identity,
+      declaration: tsSignature,
+      slotTypes,
+    })),
+  );
+}
+
+interface EmittedDeclaration {
+  readonly identity: ApiSymbolIdentity;
+  readonly declaration: string;
+  readonly slotTypes?: SlotTypes | undefined;
+}
+
+function combinedDeclarations(ns: CombinedNamespace): EmittedDeclaration[] {
+  return ns.entries.map((entry) => ({
+    identity: entry.identity,
+    declaration: entry.authoritativeSignature,
+    slotTypes: entry.slotTypes,
+  }));
+}
+
+function reducedSignatureMaps(
+  declarations: readonly EmittedDeclaration[],
+): Required<Pick<ApiPage, "authoritativeSignatures" | "authoritativeSlotTypes">> {
+  const signatures = new Map<string, string>();
+  const slotTypes = new Map<string, SlotTypes>();
+  for (const { identity, declaration, slotTypes: slots } of declarations) {
+    const inner = innerRenderSignature(identity, declaration);
+    // A declaration the render layer cannot reduce to its inner form is dropped
+    // from the signature map, so its slots must drop with it.
+    if (!inner) continue;
+    const key = symbolIdentityKey(identity);
+    signatures.set(key, inner);
+    if (slots !== undefined) slotTypes.set(key, slots);
   }
-  return map;
+  return { authoritativeSignatures: signatures, authoritativeSlotTypes: slotTypes };
 }
 
 /**

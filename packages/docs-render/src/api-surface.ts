@@ -473,10 +473,11 @@ export interface ApiPage {
   signatures: SignatureStore;
   /**
    * Exact-identity ({@link symbolIdentityKey}) to inner-render-form signature
-   * map, present only on Combined pages. When a symbol's identity is in the map
-   * the render/index/search layers use its authoritative declaration text
-   * verbatim instead of re-deriving the signature from ref-doc tokens (which can
-   * drift from the shipped `generated/*.d.ts`). A symbol absent from the map
+   * map, present on Combined pages and on `.script_api` library pages, where it
+   * holds what `resolve` declares for the page's doc. When a symbol's identity is
+   * in the map the render/index/search layers use its authoritative declaration
+   * text verbatim instead of re-deriving the signature from ref-doc tokens (which
+   * can drift from the shipped `generated/*.d.ts`). A symbol absent from the map
    * falls back to the token-derived `functionSignature`.
    */
   authoritativeSignatures?: ReadonlyMap<string, string>;
@@ -1699,8 +1700,10 @@ export function apiModuleSections(
 function moduleLines(page: ApiModuleMarkdownPage, translations: TranslationStore): ModuleLines {
   const m = page.module;
   const authoritative = page.authoritativeSignatures;
-  // `library` JSON tokens are already TypeScript, so re-mapping them through the
-  // ref-doc `DEFOLD_TYPE_MAP` would drift `/api` from the printed library declarations.
+  // A LuaLS or ts-defold `library` page's JSON tokens are already TypeScript, so
+  // re-mapping them through the ref-doc `DEFOLD_TYPE_MAP` would drift `/api` from
+  // the printed library declarations. A Defold-extension or Asset Portal page's
+  // tokens are Lua; its rows come from the signature maps the loader attaches.
   const mapType: MapType = page.category === "library" ? (t) => t : mapDocType;
   const isLibrary = page.category === "library";
   const nilInterior = nilsInteriorSlots(page);
@@ -1946,8 +1949,10 @@ export function apiModuleSymbols(
   signatures: SignatureStore = {},
 ): ApiSymbol[] {
   const m = page.module;
-  // `library` JSON tokens are already TypeScript, so re-mapping them through the
-  // ref-doc `DEFOLD_TYPE_MAP` would drift `/api` from the printed library declarations.
+  // A LuaLS or ts-defold `library` page's JSON tokens are already TypeScript, so
+  // re-mapping them through the ref-doc `DEFOLD_TYPE_MAP` would drift `/api` from
+  // the printed library declarations. A Defold-extension or Asset Portal page's
+  // tokens are Lua; its rows come from the signature maps the loader attaches.
   const mapType: MapType = page.category === "library" ? (t) => t : mapDocType;
   const isLibrary = page.category === "library";
   const nilInterior = nilsInteriorSlots(page);

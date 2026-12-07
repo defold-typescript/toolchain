@@ -1,5 +1,9 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import type { SymbolSignature } from "@defold-typescript/types";
+import { emitExtensionSignaturesFromDoc } from "../../cli/src/extension-emit";
+import { siteDirs } from "../app/lib/api-content";
+import { scriptApiPageDocs } from "../app/lib/api-surface-loader";
 
 // The library pages render from what `library check` proves: the API model it writes
 // and the data folder it reports. A failed check fails the build and leaves nothing.
@@ -49,3 +53,21 @@ writeFileSync(
   join(generated, "site-manifest.json"),
   `${JSON.stringify({ dataFolder: result.dataFolder }, null, 2)}\n`,
 );
+
+// A `.script_api` page shows the signatures `resolve` declares for its doc. The
+// emitter reads the types package's registries from disk, which the bundled site
+// cannot, so the build signs every page here and the loader reads the result.
+try {
+  const signatures: Record<string, SymbolSignature[]> = {};
+  const docs = [...scriptApiPageDocs(siteDirs(root))].sort(([a], [b]) =>
+    a < b ? -1 : a > b ? 1 : 0,
+  );
+  for (const [page, doc] of docs) {
+    signatures[page] = await emitExtensionSignaturesFromDoc(doc as { info: { namespace: string } });
+  }
+  writeFileSync(join(generated, "script-api-signatures.json"), `${JSON.stringify(signatures)}\n`);
+} catch (error) {
+  rmSync(generated, { recursive: true, force: true });
+  console.error("signing the .script_api pages failed:", error);
+  process.exit(1);
+}
