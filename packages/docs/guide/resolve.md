@@ -63,8 +63,10 @@ and their siblings) are left out, since proto gives text encoding to its
 `testp2` messages only. A function the C++ registers but the `.script_api`
 omits is declared as the C++ reads and returns it: `fusion.pop_log_event`,
 `iap.process_pending_transactions`, `imgui.image_free`, `mpeg.stream`,
-`realtime.join_random_room`, `steam.apps_is_subscribed_app` and
-`steam.user_stats_request_current_stats`. Each is declared only while the
+`realtime.join_random_room`, `steam.apps_is_subscribed_app`,
+`steam.user_stats_request_current_stats`, onion's five getters
+(`onion.get_symbol_groups_info` and its siblings) and its nine `onion.service`
+functions (`onion.service.bind_atlas` and its siblings). Each is declared only while the
 extension's `.script_api` documents the same functions it did when the addition
 was checked, so a release that changes them gets no addition.
 

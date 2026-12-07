@@ -455,6 +455,400 @@
           ]
         }
       ]
+    },
+    {
+      "type": "FUNCTION",
+      "name": "rive.set_artboard_listener",
+      "description": "Sets or clears the artboard listener callback.",
+      "parameters": [
+        {
+          "name": "callback",
+          "doc": "Callback invoked for artboard-related events; pass nil to disable.",
+          "types": [
+            "function(self, event, data)",
+            "nil"
+          ],
+          "fields": [
+            {
+              "name": "self",
+              "doc": "The calling script instance.",
+              "types": [
+                "object"
+              ]
+            },
+            {
+              "name": "event",
+              "doc": "One of onArtboardError, onDefaultViewModelInfoReceived, onArtboardDeleted, onStateMachineInstantiated, onStateMachinesListed",
+              "types": [
+                "string"
+              ]
+            },
+            {
+              "name": "data",
+              "doc": "Additional data per event, typically",
+              "types": [
+                "table"
+              ],
+              "fields": [
+                {
+                  "name": "artboard",
+                  "doc": "Artboard handle involved.",
+                  "types": [
+                    "ArtboardHandle"
+                  ]
+                },
+                {
+                  "name": "stateMachine",
+                  "doc": "Instantiated state machine handle, when applicable.",
+                  "types": [
+                    "StateMachineHandle"
+                  ]
+                },
+                {
+                  "name": "viewModelName",
+                  "doc": "View model name for defaults (received event).",
+                  "types": [
+                    "string"
+                  ]
+                },
+                {
+                  "name": "instanceName",
+                  "doc": "Instance name for defaults.",
+                  "types": [
+                    "string"
+                  ]
+                },
+                {
+                  "name": "stateMachineNames",
+                  "doc": "Array of state machine name strings.",
+                  "types": [
+                    "table"
+                  ]
+                },
+                {
+                  "name": "error",
+                  "doc": "Error message when an error event fires.",
+                  "types": [
+                    "string"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "returnvalues": []
+    },
+    {
+      "type": "FUNCTION",
+      "name": "rive.set_state_machine_listener",
+      "description": "Sets or clears the state machine listener callback.",
+      "parameters": [
+        {
+          "name": "callback",
+          "doc": "Callback invoked for state machine events; pass nil to disable.",
+          "types": [
+            "function(self, event, data)",
+            "nil"
+          ],
+          "fields": [
+            {
+              "name": "self",
+              "doc": "The calling script instance.",
+              "types": [
+                "object"
+              ]
+            },
+            {
+              "name": "event",
+              "doc": "One of onStateMachineError, onStateMachineDeleted, onStateMachineSettled",
+              "types": [
+                "string"
+              ]
+            },
+            {
+              "name": "data",
+              "doc": "Event-specific details",
+              "types": [
+                "table"
+              ],
+              "fields": [
+                {
+                  "name": "stateMachine",
+                  "doc": "Active state machine handle.",
+                  "types": [
+                    "StateMachineHandle"
+                  ]
+                },
+                {
+                  "name": "error",
+                  "doc": "Error message when an error occurs.",
+                  "types": [
+                    "string"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "returnvalues": []
+    },
+    {
+      "type": "FUNCTION",
+      "name": "rive.set_view_model_instance_listener",
+      "description": "Sets or clears the view model instance listener callback.",
+      "parameters": [
+        {
+          "name": "callback",
+          "doc": "Callback invoked for view model instance events; pass nil to disable.",
+          "types": [
+            "function(self, event, data)",
+            "nil"
+          ],
+          "fields": [
+            {
+              "name": "self",
+              "doc": "The calling script instance.",
+              "types": [
+                "object"
+              ]
+            },
+            {
+              "name": "event",
+              "doc": "One of onViewModelInstanceViewModelNameReceived, onViewModelInstanceError, onViewModelDeleted, onViewModelDataReceived, onViewModelListSizeReceived",
+              "types": [
+                "string"
+              ]
+            },
+            {
+              "name": "data",
+              "doc": "Additional payload per event",
+              "types": [
+                "table"
+              ],
+              "fields": [
+                {
+                  "name": "viewModel",
+                  "doc": "Handle of the affected view model instance.",
+                  "types": [
+                    "ViewModelInstanceHandle"
+                  ]
+                },
+                {
+                  "name": "viewModelName",
+                  "doc": "View model name for the instance.",
+                  "types": [
+                    "string"
+                  ]
+                },
+                {
+                  "name": "error",
+                  "doc": "Error description when an error fires.",
+                  "types": [
+                    "string"
+                  ]
+                },
+                {
+                  "name": "path",
+                  "doc": "Path being inspected when list size arrives.",
+                  "types": [
+                    "string"
+                  ]
+                },
+                {
+                  "name": "size",
+                  "doc": "List size value for list-size events.",
+                  "types": [
+                    "number"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "returnvalues": []
+    },
+    {
+      "type": "FUNCTION",
+      "name": "rive.set_render_image_listener",
+      "description": "Sets or clears the render image listener callback.",
+      "parameters": [
+        {
+          "name": "callback",
+          "doc": "Callback invoked for render image events; pass nil to disable.",
+          "types": [
+            "function(self, event, data)",
+            "nil"
+          ],
+          "fields": [
+            {
+              "name": "self",
+              "doc": "The calling script instance.",
+              "types": [
+                "object"
+              ]
+            },
+            {
+              "name": "event",
+              "doc": "One of onRenderImageDecoded, onRenderImageError, onRenderImageDeleted",
+              "types": [
+                "string"
+              ]
+            },
+            {
+              "name": "data",
+              "doc": "Additional fields",
+              "types": [
+                "table"
+              ],
+              "fields": [
+                {
+                  "name": "renderImage",
+                  "doc": "Handle of the render image.",
+                  "types": [
+                    "RenderImageHandle"
+                  ]
+                },
+                {
+                  "name": "error",
+                  "doc": "Error message for the failure event.",
+                  "types": [
+                    "string"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "returnvalues": []
+    },
+    {
+      "type": "FUNCTION",
+      "name": "rive.set_audio_source_listener",
+      "description": "Sets or clears the audio source listener callback.",
+      "parameters": [
+        {
+          "name": "callback",
+          "doc": "Callback invoked for audio source events; pass nil to disable.",
+          "types": [
+            "function(self, event, data)",
+            "nil"
+          ],
+          "fields": [
+            {
+              "name": "self",
+              "doc": "The calling script instance.",
+              "types": [
+                "object"
+              ]
+            },
+            {
+              "name": "event",
+              "doc": "One of onAudioSourceDecoded, onAudioSourceError, onAudioSourceDeleted",
+              "types": [
+                "string"
+              ]
+            },
+            {
+              "name": "data",
+              "doc": "Additional fields",
+              "types": [
+                "table"
+              ],
+              "fields": [
+                {
+                  "name": "audioSource",
+                  "doc": "Audio source handle for the event.",
+                  "types": [
+                    "AudioSourceHandle"
+                  ]
+                },
+                {
+                  "name": "error",
+                  "doc": "Error message when provided.",
+                  "types": [
+                    "string"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "returnvalues": []
+    },
+    {
+      "type": "FUNCTION",
+      "name": "rive.set_font_listener",
+      "description": "Sets or clears the font listener callback.",
+      "parameters": [
+        {
+          "name": "callback",
+          "doc": "Callback invoked for font events; pass nil to disable.",
+          "types": [
+            "function(self, event, data)",
+            "nil"
+          ],
+          "fields": [
+            {
+              "name": "self",
+              "doc": "The calling script instance.",
+              "types": [
+                "object"
+              ]
+            },
+            {
+              "name": "event",
+              "doc": "One of onFontDecoded, onFontError, onFontDeleted",
+              "types": [
+                "string"
+              ]
+            },
+            {
+              "name": "data",
+              "doc": "Additional fields",
+              "types": [
+                "table"
+              ],
+              "fields": [
+                {
+                  "name": "font",
+                  "doc": "Font handle for the associated event.",
+                  "types": [
+                    "FontHandle"
+                  ]
+                },
+                {
+                  "name": "error",
+                  "doc": "Error message for failure events.",
+                  "types": [
+                    "string"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "returnvalues": []
+    },
+    {
+      "type": "FUNCTION",
+      "name": "rive.debug_set_blit_mode",
+      "description": "Turns the extension's debug blit mode on or off. A debug toggle the extension leaves undocumented; its C++ calls it a mode where all bets are off.",
+      "parameters": [
+        {
+          "name": "enabled",
+          "doc": "`true` to turn blit mode on.",
+          "types": [
+            "boolean"
+          ]
+        }
+      ],
+      "returnvalues": []
     }
   ]
 }

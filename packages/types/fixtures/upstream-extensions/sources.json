@@ -271,6 +271,7 @@
     }
   },
   "github.com/defold/extension-onion-runtime@ad12c4bba8dd286cb39be1151dfc5abcd8d87f70": {
+    "scriptApi": "github.com/defold/extension-onion-runtime/ad12c4bba8dd286cb39be1151dfc5abcd8d87f70/agl-onion/api/onion.script_api",
     "tables": [
       {
         "file": "github.com/defold/extension-onion-runtime/ad12c4bba8dd286cb39be1151dfc5abcd8d87f70/agl-onion/src/script_onion.cpp",
@@ -284,6 +285,7 @@
       }
     ],
     "sha256": {
+      "github.com/defold/extension-onion-runtime/ad12c4bba8dd286cb39be1151dfc5abcd8d87f70/agl-onion/api/onion.script_api": "d8955f144404e8c859141295ce49f37acd3e62f3c5cdf73ba997dc14b2682db0",
       "github.com/defold/extension-onion-runtime/ad12c4bba8dd286cb39be1151dfc5abcd8d87f70/agl-onion/src/script_onion.cpp": "ae92084e5313d084cdff43fa84b2459ceceb3d2c5262e00ed08058b4945e3186"
     }
   },
@@ -408,6 +410,7 @@
     }
   },
   "github.com/defold/extension-rive@13.1.0": {
+    "scriptApi": "github.com/defold/extension-rive/13.1.0/defold-rive/api/rive.script_api",
     "tables": [
       {
         "file": "github.com/defold/extension-rive/13.1.0/defold-rive/src/script_rive.cpp",
@@ -421,6 +424,7 @@
       }
     ],
     "sha256": {
+      "github.com/defold/extension-rive/13.1.0/defold-rive/api/rive.script_api": "82d343e3054702e81f280abf68971a9d1e99ce751f7d76db8c30e908537940a9",
       "github.com/defold/extension-rive/13.1.0/defold-rive/src/script_rive.cpp": "6b5619759a21df5055143a2afc17b22691c3300d20187fbf9802a5c1558f5433",
       "github.com/defold/extension-rive/13.1.0/defold-rive/src/script_rive_cmd.cpp": "8c896071e203ce5cda0336df529f76eccdf0e7b6ef470af3446f3c091f43f81a"
     }

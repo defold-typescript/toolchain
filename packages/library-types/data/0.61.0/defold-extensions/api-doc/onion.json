@@ -534,6 +534,257 @@
           ]
         }
       ]
+    },
+    {
+      "type": "FUNCTION",
+      "name": "onion.get_symbol_groups_info",
+      "description": "Returns a new table the Onion runtime fills with the loaded symbol groups' info.",
+      "parameters": [],
+      "returnvalues": [
+        {
+          "name": "symbol_groups",
+          "doc": "The symbol groups' info.",
+          "types": [
+            "table"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "FUNCTION",
+      "name": "onion.get_entities_info",
+      "description": "Returns a new table the Onion runtime fills with the loaded entities' info.",
+      "parameters": [],
+      "returnvalues": [
+        {
+          "name": "entities",
+          "doc": "The entities' info.",
+          "types": [
+            "table"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "FUNCTION",
+      "name": "onion.get_animations_info",
+      "description": "Returns a new table the Onion runtime fills with the info of an entity's animations.",
+      "parameters": [
+        {
+          "name": "entity",
+          "doc": "Id of the entity.",
+          "types": [
+            "string",
+            "hash"
+          ]
+        }
+      ],
+      "returnvalues": [
+        {
+          "name": "animations",
+          "doc": "The entity's animations' info.",
+          "types": [
+            "table"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "FUNCTION",
+      "name": "onion.get_current_frame_id",
+      "description": "Returns the id of the frame an Onion model shows.",
+      "parameters": [
+        {
+          "name": "url",
+          "doc": "The Onion model.",
+          "types": [
+            "string",
+            "hash",
+            "url"
+          ]
+        }
+      ],
+      "returnvalues": [
+        {
+          "name": "frame_id",
+          "doc": "The current frame id.",
+          "types": [
+            "number"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "FUNCTION",
+      "name": "onion.get_number_frames",
+      "description": "Returns how many frames an Onion model has.",
+      "parameters": [
+        {
+          "name": "url",
+          "doc": "The Onion model.",
+          "types": [
+            "string",
+            "hash",
+            "url"
+          ]
+        }
+      ],
+      "returnvalues": [
+        {
+          "name": "frames",
+          "doc": "The number of frames.",
+          "types": [
+            "number"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "FUNCTION",
+      "name": "onion.service.event_debug_draw_listner",
+      "description": "Registers the callback the Onion runtime calls to debug draw. Only the first call registers one; a later call logs an error and keeps it.",
+      "parameters": [
+        {
+          "name": "callback",
+          "doc": "The debug draw callback.",
+          "types": [
+            "function"
+          ]
+        }
+      ],
+      "returnvalues": []
+    },
+    {
+      "type": "FUNCTION",
+      "name": "onion.service.release_storage",
+      "description": "Releases the Onion runtime's storage.",
+      "parameters": [],
+      "returnvalues": []
+    },
+    {
+      "type": "FUNCTION",
+      "name": "onion.service.load_symbol_group",
+      "description": "Loads a symbol group from a buffer's bytes. Nothing is loaded when the bytes cannot be read.",
+      "parameters": [
+        {
+          "name": "buffer",
+          "doc": "The symbol group data.",
+          "types": [
+            "buffer"
+          ]
+        }
+      ],
+      "returnvalues": []
+    },
+    {
+      "type": "FUNCTION",
+      "name": "onion.service.load_anim",
+      "description": "Loads an animation from a buffer's bytes. Nothing is loaded when the bytes cannot be read.",
+      "parameters": [
+        {
+          "name": "buffer",
+          "doc": "The animation data.",
+          "types": [
+            "buffer"
+          ]
+        }
+      ],
+      "returnvalues": []
+    },
+    {
+      "type": "FUNCTION",
+      "name": "onion.service.bind_atlas",
+      "description": "Binds an atlas to the Onion runtime.",
+      "parameters": [
+        {
+          "name": "atlas",
+          "doc": "The atlas name.",
+          "types": [
+            "string",
+            "hash"
+          ]
+        }
+      ],
+      "returnvalues": []
+    },
+    {
+      "type": "FUNCTION",
+      "name": "onion.service.set_frame_force",
+      "description": "Forces an Onion model to a frame.",
+      "parameters": [
+        {
+          "name": "url",
+          "doc": "The Onion model.",
+          "types": [
+            "string",
+            "hash",
+            "url"
+          ]
+        },
+        {
+          "name": "frame",
+          "doc": "The frame to force; `-1` when left out or not a number.",
+          "types": [
+            "number"
+          ],
+          "is_optional": "True"
+        }
+      ],
+      "returnvalues": []
+    },
+    {
+      "type": "FUNCTION",
+      "name": "onion.service.set_first_frame_force_all",
+      "description": "Sets the first-frame force on every Onion model.",
+      "parameters": [],
+      "returnvalues": []
+    },
+    {
+      "type": "FUNCTION",
+      "name": "onion.service.unset_first_frame_force_all",
+      "description": "Clears the first-frame force on every Onion model.",
+      "parameters": [],
+      "returnvalues": []
+    },
+    {
+      "type": "FUNCTION",
+      "name": "onion.service.get_statistics",
+      "description": "Returns a new table the Onion runtime fills with an entity's animation statistics at a frame.",
+      "parameters": [
+        {
+          "name": "entity",
+          "doc": "Id of the entity.",
+          "types": [
+            "string",
+            "hash"
+          ]
+        },
+        {
+          "name": "animation",
+          "doc": "Id of the animation.",
+          "types": [
+            "string",
+            "hash"
+          ]
+        },
+        {
+          "name": "frame",
+          "doc": "The frame; `0` when left out or not a number.",
+          "types": [
+            "number"
+          ],
+          "is_optional": "True"
+        }
+      ],
+      "returnvalues": [
+        {
+          "name": "statistics",
+          "doc": "The animation's statistics.",
+          "types": [
+            "table"
+          ]
+        }
+      ]
     }
   ]
 }

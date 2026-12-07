@@ -139,6 +139,7 @@ export {
   type RefDocFunctionElement,
   type RefDocParameter,
   scriptApiToRefDoc,
+  splitTopLevelEntries,
 } from "./script-api";
 export {
   applyScriptApiCorrections,

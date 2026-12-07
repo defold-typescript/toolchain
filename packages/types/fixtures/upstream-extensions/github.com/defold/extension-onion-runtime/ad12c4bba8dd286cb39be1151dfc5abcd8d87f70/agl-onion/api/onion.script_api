@@ -1,0 +1,325 @@
+- name: onion
+  type: table
+  desc: Functions and constants for interacting with Onion APIs.
+
+  members:
+
+  - name: play_animation
+    type: function
+    desc: Plays the specified animation on a Onion model.
+    parameters:
+      - name: url
+        type: string|hash|url
+        desc: The Onion model.
+
+      - name: animation_id
+        type: string|hash
+        desc: Id of the animation to play.
+
+      - name: playback
+        type: number
+        desc: Playback mode of the animation (available go.PLAYBACK_ONCE_FORWARD, go.PLAYBACK_LOOP_FORWARD).
+
+      - name: options
+        type: table
+        desc: Playback options.
+        parameters:
+          - name: offset
+            type: number
+            desc: The normalized initial value of the animation cursor when the animation starts playing.
+
+      - name: callback_function
+        type: function
+        desc: function to call when the animation has completed or a Onion event occured.
+        parameters:
+          - name: self
+            type: object
+            desc: The context of the calling script.
+
+          - name: message_id
+            type: hash
+            desc: The name of the message ("onion_animation_done" or "onion_event").
+
+          - name: message
+            type: table
+            desc: A table that contains the response.
+            parameters:
+              - name: animation_id
+                type: hash
+                desc: The animation that was completed.
+
+              - name: entity_id
+                type: hash
+                desc: The entity that was completed.
+
+              - name: event_id
+                type: hash
+                desc: (onion_event only!) the event that was triggered.
+                
+              - name: time
+                type: float
+                desc: (onion_event only!) the time at which the event occurred (seconds).
+
+          - name: sender
+            type: url
+            desc: The invoker of the callback - the Onion model component.
+
+#*****************************************************************************************************
+
+  - name: set_entity
+    type: function
+    desc: Sets the entity on a onion model.
+
+    parameters:
+      - name: url
+        type: string|hash|url
+        desc: The Onion model.
+
+      - name: entity
+        type: string|hash
+        desc: Id of the entity.
+
+#*****************************************************************************************************
+
+  - name: set_symbol_group
+    type: function
+    desc: Sets the symbol group on a onion model.
+
+    parameters:
+      - name: url
+        type: string|hash|url
+        desc: The Onion model.
+
+      - name: symbol_group_id
+        type: string|hash
+        desc: Id of the symbol group.
+
+#*****************************************************************************************************
+
+  - name: pause
+    type: function
+    desc: Sets the pause on a onion model.
+
+#*****************************************************************************************************
+
+  - name: resume
+    type: function
+    desc: Sets the resume on a onion model.
+
+#*****************************************************************************************************
+
+  - name: hide_layer
+    type: function
+    desc: Sets hide layer on a onion model.
+
+    parameters:
+      - name: url
+        type: string|hash|url
+        desc: The Onion model.
+
+      - name: layer_id
+        type: string|hash
+        desc: Id of the layer.
+
+#*****************************************************************************************************
+
+  - name: show_layer
+    type: function
+    desc: Sets show layer on a onion model.
+
+    parameters:
+      - name: url
+        type: string|hash|url
+        desc: The Onion model.
+
+      - name: layer_id
+        type: string|hash
+        desc: Id of the layer.
+
+#*****************************************************************************************************
+
+  - name: show_all_layers
+    type: function
+    desc: Sets show all layers on a onion model.
+
+#*****************************************************************************************************
+
+  - name: hide_symbol
+    type: function
+    desc: Sets hide symbol on a onion model.
+
+    parameters:
+      - name: url
+        type: string|hash|url
+        desc: The Onion model.
+
+      - name: symbol_id
+        type: string|hash
+        desc: Id of the symbol.
+
+#*****************************************************************************************************
+
+  - name: show_symbol
+    type: function
+    desc: Sets show symbol on a onion model.
+
+    parameters:
+      - name: url
+        type: string|hash|url
+        desc: The Onion model.
+
+      - name: symbol_id
+        type: string|hash
+        desc: Id of the symbol.
+
+#*****************************************************************************************************
+
+  - name: show_all_symbols
+    type: function
+    desc: Sets show all symbols on a onion model.
+
+#*****************************************************************************************************
+
+  - name: override_symbol
+    type: function
+    desc: Sets override symbol on a onion model.
+
+    parameters:
+      - name: url
+        type: string|hash|url
+        desc: The Onion model.
+
+      - name: symbol_id
+        type: string|hash
+        desc: Id of the symbol.
+
+      - name: to_symbol_id
+        type: string|hash
+        desc: Id of the symbol to replace.
+
+      - name: from_symbol_group_id
+        type: string|hash
+        desc: Id of the symbol group from replace.
+
+#*****************************************************************************************************
+
+  - name: clear_override_symbol
+    type: function
+    desc: Sets clear override symbol on a onion model.
+
+    parameters:
+      - name: url
+        type: string|hash|url
+        desc: The Onion model.
+
+      - name: symbol_id
+        type: string|hash
+        desc: Id of the symbol.
+
+#*****************************************************************************************************
+
+  - name: clear_all_override_symbols
+    type: function
+    desc: Sets clear all override symbol on a onion model.
+
+#*****************************************************************************************************
+
+  - name: add_override_symbol_group
+    type: function
+    desc: Sets add override symbol group on a onion model.
+
+    parameters:
+      - name: url
+        type: string|hash|url
+        desc: The Onion model.
+
+      - name: symbol_group_id
+        type: string|hash
+        desc: Id of the symbol group.
+
+#*****************************************************************************************************
+
+  - name: clear_override_symbol_group
+    type: function
+    desc: Sets clear override symbol group on a onion model.
+
+    parameters:
+      - name: url
+        type: string|hash|url
+        desc: The Onion model.
+
+      - name: symbol_group_id
+        type: string|hash
+        desc: Id of the symbol group.
+
+#*****************************************************************************************************
+
+  - name: clear_all_override_symbol_groups
+    type: function
+    desc: Sets clear all override symbol group on a onion model.
+
+    parameters:
+      - name: url
+        type: string|hash|url
+        desc: The Onion model.
+
+#*****************************************************************************************************
+
+  - name: set_hflip
+    type: function
+    desc: Sets flip horisontal on a onion model.
+
+    parameters:
+      - name: url
+        type: string|hash|url
+        desc: The Onion model.
+
+      - name: flip
+        type: bool
+        desc: Sign of flip.
+
+#*****************************************************************************************************
+
+  - name: set_vflip
+    type: function
+    desc: Sets flip vertical on a onion model.
+
+    parameters:
+      - name: url
+        type: string|hash|url
+        desc: The Onion model.
+
+      - name: flip
+        type: bool
+        desc: Sign of flip.
+
+#*****************************************************************************************************
+
+  - name: set_blend_mode
+    type: function
+    desc: Sets blend on a onion model.
+
+    parameters:
+      - name: url
+        type: string|hash|url
+        desc: The Onion model.
+
+      - name: blend
+        type: integer
+        desc: Id of the blend mode.
+
+#*****************************************************************************************************
+
+  - name: get_blend_mode
+    type: function
+    desc: Sets blend on a onion model.
+
+    parameters:
+      - name: url
+        type: string|hash|url
+        desc: The Onion model.
+
+    return:
+      - name: blend
+        type: integer
+        desc: Id of the blend mode.
