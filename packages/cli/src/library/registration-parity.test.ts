@@ -185,6 +185,7 @@ describe("vendored registration sources", () => {
     const review = "github.com/defold/extension-review@3.2.3";
     const xsolla = "github.com/defold/extension-xsolla@1.2.0";
     const steam = "github.com/defold/extension-steam@1.15.0";
+    const rive = "github.com/defold/extension-rive@13.1.0";
 
     function refuse(key: string, change: (entry: Record<string, unknown>) => void): () => void {
       const copy = raw();
@@ -302,6 +303,41 @@ describe("vendored registration sources", () => {
           delete entry.scriptApi;
         }),
       ).toThrow(new RegExp(`${steam}.*implementations.*scriptApi`));
+    });
+
+    test("callbacks that are not a list of paths", () => {
+      expect(
+        refuse(rive, (entry) => {
+          entry.callbacks = (entry.callbacks as string[])[0];
+        }),
+      ).toThrow(new RegExp(`${rive}.*callbacks`));
+      expect(
+        refuse(rive, (entry) => {
+          entry.callbacks = [];
+        }),
+      ).toThrow(new RegExp(`${rive}.*callbacks`));
+      expect(
+        refuse(rive, (entry) => {
+          entry.callbacks = [1];
+        }),
+      ).toThrow(new RegExp(`${rive}.*callbacks`));
+    });
+
+    test("a callback file with no digest", () => {
+      expect(
+        refuse(rive, (entry) => {
+          const digests = entry.sha256 as Record<string, string>;
+          for (const path of entry.callbacks as string[]) delete digests[path];
+        }),
+      ).toThrow(new RegExp(`${rive}.*defold-rive/src/script_rive_listeners\\.cpp.*digest`));
+    });
+
+    test("callbacks with no scriptApi", () => {
+      expect(
+        refuse(rive, (entry) => {
+          delete entry.scriptApi;
+        }),
+      ).toThrow(new RegExp(`${rive}.*callbacks.*scriptApi`));
     });
   });
 });

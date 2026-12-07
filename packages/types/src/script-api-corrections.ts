@@ -180,23 +180,50 @@ function onionCommand(
   };
 }
 
+/**
+ * One rive listener setter. `description` and `callbackDoc` keep the setter's
+ * C++ doc comment in `script_rive.cpp`; `events` and `data` come from the
+ * handlers of its listener class in the vendored `script_rive_listeners.cpp`,
+ * which call the stored callback.
+ */
 interface RiveListener {
   name: string;
-  /** The listener C++ doc comment's text, line by line. */
+  /** The setter's C++ doc comment, and a sentence when rive calls the callback for fewer events than the class handles. */
   description: string;
   callbackDoc: string;
+  /** The events the class's handlers deliver to Lua, in source order. */
   events: string[];
-  dataDoc: string;
+  /** The fields the delivered events set, each doc naming the events that set it. */
   data: RefDocParameter[];
   registered: string;
   listener: string;
 }
 
-// Each listener setter hands slot 1 to `SetListenerCallback`, which clears the
-// listener on `nil` and otherwise passes the slot to `dmScript::CreateCallback`,
-// which raises unless it is a function: an absent slot is not `nil`, so the
-// callback must be passed and may be `nil`.
+/**
+ * Each listener setter hands slot 1 to `SetListenerCallback`, which clears the
+ * listener on `nil` and otherwise passes the slot to `dmScript::CreateCallback`,
+ * which raises unless it is a function: an absent slot is not `nil`, so the
+ * callback must be passed and may be `nil`.
+ *
+ * Every listener entry passes the Rive callback dispatch check before it lands
+ * or changes. In the vendored `script_rive_listeners.cpp`, read every `on*`
+ * handler of the class its `listener` global instantiates (`script_rive.cpp`).
+ * An event is listed exactly when its handler calls `SetupCallback` and
+ * `InvokeCallback`, by the `dmHashString64` id it passes; `event` is `hash`
+ * because `SetupCallback` pushes it with `dmScript::PushHash`. `data` lists
+ * exactly the fields the listed handlers set with `lua_setfield(L, -2, ...)`,
+ * including those set by the `Push*` helpers they call, each typed as pushed.
+ * No test performs it.
+ */
 function riveListener(listener: RiveListener): ScriptApiAddition {
+  const [first] = listener.events;
+  const eventDoc =
+    first === undefined
+      ? "Rive `13.1.0` calls this callback for no event."
+      : `${listener.events.length === 1 ? "The event" : "One of"} ${listener.events
+          .map((event) => `\`${event}\``)
+          .join(", ")}, as a hash: compare it with \`hash("${first}")\`, not a string.`;
+  const data = slot("data", ["table"], "The fields the event sets.");
   return {
     kind: "add",
     sources: [RIVE],
@@ -210,8 +237,8 @@ function riveListener(listener: RiveListener): ScriptApiAddition {
             ...slot("callback", ["function(self, event, data)", "nil"], listener.callbackDoc),
             fields: [
               slot("self", ["object"], "The calling script instance."),
-              slot("event", ["string"], `One of ${listener.events.join(", ")}`),
-              { ...slot("data", ["table"], listener.dataDoc), fields: listener.data },
+              slot("event", ["hash"], eventDoc),
+              listener.data.length === 0 ? data : { ...data, fields: listener.data },
             ],
           },
         ],
@@ -225,7 +252,7 @@ function riveListener(listener: RiveListener): ScriptApiAddition {
   };
 }
 
-const RIVE_ERROR = (doc: string) => slot("error", ["string"], doc);
+const RIVE_UNCALLED = "Rive `13.1.0` stores the callback but calls it for no event.";
 
 /**
  * Elements whose `.script_api` names a function the extension's C++ never
@@ -847,41 +874,31 @@ export const SCRIPT_API_CORRECTIONS: readonly ScriptApiCorrection[] = [
   ),
   riveListener({
     name: "rive.set_artboard_listener",
-    description: "Sets or clears the artboard listener callback.",
+    description:
+      "Sets or clears the artboard listener callback. Rive `13.1.0` calls it only when a state machine is instantiated.",
     callbackDoc: "Callback invoked for artboard-related events; pass nil to disable.",
-    events: [
-      "onArtboardError",
-      "onDefaultViewModelInfoReceived",
-      "onArtboardDeleted",
-      "onStateMachineInstantiated",
-      "onStateMachinesListed",
-    ],
-    dataDoc: "Additional data per event, typically",
+    events: ["onStateMachineInstantiated"],
     data: [
-      slot("artboard", ["ArtboardHandle"], "Artboard handle involved."),
+      slot(
+        "artboard",
+        ["ArtboardHandle"],
+        "Handle of the artboard; set on `onStateMachineInstantiated`.",
+      ),
       slot(
         "stateMachine",
         ["StateMachineHandle"],
-        "Instantiated state machine handle, when applicable.",
+        "Handle of the instantiated state machine; set on `onStateMachineInstantiated`.",
       ),
-      slot("viewModelName", ["string"], "View model name for defaults (received event)."),
-      slot("instanceName", ["string"], "Instance name for defaults."),
-      slot("stateMachineNames", ["table"], "Array of state machine name strings."),
-      RIVE_ERROR("Error message when an error event fires."),
     ],
     registered: '{"set_artboard_listener",           Script_SetArtboardListener}',
     listener: "g_ArtboardListener",
   }),
   riveListener({
     name: "rive.set_state_machine_listener",
-    description: "Sets or clears the state machine listener callback.",
+    description: `Sets or clears the state machine listener callback. ${RIVE_UNCALLED}`,
     callbackDoc: "Callback invoked for state machine events; pass nil to disable.",
-    events: ["onStateMachineError", "onStateMachineDeleted", "onStateMachineSettled"],
-    dataDoc: "Event-specific details",
-    data: [
-      slot("stateMachine", ["StateMachineHandle"], "Active state machine handle."),
-      RIVE_ERROR("Error message when an error occurs."),
-    ],
+    events: [],
+    data: [],
     registered: '{"set_state_machine_listener",      Script_SetStateMachineListener}',
     listener: "g_StateMachineListener",
   }),
@@ -895,54 +912,64 @@ export const SCRIPT_API_CORRECTIONS: readonly ScriptApiCorrection[] = [
       "onViewModelDeleted",
       "onViewModelDataReceived",
       "onViewModelListSizeReceived",
+      "onViewModelListCleared",
     ],
-    dataDoc: "Additional payload per event",
     data: [
-      slot("viewModel", ["ViewModelInstanceHandle"], "Handle of the affected view model instance."),
-      slot("viewModelName", ["string"], "View model name for the instance."),
-      RIVE_ERROR("Error description when an error fires."),
-      slot("path", ["string"], "Path being inspected when list size arrives."),
-      slot("size", ["number"], "List size value for list-size events."),
+      slot(
+        "viewModel",
+        ["ViewModelInstanceHandle"],
+        "Handle of the view model instance; set on every event.",
+      ),
+      slot(
+        "viewModelName",
+        ["string"],
+        "Name of the instance's view model; set on `onViewModelInstanceViewModelNameReceived`.",
+      ),
+      slot("error", ["string"], "Error message; set on `onViewModelInstanceError`."),
+      slot(
+        "path",
+        ["string"],
+        "Path of the property or list; set on `onViewModelDataReceived`, `onViewModelListSizeReceived` and `onViewModelListCleared`.",
+      ),
+      slot(
+        "type",
+        ["number"],
+        "The property's `rive::DataType` as a number; set on `onViewModelDataReceived`.",
+      ),
+      slot(
+        "value",
+        ["boolean", "number", "string"],
+        "The property's value; set on `onViewModelDataReceived` as a `boolean` for a boolean property, a `number` for a number, integer or color property, and a `string` for an enum or string property, and not set for any other property type.",
+      ),
+      slot("size", ["number"], "Size of the list; set on `onViewModelListSizeReceived`."),
     ],
     registered: '{"set_view_model_instance_listener",Script_SetViewModelInstanceListener}',
     listener: "g_ViewModelInstanceListener",
   }),
   riveListener({
     name: "rive.set_render_image_listener",
-    description: "Sets or clears the render image listener callback.",
+    description: `Sets or clears the render image listener callback. ${RIVE_UNCALLED}`,
     callbackDoc: "Callback invoked for render image events; pass nil to disable.",
-    events: ["onRenderImageDecoded", "onRenderImageError", "onRenderImageDeleted"],
-    dataDoc: "Additional fields",
-    data: [
-      slot("renderImage", ["RenderImageHandle"], "Handle of the render image."),
-      RIVE_ERROR("Error message for the failure event."),
-    ],
+    events: [],
+    data: [],
     registered: '{"set_render_image_listener",       Script_SetRenderImageListener}',
     listener: "g_RenderImageListener",
   }),
   riveListener({
     name: "rive.set_audio_source_listener",
-    description: "Sets or clears the audio source listener callback.",
+    description: `Sets or clears the audio source listener callback. ${RIVE_UNCALLED}`,
     callbackDoc: "Callback invoked for audio source events; pass nil to disable.",
-    events: ["onAudioSourceDecoded", "onAudioSourceError", "onAudioSourceDeleted"],
-    dataDoc: "Additional fields",
-    data: [
-      slot("audioSource", ["AudioSourceHandle"], "Audio source handle for the event."),
-      RIVE_ERROR("Error message when provided."),
-    ],
+    events: [],
+    data: [],
     registered: '{"set_audio_source_listener",       Script_SetAudioSourceListener}',
     listener: "g_AudioSourceListener",
   }),
   riveListener({
     name: "rive.set_font_listener",
-    description: "Sets or clears the font listener callback.",
+    description: `Sets or clears the font listener callback. ${RIVE_UNCALLED}`,
     callbackDoc: "Callback invoked for font events; pass nil to disable.",
-    events: ["onFontDecoded", "onFontError", "onFontDeleted"],
-    dataDoc: "Additional fields",
-    data: [
-      slot("font", ["FontHandle"], "Font handle for the associated event."),
-      RIVE_ERROR("Error message for failure events."),
-    ],
+    events: [],
+    data: [],
     registered: '{"set_font_listener",               Script_SetFontListener}',
     listener: "g_FontListener",
   }),

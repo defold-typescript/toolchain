@@ -459,7 +459,7 @@
     {
       "type": "FUNCTION",
       "name": "rive.set_artboard_listener",
-      "description": "Sets or clears the artboard listener callback.",
+      "description": "Sets or clears the artboard listener callback. Rive `13.1.0` calls it only when a state machine is instantiated.",
       "parameters": [
         {
           "name": "callback",
@@ -478,58 +478,30 @@
             },
             {
               "name": "event",
-              "doc": "One of onArtboardError, onDefaultViewModelInfoReceived, onArtboardDeleted, onStateMachineInstantiated, onStateMachinesListed",
+              "doc": "The event `onStateMachineInstantiated`, as a hash: compare it with `hash(\"onStateMachineInstantiated\")`, not a string.",
               "types": [
-                "string"
+                "hash"
               ]
             },
             {
               "name": "data",
-              "doc": "Additional data per event, typically",
+              "doc": "The fields the event sets.",
               "types": [
                 "table"
               ],
               "fields": [
                 {
                   "name": "artboard",
-                  "doc": "Artboard handle involved.",
+                  "doc": "Handle of the artboard; set on `onStateMachineInstantiated`.",
                   "types": [
                     "ArtboardHandle"
                   ]
                 },
                 {
                   "name": "stateMachine",
-                  "doc": "Instantiated state machine handle, when applicable.",
+                  "doc": "Handle of the instantiated state machine; set on `onStateMachineInstantiated`.",
                   "types": [
                     "StateMachineHandle"
-                  ]
-                },
-                {
-                  "name": "viewModelName",
-                  "doc": "View model name for defaults (received event).",
-                  "types": [
-                    "string"
-                  ]
-                },
-                {
-                  "name": "instanceName",
-                  "doc": "Instance name for defaults.",
-                  "types": [
-                    "string"
-                  ]
-                },
-                {
-                  "name": "stateMachineNames",
-                  "doc": "Array of state machine name strings.",
-                  "types": [
-                    "table"
-                  ]
-                },
-                {
-                  "name": "error",
-                  "doc": "Error message when an error event fires.",
-                  "types": [
-                    "string"
                   ]
                 }
               ]
@@ -542,7 +514,7 @@
     {
       "type": "FUNCTION",
       "name": "rive.set_state_machine_listener",
-      "description": "Sets or clears the state machine listener callback.",
+      "description": "Sets or clears the state machine listener callback. Rive `13.1.0` stores the callback but calls it for no event.",
       "parameters": [
         {
           "name": "callback",
@@ -561,32 +533,16 @@
             },
             {
               "name": "event",
-              "doc": "One of onStateMachineError, onStateMachineDeleted, onStateMachineSettled",
+              "doc": "Rive `13.1.0` calls this callback for no event.",
               "types": [
-                "string"
+                "hash"
               ]
             },
             {
               "name": "data",
-              "doc": "Event-specific details",
+              "doc": "The fields the event sets.",
               "types": [
                 "table"
-              ],
-              "fields": [
-                {
-                  "name": "stateMachine",
-                  "doc": "Active state machine handle.",
-                  "types": [
-                    "StateMachineHandle"
-                  ]
-                },
-                {
-                  "name": "error",
-                  "doc": "Error message when an error occurs.",
-                  "types": [
-                    "string"
-                  ]
-                }
               ]
             }
           ]
@@ -616,49 +572,65 @@
             },
             {
               "name": "event",
-              "doc": "One of onViewModelInstanceViewModelNameReceived, onViewModelInstanceError, onViewModelDeleted, onViewModelDataReceived, onViewModelListSizeReceived",
+              "doc": "One of `onViewModelInstanceViewModelNameReceived`, `onViewModelInstanceError`, `onViewModelDeleted`, `onViewModelDataReceived`, `onViewModelListSizeReceived`, `onViewModelListCleared`, as a hash: compare it with `hash(\"onViewModelInstanceViewModelNameReceived\")`, not a string.",
               "types": [
-                "string"
+                "hash"
               ]
             },
             {
               "name": "data",
-              "doc": "Additional payload per event",
+              "doc": "The fields the event sets.",
               "types": [
                 "table"
               ],
               "fields": [
                 {
                   "name": "viewModel",
-                  "doc": "Handle of the affected view model instance.",
+                  "doc": "Handle of the view model instance; set on every event.",
                   "types": [
                     "ViewModelInstanceHandle"
                   ]
                 },
                 {
                   "name": "viewModelName",
-                  "doc": "View model name for the instance.",
+                  "doc": "Name of the instance's view model; set on `onViewModelInstanceViewModelNameReceived`.",
                   "types": [
                     "string"
                   ]
                 },
                 {
                   "name": "error",
-                  "doc": "Error description when an error fires.",
+                  "doc": "Error message; set on `onViewModelInstanceError`.",
                   "types": [
                     "string"
                   ]
                 },
                 {
                   "name": "path",
-                  "doc": "Path being inspected when list size arrives.",
+                  "doc": "Path of the property or list; set on `onViewModelDataReceived`, `onViewModelListSizeReceived` and `onViewModelListCleared`.",
                   "types": [
                     "string"
                   ]
                 },
                 {
+                  "name": "type",
+                  "doc": "The property's `rive::DataType` as a number; set on `onViewModelDataReceived`.",
+                  "types": [
+                    "number"
+                  ]
+                },
+                {
+                  "name": "value",
+                  "doc": "The property's value; set on `onViewModelDataReceived` as a `boolean` for a boolean property, a `number` for a number, integer or color property, and a `string` for an enum or string property, and not set for any other property type.",
+                  "types": [
+                    "boolean",
+                    "number",
+                    "string"
+                  ]
+                },
+                {
                   "name": "size",
-                  "doc": "List size value for list-size events.",
+                  "doc": "Size of the list; set on `onViewModelListSizeReceived`.",
                   "types": [
                     "number"
                   ]
@@ -673,7 +645,7 @@
     {
       "type": "FUNCTION",
       "name": "rive.set_render_image_listener",
-      "description": "Sets or clears the render image listener callback.",
+      "description": "Sets or clears the render image listener callback. Rive `13.1.0` stores the callback but calls it for no event.",
       "parameters": [
         {
           "name": "callback",
@@ -692,32 +664,16 @@
             },
             {
               "name": "event",
-              "doc": "One of onRenderImageDecoded, onRenderImageError, onRenderImageDeleted",
+              "doc": "Rive `13.1.0` calls this callback for no event.",
               "types": [
-                "string"
+                "hash"
               ]
             },
             {
               "name": "data",
-              "doc": "Additional fields",
+              "doc": "The fields the event sets.",
               "types": [
                 "table"
-              ],
-              "fields": [
-                {
-                  "name": "renderImage",
-                  "doc": "Handle of the render image.",
-                  "types": [
-                    "RenderImageHandle"
-                  ]
-                },
-                {
-                  "name": "error",
-                  "doc": "Error message for the failure event.",
-                  "types": [
-                    "string"
-                  ]
-                }
               ]
             }
           ]
@@ -728,7 +684,7 @@
     {
       "type": "FUNCTION",
       "name": "rive.set_audio_source_listener",
-      "description": "Sets or clears the audio source listener callback.",
+      "description": "Sets or clears the audio source listener callback. Rive `13.1.0` stores the callback but calls it for no event.",
       "parameters": [
         {
           "name": "callback",
@@ -747,32 +703,16 @@
             },
             {
               "name": "event",
-              "doc": "One of onAudioSourceDecoded, onAudioSourceError, onAudioSourceDeleted",
+              "doc": "Rive `13.1.0` calls this callback for no event.",
               "types": [
-                "string"
+                "hash"
               ]
             },
             {
               "name": "data",
-              "doc": "Additional fields",
+              "doc": "The fields the event sets.",
               "types": [
                 "table"
-              ],
-              "fields": [
-                {
-                  "name": "audioSource",
-                  "doc": "Audio source handle for the event.",
-                  "types": [
-                    "AudioSourceHandle"
-                  ]
-                },
-                {
-                  "name": "error",
-                  "doc": "Error message when provided.",
-                  "types": [
-                    "string"
-                  ]
-                }
               ]
             }
           ]
@@ -783,7 +723,7 @@
     {
       "type": "FUNCTION",
       "name": "rive.set_font_listener",
-      "description": "Sets or clears the font listener callback.",
+      "description": "Sets or clears the font listener callback. Rive `13.1.0` stores the callback but calls it for no event.",
       "parameters": [
         {
           "name": "callback",
@@ -802,32 +742,16 @@
             },
             {
               "name": "event",
-              "doc": "One of onFontDecoded, onFontError, onFontDeleted",
+              "doc": "Rive `13.1.0` calls this callback for no event.",
               "types": [
-                "string"
+                "hash"
               ]
             },
             {
               "name": "data",
-              "doc": "Additional fields",
+              "doc": "The fields the event sets.",
               "types": [
                 "table"
-              ],
-              "fields": [
-                {
-                  "name": "font",
-                  "doc": "Font handle for the associated event.",
-                  "types": [
-                    "FontHandle"
-                  ]
-                },
-                {
-                  "name": "error",
-                  "doc": "Error message for failure events.",
-                  "types": [
-                    "string"
-                  ]
-                }
               ]
             }
           ]
