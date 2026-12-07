@@ -40,6 +40,9 @@ export type MismatchRule =
   | "field-unread"
   | "field-undeclared"
   | "return-count"
+  // Only the extension binding oracle (`packages/cli/scripts/`) compares
+  // return kinds; `diffFunction` compares return counts alone.
+  | "return-kind"
   | "missing-binding"
   | "missing-declaration"
   | "constant-missing-binding"
@@ -399,9 +402,10 @@ export function seedVerdicts(
 export async function writeVerdicts(
   mismatches: ReadonlyMap<string, Mismatch>,
   path: string = VERDICTS_FILE,
+  seed: typeof seedVerdicts = seedVerdicts,
 ): Promise<number> {
   const prior = existsSync(path) ? readVerdicts(path) : {};
-  const next = seedVerdicts(mismatches, prior);
+  const next = seed(mismatches, prior);
   const formatted = Bun.spawnSync(
     ["bunx", "biome", "format", "--stdin-file-path=engine-binding-verdicts.json"],
     { stdin: Buffer.from(JSON.stringify(next)) },
