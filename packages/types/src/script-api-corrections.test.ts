@@ -130,6 +130,23 @@ function perElementResult(raw: RefDoc): RefDocElement[] {
   });
 }
 
+// An element a pin matches that is one of its own replace entry's calls: the
+// entry keeps upstream's call and adds another, so the element is corrected.
+function keptCall(element: RefDocElement): boolean {
+  const entry = entryPinning(element);
+  if (entry?.kind !== "replace" || !isFunction(element)) return false;
+  const signature = scriptApiSignature(element);
+  return entry.calls.some(
+    (call) =>
+      scriptApiSignature({
+        ...element,
+        name: entry.name,
+        parameters: call.parameters,
+        returnvalues: call.returnvalues,
+      }) === signature,
+  );
+}
+
 function replacementPinning(element: RefDocElement): ScriptApiReplacement {
   const entry = entryPinning(element);
   if (entry?.kind !== "replace")
@@ -371,7 +388,7 @@ describe("scriptApiSurface", () => {
 
 describe("parseScriptApi and parseScriptApiTables apply the corrections", () => {
   for (const source of CORRECTION_SOURCES) {
-    it(`declares no pinned element and each addition once per call for ${source}, table by table`, () => {
+    it(`declares no pinned element but a kept call, and each addition once per call, for ${source}, table by table`, () => {
       const pinned = (doc: RefDoc) =>
         doc.elements.filter((element) => entryPinning(element) !== undefined);
       const raws = rawDocs(source);
@@ -384,7 +401,7 @@ describe("parseScriptApi and parseScriptApiTables apply the corrections", () => 
 
         const parsed = parsedTables[index] as RefDoc;
 
-        expect(pinned(parsed)).toEqual([]);
+        expect(pinned(parsed).filter((element) => !keptCall(element))).toEqual([]);
         for (const entry of additions) {
           expect(parsed.elements.filter(({ name }) => name === entry.name)).toEqual(
             addedElements(entry),

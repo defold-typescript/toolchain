@@ -823,24 +823,25 @@
       "parameters": [
         {
           "name": "width",
-          "doc": "",
+          "doc": "The next window's width.",
           "types": [
             "number"
           ]
         },
         {
           "name": "height",
-          "doc": "",
+          "doc": "The next window's height.",
           "types": [
             "number"
           ]
         },
         {
           "name": "cond",
-          "doc": "",
+          "doc": "An `imgui.COND_*` condition; `imgui.COND_NONE` when left out.",
           "types": [
             "number"
-          ]
+          ],
+          "is_optional": "True"
         }
       ],
       "returnvalues": []
@@ -852,38 +853,41 @@
       "parameters": [
         {
           "name": "x",
-          "doc": "",
+          "doc": "The next window's horizontal position.",
           "types": [
             "number"
           ]
         },
         {
           "name": "y",
-          "doc": "",
+          "doc": "The next window's vertical position.",
           "types": [
             "number"
           ]
         },
         {
           "name": "cond",
-          "doc": "",
+          "doc": "An `imgui.COND_*` condition; `imgui.COND_NONE` when left out.",
           "types": [
             "number"
-          ]
+          ],
+          "is_optional": "True"
         },
         {
           "name": "pivot_x",
-          "doc": "",
+          "doc": "The fraction of the window's width placed at `x`: `0` its left edge, `0.5` its center; `0` when left out. Read only with `pivot_y`.",
           "types": [
             "number"
-          ]
+          ],
+          "is_optional": "True"
         },
         {
           "name": "pivot_y",
-          "doc": "",
+          "doc": "The fraction of the window's height placed at `y`: `0` its top edge, `0.5` its center; `0` when left out. Read only with `pivot_x`.",
           "types": [
             "number"
-          ]
+          ],
+          "is_optional": "True"
         }
       ],
       "returnvalues": []
@@ -895,17 +899,18 @@
       "parameters": [
         {
           "name": "collapsed",
-          "doc": "",
+          "doc": "`true` collapses the next window; `false` expands it.",
           "types": [
             "boolean"
           ]
         },
         {
           "name": "cond",
-          "doc": "",
+          "doc": "An `imgui.COND_*` condition; `imgui.COND_NONE` when left out.",
           "types": [
             "number"
-          ]
+          ],
+          "is_optional": "True"
         }
       ],
       "returnvalues": []
@@ -961,16 +966,17 @@
       "parameters": [
         {
           "name": "flags",
-          "doc": "",
+          "doc": "`ImGuiFocusedFlags` bits; `0` when left out.",
           "types": [
             "number"
-          ]
+          ],
+          "is_optional": "True"
         }
       ],
       "returnvalues": [
         {
           "name": "focused",
-          "doc": "",
+          "doc": "`true` while the current window has focus.",
           "types": [
             "boolean"
           ]
@@ -1115,10 +1121,25 @@
       "type": "FUNCTION",
       "name": "imgui.begin_popup_context_item",
       "description": "BeginPopupContextItem.\nIf id is omitted, uses the last item ID (same as ImGui helper behavior). Lua - call with no arguments to use the last item; passing nil is not accepted.\n",
+      "parameters": [],
+      "returnvalues": [
+        {
+          "name": "result",
+          "doc": "`true` while the popup is open; then call `imgui.end_popup`.",
+          "types": [
+            "boolean"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "FUNCTION",
+      "name": "imgui.begin_popup_context_item",
+      "description": "BeginPopupContextItem.\nIf id is omitted, uses the last item ID (same as ImGui helper behavior). Lua - call with no arguments to use the last item; passing nil is not accepted.\n",
       "parameters": [
         {
           "name": "id",
-          "doc": "Optional; if omitted, uses the last item ID.\n",
+          "doc": "The popup's id; the call without it uses the last item's id.",
           "types": [
             "string"
           ]
@@ -1127,7 +1148,7 @@
       "returnvalues": [
         {
           "name": "result",
-          "doc": "",
+          "doc": "`true` while the popup is open; then call `imgui.end_popup`.",
           "types": [
             "boolean"
           ]
@@ -1141,23 +1162,24 @@
       "parameters": [
         {
           "name": "id",
-          "doc": "",
+          "doc": "The id `imgui.open_popup` opened the popup with.",
           "types": [
             "string"
           ]
         },
         {
           "name": "flags",
-          "doc": "",
+          "doc": "`ImGuiWindowFlags` bits; `0` when left out.",
           "types": [
             "number"
-          ]
+          ],
+          "is_optional": "True"
         }
       ],
       "returnvalues": [
         {
           "name": "result",
-          "doc": "",
+          "doc": "`true` while the popup is open; then call `imgui.end_popup`.",
           "types": [
             "boolean"
           ]
@@ -1171,23 +1193,24 @@
       "parameters": [
         {
           "name": "id",
-          "doc": "",
+          "doc": "The id `imgui.open_popup` opened the popup with, which is also its title.",
           "types": [
             "string"
           ]
         },
         {
           "name": "flags",
-          "doc": "",
+          "doc": "`ImGuiWindowFlags` bits; `0` when left out.",
           "types": [
             "number"
-          ]
+          ],
+          "is_optional": "True"
         }
       ],
       "returnvalues": [
         {
           "name": "result",
-          "doc": "",
+          "doc": "`true` while the popup is open; then call `imgui.end_popup`.",
           "types": [
             "boolean"
           ]
@@ -1873,40 +1896,33 @@
       "parameters": [
         {
           "name": "label",
-          "doc": "",
+          "doc": "The widget's label.",
           "types": [
             "string"
           ]
         },
         {
           "name": "value",
-          "doc": "",
+          "doc": "The value the widget shows.",
           "types": [
             "number"
           ]
-        },
-        {
-          "name": "flags",
-          "doc": "",
-          "types": [
-            "number"
-          ],
-          "is_optional": "True"
         }
       ],
       "returnvalues": [
         {
           "name": "changed",
-          "doc": "",
+          "doc": "`true` when the user changed the value this frame.",
           "types": [
             "boolean"
           ]
         },
         {
           "name": "value",
-          "doc": "",
+          "doc": "The edited value when `changed` is `true`, else `nil`.",
           "types": [
-            "number"
+            "number",
+            "nil"
           ]
         }
       ]
@@ -1918,42 +1934,37 @@
       "parameters": [
         {
           "name": "label",
-          "doc": "",
+          "doc": "The widget's label.",
           "types": [
             "string"
           ]
         },
         {
           "name": "value",
-          "doc": "",
+          "doc": "The value the widget shows.",
           "types": [
             "number"
           ]
         },
         {
           "name": "step",
-          "doc": "",
+          "doc": "How much the `-` and `+` buttons change the value; `0.01` when left out.",
           "types": [
             "number"
-          ]
+          ],
+          "is_optional": "True"
         },
         {
           "name": "step_fast",
-          "doc": "",
+          "doc": "How much the `-` and `+` buttons change the value while Ctrl is held; `1` when left out. Read only when `step` is a number.",
           "types": [
             "number"
-          ]
+          ],
+          "is_optional": "True"
         },
         {
           "name": "precision_count",
-          "doc": "",
-          "types": [
-            "number"
-          ]
-        },
-        {
-          "name": "flags",
-          "doc": "",
+          "doc": "The number of decimals shown; `6` when left out. Read only when `step` and `step_fast` are numbers.",
           "types": [
             "number"
           ],
@@ -1963,16 +1974,17 @@
       "returnvalues": [
         {
           "name": "changed",
-          "doc": "",
+          "doc": "`true` when the user changed the value this frame.",
           "types": [
             "boolean"
           ]
         },
         {
           "name": "value",
-          "doc": "",
+          "doc": "The edited value when `changed` is `true`, else `nil`.",
           "types": [
-            "number"
+            "number",
+            "nil"
           ]
         }
       ]
@@ -1984,42 +1996,37 @@
       "parameters": [
         {
           "name": "label",
-          "doc": "",
+          "doc": "The widget's label.",
           "types": [
             "string"
           ]
         },
         {
           "name": "value",
-          "doc": "",
+          "doc": "The value the widget shows.",
           "types": [
             "number"
           ]
         },
         {
           "name": "step",
-          "doc": "",
+          "doc": "How much the `-` and `+` buttons change the value; `0.01` when left out.",
           "types": [
             "number"
-          ]
+          ],
+          "is_optional": "True"
         },
         {
           "name": "step_fast",
-          "doc": "",
+          "doc": "How much the `-` and `+` buttons change the value while Ctrl is held; `1` when left out. Read only when `step` is a number.",
           "types": [
             "number"
-          ]
+          ],
+          "is_optional": "True"
         },
         {
           "name": "precision_count",
-          "doc": "",
-          "types": [
-            "number"
-          ]
-        },
-        {
-          "name": "flags",
-          "doc": "",
+          "doc": "The number of decimals shown; `6` when left out. Read only when `step` and `step_fast` are numbers.",
           "types": [
             "number"
           ],
@@ -2029,16 +2036,17 @@
       "returnvalues": [
         {
           "name": "changed",
-          "doc": "",
+          "doc": "`true` when the user changed the value this frame.",
           "types": [
             "boolean"
           ]
         },
         {
           "name": "value",
-          "doc": "",
+          "doc": "The edited value when `changed` is `true`, else `nil`.",
           "types": [
-            "number"
+            "number",
+            "nil"
           ]
         }
       ]
@@ -3499,9 +3507,10 @@
       "parameters": [
         {
           "name": "style",
-          "doc": "",
+          "doc": "The `ImGuiStyle` fields to set, keyed by field name such as `Alpha` or `WindowPadding`, or `nil` to change nothing. Leaving the argument out raises an error.",
           "types": [
-            "table"
+            "table",
+            "nil"
           ]
         }
       ],
@@ -3600,10 +3609,11 @@
       "parameters": [
         {
           "name": "count",
-          "doc": "",
+          "doc": "How many of the colors `imgui.push_style_color` pushed to pop; `1` when left out.",
           "types": [
             "number"
-          ]
+          ],
+          "is_optional": "True"
         }
       ],
       "returnvalues": []
@@ -3638,10 +3648,11 @@
       "parameters": [
         {
           "name": "count",
-          "doc": "Number of style vars to pop; optional, defaults to 1\n",
+          "doc": "How many of the style variables `imgui.push_style_var` pushed to pop; `1` when left out.",
           "types": [
             "number"
-          ]
+          ],
+          "is_optional": "True"
         }
       ],
       "returnvalues": []

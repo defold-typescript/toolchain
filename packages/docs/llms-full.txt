@@ -9216,8 +9216,9 @@ and its siblings), `imgui.text_getsize`, `imgui.draw_progress` and the three
 imgui's functions take and return what `extension_imgui.cpp` reads and pushes
 at imgui `2.14.0` and `3.1.1`: `imgui.begin_tab_bar` takes an id and returns
 whether the tab bar is open, `imgui.button` takes both `width` and `height` or
-neither, and `imgui.input_int2` returns whether the value changed, then each
-value or `nil`. The documented names, which the engine leaves `nil`, are
+neither, `imgui.input_int2` returns whether the value changed, then each
+value or `nil`, and `imgui.pop_style_color` lets a call leave out `count`,
+which the C++ reads only when it is a number. The documented names, which the engine leaves `nil`, are
 not declared. Nor is a function a `.script_api` documents but its C++ never
 registers under any name: proto's ten `testp3` text functions
 (`proto.encode_testp3_scalars_totext`, `proto.decode_testp3_scalars_fromtext`

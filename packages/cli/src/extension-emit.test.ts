@@ -367,13 +367,49 @@ imgui.collapsing_header("h", true, undefined);
 export { tabs, c, xs, xn, popup };
 `;
 
+const REFUSED_CALLS_USAGE = `
+imgui.pop_style_color();
+imgui.pop_style_color(2);
+imgui.pop_style_color(undefined);
+imgui.pop_style_var();
+imgui.set_next_window_pos(0, 0);
+imgui.set_next_window_pos(0, 0, undefined, 0.5, 0.5);
+imgui.set_next_window_size(100, 50);
+imgui.set_next_window_collapsed(true);
+imgui.set_style(undefined);
+// @ts-expect-error
+imgui.set_style();
+const focused: boolean = imgui.is_window_focused();
+const opened: boolean = imgui.begin_popup("id");
+const modal: boolean = imgui.begin_popup_modal("id");
+const context: boolean = imgui.begin_popup_context_item();
+imgui.begin_popup_context_item("id");
+// @ts-expect-error
+imgui.begin_popup_context_item(undefined);
+const [intChanged, edited] = imgui.input_int("v", 1);
+const ic: boolean = intChanged;
+const es: number | undefined = edited;
+// @ts-expect-error
+const en: number = edited;
+// @ts-expect-error
+imgui.input_int("v", 1, 1);
+imgui.input_float("f", 1);
+imgui.input_float("f", 1, 0.1, 1, 3);
+// @ts-expect-error
+imgui.input_float("f", 1, 0.1, 1, 3, 0);
+imgui.input_double("d", 1);
+// @ts-expect-error
+imgui.input_double("d", 1, 0.1, 1, 3, 0);
+export { focused, opened, modal, context, ic, es, en };
+`;
+
 const MOUSE_POS_USAGE = `
 const [mx, my]: LuaMultiReturn<[number, number]> = imgui.get_mouse_pos();
 export { mx, my };
 `;
 
 function imguiUsage(source: string): string {
-  const shared = DRAG_DROP_USAGE + TEXT_GETSIZE_USAGE + FAILING_CALLS_USAGE;
+  const shared = DRAG_DROP_USAGE + TEXT_GETSIZE_USAGE + FAILING_CALLS_USAGE + REFUSED_CALLS_USAGE;
   const body = source === IMGUI_3_1 ? shared + MOUSE_POS_USAGE : shared;
   return `import * as imgui from "imgui";\n${body}`;
 }

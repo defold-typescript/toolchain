@@ -110,25 +110,6 @@ function evidence(m: Mismatch): string {
   return `(extracted ${m.extracted}, declared ${m.declared})`;
 }
 
-const MISSTATED_CALL_RULES: ReadonlySet<string> = new Set([
-  "return-count",
-  "return-kind",
-  "nil-raises",
-  "too-loose",
-  "too-narrow",
-  "required-as-optional",
-]);
-
-// A finding where the declaration compiles a call the C++ raises on, or types
-// what it returns otherwise than the C++ pushes: every rule above, and an arity
-// whose least bound argument count exceeds the declared one, so a call with the
-// declared fewest arguments compiles and raises.
-function failsAfterCompiling(m: Mismatch): boolean {
-  if (MISSTATED_CALL_RULES.has(m.rule)) return true;
-  if (m.rule !== "arity") return false;
-  return Number.parseInt(m.extracted, 10) > Number.parseInt(m.declared, 10);
-}
-
 describe("returnKindMismatches", () => {
   test("a position whose kinds agree once nil is removed reports nothing", () => {
     expect(
@@ -446,18 +427,37 @@ describe("imgui binding verdict gate", () => {
   );
 
   test(
-    "leaves open no finding of a call that compiles and then raises, or of a misstated return",
+    "records no open verdict",
     async () => {
-      const open = [...(await findings)]
-        .filter(
-          ([key, m]) => failsAfterCompiling(m) && (verdicts[key]?.verdict ?? "open") === "open",
-        )
-        .map(([key, m]) => `${key} ${evidence(m)}`);
+      // Every finding is corrected in SCRIPT_API_CORRECTIONS or accepted with a
+      // reason quoting the C++; a new finding seeds as open and reds here.
+      const current = await findings;
+      const open = [
+        ...[...current]
+          .filter(([key]) => (verdicts[key]?.verdict ?? "open") === "open")
+          .map(([key, m]) => `${key} ${evidence(m)}`),
+        ...Object.entries(verdicts)
+          .filter(([key, v]) => v.verdict === "open" && !current.has(key))
+          .map(([key, v]) => `${key} (extracted ${v.extracted}, declared ${v.declared})`),
+      ];
       if (open.length > 0) {
         throw new Error(
           `correct these in SCRIPT_API_CORRECTIONS, or accept them quoting the C++:\n${open.join("\n")}`,
         );
       }
+    },
+    EMIT_TIMEOUT,
+  );
+
+  test(
+    "declares no slot whose explicit nil raises as taking nil",
+    async () => {
+      // Such a slot is left out of one call and required in the next; a `?`
+      // would let TSTL pass the nil the C++ raises on.
+      const nilRaising = [
+        ...new Set([...(await findings).keys(), ...Object.keys(verdicts)]),
+      ].filter((key) => key.includes(":nil-raises:"));
+      expect(nilRaising).toEqual([]);
     },
     EMIT_TIMEOUT,
   );

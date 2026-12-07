@@ -160,6 +160,50 @@ const IMGUI_FONT_INDEX = slot(
   "The font's id for `imgui.font_push`, or `nil` when the font fails to load.",
 );
 const IMGUI_IMAGE_ID = slot("texture_id", ["number"], "A texture id `imgui.image_load` returned.");
+const IMGUI_COND = slot(
+  "cond",
+  ["number"],
+  "An `imgui.COND_*` condition; `imgui.COND_NONE` when left out.",
+  true,
+);
+const IMGUI_POPUP_OPEN = slot(
+  "result",
+  ["boolean"],
+  "`true` while the popup is open; then call `imgui.end_popup`.",
+);
+
+// `imgui_InputFloat` and `imgui_InputDouble` read `step` only when it is a
+// number, `step_fast` only when both are, and `precision_count` only when all
+// three are.
+const IMGUI_INPUT_STEPS = [
+  slot(
+    "step",
+    ["number"],
+    "How much the `-` and `+` buttons change the value; `0.01` when left out.",
+    true,
+  ),
+  slot(
+    "step_fast",
+    ["number"],
+    "How much the `-` and `+` buttons change the value while Ctrl is held; `1` when left out. Read only when `step` is a number.",
+    true,
+  ),
+  slot(
+    "precision_count",
+    ["number"],
+    "The number of decimals shown; `6` when left out. Read only when `step` and `step_fast` are numbers.",
+    true,
+  ),
+];
+
+const IMGUI_INPUT_STEPS_BODY = [
+  "if (lua_isnumber(L, 3))",
+  "if (lua_isnumber(L, 4))",
+  "if (lua_isnumber(L, 5))",
+  "lua_pushboolean(L, changed);",
+  "lua_pushnumber(L, value);",
+  "lua_pushnil(L);",
+];
 
 const COLLAPSING_HEADER_LABEL = slot("label", ["string"], "The header's label.");
 const COLLAPSING_HEADER_VISIBLE = slot(
@@ -609,6 +653,81 @@ export const SCRIPT_API_CORRECTIONS: readonly ScriptApiCorrection[] = [
   {
     kind: "replace",
     sources: [IMGUI_2_14, IMGUI_3_1],
+    upstream: ["imgui.begin_popup(id: string, flags: number) -> (result: boolean)"],
+    name: "imgui.begin_popup",
+    calls: [
+      {
+        parameters: [
+          slot("id", ["string"], "The id `imgui.open_popup` opened the popup with."),
+          imguiFlags("ImGuiWindowFlags"),
+        ],
+        returnvalues: [IMGUI_POPUP_OPEN],
+      },
+    ],
+    binding: {
+      registered: '{"begin_popup", imgui_BeginPopup}',
+      body: [
+        "const char* id = luaL_checkstring(L, 1);",
+        "if (lua_isnumber(L, 2)) flags = luaL_checknumber(L, 2);",
+        "lua_pushboolean(L, result);",
+      ],
+    },
+  },
+  {
+    kind: "replace",
+    sources: [IMGUI_2_14, IMGUI_3_1],
+    upstream: ["imgui.begin_popup_context_item(id: string) -> (result: boolean)"],
+    name: "imgui.begin_popup_context_item",
+    calls: [
+      { parameters: [], returnvalues: [IMGUI_POPUP_OPEN] },
+      {
+        parameters: [
+          slot("id", ["string"], "The popup's id; the call without it uses the last item's id."),
+        ],
+        returnvalues: [IMGUI_POPUP_OPEN],
+      },
+    ],
+    binding: {
+      registered: '{"begin_popup_context_item", imgui_BeginPopupContextItem}',
+      body: [
+        "int stack = lua_gettop(L);",
+        "if(stack == 1){",
+        "const char* id = luaL_checkstring(L, 1);",
+        "bool result = ImGui::BeginPopupContextItem();",
+        "lua_pushboolean(L, result);",
+      ],
+    },
+  },
+  {
+    kind: "replace",
+    sources: [IMGUI_2_14, IMGUI_3_1],
+    upstream: ["imgui.begin_popup_modal(id: string, flags: number) -> (result: boolean)"],
+    name: "imgui.begin_popup_modal",
+    calls: [
+      {
+        parameters: [
+          slot(
+            "id",
+            ["string"],
+            "The id `imgui.open_popup` opened the popup with, which is also its title.",
+          ),
+          imguiFlags("ImGuiWindowFlags"),
+        ],
+        returnvalues: [IMGUI_POPUP_OPEN],
+      },
+    ],
+    binding: {
+      registered: '{"begin_popup_modal", imgui_BeginPopupModal}',
+      body: [
+        "const char* name = luaL_checkstring(L, 1);",
+        "if (lua_isnumber(L, 2)) flags = luaL_checknumber(L, 2);",
+        "lua_pushboolean(L, result);",
+      ],
+    },
+  },
+  {
+    kind: "replace",
+    sources: [IMGUI_2_14, IMGUI_3_1],
     upstream: ["imgui.begin_tab_bar() -> ()"],
     name: "imgui.begin_tab_bar",
     calls: [
@@ -1018,6 +1137,30 @@ export const SCRIPT_API_CORRECTIONS: readonly ScriptApiCorrection[] = [
     kind: "replace",
     sources: [IMGUI_2_14, IMGUI_3_1],
     upstream: [
+      "imgui.input_double(label: string, value: number, step: number, step_fast: number, precision_count: number, flags?: number) -> (changed: boolean, value: number)",
+    ],
+    name: "imgui.input_double",
+    calls: [
+      imguiChangedCall([IMGUI_LABEL, ...imguiShown(["value"]), ...IMGUI_INPUT_STEPS], ["value"]),
+    ],
+    binding: { registered: '{"input_double", imgui_InputDouble}', body: IMGUI_INPUT_STEPS_BODY },
+  },
+  {
+    kind: "replace",
+    sources: [IMGUI_2_14, IMGUI_3_1],
+    upstream: [
+      "imgui.input_float(label: string, value: number, step: number, step_fast: number, precision_count: number, flags?: number) -> (changed: boolean, value: number)",
+    ],
+    name: "imgui.input_float",
+    calls: [
+      imguiChangedCall([IMGUI_LABEL, ...imguiShown(["value"]), ...IMGUI_INPUT_STEPS], ["value"]),
+    ],
+    binding: { registered: '{"input_float", imgui_InputFloat}', body: IMGUI_INPUT_STEPS_BODY },
+  },
+  {
+    kind: "replace",
+    sources: [IMGUI_2_14, IMGUI_3_1],
+    upstream: [
       "imgui.input_float3(label: string, v1: number, v2: number, v3: number) -> (v1: number, v2: number, v3: number)",
     ],
     name: "imgui.input_float3",
@@ -1043,6 +1186,24 @@ export const SCRIPT_API_CORRECTIONS: readonly ScriptApiCorrection[] = [
     binding: {
       registered: '{"input_float4", imgui_InputFloat4}',
       body: ["lua_pushboolean(L, changed);", "lua_pushnumber(L, v[3]);", "lua_pushnil(L);"],
+    },
+  },
+  {
+    kind: "replace",
+    sources: [IMGUI_2_14, IMGUI_3_1],
+    upstream: [
+      "imgui.input_int(label: string, value: number, flags?: number) -> (changed: boolean, value: number)",
+    ],
+    name: "imgui.input_int",
+    calls: [imguiChangedCall([IMGUI_LABEL, ...imguiShown(["value"])], ["value"])],
+    binding: {
+      registered: '{"input_int", imgui_InputInt}',
+      body: [
+        "int value = luaL_checkinteger(L, 2);",
+        "bool changed = ImGui::InputInt(label, &value);",
+        "lua_pushinteger(L, value);",
+        "lua_pushnil(L);",
+      ],
     },
   },
   {
@@ -1156,6 +1317,26 @@ export const SCRIPT_API_CORRECTIONS: readonly ScriptApiCorrection[] = [
   {
     kind: "replace",
     sources: [IMGUI_2_14, IMGUI_3_1],
+    upstream: ["imgui.is_window_focused(flags: number) -> (focused: boolean)"],
+    name: "imgui.is_window_focused",
+    calls: [
+      {
+        parameters: [imguiFlags("ImGuiFocusedFlags")],
+        returnvalues: [slot("focused", ["boolean"], "`true` while the current window has focus.")],
+      },
+    ],
+    binding: {
+      registered: '{"is_window_focused", imgui_IsWindowFocused}',
+      body: [
+        "if (lua_isnumber(L, 1))",
+        "flags = luaL_checkint(L, 1);",
+        "lua_pushboolean(L, focused);",
+      ],
+    },
+  },
+  {
+    kind: "replace",
+    sources: [IMGUI_2_14, IMGUI_3_1],
     upstream: ["imgui.is_window_hovered() -> (result: bool)"],
     name: "imgui.is_window_hovered",
     calls: [
@@ -1188,6 +1369,60 @@ export const SCRIPT_API_CORRECTIONS: readonly ScriptApiCorrection[] = [
     binding: {
       registered: '{"open_popup", imgui_OpenPopup}',
       body: ["if (lua_isnumber(L, 2)) flags = luaL_checknumber(L, 2);", "return 0;"],
+    },
+  },
+  {
+    kind: "replace",
+    sources: [IMGUI_2_14, IMGUI_3_1],
+    upstream: ["imgui.pop_style_color(count: number) -> ()"],
+    name: "imgui.pop_style_color",
+    calls: [
+      {
+        parameters: [
+          slot(
+            "count",
+            ["number"],
+            "How many of the colors `imgui.push_style_color` pushed to pop; `1` when left out.",
+            true,
+          ),
+        ],
+        returnvalues: [],
+      },
+    ],
+    binding: {
+      registered: '{"pop_style_color", imgui_PopStyleColor}',
+      body: [
+        "if (lua_isnumber(L, 1))",
+        "count = luaL_checkint(L, 1);",
+        "ImGui::PopStyleColor(count);",
+      ],
+    },
+  },
+  {
+    kind: "replace",
+    sources: [IMGUI_2_14, IMGUI_3_1],
+    upstream: ["imgui.pop_style_var(count: number) -> ()"],
+    name: "imgui.pop_style_var",
+    calls: [
+      {
+        parameters: [
+          slot(
+            "count",
+            ["number"],
+            "How many of the style variables `imgui.push_style_var` pushed to pop; `1` when left out.",
+            true,
+          ),
+        ],
+        returnvalues: [],
+      },
+    ],
+    binding: {
+      registered: '{"pop_style_var", imgui_PopStyleVar}',
+      body: [
+        "if (lua_isnumber(L, 1))",
+        "count = luaL_checkint(L, 1);",
+        "ImGui::PopStyleVar(count);",
+      ],
     },
   },
   {
@@ -1240,6 +1475,29 @@ export const SCRIPT_API_CORRECTIONS: readonly ScriptApiCorrection[] = [
   },
   {
     kind: "replace",
+    sources: [IMGUI_2_14, IMGUI_3_1],
+    upstream: ["imgui.set_next_window_collapsed(collapsed: boolean, cond: number) -> ()"],
+    name: "imgui.set_next_window_collapsed",
+    calls: [
+      {
+        parameters: [
+          slot("collapsed", ["boolean"], "`true` collapses the next window; `false` expands it."),
+          IMGUI_COND,
+        ],
+        returnvalues: [],
+      },
+    ],
+    binding: {
+      registered: '{"set_next_window_collapsed", imgui_SetNextWindowCollapsed}',
+      body: [
+        "bool collapsed = lua_toboolean(L, 1);",
+        "if (lua_isnumber(L, 2))",
+        "cond = luaL_checkint(L, 2);",
+      ],
+    },
+  },
+  {
+    kind: "replace",
     sources: [IMGUI_3_1],
     upstream: ["imgui.set_next_window_content_size() -> ()"],
     name: "imgui.set_next_window_content_size",
@@ -1257,6 +1515,45 @@ export const SCRIPT_API_CORRECTIONS: readonly ScriptApiCorrection[] = [
       body: [
         "float width  = (float)luaL_checknumber(L, 1);",
         "float height = (float)luaL_checknumber(L, 2);",
+      ],
+    },
+  },
+  {
+    kind: "replace",
+    sources: [IMGUI_2_14, IMGUI_3_1],
+    upstream: [
+      "imgui.set_next_window_pos(x: number, y: number, cond: number, pivot_x: number, pivot_y: number) -> ()",
+    ],
+    name: "imgui.set_next_window_pos",
+    calls: [
+      {
+        parameters: [
+          slot("x", ["number"], "The next window's horizontal position."),
+          slot("y", ["number"], "The next window's vertical position."),
+          IMGUI_COND,
+          slot(
+            "pivot_x",
+            ["number"],
+            "The fraction of the window's width placed at `x`: `0` its left edge, `0.5` its center; `0` when left out. Read only with `pivot_y`.",
+            true,
+          ),
+          slot(
+            "pivot_y",
+            ["number"],
+            "The fraction of the window's height placed at `y`: `0` its top edge, `0.5` its center; `0` when left out. Read only with `pivot_x`.",
+            true,
+          ),
+        ],
+        returnvalues: [],
+      },
+    ],
+    binding: {
+      registered: '{"set_next_window_pos", imgui_SetNextWindowPos}',
+      body: [
+        "float x = luaL_checknumber(L, 1);",
+        "float y = luaL_checknumber(L, 2);",
+        "if (lua_isnumber(L, 3))",
+        "if (lua_isnumber(L, 4) && lua_isnumber(L, 5))",
       ],
     },
   },
@@ -1284,6 +1581,30 @@ export const SCRIPT_API_CORRECTIONS: readonly ScriptApiCorrection[] = [
   },
   {
     kind: "replace",
+    sources: [IMGUI_2_14, IMGUI_3_1],
+    upstream: ["imgui.set_next_window_size(width: number, height: number, cond: number) -> ()"],
+    name: "imgui.set_next_window_size",
+    calls: [
+      {
+        parameters: [
+          slot("width", ["number"], "The next window's width."),
+          slot("height", ["number"], "The next window's height."),
+          IMGUI_COND,
+        ],
+        returnvalues: [],
+      },
+    ],
+    binding: {
+      registered: '{"set_next_window_size", imgui_SetNextWindowSize}',
+      body: [
+        "float width = luaL_checknumber(L, 1);",
+        "float height = luaL_checknumber(L, 2);",
+        "if (lua_isnumber(L, 3))",
+      ],
+    },
+  },
+  {
+    kind: "replace",
     sources: [IMGUI_3_1],
     upstream: ["imgui.set_scroll_y() -> ()"],
     name: "imgui.set_scroll_y",
@@ -1298,6 +1619,28 @@ export const SCRIPT_API_CORRECTIONS: readonly ScriptApiCorrection[] = [
     binding: {
       registered: '{"set_scroll_y", imgui_SetScrollY}',
       body: ["float y = luaL_checknumber(L, 1);"],
+    },
+  },
+  {
+    kind: "replace",
+    sources: [IMGUI_2_14, IMGUI_3_1],
+    upstream: ["imgui.set_style(style: table) -> ()"],
+    name: "imgui.set_style",
+    calls: [
+      {
+        parameters: [
+          slot(
+            "style",
+            ["table", "nil"],
+            "The `ImGuiStyle` fields to set, keyed by field name such as `Alpha` or `WindowPadding`, or `nil` to change nothing. Leaving the argument out raises an error.",
+          ),
+        ],
+        returnvalues: [],
+      },
+    ],
+    binding: {
+      registered: '{"set_style", imgui_SetStyle}',
+      body: ["if (lua_isnil(L, 1)) {", "return 0;", "luaL_checktype(L, 1, LUA_TTABLE);"],
     },
   },
   {
