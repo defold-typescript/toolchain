@@ -423,10 +423,14 @@
         "path": "rive.cmd"
       }
     ],
+    "callbacks": [
+      "github.com/defold/extension-rive/13.1.0/defold-rive/src/script_rive_listeners.cpp"
+    ],
     "sha256": {
       "github.com/defold/extension-rive/13.1.0/defold-rive/api/rive.script_api": "82d343e3054702e81f280abf68971a9d1e99ce751f7d76db8c30e908537940a9",
       "github.com/defold/extension-rive/13.1.0/defold-rive/src/script_rive.cpp": "6b5619759a21df5055143a2afc17b22691c3300d20187fbf9802a5c1558f5433",
-      "github.com/defold/extension-rive/13.1.0/defold-rive/src/script_rive_cmd.cpp": "8c896071e203ce5cda0336df529f76eccdf0e7b6ef470af3446f3c091f43f81a"
+      "github.com/defold/extension-rive/13.1.0/defold-rive/src/script_rive_cmd.cpp": "8c896071e203ce5cda0336df529f76eccdf0e7b6ef470af3446f3c091f43f81a",
+      "github.com/defold/extension-rive/13.1.0/defold-rive/src/script_rive_listeners.cpp": "26444f63252f06d1cc0e8cc71c21f1179949ef0aecc429b606473064f752c156"
     }
   },
   "github.com/defold/extension-safearea@1.5.2": {

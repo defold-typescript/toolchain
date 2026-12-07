@@ -82,8 +82,12 @@ export interface MappedTable {
  * the C++ that registers it: a survey pin's `tables`, or, at a pin the survey
  * does not list, the one `registration` file. A source with a `scriptApi` may
  * also vendor `implementations`: files that define a C function a registering
- * file binds but does not define, read only as a correction's evidence. Every
- * file is relative to the vendored root, sits under the key's
+ * file binds but does not define, read only as a correction's evidence, and
+ * `callbacks`: files that call the Lua callbacks a registered function stores.
+ * The Rive callback dispatch check (`riveListener` in `script-api-corrections.ts`)
+ * reads `callbacks`, and no test does. They are not `implementations`, which
+ * `boundBody` searches for the C function a registered name binds. Every file is
+ * relative to the vendored root, sits under the key's
  * `github.com/defold/<repo>/<ref>/`, and has its digest in `sha256`.
  */
 export interface VendoredSource {
@@ -91,6 +95,7 @@ export interface VendoredSource {
   registration?: string;
   tables?: MappedTable[];
   implementations?: string[];
+  callbacks?: string[];
   lua?: string;
   sha256: Record<string, string>;
 }
@@ -171,6 +176,18 @@ export function parseVendoredSources(raw: unknown, file: string): Record<string,
         fail("has implementations that are not a non-empty list of paths");
       }
       named.push(...(implementations as string[]));
+    }
+    if (entry.callbacks !== undefined) {
+      if (!hasScriptApi) fail("names callbacks with no scriptApi whose functions store them");
+      const callbacks = entry.callbacks;
+      if (
+        !Array.isArray(callbacks) ||
+        callbacks.length === 0 ||
+        callbacks.some((path) => typeof path !== "string")
+      ) {
+        fail("has callbacks that are not a non-empty list of paths");
+      }
+      named.push(...(callbacks as string[]));
     }
     if (entry.lua !== undefined && typeof entry.lua !== "string") {
       fail("has a lua that is not text");

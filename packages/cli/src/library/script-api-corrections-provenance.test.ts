@@ -241,12 +241,13 @@ describe("vendored upstream extension copies", () => {
         .sort(),
     ).toEqual(recorded.sort());
     for (const [key, entry] of Object.entries(SOURCES)) {
-      const { scriptApi, registration, tables, implementations, sha256 } = entry;
+      const { scriptApi, registration, tables, implementations, callbacks, sha256 } = entry;
       const named = new Set([
         scriptApi,
         registration,
         ...(tables ?? []).map(({ file }) => file),
         ...(implementations ?? []),
+        ...(callbacks ?? []),
       ]);
       named.delete(undefined);
       expect({ key, digests: Object.keys(sha256).sort() }).toEqual({
