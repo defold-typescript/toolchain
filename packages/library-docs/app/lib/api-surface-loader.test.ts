@@ -18,7 +18,11 @@ import {
 } from "@defold-typescript/docs-render/api-page-render";
 import { apiModuleSymbols, exampleMarkdownFor } from "@defold-typescript/docs-render/api-surface";
 import { processDocsMarkdown } from "@defold-typescript/docs-render/docs-markdown";
-import { hashExampleSource, symbolIdentityKey } from "@defold-typescript/types";
+import {
+  hashExampleSource,
+  type SymbolSignature,
+  symbolIdentityKey,
+} from "@defold-typescript/types";
 import type { Nodes } from "hast";
 import { toHtml } from "hast-util-to-html";
 import { siteDirs, untypedListings } from "./api-content";
@@ -372,6 +376,26 @@ describe("loadApiSurface — browser_io library page", () => {
       "browser_io.save_file(filename: string, data: string, options: PlainTable | undefined, callback: (...args: unknown[]) => unknown): number",
       "browser_io.set_drop_listener(callback: (...args: unknown[]) => unknown): boolean",
       "browser_io.set_drop_listener(options: PlainTable | undefined, callback: (...args: unknown[]) => unknown): boolean",
+    ]);
+  });
+
+  test("open_file's rows show the emitted callback and options types", () => {
+    const page = loadPages(REAL_DIRS).find((p) => p.namespace === "browser_io");
+    if (!page) throw new Error("browser_io page missing");
+    const rows = apiModuleSymbols(page)
+      .filter((s) => s.kind === "function" && s.name === "browser_io.open_file")
+      .map((s) => ({
+        parameters: s.parameters.map((p) => [p.name, p.types, p.isOptional]),
+        returnValues: s.returnValues.map((r) => [r.name, r.types, r.isOptional]),
+      }));
+    const callback = ["callback", ["(...args: unknown[]) => unknown"], false];
+    const requestId = ["request_id", ["number"], false];
+    expect(rows).toEqual([
+      { parameters: [callback], returnValues: [requestId] },
+      {
+        parameters: [["options", ["PlainTable | undefined"], false], callback],
+        returnValues: [requestId],
+      },
     ]);
   });
 });
@@ -860,6 +884,63 @@ describe("loadApiSurface — .script_api pages show resolve's declarations", () 
         if (emitted !== symbol.signature) offenders.push(`${page.namespace} ${symbol.name}`);
       }
     }
+    expect(offenders).toEqual([]);
+  });
+
+  test("every function's parameter and return rows on a .script_api page show its emitted slot types", () => {
+    const path = REAL_DIRS.scriptApiSignatures;
+    if (path === undefined) throw new Error("the site dirs name no script-api signatures file");
+    // The expected side is the file the build writes, not the maps the loader
+    // derives from it, so a loader that drops or rewrites them cannot agree with itself.
+    const signatures = JSON.parse(readFileSync(path, "utf8")) as Record<string, SymbolSignature[]>;
+    const docs = scriptApiPageDocs(REAL_DIRS);
+    const offenders: string[] = [];
+    let rowCount = 0;
+    for (const page of loadPages(REAL_DIRS)) {
+      if (!docs.has(page.namespace)) continue;
+      const entries = new Map(
+        (signatures[page.namespace] ?? []).map((entry) => [
+          symbolIdentityKey(entry.identity),
+          entry,
+        ]),
+      );
+      for (const symbol of apiModuleSymbols(page)) {
+        if (symbol.kind !== "function") continue;
+        const where = `${page.namespace} ${symbol.name}`;
+        const entry =
+          symbol.declarationIdentity === undefined
+            ? undefined
+            : entries.get(symbol.declarationIdentity);
+        if (entry === undefined) {
+          offenders.push(`${where}: no emitted entry`);
+          continue;
+        }
+        const lists = [
+          ["param", symbol.parameters],
+          ["return", symbol.returnValues],
+        ] as const;
+        for (const [kind, rows] of lists) {
+          const slotCount = Object.keys(entry.slotTypes).filter((key) =>
+            key.startsWith(`${kind}:`),
+          ).length;
+          if (rows.length !== slotCount) {
+            offenders.push(`${where}: ${rows.length} ${kind} rows, ${slotCount} emitted slots`);
+          }
+          rows.forEach((row, index) => {
+            rowCount++;
+            const key = `${kind}:${index}:${row.name}`;
+            const slot = entry.slotTypes[key];
+            const rendered = JSON.stringify([row.name, row.types, row.isOptional]);
+            const emitted =
+              slot === undefined ? "none" : JSON.stringify([row.name, [slot.type], slot.optional]);
+            if (rendered !== emitted) {
+              offenders.push(`${where} ${key}: rendered ${rendered}, emitted ${emitted}`);
+            }
+          });
+        }
+      }
+    }
+    expect(rowCount).toBeGreaterThan(0);
     expect(offenders).toEqual([]);
   });
 

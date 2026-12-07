@@ -110,8 +110,8 @@ import * as iap from "iap"; // local iap = _G.iap
 iap.buy("my_iap", {});
 ```
 
-A dotted namespace imports by its full name, as in
-`import * as cmd from "rive.cmd"`. The namespace is not a global: a bare
+A dotted namespace imports by its full name: a doc declaring `mylib.cmd`
+imports as `import * as cmd from "mylib.cmd"`. The namespace is not a global: a bare
 `iap.buy(...)` with no import fails with `Cannot find name 'iap'`.
 
 When several dependencies declare one namespace — the Firebase extensions all
