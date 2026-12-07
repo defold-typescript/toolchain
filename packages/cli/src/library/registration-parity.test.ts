@@ -186,6 +186,7 @@ describe("vendored registration sources", () => {
     const xsolla = "github.com/defold/extension-xsolla@1.2.0";
     const steam = "github.com/defold/extension-steam@1.15.0";
     const rive = "github.com/defold/extension-rive@13.1.0";
+    const imgui = "github.com/defold/extension-imgui@3.1.1";
 
     function refuse(key: string, change: (entry: Record<string, unknown>) => void): () => void {
       const copy = raw();
@@ -330,6 +331,53 @@ describe("vendored registration sources", () => {
           for (const path of entry.callbacks as string[]) delete digests[path];
         }),
       ).toThrow(new RegExp(`${rive}.*defold-rive/src/script_rive_listeners\\.cpp.*digest`));
+    });
+
+    function recordDigestUnder(entry: Record<string, unknown>, path: string, moved: string): void {
+      const digests = entry.sha256 as Record<string, string>;
+      const digest = digests[path];
+      if (digest === undefined) throw new Error(`${path} has no digest to record`);
+      digests[moved] = digest;
+    }
+
+    test("a callback file vendored under another pin, with its digest recorded", () => {
+      const path = (raw()[rive]?.callbacks as string[] | undefined)?.[0];
+      if (path === undefined) throw new Error(`${rive} names no callback file`);
+      const moved = path.replace("/13.1.0/", "/13.0.0/");
+      expect(
+        refuse(rive, (entry) => {
+          entry.callbacks = [moved];
+          recordDigestUnder(entry, path, moved);
+        }),
+      ).toThrow(
+        `${rive} names ${moved}, which is not vendored under its pin github.com/defold/extension-rive/13.1.0/`,
+      );
+    });
+
+    test("a scriptApi vendored under another pin, with its digest recorded", () => {
+      const path = raw()[rive]?.scriptApi as string;
+      const moved = path.replace("/13.1.0/", "/13.0.0/");
+      expect(
+        refuse(rive, (entry) => {
+          entry.scriptApi = moved;
+          recordDigestUnder(entry, path, moved);
+        }),
+      ).toThrow(
+        `${rive} names ${moved}, which is not vendored under its pin github.com/defold/extension-rive/13.1.0/`,
+      );
+    });
+
+    test("a registration file vendored under another pin, with its digest recorded", () => {
+      const path = raw()[imgui]?.registration as string;
+      const moved = path.replace("/3.1.1/", "/3.1.0/");
+      expect(
+        refuse(imgui, (entry) => {
+          entry.registration = moved;
+          recordDigestUnder(entry, path, moved);
+        }),
+      ).toThrow(
+        `${imgui} names ${moved}, which is not vendored under its pin github.com/defold/extension-imgui/3.1.1/`,
+      );
     });
 
     test("callbacks with no scriptApi", () => {
