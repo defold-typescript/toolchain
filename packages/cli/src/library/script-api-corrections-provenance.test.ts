@@ -455,9 +455,15 @@ describe("committed Defold-extension survey pages", () => {
     expect(stale).toEqual([]);
   });
 
-  test("declare no element an entry pins", () => {
+  test("declare no element an entry pins, but a call the entry keeps", () => {
+    // A replace entry may keep upstream's call and add another; that call is
+    // corrected, and the next test proves its siblings are declared beside it.
     const pins = new Set(
-      SCRIPT_API_CORRECTIONS.flatMap((entry) => (entry.kind === "add" ? [] : entry.upstream)),
+      SCRIPT_API_CORRECTIONS.flatMap((entry) => {
+        if (entry.kind === "add") return [];
+        const kept = new Set(entrySignatures(entry));
+        return entry.upstream.filter((pin) => !kept.has(pin));
+      }),
     );
     const stale = [...pages].flatMap(([page, doc]) =>
       doc.elements
