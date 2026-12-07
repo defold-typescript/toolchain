@@ -9211,9 +9211,13 @@ A native extension's `.script_api` can name a function differently from the C++
 that registers it, or misstate what the function takes and returns. `resolve`
 types the few such functions known in Defold's own extensions as the C++
 registers them: imgui's drag-and-drop functions (`imgui.begin_dragdrop_source`
-and its siblings), `imgui.text_getsize` at imgui `2.14.0`, `imgui.draw_progress`
-and the three `want_*_input` functions, and adpf's `adpf.hint.init` and
-`adpf.thermal.init`. The documented names, which the engine leaves `nil`, are
+and its siblings), `imgui.text_getsize`, `imgui.draw_progress` and the three
+`want_*_input` functions, and adpf's `adpf.hint.init` and `adpf.thermal.init`.
+imgui's functions take and return what `extension_imgui.cpp` reads and pushes
+at imgui `2.14.0` and `3.1.1`: `imgui.begin_tab_bar` takes an id and returns
+whether the tab bar is open, `imgui.button` takes both `width` and `height` or
+neither, and `imgui.input_int2` returns whether the value changed, then each
+value or `nil`. The documented names, which the engine leaves `nil`, are
 not declared. Nor is a function a `.script_api` documents but its C++ never
 registers under any name: proto's ten `testp3` text functions
 (`proto.encode_testp3_scalars_totext`, `proto.decode_testp3_scalars_fromtext`

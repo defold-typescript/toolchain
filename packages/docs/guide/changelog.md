@@ -17,7 +17,7 @@ What changed in each published `defold-typescript` toolchain release.
 > - **[Registered functions a `.script_api` omits](./resolve.md#dependency-kinds)** are declared as their C++ reads and returns them, such as `fusion.pop_log_event`, onion's `onion.service` functions and rive's listener setters.
 > - **[Library reference pages](./extensions.md#browsing-defolds-own-extensions)** for Defold extensions and Asset Portal libraries show the signatures `resolve` declares, such as `mpeg.stream`'s required `options: PlainTable | undefined`.
 > - **[Each top-level table of a `.script_api`](./resolve.md#the-generated-surface)** is its own module, so rive `13.1.0` resolves as `"rive"` and `"rive.cmd"`, and a doc with a byte order mark, only comments or no table no longer stops `resolve`.
-> - **[The imgui and adpf functions under Fixed](./resolve.md#dependency-kinds)** take and return what their C++ reads and pushes.
+> - **[imgui and adpf functions](./resolve.md#dependency-kinds)** take and return what their C++ reads and pushes, so `imgui.button` takes `width` and `height` together or neither.
 
 ### Breaking
 
@@ -43,10 +43,11 @@ What changed in each published `defold-typescript` toolchain release.
 
 - `resolve` no longer stops on a project depending on rive `13.1.0` (`expected exactly one top-level table, found multiple`), on a `.script_api` saved with a byte order mark, or on one that is empty, holds only comments or has no table, which declares nothing. It declares each top-level table of a `.script_api` as its own module, so rive's functions import from `"rive"` and its commands from `"rive.cmd"`, and the error for a `.script_api` whose top level is not a list, such as `null`, names the file.
 - These registered imgui and adpf functions take and return what their C++ reads and pushes:
+  - **imgui calls that compiled and then raised**, or whose returns were miscounted or untyped, match `extension_imgui.cpp` at imgui `2.14.0` and `3.1.1`: `imgui.begin_tab_bar` takes an id and returns whether the tab bar is open, `imgui.button` takes `width` and `height` together or neither, and `imgui.input_int2` returns whether the value changed, then each value or `undefined`.
   - **`imgui.want_mouse_input`**, `imgui.want_keyboard_input` and `imgui.want_text_input` return a `boolean`.
   - **`flags`** is optional on `imgui.begin_dragdrop_source` and `imgui.accept_dragdrop_payload`, and `imgui.accept_dragdrop_payload` returns `string | undefined`.
   - **`adpf.thermal.init`** takes no argument and returns a `number`, `1` when the Thermal API is available and `0` otherwise.
-  - **`imgui.text_getsize`** in imgui `2.14.0`, whose doc names it `imgui.text_get_size`, takes `fontid` or leaves it out, and an `undefined` `fontid`, which its C++ raises on, does not compile.
+  - **`imgui.text_getsize`** takes `fontid` or leaves it out, and an `undefined` `fontid`, which its C++ raises on, does not compile.
 
 ## v0.74.0
 

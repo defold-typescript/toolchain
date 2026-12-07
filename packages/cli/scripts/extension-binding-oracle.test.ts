@@ -110,6 +110,25 @@ function evidence(m: Mismatch): string {
   return `(extracted ${m.extracted}, declared ${m.declared})`;
 }
 
+const MISSTATED_CALL_RULES: ReadonlySet<string> = new Set([
+  "return-count",
+  "return-kind",
+  "nil-raises",
+  "too-loose",
+  "too-narrow",
+  "required-as-optional",
+]);
+
+// A finding where the declaration compiles a call the C++ raises on, or types
+// what it returns otherwise than the C++ pushes: every rule above, and an arity
+// whose least bound argument count exceeds the declared one, so a call with the
+// declared fewest arguments compiles and raises.
+function failsAfterCompiling(m: Mismatch): boolean {
+  if (MISSTATED_CALL_RULES.has(m.rule)) return true;
+  if (m.rule !== "arity") return false;
+  return Number.parseInt(m.extracted, 10) > Number.parseInt(m.declared, 10);
+}
+
 describe("returnKindMismatches", () => {
   test("a position whose kinds agree once nil is removed reports nothing", () => {
     expect(
@@ -421,6 +440,23 @@ describe("imgui binding verdict gate", () => {
       const changed = changedEvidence(verdicts, await findings);
       if (changed.length > 0) {
         throw new Error(`re-triage these changed findings:\n${changed.join("\n")}`);
+      }
+    },
+    EMIT_TIMEOUT,
+  );
+
+  test(
+    "leaves open no finding of a call that compiles and then raises, or of a misstated return",
+    async () => {
+      const open = [...(await findings)]
+        .filter(
+          ([key, m]) => failsAfterCompiling(m) && (verdicts[key]?.verdict ?? "open") === "open",
+        )
+        .map(([key, m]) => `${key} ${evidence(m)}`);
+      if (open.length > 0) {
+        throw new Error(
+          `correct these in SCRIPT_API_CORRECTIONS, or accept them quoting the C++:\n${open.join("\n")}`,
+        );
       }
     },
     EMIT_TIMEOUT,

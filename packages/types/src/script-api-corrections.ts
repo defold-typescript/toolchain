@@ -137,6 +137,83 @@ const TEXT_GETSIZE_SIZE = [
   slot("height", ["number"], "The text's height."),
 ];
 
+const IMGUI_LABEL = slot("label", ["string"], "The widget's label.");
+const IMGUI_MIN = slot("min", ["number"], "The lowest value.");
+const IMGUI_MAX = slot("max", ["number"], "The highest value.");
+const IMGUI_PRECISION = slot(
+  "precision",
+  ["number"],
+  "The number of decimals shown; `6` when left out.",
+  true,
+);
+const IMGUI_MOUSE_BUTTON = slot("button", ["number"], "An `imgui.MOUSEBUTTON_*` button.");
+const IMGUI_PUSHED = slot("pushed", ["boolean"], "`true` on the frame the button is clicked.");
+const IMGUI_GLYPH_RANGES = slot(
+  "glyph_ranges",
+  ["number"],
+  "An `imgui.GLYPH_RANGES_*` set of glyphs to load; imgui's default set when left out or `nil`.",
+  true,
+);
+const IMGUI_FONT_INDEX = slot(
+  "font_index",
+  ["number", "nil"],
+  "The font's id for `imgui.font_push`, or `nil` when the font fails to load.",
+);
+const IMGUI_IMAGE_ID = slot("texture_id", ["number"], "A texture id `imgui.image_load` returned.");
+
+const COLLAPSING_HEADER_LABEL = slot("label", ["string"], "The header's label.");
+const COLLAPSING_HEADER_VISIBLE = slot(
+  "visible",
+  ["boolean", "nil"],
+  "A boolean shows a close button, and `false` hides the header; `nil` shows no close button.",
+);
+const COLLAPSING_HEADER_OPEN = slot("open", ["boolean"], "`true` while the header is expanded.");
+
+function imguiFlags(kind: string): RefDocParameter {
+  return slot("flags", ["number"], `\`${kind}\` bits; \`0\` when left out.`, true);
+}
+
+function imguiShown(names: string[]): RefDocParameter[] {
+  return names.map((name) => slot(name, ["number"], "The value the widget shows."));
+}
+
+// An imgui input, drag or slider widget pushes whether the user changed it this
+// frame, then each edited value, or `nil` for each when nothing changed.
+function imguiChangedCall(parameters: RefDocParameter[], edited: string[]): ScriptApiCall {
+  return {
+    parameters,
+    returnvalues: [
+      slot("changed", ["boolean"], "`true` when the user changed the value this frame."),
+      ...edited.map((name) =>
+        slot(name, ["number", "nil"], "The edited value when `changed` is `true`, else `nil`."),
+      ),
+    ],
+  };
+}
+
+// `imgui_Button` and `imgui_ButtonImage` read `width` and `height` with
+// `luaL_checkinteger` once a call passes a second argument, so a call passes
+// both or neither, and never `nil`.
+function imguiSizedButton(
+  first: RefDocParameter,
+  width: string,
+  height: string,
+): [ScriptApiCall, ScriptApiCall] {
+  return [
+    { parameters: [first], returnvalues: [IMGUI_PUSHED] },
+    {
+      parameters: [first, slot("width", ["number"], width), slot("height", ["number"], height)],
+      returnvalues: [IMGUI_PUSHED],
+    },
+  ];
+}
+
+const IMGUI_SIZED_BUTTON_BODY = [
+  "if(argc > 1)",
+  "int width = luaL_checkinteger(L, 2);",
+  "int height = luaL_checkinteger(L, 3);",
+];
+
 function protoDrop(signature: string): ScriptApiDrop {
   return { kind: "drop", sources: [PROTO], upstream: [signature] };
 }
@@ -390,9 +467,10 @@ export const SCRIPT_API_CORRECTIONS: readonly ScriptApiCorrection[] = [
   },
   {
     kind: "replace",
-    sources: [IMGUI_2_14],
+    sources: [IMGUI_2_14, IMGUI_3_1],
     upstream: [
       "imgui.text_get_size(text: string, font_size: number, fontid?: number) -> (width: number, height: number)",
+      "imgui.text_getsize(text: string, font_size: number, fontid?: number) -> (width: number, height: number)",
     ],
     name: "imgui.text_getsize",
     calls: [
@@ -491,6 +569,841 @@ export const SCRIPT_API_CORRECTIONS: readonly ScriptApiCorrection[] = [
     binding: {
       registered: '{"want_text_input", imgui_WantCaptureText}',
       body: ["lua_pushboolean(L, io.WantTextInput);"],
+    },
+  },
+  {
+    kind: "replace",
+    sources: [IMGUI_2_14, IMGUI_3_1],
+    upstream: [
+      "imgui.begin_child(title: string, width: number, border: number, flags: number) -> (result: bool)",
+    ],
+    name: "imgui.begin_child",
+    calls: [
+      {
+        parameters: [
+          slot("title", ["string"], "The child window's id."),
+          slot("width", ["number"], "The child window's width."),
+          slot("height", ["number"], "The child window's height."),
+          slot("border", ["number"], "`1` draws a border; none when left out.", true),
+          imguiFlags("ImGuiWindowFlags"),
+        ],
+        returnvalues: [
+          slot(
+            "result",
+            ["boolean"],
+            "`true` when the child window is visible; call `imgui.end_child` either way.",
+          ),
+        ],
+      },
+    ],
+    binding: {
+      registered: '{"begin_child", imgui_BeginChild}',
+      body: [
+        "float height = luaL_checknumber(L, 3);",
+        "if (lua_isnumber(L, 4)) border = luaL_checkinteger(L, 4) == 1;",
+        "if (lua_isnumber(L, 5)) flags = luaL_checknumber(L, 5);",
+        "lua_pushboolean(L, result);",
+      ],
+    },
+  },
+  {
+    kind: "replace",
+    sources: [IMGUI_2_14, IMGUI_3_1],
+    upstream: ["imgui.begin_tab_bar() -> ()"],
+    name: "imgui.begin_tab_bar",
+    calls: [
+      {
+        parameters: [slot("id", ["string"], "The tab bar's id.")],
+        returnvalues: [
+          slot(
+            "open",
+            ["boolean"],
+            "`true` when the tab bar is visible; then call `imgui.end_tab_bar`.",
+          ),
+        ],
+      },
+    ],
+    binding: {
+      registered: '{"begin_tab_bar", imgui_BeginTabBar}',
+      body: ["const char* id = luaL_checkstring(L, 1);", "lua_pushboolean(L, result);"],
+    },
+  },
+  {
+    kind: "replace",
+    sources: [IMGUI_2_14, IMGUI_3_1],
+    upstream: ["imgui.begin_tab_item() -> ()"],
+    name: "imgui.begin_tab_item",
+    calls: [
+      {
+        parameters: [
+          slot("label", ["string"], "The tab's label."),
+          slot(
+            "open",
+            ["boolean"],
+            "A boolean shows a close button, and `false` hides the tab; no close button when left out.",
+            true,
+          ),
+          imguiFlags("ImGuiTabItemFlags"),
+        ],
+        returnvalues: [
+          slot(
+            "selected",
+            ["boolean"],
+            "`true` while the tab is selected; then call `imgui.end_tab_item`.",
+          ),
+          slot("open", ["boolean"], "`false` once the user clicks the tab's close button."),
+        ],
+      },
+    ],
+    binding: {
+      registered: '{"begin_tab_item", imgui_BeginTabItem}',
+      body: [
+        "const char* label = luaL_checkstring(L, 1);",
+        "if (lua_isboolean(L, 2))",
+        "if (lua_isnumber(L, 3))",
+        "lua_pushboolean(L, result);",
+        "lua_pushboolean(L, open);",
+      ],
+    },
+  },
+  {
+    kind: "replace",
+    sources: [IMGUI_2_14, IMGUI_3_1],
+    upstream: [
+      "imgui.begin_window(title: string, is_open: boolean, flags: number) -> (result: bool, is_open: bool)",
+    ],
+    name: "imgui.begin_window",
+    calls: [
+      {
+        parameters: [
+          slot("title", ["string"], "The window's title, which also identifies it."),
+          slot(
+            "is_open",
+            ["boolean"],
+            "`true` shows a close button; `false` or leaving it out shows none.",
+            true,
+          ),
+          imguiFlags("ImGuiWindowFlags"),
+        ],
+        returnvalues: [
+          slot(
+            "result",
+            ["boolean"],
+            "`false` while the window is collapsed or hidden; call `imgui.end_window` either way.",
+          ),
+          slot("is_open", ["boolean"], "`false` once the user clicks the close button."),
+        ],
+      },
+    ],
+    binding: {
+      registered: '{"begin_window", imgui_Begin}',
+      body: [
+        "if (lua_isboolean(L, 2) && lua_toboolean(L, 2))",
+        "if (lua_isnumber(L, 3))",
+        "lua_pushboolean(L, result);",
+        "lua_pushboolean(L, is_open);",
+      ],
+    },
+  },
+  {
+    kind: "replace",
+    sources: [IMGUI_2_14, IMGUI_3_1],
+    upstream: ["imgui.button(text: string, width?: number, height?: number) -> (pushed: boolean)"],
+    name: "imgui.button",
+    calls: imguiSizedButton(
+      slot("text", ["string"], "The button's label."),
+      "The button's width; the call without a size fits the button to its label.",
+      "The button's height.",
+    ),
+    binding: { registered: '{"button", imgui_Button}', body: IMGUI_SIZED_BUTTON_BODY },
+  },
+  {
+    kind: "replace",
+    sources: [IMGUI_2_14, IMGUI_3_1],
+    upstream: ["imgui.button_arrow(label: string, direction: number) -> (pushed: bool)"],
+    name: "imgui.button_arrow",
+    calls: [
+      {
+        parameters: [
+          slot("label", ["string"], "The button's id."),
+          slot("direction", ["number"], "An `imgui.DIR_*` direction for the arrow."),
+        ],
+        returnvalues: [IMGUI_PUSHED],
+      },
+    ],
+    binding: {
+      registered: '{"button_arrow", imgui_ButtonArrow}',
+      body: ["lua_pushboolean(L, pushed);"],
+    },
+  },
+  {
+    kind: "replace",
+    sources: [IMGUI_2_14, IMGUI_3_1],
+    upstream: [
+      "imgui.button_image(texture_id: number, width?: number, height?: number) -> (pushed: boolean)",
+    ],
+    name: "imgui.button_image",
+    calls: imguiSizedButton(
+      IMGUI_IMAGE_ID,
+      "The image's width; the call without a size draws it `0` by `0`.",
+      "The image's height.",
+    ),
+    binding: { registered: '{"button_image", imgui_ButtonImage}', body: IMGUI_SIZED_BUTTON_BODY },
+  },
+  {
+    kind: "replace",
+    sources: [IMGUI_2_14, IMGUI_3_1],
+    upstream: [
+      "imgui.collapsing_header(label: string, visible: boolean, flags: number) -> (open: bool)",
+    ],
+    name: "imgui.collapsing_header",
+    calls: [
+      { parameters: [COLLAPSING_HEADER_LABEL], returnvalues: [COLLAPSING_HEADER_OPEN] },
+      {
+        parameters: [COLLAPSING_HEADER_LABEL, COLLAPSING_HEADER_VISIBLE],
+        returnvalues: [COLLAPSING_HEADER_OPEN],
+      },
+      {
+        parameters: [
+          COLLAPSING_HEADER_LABEL,
+          COLLAPSING_HEADER_VISIBLE,
+          slot("flags", ["number"], "`ImGuiTreeNodeFlags` bits."),
+        ],
+        returnvalues: [COLLAPSING_HEADER_OPEN],
+      },
+    ],
+    binding: {
+      registered: '{"collapsing_header", imgui_CollapsingHeader}',
+      body: [
+        "if (argc >= 2)",
+        "if (lua_isboolean(L, 2))",
+        "else if (!lua_isnil(L, 2))",
+        "if (argc >= 3)",
+        "flags = luaL_checkint(L, 3);",
+        "lua_pushboolean(L, result);",
+      ],
+    },
+  },
+  {
+    kind: "replace",
+    sources: [IMGUI_2_14, IMGUI_3_1],
+    upstream: ["imgui.color_edit4(label: string, color: vec4, flags: number) -> ()"],
+    name: "imgui.color_edit4",
+    calls: [
+      {
+        parameters: [
+          IMGUI_LABEL,
+          slot(
+            "color",
+            ["vector4"],
+            "The color to edit, as red, green, blue and alpha; the call writes the edit back into it.",
+          ),
+          imguiFlags("ImGuiColorEditFlags"),
+        ],
+        returnvalues: [],
+      },
+    ],
+    binding: {
+      registered: '{"color_edit4", imgui_ColorEdit4}',
+      body: [
+        "dmVMath::Vector4* color = dmScript::CheckVector4(L, 2);",
+        "if (lua_isnumber(L, 3))",
+        "return 0;",
+      ],
+    },
+  },
+  {
+    kind: "replace",
+    sources: [IMGUI_2_14, IMGUI_3_1],
+    upstream: [
+      "imgui.drag_float(label: string, value: number, speed: number, min: number, max: number, precision: number) -> (value: number)",
+    ],
+    name: "imgui.drag_float",
+    calls: [
+      imguiChangedCall(
+        [
+          IMGUI_LABEL,
+          ...imguiShown(["value"]),
+          slot("speed", ["number"], "How much the value changes per pixel dragged."),
+          IMGUI_MIN,
+          IMGUI_MAX,
+          IMGUI_PRECISION,
+        ],
+        ["value"],
+      ),
+    ],
+    binding: {
+      registered: '{"drag_float", imgui_DragFloat}',
+      body: [
+        "if (lua_isnumber(L, 6))",
+        "lua_pushboolean(L, changed);",
+        "lua_pushnumber(L, value);",
+        "lua_pushnil(L);",
+      ],
+    },
+  },
+  {
+    kind: "replace",
+    sources: [IMGUI_2_14, IMGUI_3_1],
+    upstream: [
+      "imgui.font_add_ttf_data(ttf_data: string, font_size: number, font_pixels: number, glyph_ranges: string) -> (font_index: number)",
+      "imgui.font_add_ttf_data(ttf_data: string, data_size: number, font_size: number, font_pixels: number, glyph_ranges: number) -> (font_index: number)",
+    ],
+    name: "imgui.font_add_ttf_data",
+    calls: [
+      {
+        parameters: [
+          slot("ttf_data", ["string"], "The contents of a TTF font file."),
+          slot("data_size", ["number"], "The number of bytes of `ttf_data` to load."),
+          slot("font_size", ["number"], "Required but unused; `font_pixels` sets the size."),
+          slot("font_pixels", ["number"], "The font's size in pixels."),
+          IMGUI_GLYPH_RANGES,
+        ],
+        returnvalues: [IMGUI_FONT_INDEX],
+      },
+    ],
+    binding: {
+      registered: '{"font_add_ttf_data", imgui_FontAddTTFData}',
+      body: [
+        "int ttf_data_size = luaL_checknumber(L, 2);",
+        "float font_size = luaL_checknumber(L, 3);",
+        "int font_pixels = luaL_checknumber(L, 4);",
+        "const ImWchar* glyph_ranges = LuaToGlyphRanges(L, 5);",
+        "lua_pushinteger(L, index);",
+        "lua_pushnil(L);",
+      ],
+    },
+  },
+  {
+    kind: "replace",
+    sources: [IMGUI_2_14, IMGUI_3_1],
+    upstream: [
+      "imgui.font_add_ttf_file(filename: string, font_size: number, glyph_ranges: string) -> (font_index: number)",
+    ],
+    name: "imgui.font_add_ttf_file",
+    calls: [
+      {
+        parameters: [
+          slot("filename", ["string"], "The path of a TTF font file on disk."),
+          slot("font_size", ["number"], "The font's size in pixels."),
+          IMGUI_GLYPH_RANGES,
+        ],
+        returnvalues: [IMGUI_FONT_INDEX],
+      },
+    ],
+    binding: {
+      registered: '{"font_add_ttf_file", imgui_FontAddTTFFile}',
+      body: [
+        "const ImWchar* glyph_ranges = LuaToGlyphRanges(L, 3);",
+        "lua_pushinteger(L, index);",
+        "lua_pushnil(L);",
+      ],
+    },
+  },
+  {
+    kind: "replace",
+    sources: [IMGUI_2_14, IMGUI_3_1],
+    upstream: ["imgui.get_frame_height() -> ()"],
+    name: "imgui.get_frame_height",
+    calls: [
+      {
+        parameters: [],
+        returnvalues: [
+          slot(
+            "height",
+            ["number"],
+            "The height of a framed widget, such as a button or an input.",
+          ),
+        ],
+      },
+    ],
+    binding: {
+      registered: '{"get_frame_height", imgui_GetFrameHeight}',
+      body: ["lua_pushnumber(L, ImGui::GetFrameHeight());"],
+    },
+  },
+  {
+    kind: "replace",
+    sources: [IMGUI_3_1],
+    upstream: ["imgui.get_mouse_pos() -> ()"],
+    name: "imgui.get_mouse_pos",
+    calls: [
+      {
+        parameters: [],
+        returnvalues: [
+          slot("x", ["number"], "The mouse's x position, in screen pixels."),
+          slot("y", ["number"], "The mouse's y position, in screen pixels."),
+        ],
+      },
+    ],
+    binding: {
+      registered: '{"get_mouse_pos", imgui_GetMousePos}',
+      body: ["lua_pushnumber(L, pos.x);", "lua_pushnumber(L, pos.y);"],
+    },
+  },
+  {
+    kind: "replace",
+    sources: [IMGUI_3_1],
+    upstream: ["imgui.get_scroll_max_y() -> ()"],
+    name: "imgui.get_scroll_max_y",
+    calls: [
+      {
+        parameters: [],
+        returnvalues: [
+          slot("max_y", ["number"], "The largest vertical scroll offset of the current window."),
+        ],
+      },
+    ],
+    binding: {
+      registered: '{"get_scroll_max_y", imgui_GetScrollMaxY}',
+      body: ["lua_pushnumber(L, ImGui::GetScrollMaxY());"],
+    },
+  },
+  {
+    kind: "replace",
+    sources: [IMGUI_3_1],
+    upstream: ["imgui.get_scroll_y() -> ()"],
+    name: "imgui.get_scroll_y",
+    calls: [
+      {
+        parameters: [],
+        returnvalues: [slot("y", ["number"], "The vertical scroll offset of the current window.")],
+      },
+    ],
+    binding: {
+      registered: '{"get_scroll_y", imgui_GetScrollY}',
+      body: ["lua_pushnumber(L, ImGui::GetScrollY());"],
+    },
+  },
+  {
+    kind: "replace",
+    sources: [IMGUI_2_14, IMGUI_3_1],
+    upstream: [
+      "imgui.image_get(texture_id: number) -> (texture_id: number, width: number, Image: height)",
+    ],
+    name: "imgui.image_get",
+    calls: [
+      {
+        parameters: [IMGUI_IMAGE_ID],
+        returnvalues: [
+          slot(
+            "texture_id",
+            ["number", "nil"],
+            "The texture id, or `nil` when no loaded image has it.",
+          ),
+          slot(
+            "width",
+            ["number", "nil"],
+            "The image's width, or `nil` when no loaded image has the id.",
+          ),
+          slot(
+            "height",
+            ["number", "nil"],
+            "The image's height, or `nil` when no loaded image has the id.",
+          ),
+        ],
+      },
+    ],
+    binding: {
+      registered: '{"image_get", imgui_ImageGet}',
+      body: [
+        "lua_pushinteger(L, image.tid);",
+        "lua_pushinteger(L, image.w);",
+        "lua_pushinteger(L, image.h);",
+        "lua_pushnil(L);",
+      ],
+    },
+  },
+  {
+    kind: "replace",
+    sources: [IMGUI_2_14, IMGUI_3_1],
+    upstream: [
+      "imgui.input_float3(label: string, v1: number, v2: number, v3: number) -> (v1: number, v2: number, v3: number)",
+    ],
+    name: "imgui.input_float3",
+    calls: [imguiChangedCall([IMGUI_LABEL, ...imguiShown(["v1", "v2", "v3"])], ["v1", "v2", "v3"])],
+    binding: {
+      registered: '{"input_float3", imgui_InputFloat3}',
+      body: ["lua_pushboolean(L, changed);", "lua_pushnumber(L, v[2]);", "lua_pushnil(L);"],
+    },
+  },
+  {
+    kind: "replace",
+    sources: [IMGUI_2_14, IMGUI_3_1],
+    upstream: [
+      "imgui.input_float4(label: string, v1: number, v2: number, v3: number, v4: number) -> (v1: number, v2: number, v3: number, v4: number)",
+    ],
+    name: "imgui.input_float4",
+    calls: [
+      imguiChangedCall(
+        [IMGUI_LABEL, ...imguiShown(["v1", "v2", "v3", "v4"])],
+        ["v1", "v2", "v3", "v4"],
+      ),
+    ],
+    binding: {
+      registered: '{"input_float4", imgui_InputFloat4}',
+      body: ["lua_pushboolean(L, changed);", "lua_pushnumber(L, v[3]);", "lua_pushnil(L);"],
+    },
+  },
+  {
+    kind: "replace",
+    sources: [IMGUI_2_14, IMGUI_3_1],
+    upstream: [
+      "imgui.input_int2(label: string, v1: number, v2: number) -> (v1: number, v2: number)",
+    ],
+    name: "imgui.input_int2",
+    calls: [imguiChangedCall([IMGUI_LABEL, ...imguiShown(["v1", "v2"])], ["v1", "v2"])],
+    binding: {
+      registered: '{"input_int2", imgui_InputInt2}',
+      body: ["lua_pushboolean(L, changed);", "lua_pushnumber(L, v[1]);", "lua_pushnil(L);"],
+    },
+  },
+  {
+    kind: "replace",
+    sources: [IMGUI_2_14, IMGUI_3_1],
+    upstream: [
+      "imgui.input_int4(label: string, v1: number, v2: number, v3: number, v4: number) -> (v1: number, v2: number, v3: number, v4: number)",
+    ],
+    name: "imgui.input_int4",
+    calls: [
+      imguiChangedCall(
+        [IMGUI_LABEL, ...imguiShown(["v1", "v2", "v3", "v4"])],
+        ["v1", "v2", "v3", "v4"],
+      ),
+    ],
+    binding: {
+      registered: '{"input_int4", imgui_InputInt4}',
+      body: ["lua_pushboolean(L, changed);", "lua_pushnumber(L, v[3]);", "lua_pushnil(L);"],
+    },
+  },
+  {
+    kind: "replace",
+    sources: [IMGUI_2_14, IMGUI_3_1],
+    upstream: ["imgui.is_item_clicked() -> (clicked: boolean)"],
+    name: "imgui.is_item_clicked",
+    calls: [
+      {
+        parameters: [IMGUI_MOUSE_BUTTON],
+        returnvalues: [
+          slot("clicked", ["boolean"], "`true` on the frame `button` clicks the last item."),
+        ],
+      },
+    ],
+    binding: {
+      registered: '{"is_item_clicked", imgui_IsItemClicked}',
+      body: ["uint32_t button = luaL_checknumber(L, 1);", "lua_pushboolean(L, clicked);"],
+    },
+  },
+  {
+    kind: "replace",
+    sources: [IMGUI_2_14, IMGUI_3_1],
+    upstream: ["imgui.is_item_double_clicked() -> (double_clicked: boolean)"],
+    name: "imgui.is_item_double_clicked",
+    calls: [
+      {
+        parameters: [IMGUI_MOUSE_BUTTON],
+        returnvalues: [
+          slot(
+            "double_clicked",
+            ["boolean"],
+            "`true` on the frame `button` double-clicks the last item.",
+          ),
+        ],
+      },
+    ],
+    binding: {
+      registered: '{"is_item_double_clicked", imgui_IsItemDoubleClicked}',
+      body: [
+        "uint32_t button = luaL_checknumber(L, 1);",
+        "lua_pushboolean(L, clicked && double_clicked);",
+      ],
+    },
+  },
+  {
+    kind: "replace",
+    sources: [IMGUI_3_1],
+    upstream: ["imgui.is_mouse_down() -> ()"],
+    name: "imgui.is_mouse_down",
+    calls: [
+      {
+        parameters: [IMGUI_MOUSE_BUTTON],
+        returnvalues: [slot("down", ["boolean"], "`true` while `button` is held down.")],
+      },
+    ],
+    binding: {
+      registered: '{"is_mouse_down", imgui_IsMouseDown}',
+      body: ["uint32_t button = luaL_checknumber(L, 1);", "lua_pushboolean(L, down);"],
+    },
+  },
+  {
+    kind: "replace",
+    sources: [IMGUI_2_14, IMGUI_3_1],
+    upstream: ["imgui.is_window_appearing() -> (result: bool)"],
+    name: "imgui.is_window_appearing",
+    calls: [
+      {
+        parameters: [],
+        returnvalues: [
+          slot("result", ["boolean"], "`true` on the frame the current window appears."),
+        ],
+      },
+    ],
+    binding: {
+      registered: '{"is_window_appearing", imgui_IsWindowAppearing}',
+      body: ["lua_pushboolean(L, appearing);"],
+    },
+  },
+  {
+    kind: "replace",
+    sources: [IMGUI_2_14, IMGUI_3_1],
+    upstream: ["imgui.is_window_hovered() -> (result: bool)"],
+    name: "imgui.is_window_hovered",
+    calls: [
+      {
+        parameters: [],
+        returnvalues: [
+          slot("result", ["boolean"], "`true` while the mouse is over the current window."),
+        ],
+      },
+    ],
+    binding: {
+      registered: '{"is_window_hovered", imgui_IsWindowHovered}',
+      body: ["lua_pushboolean(L, hovered);"],
+    },
+  },
+  {
+    kind: "replace",
+    sources: [IMGUI_2_14, IMGUI_3_1],
+    upstream: ["imgui.open_popup(id: string, flags: number) -> (result: boolean)"],
+    name: "imgui.open_popup",
+    calls: [
+      {
+        parameters: [
+          slot("id", ["string"], "The id of the popup to open."),
+          imguiFlags("ImGuiPopupFlags"),
+        ],
+        returnvalues: [],
+      },
+    ],
+    binding: {
+      registered: '{"open_popup", imgui_OpenPopup}',
+      body: ["if (lua_isnumber(L, 2)) flags = luaL_checknumber(L, 2);", "return 0;"],
+    },
+  },
+  {
+    kind: "replace",
+    sources: [IMGUI_2_14, IMGUI_3_1],
+    upstream: ["imgui.push_style_var(style_var: number, value: None) -> ()"],
+    name: "imgui.push_style_var",
+    calls: [
+      {
+        parameters: [
+          slot("style_var", ["number"], "An `imgui.STYLEVAR_*` style variable."),
+          slot(
+            "value",
+            ["number", "vector3"],
+            "A number for a one-value style variable, or a `vmath.vector3` whose x and y set a two-value one.",
+          ),
+        ],
+        returnvalues: [],
+      },
+    ],
+    binding: {
+      registered: '{"push_style_var", imgui_PushStyleVar}',
+      body: [
+        "float val_float = luaL_checknumber(L, 2);",
+        "dmVMath::Vector3* val_vec3 = dmScript::CheckVector3(L, 2);",
+      ],
+    },
+  },
+  {
+    kind: "replace",
+    sources: [IMGUI_3_1],
+    upstream: ["imgui.render_to_texture() -> ()"],
+    name: "imgui.render_to_texture",
+    calls: [
+      {
+        parameters: [],
+        returnvalues: [
+          slot(
+            "texture",
+            ["number"],
+            "The texture handle to bind with `render.enable_texture`, or `0` when nothing was drawn since the last render.",
+          ),
+        ],
+      },
+    ],
+    binding: {
+      registered: '{"render_to_texture", imgui_RenderToTexture}',
+      body: ["lua_pushnumber(L, (double) texture);"],
+    },
+  },
+  {
+    kind: "replace",
+    sources: [IMGUI_3_1],
+    upstream: ["imgui.set_next_window_content_size() -> ()"],
+    name: "imgui.set_next_window_content_size",
+    calls: [
+      {
+        parameters: [
+          slot("width", ["number"], "The next window's content width."),
+          slot("height", ["number"], "The next window's content height."),
+        ],
+        returnvalues: [],
+      },
+    ],
+    binding: {
+      registered: '{"set_next_window_content_size", imgui_SetNextWindowContentSize}',
+      body: [
+        "float width  = (float)luaL_checknumber(L, 1);",
+        "float height = (float)luaL_checknumber(L, 2);",
+      ],
+    },
+  },
+  {
+    kind: "replace",
+    sources: [IMGUI_3_1],
+    upstream: ["imgui.set_next_window_scroll() -> ()"],
+    name: "imgui.set_next_window_scroll",
+    calls: [
+      {
+        parameters: [
+          slot("x", ["number"], "The next window's horizontal scroll offset."),
+          slot("y", ["number"], "The next window's vertical scroll offset."),
+        ],
+        returnvalues: [],
+      },
+    ],
+    binding: {
+      registered: '{"set_next_window_scroll", imgui_SetNextWindowScroll}',
+      body: [
+        "float x = (float)luaL_checknumber(L, 1);",
+        "float y = (float)luaL_checknumber(L, 2);",
+      ],
+    },
+  },
+  {
+    kind: "replace",
+    sources: [IMGUI_3_1],
+    upstream: ["imgui.set_scroll_y() -> ()"],
+    name: "imgui.set_scroll_y",
+    calls: [
+      {
+        parameters: [
+          slot("y", ["number"], "The vertical scroll offset to give the current window."),
+        ],
+        returnvalues: [],
+      },
+    ],
+    binding: {
+      registered: '{"set_scroll_y", imgui_SetScrollY}',
+      body: ["float y = luaL_checknumber(L, 1);"],
+    },
+  },
+  {
+    kind: "replace",
+    sources: [IMGUI_2_14, IMGUI_3_1],
+    upstream: [
+      "imgui.slider_float(label: string, value: number, min: number, max: number, precision: number) -> (value: number)",
+    ],
+    name: "imgui.slider_float",
+    calls: [
+      imguiChangedCall(
+        [IMGUI_LABEL, ...imguiShown(["value"]), IMGUI_MIN, IMGUI_MAX, IMGUI_PRECISION],
+        ["value"],
+      ),
+    ],
+    binding: {
+      registered: '{"slider_float", imgui_SliderFloat}',
+      body: [
+        "if (lua_isnumber(L, 5))",
+        "lua_pushboolean(L, changed);",
+        "lua_pushnumber(L, value);",
+        "lua_pushnil(L);",
+      ],
+    },
+  },
+  {
+    kind: "replace",
+    sources: [IMGUI_2_14, IMGUI_3_1],
+    upstream: [
+      "imgui.slider_float3(label: string, value1: number, value2: number, value3: number, min: number, max: number, precision: number) -> (value1: number, value2: number, value3: number)",
+    ],
+    name: "imgui.slider_float3",
+    calls: [
+      imguiChangedCall(
+        [
+          IMGUI_LABEL,
+          ...imguiShown(["value1", "value2", "value3"]),
+          IMGUI_MIN,
+          IMGUI_MAX,
+          IMGUI_PRECISION,
+        ],
+        ["value1", "value2", "value3"],
+      ),
+    ],
+    binding: {
+      registered: '{"slider_float3", imgui_SliderFloat3}',
+      body: [
+        "if (lua_isnumber(L, 7))",
+        "lua_pushboolean(L, changed);",
+        "lua_pushnumber(L, v[2]);",
+        "lua_pushnil(L);",
+      ],
+    },
+  },
+  {
+    kind: "replace",
+    sources: [IMGUI_2_14, IMGUI_3_1],
+    upstream: [
+      "imgui.slider_float4(label: string, value1: number, value2: number, value3: number, value4: number, min: number, max: number, precision: number) -> (value1: number, value2: number, value3: number, value4: number)",
+    ],
+    name: "imgui.slider_float4",
+    calls: [
+      imguiChangedCall(
+        [
+          IMGUI_LABEL,
+          ...imguiShown(["value1", "value2", "value3", "value4"]),
+          IMGUI_MIN,
+          IMGUI_MAX,
+          IMGUI_PRECISION,
+        ],
+        ["value1", "value2", "value3", "value4"],
+      ),
+    ],
+    binding: {
+      registered: '{"slider_float4", imgui_SliderFloat4}',
+      body: [
+        "if (lua_isnumber(L, 8))",
+        "lua_pushboolean(L, changed);",
+        "lua_pushnumber(L, v[3]);",
+        "lua_pushnil(L);",
+      ],
+    },
+  },
+  {
+    kind: "replace",
+    sources: [IMGUI_2_14, IMGUI_3_1],
+    upstream: ["imgui.tree_node(text: string, flags: number) -> ()"],
+    name: "imgui.tree_node",
+    calls: [
+      {
+        parameters: [
+          slot("text", ["string"], "The node's label."),
+          imguiFlags("ImGuiTreeNodeFlags"),
+        ],
+        returnvalues: [
+          slot(
+            "open",
+            ["boolean"],
+            "`true` while the node is expanded; then call `imgui.tree_pop`.",
+          ),
+        ],
+      },
+    ],
+    binding: {
+      registered: '{"tree_node", imgui_TreeNode}',
+      body: ["if (lua_isnumber(L, 2))", "lua_pushboolean(L, result);"],
     },
   },
   {
