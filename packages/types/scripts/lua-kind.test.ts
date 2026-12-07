@@ -341,3 +341,37 @@ describe("declaredRecord on recursive types", () => {
     );
   });
 });
+
+describe("readDeclaredSurface on a string-named module", () => {
+  const fileName = "/ext.d.ts";
+  const source =
+    'declare module "ext" { function f(a: number, b?: string): boolean; const K: number; }';
+  const options: ts.CompilerOptions = { strict: true, noEmit: true, types: [] };
+  const host = ts.createCompilerHost(options);
+  const isFixture = (name: string) => name.replaceAll("\\", "/").endsWith(fileName);
+  const { fileExists, getSourceFile, readFile } = host;
+  host.fileExists = (name) => isFixture(name) || fileExists.call(host, name);
+  host.readFile = (name) => (isFixture(name) ? source : readFile.call(host, name));
+  host.getSourceFile = (name, languageVersion, ...rest) =>
+    isFixture(name)
+      ? ts.createSourceFile(name, source, languageVersion)
+      : getSourceFile.call(host, name, languageVersion, ...rest);
+  const moduleSurface = readDeclaredSurface(ts.createProgram([fileName], options, host), ["ext"]);
+
+  test("reads the module's functions and constants under its name", () => {
+    expect(moduleSurface.functions.get("ext.f")).toEqual({
+      name: "ext.f",
+      minArgs: 1,
+      maxArgs: 2,
+      slots: [
+        { index: 1, kinds: ["number"], optional: false, acceptsNil: false, fields: null },
+        { index: 2, kinds: ["string"], optional: true, acceptsNil: true, fields: null },
+      ],
+      returnCounts: [1],
+      returnSlots: [["boolean"]],
+    });
+    expect([...moduleSurface.functions.keys()]).toEqual(["ext.f"]);
+    expect([...moduleSurface.constants]).toEqual(["ext.K"]);
+    expect(moduleSurface.unmapped).toEqual([]);
+  });
+});

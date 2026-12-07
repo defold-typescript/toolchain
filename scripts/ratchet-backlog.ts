@@ -9,6 +9,10 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import {
+  EXTENSION_BINDING_VERDICTS_DIR,
+  EXTENSION_BINDING_VERDICTS_FILE_NAME,
+} from "../packages/cli/scripts/extension-binding-oracle.ts";
 import { FLOOR_MANIFEST_FILE, tokenFloors } from "../packages/cli/src/library/fidelity-floor.ts";
 import { readLibraryData } from "../packages/cli/src/library/library-data.ts";
 import { parityFloorsByReport } from "../packages/cli/src/library/library-floors.ts";
@@ -107,6 +111,13 @@ export const RATCHET_SOURCES: readonly RatchetSource[] = [
     id: "engine-binding-open",
     dir: VERDICTS_DIR,
     file: VERDICTS_FILE_NAME,
+    parse: parseVerdicts,
+    collect: openVerdictSlots,
+  },
+  {
+    id: "extension-binding-open",
+    dir: EXTENSION_BINDING_VERDICTS_DIR,
+    file: EXTENSION_BINDING_VERDICTS_FILE_NAME,
     parse: parseVerdicts,
     collect: openVerdictSlots,
   },

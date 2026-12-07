@@ -11,6 +11,10 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
+import {
+  EXTENSION_BINDING_VERDICTS_DIR,
+  EXTENSION_BINDING_VERDICTS_FILE_NAME,
+} from "../packages/cli/scripts/extension-binding-oracle.ts";
 import { FLOOR_MANIFEST_FILE } from "../packages/cli/src/library/fidelity-floor.ts";
 import { LIBRARY_DATA_DIR } from "../packages/cli/src/library/package-root.ts";
 import {
@@ -58,6 +62,8 @@ const LINE_SHAPES: Record<string, RegExp> = {
     /^[A-Za-z0-9._-]+\.json: \S+:\S+:[0-9a-f]{16} diagnostics [0-9]+ \(target 0\)$/,
   "engine-binding-open":
     /^[A-Za-z0-9._-]+\.json: [^\s:]+:[^\s:]+:[a-z-]+(:\S+)? open \(extracted [^()]*, declared [^()]*\)$/,
+  "extension-binding-open":
+    /^extension-binding-verdicts\.json: github\.com\/defold\/[^\s:@]+@[^\s:]+:[^\s:]+:[a-z-]+(:\S+)? open \(extracted [^()]*, declared [^()]*\)$/,
   "lua-annotation-open":
     /^[A-Za-z0-9._-]+\.json: (runtime|editor):[^\s:]+:[a-z-]+(:\S+)? open \(annotated [^()]*, declared [^()]*\)$/,
   "asset-portal-candidates":
@@ -139,6 +145,7 @@ function tempRoot(
   verdicts: Record<string, string> = {},
   replacementBaseline: unknown = [],
   registrationVerdicts: unknown = {},
+  extensionBindingVerdicts: unknown = {},
 ): string {
   const root = mkdtempSync(join(tmpdir(), "ratchet-backlog-"));
   const data = dataOf(root);
@@ -244,6 +251,12 @@ function tempRoot(
   writeFileSync(
     join(registrationDir, REGISTRATION_VERDICTS_FILE_NAME),
     `${JSON.stringify(registrationVerdicts, null, 2)}\n`,
+  );
+  const extensionDir = join(root, EXTENSION_BINDING_VERDICTS_DIR);
+  mkdirSync(extensionDir, { recursive: true });
+  writeFileSync(
+    join(extensionDir, EXTENSION_BINDING_VERDICTS_FILE_NAME),
+    `${JSON.stringify(extensionBindingVerdicts, null, 2)}\n`,
   );
   return root;
 }
@@ -448,6 +461,47 @@ describe("engine-binding-open — open verdicts as backlog", () => {
     const root = tempRoot(...atTarget, { "*:gui.animate:arity": { verdict: "later" } });
     try {
       expect(() => collectOpenSlots(root, dataOf(root), "engine-binding-open")).toThrow(/verdict/);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("extension-binding-open — open imgui binding verdicts as backlog", () => {
+  const atTarget = [{ "fidelity/a.json": 1 }, { b: { callable: 1, field: 1 } }] as const;
+  const withExtension = (verdicts: unknown) =>
+    tempRoot(...atTarget, {}, {}, {}, portalManifest([]), {}, {}, [], {}, verdicts);
+  const source = "github.com/defold/extension-imgui@3.1.1";
+
+  test("one line per open verdict, none for accepted ones", () => {
+    const root = withExtension({
+      [`${source}:imgui.begin_window:return-kind:2`]: {
+        verdict: "open",
+        extracted: "boolean",
+        declared: "any",
+      },
+      [`${source}:imgui.input_int:return-kind:1`]: {
+        verdict: "accepted",
+        reason: "lua_pushboolean(L, changed); before the if (changed) push",
+        extracted: "number",
+        declared: "boolean",
+      },
+    });
+    try {
+      expect(collectOpenSlots(root, dataOf(root), "extension-binding-open")).toEqual([
+        `${EXTENSION_BINDING_VERDICTS_FILE_NAME}: ${source}:imgui.begin_window:return-kind:2 open (extracted boolean, declared any)`,
+      ]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("a verdict without its evidence throws rather than reading as satisfied", () => {
+    const root = withExtension({ [`${source}:imgui.button:arity`]: { verdict: "open" } });
+    try {
+      expect(() => collectOpenSlots(root, dataOf(root), "extension-binding-open")).toThrow(
+        /records no extracted or declared/,
+      );
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

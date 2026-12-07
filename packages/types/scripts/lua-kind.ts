@@ -184,7 +184,9 @@ function globalNamespaces(program: ts.Program, checker: ts.TypeChecker): Map<str
         if (statement.body && ts.isModuleBlock(statement.body)) visit(statement.body.statements);
         continue;
       }
-      if (!ts.isIdentifier(statement.name) || found.has(statement.name.text)) continue;
+      // A string-named ambient module is the `@globalTable` form `resolve`
+      // writes for an extension; it is keyed by its text like a namespace.
+      if (found.has(statement.name.text)) continue;
       const symbol = checker.getSymbolAtLocation(statement.name);
       if (symbol) found.set(statement.name.text, symbol);
     }
