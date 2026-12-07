@@ -4,6 +4,8 @@
  * `SCRIPT_API_CORRECTIONS` applied. A finding is an engine diff mismatch or a
  * `return-kind` one, keyed `<source>:<fqn>:<rule>[:<slot>]` with `<source>` the
  * vendored key, and each carries a verdict in `extension-binding-verdicts.json`.
+ * Unlike the engine diff, the oracle judges the return count of every signature,
+ * not of any one.
  *
  * `bun packages/cli/scripts/extension-binding-oracle.ts` prints the findings;
  * `--write` seeds the verdicts file from them.
@@ -146,23 +148,51 @@ function comparedFiles(key: string, source: VendoredSource): { scriptApi: string
   return { scriptApi: source.scriptApi, file };
 }
 
-function sourceMismatches(
+// A `return-count` finding unless every signature returns the bound count or
+// is variadic. The engine diff accepts a count any one signature returns, so a
+// correction call that drops a return would pass it beside an agreeing call.
+export function returnCountMismatches(
+  binding: BindingFunction,
+  declared: DeclaredFunction,
+): Mismatch[] {
+  const count = binding.returns.count;
+  if (count === "dynamic") return [];
+  const counts = declared.returnCounts;
+  if (counts.length > 0 && counts.every((c) => c === "variadic" || c === count)) return [];
+  return [
+    {
+      name: declared.name,
+      rule: "return-count",
+      extracted: String(count),
+      declared: counts.join("|"),
+    },
+  ];
+}
+
+// The engine diff's findings, its `return-count` replaced by the oracle's
+// every-signature rule, plus each bound function's `return-kind` findings.
+export function sourceMismatches(
   bindings: BindingExtraction,
   surface: DeclaredSurface,
   namespaces: readonly string[],
 ): Mismatch[] {
-  const found = diffTarget(bindings, surface, namespaces);
+  const found = diffTarget(bindings, surface, namespaces).filter((m) => m.rule !== "return-count");
   const compared = new Set(namespaces);
   for (const fn of mergeBindings(bindings.functions.filter((f) => compared.has(f.namespace)))) {
     const declaration = surface.functions.get(`${fn.namespace}.${fn.name}`);
-    if (declaration) found.push(...returnKindMismatches(fn, declaration));
+    if (!declaration) continue;
+    found.push(...returnCountMismatches(fn, declaration));
+    found.push(...returnKindMismatches(fn, declaration));
   }
   return found;
 }
 
 // Every finding at every vendored imgui ref under `root`, sorted by key. A binding
 // table entry naming a C function the extractor cannot find throws, so a binding
-// it cannot read never passes as one with no finding.
+// it cannot read never passes as one with no finding. So do C++ that registers no
+// namespace and a `.script_api` that declares no table for a namespace its C++
+// registers: comparing the declared namespaces alone would read either ref as
+// having no finding, and `--write` would drop its verdicts.
 export async function oracleFindings(
   root: string = UPSTREAM_EXTENSIONS_DIR,
 ): Promise<Map<string, Mismatch>> {
@@ -180,12 +210,24 @@ export async function oracleFindings(
         `${key}: the binding extractor resolves no C function for:\n${bindings.unresolved.join("\n")}`,
       );
     }
+    const registered = [
+      ...new Set([...bindings.functions.map((fn) => fn.namespace), ...bindings.constants.keys()]),
+    ].sort();
+    if (registered.length === 0) {
+      throw new Error(`${key}: the C++ under ${dirname(file)} registers no namespace`);
+    }
     const declarations = await emitExtensionDeclarations(
       readFileSync(join(root, scriptApi), "utf8"),
       key,
     );
-    const surface = readEmittedSurface(declarations);
     const namespaces = declarations.map(({ namespace }) => namespace);
+    const undeclared = registered.filter((namespace) => !namespaces.includes(namespace));
+    if (undeclared.length > 0) {
+      throw new Error(
+        `${key}: ${scriptApi} declares no table for ${undeclared.join(", ")}, which its C++ registers`,
+      );
+    }
+    const surface = readEmittedSurface(declarations);
     for (const m of sourceMismatches(bindings, surface, namespaces)) {
       findings.push([`${key}:${mismatchKey(m)}`, m]);
     }

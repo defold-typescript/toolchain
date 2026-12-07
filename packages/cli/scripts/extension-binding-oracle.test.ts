@@ -3,19 +3,83 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { changedEvidence, type Mismatch } from "../../types/scripts/engine-binding-diff";
-import type { BindingFunction } from "../../types/scripts/engine-binding-extract";
+import type {
+  BindingExtraction,
+  BindingFunction,
+} from "../../types/scripts/engine-binding-extract";
 import { readVerdicts, type Verdict } from "../../types/scripts/engine-binding-verdicts";
 import type { DeclaredFunction } from "../../types/scripts/lua-kind";
 import {
   EXTENSION_BINDING_VERDICTS_FILE,
   oracleFindings,
   readEmittedSurface,
+  returnCountMismatches,
   returnKindMismatches,
   seedExtensionVerdicts,
+  sourceMismatches,
 } from "./extension-binding-oracle";
 
 const EMIT_TIMEOUT = 60_000;
 const WRITE_COMMAND = "bun packages/cli/scripts/extension-binding-oracle.ts --write";
+
+const IMGUI_KEY = "github.com/defold/extension-imgui@0.0.0";
+
+// A `.script_api` whose one root entry is `name`, typed `type`, documenting `text`.
+function scriptApiEntry(name: string, type: string): string[] {
+  return [
+    `- name: ${name}`,
+    `  type: ${type}`,
+    `  desc: ${name}`,
+    "  members:",
+    "  - name: text",
+    "    type: function",
+    "    desc: Draws text.",
+  ];
+}
+
+// C++ that defines `Imgui_Text` and registers `methods` under `imgui`.
+function registeringCpp(methods: readonly string[]): string[] {
+  return [
+    "static int Imgui_Text(lua_State* L) { return 0; }",
+    "static const luaL_reg Module_methods[] = {",
+    ...methods,
+    "  {0, 0}",
+    "};",
+    "static void LuaInit(lua_State* L) {",
+    '  luaL_register(L, "imgui", Module_methods);',
+    "  lua_pop(L, 1);",
+    "}",
+  ];
+}
+
+// `oracleFindings` over a vendored root holding one imgui ref, `IMGUI_KEY`,
+// whose `.script_api` and registering C++ hold the given lines.
+async function findingsOver(
+  scriptApiLines: readonly string[],
+  cppLines: readonly string[],
+): Promise<Map<string, Mismatch>> {
+  const base = "github.com/defold/extension-imgui/0.0.0/imgui";
+  const scriptApi = `${base}/api/imgui.script_api`;
+  const registration = `${base}/src/extension_imgui.cpp`;
+  const root = mkdtempSync(join(tmpdir(), "extension-oracle-"));
+  try {
+    const write = (path: string, text: string) => {
+      mkdirSync(dirname(join(root, path)), { recursive: true });
+      writeFileSync(join(root, path), text);
+    };
+    write(
+      "sources.json",
+      JSON.stringify({
+        [IMGUI_KEY]: { scriptApi, registration, sha256: { [scriptApi]: "0", [registration]: "0" } },
+      }),
+    );
+    write(scriptApi, scriptApiLines.join("\n"));
+    write(registration, cppLines.join("\n"));
+    return await oracleFindings(root);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
 
 function binding(returns: BindingFunction["returns"]): BindingFunction {
   return {
@@ -126,62 +190,153 @@ describe("readEmittedSurface refuses what it cannot read", () => {
       /ext\.f slot 1: symbol/,
     );
   });
+});
 
+describe("oracleFindings refuses a ref it cannot compare", () => {
   test(
     "a binding table naming a C function it never defines throws naming the source",
     async () => {
-      const key = "github.com/defold/extension-imgui@0.0.0";
-      const base = "github.com/defold/extension-imgui/0.0.0/imgui";
-      const scriptApi = `${base}/api/imgui.script_api`;
-      const registration = `${base}/src/extension_imgui.cpp`;
-      const root = mkdtempSync(join(tmpdir(), "extension-oracle-"));
-      try {
-        const write = (path: string, text: string) => {
-          mkdirSync(dirname(join(root, path)), { recursive: true });
-          writeFileSync(join(root, path), text);
-        };
-        write(
-          "sources.json",
-          JSON.stringify({
-            [key]: { scriptApi, registration, sha256: { [scriptApi]: "0", [registration]: "0" } },
-          }),
-        );
-        write(
-          scriptApi,
-          [
-            "- name: imgui",
-            "  type: table",
-            "  desc: imgui",
-            "  members:",
-            "  - name: text",
-            "    type: function",
-            "    desc: Draws text.",
-          ].join("\n"),
-        );
-        write(
-          registration,
-          [
-            "static int Imgui_Text(lua_State* L) { return 0; }",
-            "static const luaL_reg Module_methods[] = {",
-            '  {"text", Imgui_Text},',
-            '  {"missing", Imgui_Missing},',
-            "  {0, 0}",
-            "};",
-            "static void LuaInit(lua_State* L) {",
-            '  luaL_register(L, "imgui", Module_methods);',
-            "  lua_pop(L, 1);",
-            "}",
-          ].join("\n"),
-        );
-        await expect(oracleFindings(root)).rejects.toThrow(
-          /github\.com\/defold\/extension-imgui@0\.0\.0.*imgui\.missing -> Imgui_Missing not defined/s,
-        );
-      } finally {
-        rmSync(root, { recursive: true, force: true });
-      }
+      await expect(
+        findingsOver(
+          scriptApiEntry("imgui", "table"),
+          registeringCpp(['  {"text", Imgui_Text},', '  {"missing", Imgui_Missing},']),
+        ),
+      ).rejects.toThrow(
+        /github\.com\/defold\/extension-imgui@0\.0\.0.*imgui\.missing -> Imgui_Missing not defined/s,
+      );
     },
     EMIT_TIMEOUT,
   );
+
+  test(
+    "a registered namespace whose .script_api entry is not a table throws naming it",
+    async () => {
+      await expect(
+        findingsOver(
+          scriptApiEntry("imgui", "module"),
+          registeringCpp(['  {"text", Imgui_Text},']),
+        ),
+      ).rejects.toThrow(
+        /github\.com\/defold\/extension-imgui@0\.0\.0: \S+imgui\.script_api declares no table for imgui, which its C\+\+ registers/,
+      );
+    },
+    EMIT_TIMEOUT,
+  );
+
+  test(
+    "a registered namespace the .script_api names no table for throws naming it",
+    async () => {
+      await expect(
+        findingsOver(
+          scriptApiEntry("imgui_ext", "table"),
+          registeringCpp(['  {"text", Imgui_Text},']),
+        ),
+      ).rejects.toThrow(
+        /github\.com\/defold\/extension-imgui@0\.0\.0: \S+imgui\.script_api declares no table for imgui, which its C\+\+ registers/,
+      );
+    },
+    EMIT_TIMEOUT,
+  );
+
+  test(
+    "C++ that registers no namespace throws naming the source",
+    async () => {
+      await expect(
+        findingsOver(scriptApiEntry("imgui", "module"), [
+          "static int Imgui_Text(lua_State* L) { return 0; }",
+        ]),
+      ).rejects.toThrow(
+        /github\.com\/defold\/extension-imgui@0\.0\.0: the C\+\+ under \S+ registers no namespace/,
+      );
+    },
+    EMIT_TIMEOUT,
+  );
+});
+
+describe("return counts across signatures", () => {
+  const bound = (
+    maxArgs: number,
+    slots: BindingFunction["slots"],
+    returns: BindingFunction["returns"],
+  ): BindingExtraction => ({
+    functions: [
+      {
+        namespace: "ext",
+        name: "f",
+        cFunction: "Ext_F",
+        file: "ext.cpp",
+        minArgs: 0,
+        maxArgs,
+        slots,
+        returns,
+        manual: [],
+      },
+    ],
+    constants: new Map(),
+    constantFiles: new Map(),
+    unresolved: [],
+  });
+  const twoNumbers: BindingFunction["returns"] = { count: 2, kinds: [["number"], ["number"]] };
+
+  test(
+    "one signature returning fewer values is a finding though another agrees",
+    () => {
+      const surface = readEmittedSurface([
+        {
+          namespace: "ext",
+          contents: [
+            'declare module "ext" {',
+            "  function f(): LuaMultiReturn<[number, number]>;",
+            "  function f(id: number): number;",
+            "}",
+          ].join("\n"),
+        },
+      ]);
+      const bindings = bound(
+        1,
+        [{ index: 1, kinds: ["number"], optional: true, fields: [] }],
+        twoNumbers,
+      );
+      expect(sourceMismatches(bindings, surface, ["ext"])).toEqual([
+        { name: "ext.f", rule: "return-count", extracted: "2", declared: "2|1" },
+      ]);
+    },
+    EMIT_TIMEOUT,
+  );
+
+  test(
+    "a single signature's wrong count is one finding with the engine diff's evidence",
+    () => {
+      const surface = readEmittedSurface([
+        { namespace: "ext", contents: 'declare module "ext" { function f(): number; }' },
+      ]);
+      expect(sourceMismatches(bound(0, [], twoNumbers), surface, ["ext"])).toEqual([
+        { name: "ext.f", rule: "return-count", extracted: "2", declared: "1" },
+      ]);
+    },
+    EMIT_TIMEOUT,
+  );
+
+  test("a dynamic count, and a variadic signature beside an agreeing one, report nothing", () => {
+    expect(
+      returnCountMismatches(binding({ count: "dynamic", kinds: [["number"]] }), declared([])),
+    ).toEqual([]);
+    expect(
+      returnCountMismatches(binding(twoNumbers), {
+        ...declared([["number"], ["number"]]),
+        returnCounts: [2, "variadic"],
+      }),
+    ).toEqual([]);
+  });
+
+  test("a declaration with no signature reports the bound count", () => {
+    expect(
+      returnCountMismatches(binding(twoNumbers), {
+        ...declared([]),
+        returnCounts: [],
+      }),
+    ).toEqual([{ name: "ext.fn", rule: "return-count", extracted: "2", declared: "" }]);
+  });
 });
 
 describe("seedExtensionVerdicts", () => {
