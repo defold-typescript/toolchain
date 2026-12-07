@@ -15,6 +15,7 @@ const SPAWN_TEST_TIMEOUT_MS = 60_000;
 const RUNTIME_EXPORTS = [
   "readZip",
   "scriptApiToFixtureJson",
+  "scriptApiTablesToFixtureJson",
   "generateModuleDeclaration",
   "buildVersionedSurfaceFiles",
   "materializeVersionedSurface",

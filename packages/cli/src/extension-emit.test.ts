@@ -254,6 +254,15 @@ describe("emitExtensionDeclarations", () => {
       "resolve: https://x/a.zip#ext/api/a.script_api: scriptApiToRefDoc: top-level table is missing a `name`",
     );
   });
+
+  test("a root that is not a list names resolve and the file", async () => {
+    const mapping = "name: twin\ntype: table\nmembers:\n  - name: greet\n    type: function\n";
+    await expect(
+      emitExtensionDeclarations(mapping, "https://x/a.zip#ext/api/a.script_api"),
+    ).rejects.toThrow(
+      "resolve: https://x/a.zip#ext/api/a.script_api: scriptApiTableDocs: expected a top-level YAML list",
+    );
+  });
 });
 
 const COMPLETE = `

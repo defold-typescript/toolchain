@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { resolveTypesPackageRoot } from "../api-registry";
-import { type ApiDocJson, convertChunks, type ScriptApiLowering } from "../extension-emit";
+import { type ApiDocJson, lowerScriptApiTables, type ScriptApiLowering } from "../extension-emit";
 import { LANE_EVALUATIONS_ROOT } from "./lane-evaluations";
 import { readLibraryData } from "./library-data";
 
@@ -345,7 +345,7 @@ export async function syncDefoldExtensions(
     for (const path of paths.sort()) {
       const url = rawUrl(repo.name, pin.ref, path);
       const text = await github.fetchText(url);
-      for (const doc of convertChunks(text, url, lowering, "defold-extensions")) {
+      for (const doc of lowerScriptApiTables(text, url, lowering, "defold-extensions")) {
         docs.push({ path, namespace: doc.info.namespace });
         docJson.set(docKey(repoUrl, path, doc.info.namespace), doc);
       }
@@ -400,13 +400,13 @@ export async function reconvertDefoldExtensions(
     const name = repoName(entry.repo);
     const converted = new Map<string, ApiDocJson[]>();
     for (const doc of entry.docs) {
-      let chunks = converted.get(doc.path);
-      if (!chunks) {
+      let tables = converted.get(doc.path);
+      if (!tables) {
         const url = rawUrl(name, entry.ref, doc.path);
-        chunks = convertChunks(await fetchText(url), url, lowering, "defold-extensions");
-        converted.set(doc.path, chunks);
+        tables = lowerScriptApiTables(await fetchText(url), url, lowering, "defold-extensions");
+        converted.set(doc.path, tables);
       }
-      const json = chunks.find((chunk) => chunk.info.namespace === doc.namespace);
+      const json = tables.find((table) => table.info.namespace === doc.namespace);
       if (!json) {
         throw new Error(
           `defold-extensions: ${name}@${entry.ref} ${doc.path} no longer declares namespace "${doc.namespace}".`,

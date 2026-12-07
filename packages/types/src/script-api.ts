@@ -291,29 +291,31 @@ export function scriptApiToRefDoc(parsed: unknown): RefDoc {
 }
 
 /**
- * One `.script_api` may declare several top-level tables (`extension-rive`
- * ships `rive` and `rive.cmd` in one file), which `scriptApiToRefDoc` rejects.
- * The root sequence's indentation is that of the first list item, and each item
- * at that indentation, whether `- name:` or a bare `-` line, is split into its
- * own one-entry document, so each table lowers on its own; a chunk holding no
- * list item is dropped. CRLF line endings are read as LF, since a chunk cut
- * before a CRLF would end in a lone `\r` that YAML keeps in the last value.
+ * `yaml` refuses a byte order mark directly before a block sequence's first
+ * `-`, which YAML allows at the start of a stream and an archive read as UTF-8
+ * keeps, so one leading mark is dropped before parsing.
  */
-export function splitTopLevelEntries(text: string): string[] {
-  const lines = text.replaceAll("\r\n", "\n").split("\n");
-  const indent = lines.map((line) => LIST_ITEM.exec(line)?.[1]).find((i) => i !== undefined);
-  if (indent === undefined) return [];
-  const startsItem = (line: string): boolean =>
-    line.startsWith(`${indent}-`) && /^(?: |$)/.test(line.slice(indent.length + 1));
-  const chunks: string[][] = [];
-  for (const line of lines) {
-    if (startsItem(line) || chunks.length === 0) chunks.push([]);
-    chunks.at(-1)?.push(line);
-  }
-  return chunks.filter((chunk) => chunk.some(startsItem)).map((chunk) => chunk.join("\n"));
+function parseScriptApiYaml(text: string): unknown {
+  return parse(text.startsWith("\uFEFF") ? text.slice(1) : text);
 }
 
-const LIST_ITEM = /^( *)-(?: |$)/;
+/**
+ * One `.script_api` may declare several top-level tables (`extension-rive`
+ * ships `rive` and `rive.cmd` in one file), which `scriptApiToRefDoc` rejects.
+ * The file is parsed once, in whatever style its root list is written, and each
+ * `type: table` entry of that list is lowered on its own, in file order. An
+ * empty or comment-only file declares nothing; a root that is not a list throws.
+ */
+export function scriptApiTableDocs(yamlText: string): RefDoc[] {
+  const root = parseScriptApiYaml(yamlText);
+  if (root === null) return [];
+  if (!Array.isArray(root)) {
+    throw new Error("scriptApiTableDocs: expected a top-level YAML list");
+  }
+  return root
+    .filter((entry) => isRecord(entry) && entry.type === "table")
+    .map((entry) => scriptApiToRefDoc([entry]));
+}
 
 /**
  * Lower a `.script_api` YAML text with `scriptApiToRefDoc`, then apply
@@ -321,5 +323,13 @@ const LIST_ITEM = /^( *)-(?: |$)/;
  * extension's C++ registers otherwise as the C++ registers it.
  */
 export function parseScriptApi(yamlText: string): RefDoc {
-  return applyScriptApiCorrections(scriptApiToRefDoc(parse(yamlText))).doc;
+  return applyScriptApiCorrections(scriptApiToRefDoc(parseScriptApiYaml(yamlText))).doc;
+}
+
+/**
+ * Lower every table of a `.script_api` with `scriptApiTableDocs`, then apply
+ * `SCRIPT_API_CORRECTIONS` to each, as `parseScriptApi` does for one.
+ */
+export function parseScriptApiTables(yamlText: string): RefDoc[] {
+  return scriptApiTableDocs(yamlText).map((doc) => applyScriptApiCorrections(doc).doc);
 }

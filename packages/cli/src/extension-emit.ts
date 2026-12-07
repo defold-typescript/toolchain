@@ -1,9 +1,9 @@
 // Pure parse->emit core of the `[dependencies]`-driven extension typing pipeline.
 // Given one extension `.script_api` (YAML) text it produces one `.d.ts`
 // declaration per top-level table — a `@globalTable` module, or an engine
-// namespace's ambient form — lowering each table through `convertChunks`, the
-// survey's own per-table lowering (`splitTopLevelEntries` then
-// `scriptApiToFixtureJson`, YAML -> core ref-doc JSON), and feeding it to
+// namespace's ambient form — lowering each table through `lowerScriptApiTables`,
+// the survey's own per-table lowering (`scriptApiTablesToFixtureJson`, one parse
+// of the YAML -> one core ref-doc JSON per table), and feeding it to
 // `generateGlobalTableDeclaration`, the same call regen uses to write the
 // committed extension goldens (`packages/types/extension-goldens/`). Each
 // namespace is read from its table's own `name`, never a caller argument.
@@ -26,8 +26,7 @@ export interface EmittedExtension {
 
 // The `cli-runtime` functions that lower a `.script_api` table by table.
 export interface ScriptApiLowering {
-  scriptApiToFixtureJson: (text: string) => string;
-  splitTopLevelEntries: (text: string) => string[];
+  scriptApiTablesToFixtureJson: (text: string) => string[];
 }
 
 export interface ApiDocJson {
@@ -72,26 +71,23 @@ async function loadEmitter(): Promise<ScriptApiLowering & RegenModule> {
 }
 
 // Lower every top-level table in one `.script_api` to ref-doc JSON, each its own
-// doc as `b2d` and `b2d.body` are, skipping chunks that declare no table and
-// naming the `label` and `source` on any other error. `resolve`, the survey and
-// registration parity all lower through here, so a survey page shows what
-// `resolve` declares for its table.
-export function convertChunks(
+// doc as `b2d` and `b2d.body` are, naming the `label` and `source` on any error.
+// A file with no table yields none. `resolve`, the survey and registration
+// parity all lower through here, so a survey page shows what `resolve` declares
+// for its table.
+export function lowerScriptApiTables(
   text: string,
   source: string,
   lowering: ScriptApiLowering,
   label: string,
 ): ApiDocJson[] {
-  const docs: ApiDocJson[] = [];
-  for (const chunk of lowering.splitTopLevelEntries(text)) {
-    try {
-      docs.push(JSON.parse(lowering.scriptApiToFixtureJson(chunk)));
-    } catch (error) {
-      if (/no top-level `type: table`/.test((error as Error).message)) continue;
-      throw new Error(`${label}: ${source}: ${(error as Error).message}`);
-    }
+  try {
+    return lowering
+      .scriptApiTablesToFixtureJson(text)
+      .map((json) => JSON.parse(json) as ApiDocJson);
+  } catch (error) {
+    throw new Error(`${label}: ${source}: ${(error as Error).message}`);
   }
-  return docs;
 }
 
 // The regen entry for one extension doc, shared by its declaration and its
@@ -158,7 +154,7 @@ export async function emitExtensionDeclarations(
   classifications: LibraryIndexSlotClassifications = new Map(),
   engine: ReadonlySet<string> = engineNamespaces(),
 ): Promise<EmittedExtension[]> {
-  const docs = convertChunks(scriptApiYaml, source, await loadEmitter(), "resolve");
+  const docs = lowerScriptApiTables(scriptApiYaml, source, await loadEmitter(), "resolve");
   const emitted: EmittedExtension[] = [];
   for (const doc of docs) {
     emitted.push(await emitExtensionDeclarationFromDoc(doc, pages, classifications, engine));

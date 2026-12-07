@@ -14,11 +14,9 @@ import {
   type ScriptApiReplacement,
   scriptApiSignature,
   scriptApiSurface,
-  scriptApiToRefDoc,
-  splitTopLevelEntries,
+  scriptApiTableDocs,
 } from "@defold-typescript/types";
-import { scriptApiToFixtureJson } from "@defold-typescript/types/cli-runtime";
-import { parse } from "yaml";
+import { scriptApiTablesToFixtureJson } from "@defold-typescript/types/cli-runtime";
 import { LIBRARY_DATA_DIR } from "./package-root";
 import type { RegistrationEntry } from "./parse-native-registration";
 import {
@@ -50,9 +48,7 @@ function read(path: string): string {
 // Each top-level table of a source's `.script_api`, lowered on its own, as the
 // survey lowers it: rive's one file declares both `rive` and `rive.cmd`.
 function rawDocs(key: string): RefDoc[] {
-  return splitTopLevelEntries(read(source(key).scriptApi)).map((chunk) =>
-    scriptApiToRefDoc(parse(chunk)),
-  );
+  return scriptApiTableDocs(read(source(key).scriptApi));
 }
 
 function source(key: string): VendoredSource & { scriptApi: string } {
@@ -275,8 +271,8 @@ describe("corrected vendored docs", () => {
   for (const [key, { scriptApi }] of CORRECTION_SOURCES) {
     test(`${key} declares only functions its C++ registers, at the path it registers them, table by table`, () => {
       const registered = registeredPaths(key);
-      const docs = splitTopLevelEntries(read(scriptApi)).map(
-        (chunk) => JSON.parse(scriptApiToFixtureJson(chunk)) as RefDoc,
+      const docs = scriptApiTablesToFixtureJson(read(scriptApi)).map(
+        (json) => JSON.parse(json) as RefDoc,
       );
       const declared = docs.flatMap((doc) =>
         doc.elements.filter(isFunction).map(({ name }) => name),
@@ -450,8 +446,7 @@ describe("committed Defold-extension survey pages", () => {
 
   test("equal the lowering of their vendored .script_api", () => {
     const lowered = vendoredSurveyPages(UPSTREAM, LIBRARY_DATA_DIR, {
-      scriptApiToFixtureJson,
-      splitTopLevelEntries,
+      scriptApiTablesToFixtureJson,
     });
     expect(lowered.length).toBeGreaterThan(0);
     const stale = lowered
