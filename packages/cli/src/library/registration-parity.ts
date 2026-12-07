@@ -256,22 +256,24 @@ export interface SurveyLibrary {
   docs: { page: string; namespace: string; path: string }[];
 }
 
-/** The survey libraries that ship a `.script_api`, in manifest order. */
-export function readSurveyLibraries(dataDir: string): SurveyLibrary[] {
+function readManifestLibraries(dataDir: string): SurveyLibrary[] {
   const { libraries } = JSON.parse(
     readFileSync(join(dataDir, DEFOLD_EXTENSIONS_FILE), "utf8"),
   ) as DefoldExtensionsManifest;
-  return libraries
-    .filter(({ docs }) => docs.length > 0)
-    .map(({ repo, ref, docs }) => {
-      const name = repo.replace(/^https:\/\//, "");
-      return {
-        key: `${name}@${ref}`,
-        repo: name,
-        ref,
-        docs: docs.map(({ page, namespace, path }) => ({ page, namespace, path })),
-      };
-    });
+  return libraries.map(({ repo, ref, docs }) => {
+    const name = repo.replace(/^https:\/\//, "");
+    return {
+      key: `${name}@${ref}`,
+      repo: name,
+      ref,
+      docs: docs.map(({ page, namespace, path }) => ({ page, namespace, path })),
+    };
+  });
+}
+
+/** The survey libraries that ship a `.script_api`, in manifest order. */
+export function readSurveyLibraries(dataDir: string): SurveyLibrary[] {
+  return readManifestLibraries(dataDir).filter(({ docs }) => docs.length > 0);
 }
 
 export interface DocPage {
@@ -305,7 +307,8 @@ export function readSurveyPages(dataDir: string, library: SurveyLibrary): DocPag
 /**
  * Each survey page lowered from the `.script_api` its library vendors at the
  * survey pin, lowered from that copy the way the survey lowers it: what the
- * committed `defold-extensions/api-doc/<page>.json` must be. A page lowered from
+ * committed `defold-extensions/api-doc/<page>.json` must be. Every library the
+ * manifest lists is checked, including one with no pages. A page lowered from
  * another of the library's files is left out. A vendored copy no page is lowered
  * from, or a kept page whose namespace the copy does not declare, throws naming
  * it.
@@ -316,7 +319,7 @@ export function vendoredSurveyPages(
   toFixtureJson: SyncApiDocsModule["scriptApiToFixtureJson"],
 ): { page: string; doc: ApiDocJson }[] {
   const sources = readVendoredSources(upstreamRoot);
-  return readSurveyLibraries(dataDir).flatMap((library) => {
+  return readManifestLibraries(dataDir).flatMap((library) => {
     const scriptApi = sources[library.key]?.scriptApi;
     if (scriptApi === undefined) return [];
     const vendoredPath = scriptApi.slice(`${library.repo}/${library.ref}/`.length);
