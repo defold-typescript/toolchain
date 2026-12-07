@@ -15,6 +15,7 @@ import {
   scriptApiSignature,
   scriptApiSurface,
   scriptApiToRefDoc,
+  splitTopLevelEntries,
 } from "@defold-typescript/types";
 import { scriptApiToFixtureJson } from "@defold-typescript/types/cli-runtime";
 import { parse } from "yaml";
@@ -44,6 +45,14 @@ const CORRECTION_SOURCES: [string, VendoredSource & { scriptApi: string }][] = O
 
 function read(path: string): string {
   return readFileSync(join(UPSTREAM, path), "utf8");
+}
+
+// Each top-level table of a source's `.script_api`, lowered on its own, as the
+// survey lowers it: rive's one file declares both `rive` and `rive.cmd`.
+function rawDocs(key: string): RefDoc[] {
+  return splitTopLevelEntries(read(source(key).scriptApi)).map((chunk) =>
+    scriptApiToRefDoc(parse(chunk)),
+  );
 }
 
 function source(key: string): VendoredSource & { scriptApi: string } {
@@ -114,17 +123,29 @@ function vendoredFiles(dir: string): string[] {
 
 const REGISTERED = /^\{\s*"(\w+)",\s*(\w+)\s*\}$/;
 
-// The definition of `[static] int <name>(lua_State* L)`, up to its column-0
-// closing brace; `undefined` when the text defines no such function. A
-// prototype ends in `;`, not `{`, so it is never taken for the body.
+function cFunctionSignature(name: string): string {
+  return `\\b(?:static\\s+)?int\\s+${name}\\s*\\(\\s*lua_State\\s*\\*\\s*L\\s*\\)\\s*\\{`;
+}
+
+// The definition of `[static] int <name>(lua_State* L)`, up to the first line
+// that is its signature line's own indentation followed by `}`, so a function
+// indented inside a namespace ends at its own brace; `undefined` when the text
+// defines no such function. A prototype ends in `;`, not `{`, so it is never
+// taken for the body.
 function findCFunctionBody(text: string, name: string): string | undefined {
-  const start = text.search(
-    new RegExp(`\\b(?:static\\s+)?int\\s+${name}\\s*\\(\\s*lua_State\\s*\\*\\s*L\\s*\\)\\s*\\{`),
-  );
+  const start = text.search(new RegExp(cFunctionSignature(name)));
   if (start < 0) return undefined;
-  const end = text.slice(start).search(/\r?\n\}/);
-  if (end < 0) throw new Error(`C function ${name} has no closing brace at column 0`);
+  const lineStart = text.lastIndexOf("\n", start) + 1;
+  const indent = /^[ \t]*/.exec(text.slice(lineStart))?.[0] ?? "";
+  const end = text.slice(start).search(new RegExp(`\\r?\\n${indent}\\}`));
+  if (end < 0) throw new Error(`C function ${name} has no closing brace at its own indentation`);
   return text.slice(start, start + end);
+}
+
+// How many `int <name>(lua_State* L) {` definitions a body holds: one when it is
+// bounded by its own closing brace.
+function cFunctionSignatures(body: string): number {
+  return body.match(new RegExp(cFunctionSignature("\\w+"), "g"))?.length ?? 0;
 }
 
 function cFunctionBody(text: string, name: string): string {
@@ -181,6 +202,12 @@ function evidenceProblems(
     }
     const bound = boundBody(key, vendored, file, cName);
     if (typeof bound === "string") return [`${name}: ${bound}`];
+    const signatures = cFunctionSignatures(bound.body);
+    if (signatures !== 1) {
+      return [
+        `${name}: the body read for ${cName} in ${bound.file} holds ${signatures} C functions`,
+      ];
+    }
     return binding.body
       .filter((line) => !bound.body.includes(line))
       .map((line) => `${name}: ${cName} in ${bound.file} does not contain ${line}`);
@@ -245,10 +272,14 @@ describe("vendored upstream extension copies", () => {
 
 describe("corrected vendored docs", () => {
   for (const [key, { scriptApi }] of CORRECTION_SOURCES) {
-    test(`${key} declares only functions its C++ registers, at the path it registers them`, () => {
+    test(`${key} declares only functions its C++ registers, at the path it registers them, table by table`, () => {
       const registered = registeredPaths(key);
-      const doc = JSON.parse(scriptApiToFixtureJson(read(scriptApi))) as RefDoc;
-      const declared = doc.elements.filter(isFunction).map(({ name }) => name);
+      const docs = splitTopLevelEntries(read(scriptApi)).map(
+        (chunk) => JSON.parse(scriptApiToFixtureJson(chunk)) as RefDoc,
+      );
+      const declared = docs.flatMap((doc) =>
+        doc.elements.filter(isFunction).map(({ name }) => name),
+      );
       expect(declared.length).toBeGreaterThan(0);
       expect(declared.filter((name) => !registered.has(name))).toEqual([]);
     });
@@ -256,23 +287,26 @@ describe("corrected vendored docs", () => {
 });
 
 describe("SCRIPT_API_CORRECTIONS", () => {
-  test("every entry applies to the raw lowering of every source it lists", () => {
+  test("every entry applies to the raw lowering of one table of every source it lists", () => {
     for (const entry of SCRIPT_API_CORRECTIONS) {
       for (const key of entry.sources) {
-        const raw = scriptApiToRefDoc(parse(read(source(key).scriptApi)));
-        const { applied } = applyScriptApiCorrections(raw);
-        expect({ entry: entryLabel(entry), key, applied: applied.includes(entry) }).toEqual({
+        const docs = rawDocs(key);
+        const applying = docs.filter((raw) =>
+          applyScriptApiCorrections(raw).applied.includes(entry),
+        );
+        expect({ entry: entryLabel(entry), key, tables: applying.length }).toEqual({
           entry: entryLabel(entry),
           key,
-          applied: true,
+          tables: 1,
         });
         if (entry.kind !== "add") continue;
+        const pinned = docs.filter((raw) => entry.surfaces.includes(scriptApiSurface(raw)));
         expect({
           entry: entryLabel(entry),
           key,
-          surfacePinned: entry.surfaces.includes(scriptApiSurface(raw)),
-          documented: raw.elements.some(({ name }) => name === entry.name),
-        }).toEqual({ entry: entryLabel(entry), key, surfacePinned: true, documented: false });
+          surfacePinned: pinned.length,
+          documented: docs.some((raw) => raw.elements.some(({ name }) => name === entry.name)),
+        }).toEqual({ entry: entryLabel(entry), key, surfacePinned: 1, documented: false });
       }
     }
   });

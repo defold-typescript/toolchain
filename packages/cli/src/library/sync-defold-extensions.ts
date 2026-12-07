@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { splitTopLevelEntries } from "@defold-typescript/types";
 import { resolveTypesPackageRoot } from "../api-registry";
 import { LANE_EVALUATIONS_ROOT } from "./lane-evaluations";
 import { readLibraryData } from "./library-data";
@@ -300,21 +301,6 @@ function docKey(repoUrl: string, path: string, namespace: string): string {
   return `${repoUrl}#${path}#${namespace}`;
 }
 
-/**
- * One `.script_api` may declare several top-level tables (`extension-rive`
- * ships `rive` and `rive.cmd` in one file), which the shared ref-doc parser
- * rejects. Each column-0 list item is split into its own one-entry document so
- * every table becomes its own page, as `b2d` and `b2d.body` are.
- */
-export function splitTopLevelEntries(text: string): string[] {
-  const chunks: string[][] = [];
-  for (const line of text.split("\n")) {
-    if (line.startsWith("- ") || chunks.length === 0) chunks.push([]);
-    chunks.at(-1)?.push(line);
-  }
-  return chunks.map((lines) => lines.join("\n")).filter((chunk) => /^- /m.test(chunk));
-}
-
 function rawUrl(name: string, ref: string, path: string): string {
   return `https://raw.githubusercontent.com/${ORG}/${name}/${ref}/${path}`;
 }
@@ -323,9 +309,9 @@ export interface ApiDocJson {
   info: { namespace: string };
 }
 
-// Lower every top-level table in one fetched `.script_api` to ref-doc JSON,
-// skipping chunks that declare no table and naming the `label` and URL on any
-// other error.
+// Lower every top-level table in one fetched `.script_api` to ref-doc JSON, each
+// its own page as `b2d` and `b2d.body` are, skipping chunks that declare no table
+// and naming the `label` and URL on any other error.
 export function convertChunks(
   text: string,
   url: string,

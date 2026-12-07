@@ -1,4 +1,6 @@
 import { describe, expect, it } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { parse } from "yaml";
 import { EXTENSION_GOLDEN_MANIFEST } from "../scripts/extension-goldens";
 import { parseDefoldApiDoc } from "./api-doc";
@@ -9,6 +11,7 @@ import {
   type RefDoc,
   type RefDocFunctionElement,
   scriptApiToRefDoc,
+  splitTopLevelEntries,
 } from "./script-api";
 
 const SAMPLE = `
@@ -921,5 +924,45 @@ describe("scriptApiToRefDoc bracketed slots", () => {
       "function open_file(callback: (...args: unknown[]) => unknown): number;",
       "function open_file(options: PlainTable | undefined, callback: (...args: unknown[]) => unknown): number;",
     ]);
+  });
+});
+
+describe("splitTopLevelEntries", () => {
+  const UPSTREAM = join(import.meta.dir, "..", "fixtures", "upstream-extensions");
+  const SOURCES = JSON.parse(readFileSync(join(UPSTREAM, "sources.json"), "utf8")) as Record<
+    string,
+    { scriptApi?: string }
+  >;
+
+  function vendoredDoc(key: string): string {
+    const scriptApi = SOURCES[key]?.scriptApi;
+    if (scriptApi === undefined) throw new Error(`no vendored .script_api for ${key}`);
+    return readFileSync(join(UPSTREAM, scriptApi), "utf8");
+  }
+
+  it("splits rive's vendored .script_api into its rive and rive.cmd tables, each lowering on its own", () => {
+    const text = vendoredDoc("github.com/defold/extension-rive@13.1.0");
+    expect(() => scriptApiToRefDoc(parse(text))).toThrow("found multiple");
+
+    const chunks = splitTopLevelEntries(text);
+
+    expect(chunks).toHaveLength(2);
+    expect(chunks.map((chunk) => scriptApiToRefDoc(parse(chunk)).info.namespace)).toEqual([
+      "rive",
+      "rive.cmd",
+    ]);
+    expect(chunks.join("\n")).toBe(text);
+  });
+
+  it("returns a single-table .script_api as one chunk equal to its text", () => {
+    const text = vendoredDoc(
+      "github.com/defold/extension-onion-runtime@ad12c4bba8dd286cb39be1151dfc5abcd8d87f70",
+    );
+
+    expect(splitTopLevelEntries(text)).toEqual([text]);
+  });
+
+  it("drops a leading chunk that holds no list item", () => {
+    expect(splitTopLevelEntries(`# header\n${SAMPLE.trimStart()}`)).toEqual([SAMPLE.trimStart()]);
   });
 });

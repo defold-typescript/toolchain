@@ -291,6 +291,21 @@ export function scriptApiToRefDoc(parsed: unknown): RefDoc {
 }
 
 /**
+ * One `.script_api` may declare several top-level tables (`extension-rive`
+ * ships `rive` and `rive.cmd` in one file), which `scriptApiToRefDoc` rejects.
+ * Each column-0 list item is split into its own one-entry document, so each
+ * table lowers on its own; a chunk holding no list item is dropped.
+ */
+export function splitTopLevelEntries(text: string): string[] {
+  const chunks: string[][] = [];
+  for (const line of text.split("\n")) {
+    if (line.startsWith("- ") || chunks.length === 0) chunks.push([]);
+    chunks.at(-1)?.push(line);
+  }
+  return chunks.map((lines) => lines.join("\n")).filter((chunk) => /^- /m.test(chunk));
+}
+
+/**
  * Lower a `.script_api` YAML text with `scriptApiToRefDoc`, then apply
  * `SCRIPT_API_CORRECTIONS`, so every consumer reads a documented element the
  * extension's C++ registers otherwise as the C++ registers it.

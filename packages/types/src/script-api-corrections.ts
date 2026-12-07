@@ -121,6 +121,10 @@ const MPEG = "github.com/defold/extension-videoplayer-mpeg@1.1.1";
 const REALTIME = "github.com/defold/extension-photon-realtime@1.0.0";
 const STEAM = "github.com/defold/extension-steam@1.15.0";
 const STEAM_SURFACE = "1c7cadc3ffd11c88";
+const ONION = "github.com/defold/extension-onion-runtime@ad12c4bba8dd286cb39be1151dfc5abcd8d87f70";
+const ONION_SURFACE = "ae1a8c64cb05f1de";
+const RIVE = "github.com/defold/extension-rive@13.1.0";
+const RIVE_SURFACE = "9431043887d3bb0c";
 
 const DRAG_DROP_FLAGS = "`ImGuiDragDropFlags` bits; `0` when left out.";
 
@@ -136,6 +140,92 @@ const TEXT_GETSIZE_SIZE = [
 function protoDrop(signature: string): ScriptApiDrop {
   return { kind: "drop", sources: [PROTO], upstream: [signature] };
 }
+
+const ONION_MODEL = slot("url", ["string", "hash", "url"], "The Onion model.");
+
+// The C++ fills each info table through an `Onion::Script_Fill*` function no
+// vendored file defines, so its fields are unknown.
+function onionInfo(
+  name: string,
+  description: string,
+  parameters: RefDocParameter[],
+  result: RefDocParameter,
+  binding: ScriptApiAddition["binding"],
+): ScriptApiAddition {
+  return {
+    kind: "add",
+    sources: [ONION],
+    surfaces: [ONION_SURFACE],
+    name,
+    description,
+    calls: [{ parameters, returnvalues: [result] }],
+    binding,
+  };
+}
+
+function onionCommand(
+  name: string,
+  description: string,
+  parameters: RefDocParameter[],
+  binding: ScriptApiAddition["binding"],
+): ScriptApiAddition {
+  return {
+    kind: "add",
+    sources: [ONION],
+    surfaces: [ONION_SURFACE],
+    name,
+    description,
+    calls: [{ parameters, returnvalues: [] }],
+    binding,
+  };
+}
+
+interface RiveListener {
+  name: string;
+  /** The listener C++ doc comment's text, line by line. */
+  description: string;
+  callbackDoc: string;
+  events: string[];
+  dataDoc: string;
+  data: RefDocParameter[];
+  registered: string;
+  listener: string;
+}
+
+// Each listener setter hands slot 1 to `SetListenerCallback`, which clears the
+// listener on `nil` and otherwise passes the slot to `dmScript::CreateCallback`,
+// which raises unless it is a function: an absent slot is not `nil`, so the
+// callback must be passed and may be `nil`.
+function riveListener(listener: RiveListener): ScriptApiAddition {
+  return {
+    kind: "add",
+    sources: [RIVE],
+    surfaces: [RIVE_SURFACE],
+    name: listener.name,
+    description: listener.description,
+    calls: [
+      {
+        parameters: [
+          {
+            ...slot("callback", ["function(self, event, data)", "nil"], listener.callbackDoc),
+            fields: [
+              slot("self", ["object"], "The calling script instance."),
+              slot("event", ["string"], `One of ${listener.events.join(", ")}`),
+              { ...slot("data", ["table"], listener.dataDoc), fields: listener.data },
+            ],
+          },
+        ],
+        returnvalues: [],
+      },
+    ],
+    binding: {
+      registered: listener.registered,
+      body: [`return SetListenerCallback(L, &${listener.listener});`],
+    },
+  };
+}
+
+const RIVE_ERROR = (doc: string) => slot("error", ["string"], doc);
 
 /**
  * Elements whose `.script_api` names a function the extension's C++ never
@@ -580,6 +670,298 @@ export const SCRIPT_API_CORRECTIONS: readonly ScriptApiCorrection[] = [
     binding: {
       registered: '{ "user_stats_request_current_stats", SteamUserStats_RequestCurrentStats }',
       body: ['dmLogInfo("SteamUserStats_RequestCurrentStats is no longer needed");', "return 0;"],
+    },
+  },
+  onionInfo(
+    "onion.get_symbol_groups_info",
+    "Returns a new table the Onion runtime fills with the loaded symbol groups' info.",
+    [],
+    slot("symbol_groups", ["table"], "The symbol groups' info."),
+    {
+      registered: '{"get_symbol_groups_info",           GetSymbolGroupsInfo}',
+      body: ["lua_newtable(L);", "Onion::Script_FillSymbolGroupsInfo(L);", "return 1;"],
+    },
+  ),
+  onionInfo(
+    "onion.get_entities_info",
+    "Returns a new table the Onion runtime fills with the loaded entities' info.",
+    [],
+    slot("entities", ["table"], "The entities' info."),
+    {
+      registered: '{"get_entities_info",                GetEntitiesInfo}',
+      body: ["lua_newtable(L);", "Onion::Script_FillEntitiesInfo(L);", "return 1;"],
+    },
+  ),
+  onionInfo(
+    "onion.get_animations_info",
+    "Returns a new table the Onion runtime fills with the info of an entity's animations.",
+    [slot("entity", ["string", "hash"], "Id of the entity.")],
+    slot("animations", ["table"], "The entity's animations' info."),
+    {
+      registered: '{"get_animations_info",              GetAnimationsInfo}',
+      body: [
+        "dmhash_t hash_entity_name = dmScript::CheckHashOrString(L, 1);",
+        "Onion::Script_FillAnimationsFromEntityInfo(L, hash_entity_name);",
+        "return 1;",
+      ],
+    },
+  ),
+  onionInfo(
+    "onion.get_current_frame_id",
+    "Returns the id of the frame an Onion model shows.",
+    [ONION_MODEL],
+    slot("frame_id", ["number"], "The current frame id."),
+    {
+      registered: '{"get_current_frame_id",             GetCurrentFrameId}',
+      body: [
+        "dmScript::GetComponentFromLua(L, 1, ONION_MODEL_EXT, 0, (void**) &component, 0);",
+        "uint32_t result = Onion::ComponentGetCurrentFrameId(component);",
+        "lua_pushinteger(L, result);",
+      ],
+    },
+  ),
+  onionInfo(
+    "onion.get_number_frames",
+    "Returns how many frames an Onion model has.",
+    [ONION_MODEL],
+    slot("frames", ["number"], "The number of frames."),
+    {
+      registered: '{"get_number_frames",                GetNumberFrames}',
+      body: [
+        "dmScript::GetComponentFromLua(L, 1, ONION_MODEL_EXT, 0, (void**) &component, 0);",
+        "uint32_t result = Onion::ComponentGetNumberFrames(component);",
+        "lua_pushinteger(L, result);",
+      ],
+    },
+  ),
+  onionCommand(
+    "onion.service.event_debug_draw_listner",
+    "Registers the callback the Onion runtime calls to debug draw. Only the first call registers one; a later call logs an error and keeps it.",
+    [slot("callback", ["function"], "The debug draw callback.")],
+    {
+      registered: '{"event_debug_draw_listner",    EventDebugDrawListner}',
+      body: [
+        'dmLogError("Callback event_debug_draw_listner already registered.");',
+        "luaL_checktype(L, 1, LUA_TFUNCTION);",
+        "return 0;",
+      ],
+    },
+  ),
+  onionCommand("onion.service.release_storage", "Releases the Onion runtime's storage.", [], {
+    registered: '{"release_storage",             ReleaseStorage}',
+    body: ["Onion::ReleaseStorage();", "return 0;"],
+  }),
+  onionCommand(
+    "onion.service.load_symbol_group",
+    "Loads a symbol group from a buffer's bytes. Nothing is loaded when the bytes cannot be read.",
+    [slot("buffer", ["buffer"], "The symbol group data.")],
+    {
+      registered: '{"load_symbol_group",           LoadSymbolGroup}',
+      body: [
+        "dmBuffer::HBuffer buffer = dmScript::CheckBufferUnpack(L, 1);",
+        "Onion::LoadSymbolGroupResource(UNKNOWN_FILENAME, data, size);",
+        "return 0;",
+      ],
+    },
+  ),
+  onionCommand(
+    "onion.service.load_anim",
+    "Loads an animation from a buffer's bytes. Nothing is loaded when the bytes cannot be read.",
+    [slot("buffer", ["buffer"], "The animation data.")],
+    {
+      registered: '{"load_anim",                   LoadAnim}',
+      body: [
+        "dmBuffer::HBuffer buffer = dmScript::CheckBufferUnpack(L, 1);",
+        "Onion::LoadAnimResource(UNKNOWN_FILENAME, data, size);",
+        "return 0;",
+      ],
+    },
+  ),
+  onionCommand(
+    "onion.service.bind_atlas",
+    "Binds an atlas to the Onion runtime.",
+    [slot("atlas", ["string", "hash"], "The atlas name.")],
+    {
+      registered: '{"bind_atlas",                  BindAtlas}',
+      body: [
+        "dmhash_t hash_atlas_name = dmScript::CheckHashOrString(L, 1);",
+        "Onion::BindAtlasResource(hash_atlas_name);",
+        "return 0;",
+      ],
+    },
+  ),
+  onionCommand(
+    "onion.service.set_frame_force",
+    "Forces an Onion model to a frame.",
+    [
+      ONION_MODEL,
+      slot("frame", ["number"], "The frame to force; `-1` when left out or not a number.", true),
+    ],
+    {
+      registered: '{"set_frame_force",             SetFrameForce}',
+      body: [
+        "int32_t frame = -1;",
+        "if (lua_isnumber(L, 2))",
+        "Onion::ComponentSetFrameForce(component, frame);",
+        "return 0;",
+      ],
+    },
+  ),
+  onionCommand(
+    "onion.service.set_first_frame_force_all",
+    "Sets the first-frame force on every Onion model.",
+    [],
+    {
+      registered: '{"set_first_frame_force_all",   SetFirstFrameForceAll}',
+      body: ["Onion::SetFirstFrameForceAllComponents();", "return 0;"],
+    },
+  ),
+  onionCommand(
+    "onion.service.unset_first_frame_force_all",
+    "Clears the first-frame force on every Onion model.",
+    [],
+    {
+      registered: '{"unset_first_frame_force_all", UnsetFirstFrameForceAll}',
+      body: ["Onion::UnsetFirstFrameForceAllComponents();", "return 0;"],
+    },
+  ),
+  onionInfo(
+    "onion.service.get_statistics",
+    "Returns a new table the Onion runtime fills with an entity's animation statistics at a frame.",
+    [
+      slot("entity", ["string", "hash"], "Id of the entity."),
+      slot("animation", ["string", "hash"], "Id of the animation."),
+      slot("frame", ["number"], "The frame; `0` when left out or not a number.", true),
+    ],
+    slot("statistics", ["table"], "The animation's statistics."),
+    {
+      registered: '{"get_statistics",              GetStatistics}',
+      body: [
+        "dmhash_t hash_entity_name    = dmScript::CheckHashOrString(L, 1);",
+        "dmhash_t hash_animation_name = dmScript::CheckHashOrString(L, 2);",
+        "if (lua_isnumber(L, 3))",
+        "Onion::Script_FillStatistics(L, hash_entity_name, hash_animation_name, frame);",
+        "return 1;",
+      ],
+    },
+  ),
+  riveListener({
+    name: "rive.set_artboard_listener",
+    description: "Sets or clears the artboard listener callback.",
+    callbackDoc: "Callback invoked for artboard-related events; pass nil to disable.",
+    events: [
+      "onArtboardError",
+      "onDefaultViewModelInfoReceived",
+      "onArtboardDeleted",
+      "onStateMachineInstantiated",
+      "onStateMachinesListed",
+    ],
+    dataDoc: "Additional data per event, typically",
+    data: [
+      slot("artboard", ["ArtboardHandle"], "Artboard handle involved."),
+      slot(
+        "stateMachine",
+        ["StateMachineHandle"],
+        "Instantiated state machine handle, when applicable.",
+      ),
+      slot("viewModelName", ["string"], "View model name for defaults (received event)."),
+      slot("instanceName", ["string"], "Instance name for defaults."),
+      slot("stateMachineNames", ["table"], "Array of state machine name strings."),
+      RIVE_ERROR("Error message when an error event fires."),
+    ],
+    registered: '{"set_artboard_listener",           Script_SetArtboardListener}',
+    listener: "g_ArtboardListener",
+  }),
+  riveListener({
+    name: "rive.set_state_machine_listener",
+    description: "Sets or clears the state machine listener callback.",
+    callbackDoc: "Callback invoked for state machine events; pass nil to disable.",
+    events: ["onStateMachineError", "onStateMachineDeleted", "onStateMachineSettled"],
+    dataDoc: "Event-specific details",
+    data: [
+      slot("stateMachine", ["StateMachineHandle"], "Active state machine handle."),
+      RIVE_ERROR("Error message when an error occurs."),
+    ],
+    registered: '{"set_state_machine_listener",      Script_SetStateMachineListener}',
+    listener: "g_StateMachineListener",
+  }),
+  riveListener({
+    name: "rive.set_view_model_instance_listener",
+    description: "Sets or clears the view model instance listener callback.",
+    callbackDoc: "Callback invoked for view model instance events; pass nil to disable.",
+    events: [
+      "onViewModelInstanceViewModelNameReceived",
+      "onViewModelInstanceError",
+      "onViewModelDeleted",
+      "onViewModelDataReceived",
+      "onViewModelListSizeReceived",
+    ],
+    dataDoc: "Additional payload per event",
+    data: [
+      slot("viewModel", ["ViewModelInstanceHandle"], "Handle of the affected view model instance."),
+      slot("viewModelName", ["string"], "View model name for the instance."),
+      RIVE_ERROR("Error description when an error fires."),
+      slot("path", ["string"], "Path being inspected when list size arrives."),
+      slot("size", ["number"], "List size value for list-size events."),
+    ],
+    registered: '{"set_view_model_instance_listener",Script_SetViewModelInstanceListener}',
+    listener: "g_ViewModelInstanceListener",
+  }),
+  riveListener({
+    name: "rive.set_render_image_listener",
+    description: "Sets or clears the render image listener callback.",
+    callbackDoc: "Callback invoked for render image events; pass nil to disable.",
+    events: ["onRenderImageDecoded", "onRenderImageError", "onRenderImageDeleted"],
+    dataDoc: "Additional fields",
+    data: [
+      slot("renderImage", ["RenderImageHandle"], "Handle of the render image."),
+      RIVE_ERROR("Error message for the failure event."),
+    ],
+    registered: '{"set_render_image_listener",       Script_SetRenderImageListener}',
+    listener: "g_RenderImageListener",
+  }),
+  riveListener({
+    name: "rive.set_audio_source_listener",
+    description: "Sets or clears the audio source listener callback.",
+    callbackDoc: "Callback invoked for audio source events; pass nil to disable.",
+    events: ["onAudioSourceDecoded", "onAudioSourceError", "onAudioSourceDeleted"],
+    dataDoc: "Additional fields",
+    data: [
+      slot("audioSource", ["AudioSourceHandle"], "Audio source handle for the event."),
+      RIVE_ERROR("Error message when provided."),
+    ],
+    registered: '{"set_audio_source_listener",       Script_SetAudioSourceListener}',
+    listener: "g_AudioSourceListener",
+  }),
+  riveListener({
+    name: "rive.set_font_listener",
+    description: "Sets or clears the font listener callback.",
+    callbackDoc: "Callback invoked for font events; pass nil to disable.",
+    events: ["onFontDecoded", "onFontError", "onFontDeleted"],
+    dataDoc: "Additional fields",
+    data: [
+      slot("font", ["FontHandle"], "Font handle for the associated event."),
+      RIVE_ERROR("Error message for failure events."),
+    ],
+    registered: '{"set_font_listener",               Script_SetFontListener}',
+    listener: "g_FontListener",
+  }),
+  {
+    kind: "add",
+    sources: [RIVE],
+    surfaces: [RIVE_SURFACE],
+    name: "rive.debug_set_blit_mode",
+    description:
+      "Turns the extension's debug blit mode on or off. A debug toggle the extension leaves undocumented; its C++ calls it a mode where all bets are off.",
+    calls: [
+      {
+        parameters: [slot("enabled", ["boolean"], "`true` to turn blit mode on.")],
+        returnvalues: [],
+      },
+    ],
+    binding: {
+      registered: '{"debug_set_blit_mode",     Script_DebugSetBlitMode}',
+      body: ["if (!lua_isboolean(L, 1))", "CompRiveDebugSetBlitMode(value);", "return 0;"],
     },
   },
 ];

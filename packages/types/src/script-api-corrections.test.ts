@@ -8,6 +8,7 @@ import {
   type RefDocElement,
   type RefDocFunctionElement,
   scriptApiToRefDoc,
+  splitTopLevelEntries,
 } from "./script-api";
 import {
   applyScriptApiCorrections,
@@ -37,8 +38,16 @@ function docText(source: string): string {
   return readFileSync(join(UPSTREAM, scriptApi), "utf8");
 }
 
+// One raw doc per top-level table: a `.script_api` may declare several, and each
+// lowers on its own, as the survey and the corrections read it.
+function rawDocs(source: string): RefDoc[] {
+  return splitTopLevelEntries(docText(source)).map((chunk) => scriptApiToRefDoc(parse(chunk)));
+}
+
 function rawDoc(source: string): RefDoc {
-  return scriptApiToRefDoc(parse(docText(source)));
+  const [doc, ...rest] = rawDocs(source);
+  if (doc === undefined || rest.length > 0) throw new Error(`${source} is not one table`);
+  return doc;
 }
 
 const IMGUI_2_14 = "github.com/defold/extension-imgui@2.14.0";
@@ -63,12 +72,27 @@ function entryPinning(element: RefDocElement): ScriptApiCorrection | undefined {
   );
 }
 
-// The add entries that list a source, in table order. Which source an addition
-// belongs to is read from its `sources`, not from the surface pin the production
-// code matches, so a pin that misses its own source reds the per-source test.
-function additionsListing(source: string): ScriptApiAddition[] {
+// The table of `docs` an addition's name falls in: the one whose namespace is the
+// longest dotted prefix of the name, so `onion.service.bind_atlas` falls in `onion`
+// and `rive.set_font_listener` in `rive`, not `rive.cmd`.
+function owningNamespace(name: string, docs: RefDoc[]): string | undefined {
+  return docs
+    .map(({ info }) => info.namespace)
+    .filter((namespace) => name.startsWith(`${namespace}.`))
+    .sort((a, b) => b.length - a.length)[0];
+}
+
+// The add entries that list a source and fall in one of its tables, in table
+// order. Which table an addition belongs to is read from its `sources` and its
+// name, not from the surface pin the production code matches, so a pin that misses
+// its own table reds the per-source test.
+function additionsListing(source: string, doc: RefDoc): ScriptApiAddition[] {
+  const docs = rawDocs(source);
   return SCRIPT_API_CORRECTIONS.filter(
-    (entry): entry is ScriptApiAddition => entry.kind === "add" && entry.sources.includes(source),
+    (entry): entry is ScriptApiAddition =>
+      entry.kind === "add" &&
+      entry.sources.includes(source) &&
+      owningNamespace(entry.name, docs) === doc.info.namespace,
   );
 }
 
@@ -126,18 +150,21 @@ function functionNamed(
 
 describe("applyScriptApiCorrections", () => {
   for (const source of CORRECTION_SOURCES) {
-    it(`replaces each element of ${source} a replace entry pins with one element per call, keeping upstream's prose and place, omits each a drop entry pins, and appends each addition listing it`, () => {
-      const raw = rawDoc(source);
-      const additions = additionsListing(source);
-      const expected = [...perElementResult(raw), ...additions.flatMap(addedElements)];
-      const pinned = raw.elements.flatMap((element) => entryPinning(element) ?? []);
-      expect(pinned.length + additions.length).toBeGreaterThan(0);
+    it(`replaces each element of ${source} a replace entry pins with one element per call, keeping upstream's prose and place, omits each a drop entry pins, and appends each addition listing it, table by table`, () => {
+      let corrected = 0;
+      for (const raw of rawDocs(source)) {
+        const additions = additionsListing(source, raw);
+        const expected = [...perElementResult(raw), ...additions.flatMap(addedElements)];
+        const pinned = raw.elements.flatMap((element) => entryPinning(element) ?? []);
+        corrected += pinned.length + additions.length;
 
-      const { doc, applied } = applyScriptApiCorrections(raw);
+        const { doc, applied } = applyScriptApiCorrections(raw);
 
-      expect(doc.info).toEqual(raw.info);
-      expect(doc.elements).toEqual(expected);
-      expect(applied).toEqual([...pinned, ...additions]);
+        expect(doc.info).toEqual(raw.info);
+        expect(doc.elements).toEqual(expected);
+        expect(applied).toEqual([...pinned, ...additions]);
+      }
+      expect(corrected).toBeGreaterThan(0);
     });
   }
 
@@ -344,20 +371,26 @@ describe("scriptApiSurface", () => {
 
 describe("parseScriptApi applies the corrections", () => {
   for (const source of CORRECTION_SOURCES) {
-    it(`declares no pinned element and each addition once per call for ${source}`, () => {
+    it(`declares no pinned element and each addition once per call for ${source}, table by table`, () => {
       const pinned = (doc: RefDoc) =>
         doc.elements.filter((element) => entryPinning(element) !== undefined);
-      const additions = additionsListing(source);
-      expect(pinned(rawDoc(source)).length + additions.length).toBeGreaterThan(0);
+      const chunks = splitTopLevelEntries(docText(source));
+      let corrected = 0;
+      for (const chunk of chunks) {
+        const raw = scriptApiToRefDoc(parse(chunk));
+        const additions = additionsListing(source, raw);
+        corrected += pinned(raw).length + additions.length;
 
-      const parsed = parseScriptApi(docText(source));
+        const parsed = parseScriptApi(chunk);
 
-      expect(pinned(parsed)).toEqual([]);
-      for (const entry of additions) {
-        expect(parsed.elements.filter(({ name }) => name === entry.name)).toEqual(
-          addedElements(entry),
-        );
+        expect(pinned(parsed)).toEqual([]);
+        for (const entry of additions) {
+          expect(parsed.elements.filter(({ name }) => name === entry.name)).toEqual(
+            addedElements(entry),
+          );
+        }
       }
+      expect(corrected).toBeGreaterThan(0);
     });
   }
 
