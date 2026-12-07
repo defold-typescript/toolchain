@@ -5604,10 +5604,25 @@ describe("runResolve declares each top-level table of a .script_api", () => {
       "ext/api/twin.script_api": TWIN,
       "ext/api/loose.script_api": LOOSE,
       "ext/api/empty.script_api": "",
+      "ext/api/comment.script_api": "# only a comment\n",
     });
 
     expect(result.ok).toBe(true);
     expect(result.extensions[0]?.namespaces).toEqual(["twin", "twin.cmd"]);
-    expect(result.extensions[0]?.scriptApiCount).toBe(3);
+    expect(result.extensions[0]?.scriptApiCount).toBe(4);
   });
+
+  test.each([
+    ["null", "null\n"],
+    ["~", "~\n"],
+  ])(
+    "a file whose root is an explicit %s stops resolve and names the file",
+    async (_label, text) => {
+      await expect(
+        resolveArchive({ "ext/api/twin.script_api": TWIN, "ext/api/null.script_api": text }),
+      ).rejects.toThrow(
+        "resolve: https://example.com/twin.zip#ext/api/null.script_api: scriptApiTableDocs: expected a top-level YAML list",
+      );
+    },
+  );
 });

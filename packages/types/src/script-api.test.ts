@@ -1048,8 +1048,30 @@ describe("scriptApiTableDocs", () => {
     ["an empty file", ""],
     ["a comment-only file", "# only a comment\n"],
     ["a list holding only a function entry", "- name: greet\n  type: function\n"],
+    ["a blank file", "\n  \n"],
+    ["a byte order mark before a comment", "﻿# only a comment\n"],
   ])("declares nothing for %s", (_label, text) => {
     expect(scriptApiTableDocs(text)).toEqual([]);
+  });
+
+  it.each([
+    ["null", "null\n"],
+    ["~", "~\n"],
+    ["Null", "Null\n"],
+    ["!!null", "!!null\n"],
+    ["null after a comment", "# a comment\nnull\n"],
+    ["~ after a byte order mark", "﻿~\n"],
+    ["a document marker with no node", "---\n"],
+  ])("throws on a root written as %s", (_label, text) => {
+    expect(() => scriptApiTableDocs(text)).toThrow(
+      "scriptApiTableDocs: expected a top-level YAML list",
+    );
+  });
+
+  it("throws the YAML error for a multi-document stream", () => {
+    const text = "- name: a\n  type: table\n---\n- name: b\n  type: table\n";
+
+    expect(() => scriptApiTableDocs(text)).toThrow("Source contains multiple documents");
   });
 
   it("throws on a root that is a mapping, not a list", () => {
@@ -1063,6 +1085,15 @@ describe("scriptApiTableDocs", () => {
     ].join("\n");
 
     expect(() => scriptApiTableDocs(text)).toThrow("expected a top-level YAML list");
+  });
+});
+
+describe("parseScriptApi root", () => {
+  it.each([
+    ["an empty file", ""],
+    ["an explicit null", "~\n"],
+  ])("throws on %s", (_label, text) => {
+    expect(() => parseScriptApi(text)).toThrow("scriptApiToRefDoc: expected a top-level YAML list");
   });
 });
 

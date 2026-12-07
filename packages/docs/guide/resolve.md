@@ -105,9 +105,9 @@ For each native extension, `resolve`:
    below) under one `typeRoots`.
 
 Each doc is read as one YAML document, in block or flow style, with or without
-a leading byte order mark. An empty doc, or one whose top-level list holds no
-table, declares nothing. A doc whose top level is not a list stops `resolve`
-with an error naming it.
+a leading byte order mark. An empty or comment-only doc, or one whose top-level
+list holds no table, declares nothing. A doc whose top level is anything else,
+an explicit `null` or `~` included, stops `resolve` with an error naming it.
 
 Import each namespace under any local name. The build turns the import into a
 local alias of the extension's global, so no `require` reaches the Lua:
