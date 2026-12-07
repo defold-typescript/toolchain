@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
+import { resolveTypesPackageRoot } from "./api-registry";
 import {
   type DownloadExtensionArchive,
   type ExtensionZip,
@@ -10,6 +11,7 @@ import {
 import { resolveExtensionDeclarations } from "./extension-declarations";
 import type { ExtensionDependency } from "./extension-deps";
 import { DEFOLD_EXTENSIONS_FILE, EXTENSION_INDEX_SLOTS_FILE } from "./library/library-data";
+import { LIBRARY_DATA_DIR } from "./library/package-root";
 
 function tmp(): string {
   return mkdtempSync(join(tmpdir(), "extension-declarations-"));
@@ -352,5 +354,48 @@ describe("resolveExtensionDeclarations index notes", () => {
     );
     expect(contents).toContain("@param iFriend - Is a index of range [0, GetFriendCount())");
     expect(contents.includes("based; passed to")).toBe(false);
+  });
+});
+
+describe("resolveExtensionDeclarations on rive's two-table .script_api", () => {
+  const RIVE_URL = "https://github.com/defold/extension-rive/archive/refs/tags/13.1.0.zip";
+  const WRAPPER = "extension-rive-13.1.0";
+
+  test("declares each table with its curated index notes and counts the one file", async () => {
+    const typesRoot = resolveTypesPackageRoot();
+    if (typesRoot === null)
+      throw new Error("@defold-typescript/types must resolve in the monorepo");
+    const upstream = join(typesRoot, "fixtures", "upstream-extensions");
+    const sources = JSON.parse(readFileSync(join(upstream, "sources.json"), "utf8")) as Record<
+      string,
+      { scriptApi?: string }
+    >;
+    const scriptApi = sources["github.com/defold/extension-rive@13.1.0"]?.scriptApi;
+    if (scriptApi === undefined) throw new Error("no vendored rive .script_api");
+    const entry = `${WRAPPER}/defold-rive/api/rive.script_api`;
+
+    const bundles = await resolveExtensionDeclarations([dep(RIVE_URL)], {
+      cacheDir: tmp(),
+      libraryDataDir: LIBRARY_DATA_DIR,
+      download: someBytes,
+      readZip: makeReadZip(
+        {
+          [extensionArchiveKey(RIVE_URL)]: {
+            entries: [entry, `${WRAPPER}/defold-rive/ext.manifest`],
+            contents: { [entry]: readFileSync(join(upstream, scriptApi), "utf8") },
+          },
+        },
+        [],
+      ),
+    });
+
+    expect(bundles).toHaveLength(1);
+    const bundle = bundles[0];
+    expect(bundle?.declarations.map(({ namespace }) => namespace)).toEqual(["rive", "rive.cmd"]);
+    expect(bundle?.scriptApiCount).toBe(1);
+    const cmd = bundle?.declarations.find(({ namespace }) => namespace === "rive.cmd");
+    expect(cmd?.contents).toContain(
+      "@param index - Index within the list entry to reference. **0️⃣ 0-based; passed to `rive.cmd` unchanged.**",
+    );
   });
 });

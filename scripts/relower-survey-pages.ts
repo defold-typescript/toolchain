@@ -10,13 +10,15 @@ import {
   vendoredSurveyPages,
 } from "../packages/cli/src/library/registration-parity.ts";
 import { writeApiDoc } from "../packages/cli/src/library/sync-defold-extensions.ts";
-import { scriptApiToFixtureJson } from "../packages/types/scripts/cli-runtime.ts";
-
-const pages = vendoredSurveyPages(
-  UPSTREAM_EXTENSIONS_DIR,
-  LIBRARY_DATA_DIR,
+import {
   scriptApiToFixtureJson,
-);
+  splitTopLevelEntries,
+} from "../packages/types/scripts/cli-runtime.ts";
+
+const pages = vendoredSurveyPages(UPSTREAM_EXTENSIONS_DIR, LIBRARY_DATA_DIR, {
+  scriptApiToFixtureJson,
+  splitTopLevelEntries,
+});
 for (const { page, doc } of pages) writeApiDoc(LIBRARY_DATA_DIR, page, doc);
 console.log(
   `relowered ${pages.length} survey page(s): ${pages.map(({ page }) => page).join(", ")}`,

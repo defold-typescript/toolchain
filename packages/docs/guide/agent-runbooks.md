@@ -207,7 +207,7 @@ surface that dependency actually contributed:
 | `typeSurface`        | Meaning                                                                    | `namespaces` |
 | -------------------- | -------------------------------------------------------------------------- | ------------ |
 | `"shipped"`          | the [declarations it ships](./resolve.md#types-a-library-ships) in `types/` replaced every other surface | its installed file stems |
-| `"extension"`        | it emitted a [`@globalTable` module](./extensions.md#module-form-native-extensions) per `.script_api` doc, or an ambient namespace for a doc that extends an engine namespace | its namespaces |
+| `"extension"`        | it emitted a [`@globalTable` module](./extensions.md#module-form-native-extensions) per top-level table of each `.script_api` doc, or an ambient namespace for a table that extends an engine namespace | its namespaces |
 | `"vendored-native"`  | a [curated native declaration](./resolve.md#curated-native-extensions) replaced anything the archive ships | its curated namespace |
 | `"vendored-library"` | a confirmed corpus match supersedes the docs for the namespaces its library publishes; its types are in `libraries[]` | the archive's other `.script_api` namespaces, usually `[]` |
 | `"none"`             | asset-only with no confirmed match — it contributes no types at all        | `[]`         |
@@ -774,9 +774,10 @@ On failure:
 `materializedSurface` is the regenerated surface directory
 (`.defold-types/extensions`), and `extensions` records where each dependency
 came from (`provenance`), which type surface it contributed (`typeSurface`), how
-many `.script_api` files the archive carries (`scriptApiCount` — a
-`"vendored-library"` entry counts the docs its library replaced, so it can exceed
-its `namespaces`), how many
+many `.script_api` files the archive carries (`scriptApiCount` — it counts
+files, not tables, so it can differ from `namespaces`: a `"vendored-library"`
+entry counts the docs its library replaced, and a file declaring two tables
+counts once), how many
 scene sources it shared (`sceneSources`), what kind of URL it is (`ref`), and its pin state
 (`resolvedVersion`/`resolvedFiles`/`pinStatus`). Pins live in the committed
 [`defold-typescript.lock`](./resolve.md#the-lockfile), which `resolve` writes, so

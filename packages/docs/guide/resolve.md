@@ -31,7 +31,7 @@ It reads every `dependencies#N` URL under `[project]` in `game.project`. A
 | **Library with shipped types** | the archive ships `.d.ts` files in a root `types/` folder that compile against `@defold-typescript/types` | those files verbatim in `.defold-types/extensions/shipped/<repo>/`, checked apart from every other dependency, plus `"extensions"` on the tsconfig `types` list; nothing else from that dependency |
 | **Vendored pure-Lua library** | the dependency's `host/owner/repo`, or on a host library data names its repo name, matches [library data](#vendored-library-types), confirmed against the archive | declarations printed from the dependency's archive into `.defold-types/libraries@<cliVersion>/`, plus that same name on the tsconfig `types` list |
 | **Curated native extension**  | no confirmed library match, the dependency matches a curated native target [by name](#vendored-library-types), and the archive ships that target's `<dir>/ext.manifest` | the curated `@globalTable` module, which scripts import, in `.defold-types/extensions/`, plus `"extensions"` on the tsconfig `types` list; any `.script_api` in the same archive is ignored |
-| **Native extension**          | no confirmed library match, and the archive carries one or more `.script_api` docs                 | one `@globalTable` module per doc, which scripts import, in `.defold-types/extensions/`, plus `"extensions"` on the tsconfig `types` list |
+| **Native extension**          | no confirmed library match, and the archive carries one or more `.script_api` docs                 | one `@globalTable` module per top-level table of each doc, which scripts import, in `.defold-types/extensions/`, plus `"extensions"` on the tsconfig `types` list |
 | **Asset-only / content**      | no confirmed library match and no `.script_api` — fonts, asset packs, other content archives       | nothing: reported and skipped; one that shares Lua can be [typed by hand](#a-library-nobody-types)                                |
 
 The kinds are tried **in that order**: a confirmed corpus match decides the type
@@ -63,7 +63,9 @@ and their siblings) are left out, since proto gives text encoding to its
 `testp2` messages only. A function the C++ registers but the `.script_api`
 omits is declared as the C++ reads and returns it: `fusion.pop_log_event`,
 `iap.process_pending_transactions`, `imgui.image_free`, `mpeg.stream`,
-`realtime.join_random_room`, `steam.apps_is_subscribed_app`,
+`realtime.join_random_room`, `rive.debug_set_blit_mode`, rive's six listener
+setters (`rive.set_artboard_listener` and its siblings),
+`steam.apps_is_subscribed_app`,
 `steam.user_stats_request_current_stats`, onion's five getters
 (`onion.get_symbol_groups_info` and its siblings) and its nine `onion.service`
 functions (`onion.service.bind_atlas` and its siblings). Each is declared only while the
@@ -86,8 +88,9 @@ For each native extension, `resolve`:
 
 1. downloads and caches the archive (later runs are offline),
 2. locates every `.script_api` doc inside it,
-3. emits one `@globalTable` module per doc into `.defold-types/extensions/<namespace>.d.ts`,
-   carrying the doc's functions and its constants (including those one sub-table
+3. emits one `@globalTable` module per top-level table of each doc into
+   `.defold-types/extensions/<namespace>.d.ts` (rive's one doc gives `rive.d.ts`
+   and `rive.cmd.d.ts`), carrying the table's functions and its constants (including those one sub-table
    deep, such as `iap.PROVIDER_ID_GOOGLE`), each constant branded as the `string`
    or `number` its doc declares, with a slot flagged `optional: true` or named
    in brackets (`[options]`) emitted optional, a function whose bracketed slot

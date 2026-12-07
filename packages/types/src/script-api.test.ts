@@ -965,4 +965,67 @@ describe("splitTopLevelEntries", () => {
   it("drops a leading chunk that holds no list item", () => {
     expect(splitTopLevelEntries(`# header\n${SAMPLE.trimStart()}`)).toEqual([SAMPLE.trimStart()]);
   });
+
+  const namespaces = (chunks: string[]): string[] =>
+    chunks.map((chunk) => scriptApiToRefDoc(parse(chunk)).info.namespace);
+
+  it("splits a root sequence indented two spaces at its own indentation", () => {
+    const text = [
+      "  - name: twin",
+      "    type: table",
+      "    members:",
+      "    - name: greet",
+      "      type: function",
+      "  - name: twin.cmd",
+      "    type: table",
+      "    members:",
+      "    - name: send",
+      "      type: function",
+      "",
+    ].join("\n");
+
+    const chunks = splitTopLevelEntries(text);
+
+    expect(chunks).toHaveLength(2);
+    expect(namespaces(chunks)).toEqual(["twin", "twin.cmd"]);
+    expect(chunks.join("\n")).toBe(text);
+  });
+
+  it("splits root items that open with a bare dash line", () => {
+    const text = [
+      "-",
+      "  name: twin",
+      "  type: table",
+      "  members:",
+      "  - name: greet",
+      "    type: function",
+      "-",
+      "  name: twin.cmd",
+      "  type: table",
+      "",
+    ].join("\n");
+
+    const chunks = splitTopLevelEntries(text);
+
+    expect(chunks).toHaveLength(2);
+    expect(namespaces(chunks)).toEqual(["twin", "twin.cmd"]);
+  });
+
+  it("splits bare dash root items in a file with CRLF line endings", () => {
+    const text = [
+      "-",
+      "  name: twin",
+      "  type: table",
+      "-",
+      "  name: twin.cmd",
+      "  type: table",
+      "",
+    ].join("\r\n");
+
+    const chunks = splitTopLevelEntries(text);
+
+    expect(chunks).toHaveLength(2);
+    expect(namespaces(chunks)).toEqual(["twin", "twin.cmd"]);
+    expect(chunks.join("\n")).toBe(text.replaceAll("\r\n", "\n"));
+  });
 });

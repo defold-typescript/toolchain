@@ -38,8 +38,9 @@ keys reports `no extension dependencies declared` and exits cleanly.
 ## Materializing the types: `resolve`
 
 The [`resolve`](./resolve.md) command reads every `dependencies#N` URL, downloads
-and caches each archive, and emits one `@globalTable` module per `.script_api`
-doc into `.defold-types/extensions/`, wiring it into `tsconfig.json`:
+and caches each archive, and emits one `@globalTable` module per top-level table
+of each `.script_api` doc into `.defold-types/extensions/`, wiring it into
+`tsconfig.json`:
 
 ```sh
 bunx @defold-typescript/cli resolve
@@ -66,8 +67,10 @@ iap.set_listener((self, transaction, error) => {
 
 `tsc` picks the surface up through the `"extensions"` entry in
 `compilerOptions.types`. A dotted namespace imports by its full name: a doc
-declaring `mylib.cmd` imports as `import * as cmd from "mylib.cmd"`. The
-namespace is not a global: a bare
+declaring `mylib.cmd` imports as `import * as cmd from "mylib.cmd"`. One doc
+can declare several tables, each its own module: rive's one `.script_api`
+declares `rive` and `rive.cmd`, imported as `import * as rive from "rive"` and
+`import * as cmd from "rive.cmd"`. The namespace is not a global: a bare
 `iap.set_listener(...)` with no import fails with `Cannot find name 'iap'`.
 
 ## Extensions that extend an engine namespace
@@ -143,14 +146,9 @@ read from — the latest release, else the newest tag, else a commit. A release
 or tag pin also names the Defold version that was current when it was cut, as a
 hint about its age, not a promise that it works with that version. That pin
 only fixes what the page shows: which version your project depends on is still
-your choice in `game.project`, and `resolve` types whichever one you pick. When
-a page's `.script_api` declares one top-level table, its signatures, parameter
-types and return types are the ones `resolve` declares for that doc at that pin.
-rive `13.1.0`'s one `.script_api` declares both `rive` and `rive.cmd`, and
-`resolve` stops with an error on a file that declares more than one table, so
-the [rive](https://defold-typescript.github.io/library-data/api/github.com/defold/extension-rive/rive) and
-[rive.cmd](https://defold-typescript.github.io/library-data/api/github.com/defold/extension-rive/rive.cmd) pages are reference only:
-each is typed as `resolve` would declare that table in a file of its own.
+your choice in `game.project`, and `resolve` types whichever one you pick. Every
+page's signatures, parameter types and return types are the ones `resolve`
+declares for that table at that pin.
 
 Defold libraries that ship no `.script_api` have pages there too, such as
 [extension-qrcode](https://defold-typescript.github.io/library-data/libraries/github.com/defold/extension-qrcode) and

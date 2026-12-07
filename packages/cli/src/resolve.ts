@@ -781,7 +781,7 @@ export async function runResolve(opts: RunResolveOptions): Promise<RunResolveRes
   );
   // `scriptApiCount` reports the archive's own docs, which a curated or shipped
   // replacement does not change.
-  const scriptApiCounts = new Map(resolvedBundles.map((b) => [b.url, b.declarations.length]));
+  const scriptApiCounts = new Map(resolvedBundles.map((b) => [b.url, b.scriptApiCount]));
 
   // Only the *type* surface is filtered, and only by namespace: a native
   // extension documented beside a confirmed Lua module keeps its declaration, and

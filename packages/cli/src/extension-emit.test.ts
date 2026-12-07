@@ -4,7 +4,20 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as ts from "typescript";
 import { resolveTypesPackageRoot } from "./api-registry";
-import { emitExtensionDeclaration, emitExtensionDeclarationFromDoc } from "./extension-emit";
+import {
+  type EmittedExtension,
+  emitExtensionDeclarationFromDoc,
+  emitExtensionDeclarations,
+} from "./extension-emit";
+
+async function emitOne(
+  scriptApiYaml: string,
+  source = "test.script_api",
+): Promise<EmittedExtension> {
+  const emitted = await emitExtensionDeclarations(scriptApiYaml, source);
+  expect(emitted).toHaveLength(1);
+  return emitted[0] as EmittedExtension;
+}
 
 async function parseScriptApiDoc(scriptApiYaml: string): Promise<{ info: { namespace: string } }> {
   const root = resolveTypesPackageRoot();
@@ -142,69 +155,69 @@ const HANDLES = `
 
 describe("extension handle-type brands", () => {
   test('a function returning type: node emits Opaque<"node">', async () => {
-    const { contents } = await emitExtensionDeclaration(HANDLES);
+    const { contents } = await emitOne(HANDLES);
     expect(contents).toContain(': Opaque<"node">');
   });
 
   test('a function parameter of type: buffer emits Opaque<"buffer">', async () => {
-    const { contents } = await emitExtensionDeclaration(HANDLES);
+    const { contents } = await emitOne(HANDLES);
     expect(contents).toContain('Opaque<"buffer">');
   });
 
   test("a type: texture token emits a third distinct brand from the shared map", async () => {
-    const { contents } = await emitExtensionDeclaration(HANDLES);
+    const { contents } = await emitOne(HANDLES);
     expect(contents).toContain('Opaque<"texture">');
   });
 
   test("the module reads the Opaque brand ambient and imports nothing", async () => {
-    const { contents } = await emitExtensionDeclaration(HANDLES);
+    const { contents } = await emitOne(HANDLES);
     expect(contents).toContain("Opaque<");
     expect(contents).not.toContain("import type");
   });
 
   test("a genuinely non-engine token degrades to unknown, not a fabricated brand", async () => {
-    const { contents } = await emitExtensionDeclaration(HANDLES);
+    const { contents } = await emitOne(HANDLES);
     expect(contents).toContain("function get_custom(): unknown;");
     expect(contents).not.toContain("somecustomhandle");
     expect(contents).not.toContain('Opaque<"somecustomhandle">');
   });
 });
 
-describe("emitExtensionDeclaration", () => {
+describe("emitExtensionDeclarations", () => {
   test("reads the namespace from the doc and emits a @globalTable module with no ambient global", async () => {
-    const result = await emitExtensionDeclaration(PRIMARY);
+    const result = await emitOne(PRIMARY);
     expect(result.namespace).toBe("myext");
     expect(result.contents).toMatchSnapshot();
     expect(result).not.toHaveProperty("deprecatedGlobal");
   });
 
   test("a dotted namespace emits the dotted module id", async () => {
-    const result = await emitExtensionDeclaration(DOTTED);
+    const result = await emitOne(DOTTED);
     expect(result.namespace).toBe("rive.cmd");
     expect(result.contents).toMatchSnapshot();
   });
 
   test("a namespace the engine declares emits its ambient form alone", async () => {
-    const result = await emitExtensionDeclaration(ENGINE_EXTENDING);
+    const result = await emitOne(ENGINE_EXTENDING);
     expect(result.namespace).toBe("gui");
     expect(result.contents).toMatchSnapshot();
     expect(result).not.toHaveProperty("deprecatedGlobal");
   });
 
   test("drops the implicit self parameter from the emitted signature", async () => {
-    const { contents } = await emitExtensionDeclaration(PRIMARY);
+    const { contents } = await emitOne(PRIMARY);
     expect(contents).toContain("function do_thing(count: number): boolean;");
     expect(contents).not.toContain("self");
   });
 
   test("derives the namespace from the doc, never a caller argument", async () => {
-    const result = await emitExtensionDeclaration(SECOND);
+    const result = await emitOne(SECOND);
     expect(result.namespace).toBe("other");
     expect(result.contents).toContain('declare module "other" {');
   });
 
   test("emits the constants of a constants-only doc and no function", async () => {
-    const result = await emitExtensionDeclaration(CONSTANTS_ONLY);
+    const result = await emitOne(CONSTANTS_ONLY);
     expect(result.namespace).toBe("consts");
     expect(result.contents).toContain('declare module "consts" {');
     expect(result.contents).toContain(
@@ -215,10 +228,30 @@ describe("emitExtensionDeclaration", () => {
     expect(result.dropped).toEqual([]);
   });
 
-  test("the YAML wrapper adds only the scriptApiToFixtureJson parse over the doc core", async () => {
-    const doc = await parseScriptApiDoc(PRIMARY);
-    expect(await emitExtensionDeclarationFromDoc(doc)).toEqual(
-      await emitExtensionDeclaration(PRIMARY),
+  test("the YAML wrapper adds only the per-table scriptApiToFixtureJson parse over the doc core", async () => {
+    const docs = [await parseScriptApiDoc(PRIMARY), await parseScriptApiDoc(DOTTED)];
+    expect(await emitExtensionDeclarations(`${PRIMARY}${DOTTED}`, "two.script_api")).toEqual([
+      await emitExtensionDeclarationFromDoc(docs[0] as { info: { namespace: string } }),
+      await emitExtensionDeclarationFromDoc(docs[1] as { info: { namespace: string } }),
+    ]);
+  });
+
+  test("a top-level entry that is not a table declares nothing", async () => {
+    const loose = "\n- name: loose\n  type: function\n  desc: A bare function.\n";
+    expect(await emitExtensionDeclarations(loose, "loose.script_api")).toEqual([]);
+    expect(
+      (await emitExtensionDeclarations(`${loose}${PRIMARY}`, "mixed.script_api")).map(
+        ({ namespace }) => namespace,
+      ),
+    ).toEqual(["myext"]);
+  });
+
+  test("a table that cannot be lowered names resolve and the file", async () => {
+    const nameless = "\n- name: ''\n  type: table\n  members: []\n";
+    await expect(
+      emitExtensionDeclarations(nameless, "https://x/a.zip#ext/api/a.script_api"),
+    ).rejects.toThrow(
+      "resolve: https://x/a.zip#ext/api/a.script_api: scriptApiToRefDoc: top-level table is missing a `name`",
     );
   });
 });
@@ -265,9 +298,9 @@ const COMPLETE = `
         optional: true
 `;
 
-describe("emitExtensionDeclaration complete surface", () => {
+describe("emitExtensionDeclarations complete surface", () => {
   test("emits the constant, the optional parameter and the typed callback, dropping nothing", async () => {
-    const result = await emitExtensionDeclaration(COMPLETE);
+    const result = await emitOne(COMPLETE);
     expect(result.contents).toMatch(/const MSG_LOADED: /);
     expect(result.contents).toContain(
       "function load(callback: (self: unknown, message_id: number, message: { code: number; error?: string }) => void, tag?: string): void;",
@@ -307,7 +340,7 @@ function imguiUsage(source: string): string {
 function usageDiagnostics(
   typesRoot: string,
   dir: string,
-  declarationFile: string,
+  declarationFiles: readonly string[],
   usage: string,
 ): string[] {
   const usagePath = join(dir, "usage.ts");
@@ -323,7 +356,7 @@ function usageDiagnostics(
     moduleResolution: ts.ModuleResolutionKind.Bundler,
   };
   const program = ts.createProgram(
-    [usagePath, join(typesRoot, "index.d.ts"), join(dir, declarationFile)],
+    [usagePath, join(typesRoot, "index.d.ts"), ...declarationFiles.map((file) => join(dir, file))],
     options,
     ts.createCompilerHost(options),
   );
@@ -352,8 +385,9 @@ describe("imgui corrections as resolve declares them", () => {
     test(`${source} type-checks the calls its C++ accepts and refuses the ones it raises on`, async () => {
       const entry = sources[source];
       if (entry === undefined) throw new Error(`no vendored source ${source}`);
-      const { namespace, contents } = await emitExtensionDeclaration(
+      const { namespace, contents } = await emitOne(
         readFileSync(join(upstream, entry.scriptApi), "utf8"),
+        source,
       );
       expect(namespace).toBe("imgui");
       const dir = mkdtempSync(join(tmpdir(), "imgui-emit-"));
@@ -363,7 +397,7 @@ describe("imgui corrections as resolve declares them", () => {
           join(dir, "imgui.d.ts"),
           contents.replaceAll('"../src/core-types"', JSON.stringify(coreTypes)),
         );
-        expect(usageDiagnostics(typesRoot, dir, "imgui.d.ts", imguiUsage(source))).toEqual([]);
+        expect(usageDiagnostics(typesRoot, dir, ["imgui.d.ts"], imguiUsage(source))).toEqual([]);
       } finally {
         rmSync(dir, { recursive: true, force: true });
       }
@@ -398,8 +432,9 @@ describe("mpeg corrections as resolve declares them", () => {
   test("mpeg.stream takes an options table or undefined and refuses a number or a call without it", async () => {
     const scriptApi = sources[MPEG_1_1_1]?.scriptApi;
     if (scriptApi === undefined) throw new Error(`no vendored .script_api for ${MPEG_1_1_1}`);
-    const { namespace, contents } = await emitExtensionDeclaration(
+    const { namespace, contents } = await emitOne(
       readFileSync(join(upstream, scriptApi), "utf8"),
+      MPEG_1_1_1,
     );
     expect(namespace).toBe("mpeg");
     const dir = mkdtempSync(join(tmpdir(), "mpeg-emit-"));
@@ -409,7 +444,59 @@ describe("mpeg corrections as resolve declares them", () => {
         join(dir, "mpeg.d.ts"),
         contents.replaceAll('"../src/core-types"', JSON.stringify(coreTypes)),
       );
-      expect(usageDiagnostics(typesRoot, dir, "mpeg.d.ts", MPEG_STREAM_USAGE)).toEqual([]);
+      expect(usageDiagnostics(typesRoot, dir, ["mpeg.d.ts"], MPEG_STREAM_USAGE)).toEqual([]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 60_000);
+});
+
+const RIVE_13_1_0 = "github.com/defold/extension-rive@13.1.0";
+
+const RIVE_USAGE = `import * as rive from "rive";
+import * as cmd from "rive.cmd";
+rive.debug_set_blit_mode(true);
+rive.set_artboard_listener(undefined);
+rive.set_artboard_listener((_self, _event, _data) => {});
+// @ts-expect-error
+rive.set_artboard_listener();
+// @ts-expect-error
+rive.debug_set_blit_mode(1);
+const instance: unknown = cmd.referenceListViewModelInstance(undefined, "items", 0);
+// @ts-expect-error
+cmd.referenceListViewModelInstance(undefined, "items", "0");
+export { instance };
+`;
+
+describe("rive as resolve declares it", () => {
+  const typesRoot = resolveTypesPackageRoot();
+  if (typesRoot === null) throw new Error("@defold-typescript/types must resolve in the monorepo");
+  const upstream = join(typesRoot, "fixtures", "upstream-extensions");
+  const sources = JSON.parse(readFileSync(join(upstream, "sources.json"), "utf8")) as Record<
+    string,
+    { scriptApi?: string }
+  >;
+
+  test("declares rive and rive.cmd, with the corrected listener setters and blit mode", async () => {
+    const scriptApi = sources[RIVE_13_1_0]?.scriptApi;
+    if (scriptApi === undefined) throw new Error(`no vendored .script_api for ${RIVE_13_1_0}`);
+    const emitted = await emitExtensionDeclarations(
+      readFileSync(join(upstream, scriptApi), "utf8"),
+      RIVE_13_1_0,
+    );
+    expect(emitted.map(({ namespace }) => namespace)).toEqual(["rive", "rive.cmd"]);
+    const dir = mkdtempSync(join(tmpdir(), "rive-emit-"));
+    try {
+      const coreTypes = join(typesRoot, "src", "core-types").replace(/\\/g, "/");
+      for (const { namespace, contents } of emitted) {
+        writeFileSync(
+          join(dir, `${namespace}.d.ts`),
+          contents.replaceAll('"../src/core-types"', JSON.stringify(coreTypes)),
+        );
+      }
+      expect(usageDiagnostics(typesRoot, dir, ["rive.d.ts", "rive.cmd.d.ts"], RIVE_USAGE)).toEqual(
+        [],
+      );
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

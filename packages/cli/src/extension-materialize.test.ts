@@ -43,6 +43,7 @@ function bundle(declarations: EmittedExtension[]): ExtensionDeclarations {
     identity: { files: "stub" },
     archivePath: "archive.zip",
     declarations,
+    scriptApiCount: declarations.length,
     luaModules: [],
     sharesLua: false,
     manifestDirs: [],

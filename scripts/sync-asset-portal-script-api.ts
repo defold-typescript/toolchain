@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { type ApiDocJson, convertChunks } from "../packages/cli/src/extension-emit.ts";
 import { readLibraryData } from "../packages/cli/src/library/library-data.ts";
 import { includedScriptApiPaths } from "../packages/cli/src/library/library-evidence.ts";
 import {
@@ -8,9 +9,7 @@ import {
   rawUrl,
 } from "../packages/cli/src/library/sync-asset-portal.ts";
 import {
-  type ApiDocJson,
   assignPageKeys,
-  convertChunks,
   type DefoldExtensionDoc,
   type DefoldExtensionsManifest,
   loadReservedNamespaces,
@@ -18,7 +17,10 @@ import {
   type ReservedNamespaces,
 } from "../packages/cli/src/library/sync-defold-extensions.ts";
 import { readNativeTargets } from "../packages/cli/src/library/sync-native-types.ts";
-import { scriptApiToFixtureJson } from "../packages/types/scripts/sync-api-docs.ts";
+import {
+  scriptApiToFixtureJson,
+  splitTopLevelEntries,
+} from "../packages/types/scripts/cli-runtime.ts";
 import {
   type CoverageLane,
   portalCoverage,
@@ -153,7 +155,12 @@ export async function syncAssetPortalScriptApi(
     for (const path of paths) {
       const url = rawUrl(meta.full_name, ref, path);
       const text = await source.fetchText(url);
-      for (const doc of convertChunks(text, url, scriptApiToFixtureJson, LABEL)) {
+      for (const doc of convertChunks(
+        text,
+        url,
+        { scriptApiToFixtureJson, splitTopLevelEntries },
+        LABEL,
+      )) {
         if (selection.published.has(doc.info.namespace)) continue;
         docs.push({ path, namespace: doc.info.namespace });
         docJson.set(docKey(entry.id, path, doc.info.namespace), doc);
