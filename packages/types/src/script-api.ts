@@ -1,4 +1,4 @@
-import { parse } from "yaml";
+import { parseDocument } from "yaml";
 import { applyScriptApiCorrections } from "./script-api-corrections";
 
 export interface RefDocParameter {
@@ -294,21 +294,30 @@ export function scriptApiToRefDoc(parsed: unknown): RefDoc {
  * `yaml` refuses a byte order mark directly before a block sequence's first
  * `-`, which YAML allows at the start of a stream and an archive read as UTF-8
  * keeps, so one leading mark is dropped before parsing.
+ *
+ * A text with no YAML node (empty, blank or comments only) returns `undefined`,
+ * which no parsed value can be, so callers tell it from a root written as
+ * `null` or `~`; the document, not the source text, decides what is a node.
  */
 function parseScriptApiYaml(text: string): unknown {
-  return parse(text.startsWith("\uFEFF") ? text.slice(1) : text);
+  const doc = parseDocument(text.startsWith("\uFEFF") ? text.slice(1) : text);
+  const [error] = doc.errors;
+  if (error) throw error;
+  if (doc.contents === null) return undefined;
+  return doc.toJS();
 }
 
 /**
  * One `.script_api` may declare several top-level tables (`extension-rive`
  * ships `rive` and `rive.cmd` in one file), which `scriptApiToRefDoc` rejects.
  * The file is parsed once, in whatever style its root list is written, and each
- * `type: table` entry of that list is lowered on its own, in file order. An
- * empty or comment-only file declares nothing; a root that is not a list throws.
+ * `type: table` entry of that list is lowered on its own, in file order. A text
+ * with no node (empty, blank or comments only) declares nothing, and any root
+ * that is not a list, an explicit `null` or `~` included, throws.
  */
 export function scriptApiTableDocs(yamlText: string): RefDoc[] {
   const root = parseScriptApiYaml(yamlText);
-  if (root === null) return [];
+  if (root === undefined) return [];
   if (!Array.isArray(root)) {
     throw new Error("scriptApiTableDocs: expected a top-level YAML list");
   }
