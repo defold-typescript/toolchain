@@ -6,7 +6,6 @@
 // (`dist/cli-runtime.js`, `bun run build:cli-runtime`). Anything the CLI needs
 // at runtime is added here, never imported by path.
 
-export { splitTopLevelEntries } from "../src/script-api";
 export {
   buildVersionedSurfaceFiles,
   materializeVersionedSurface,
@@ -22,6 +21,7 @@ export {
 } from "./regen";
 export {
   readZip,
+  scriptApiTablesToFixtureJson,
   scriptApiToFixtureJson,
   type ZipAccessor,
   type ZipArchive,

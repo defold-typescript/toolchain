@@ -1,14 +1,13 @@
 import { describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { parse } from "yaml";
 import {
   parseScriptApi,
+  parseScriptApiTables,
   type RefDoc,
   type RefDocElement,
   type RefDocFunctionElement,
-  scriptApiToRefDoc,
-  splitTopLevelEntries,
+  scriptApiTableDocs,
 } from "./script-api";
 import {
   applyScriptApiCorrections,
@@ -41,7 +40,7 @@ function docText(source: string): string {
 // One raw doc per top-level table: a `.script_api` may declare several, and each
 // lowers on its own, as the survey and the corrections read it.
 function rawDocs(source: string): RefDoc[] {
-  return splitTopLevelEntries(docText(source)).map((chunk) => scriptApiToRefDoc(parse(chunk)));
+  return scriptApiTableDocs(docText(source));
 }
 
 function rawDoc(source: string): RefDoc {
@@ -369,19 +368,20 @@ describe("scriptApiSurface", () => {
   });
 });
 
-describe("parseScriptApi applies the corrections", () => {
+describe("parseScriptApi and parseScriptApiTables apply the corrections", () => {
   for (const source of CORRECTION_SOURCES) {
     it(`declares no pinned element and each addition once per call for ${source}, table by table`, () => {
       const pinned = (doc: RefDoc) =>
         doc.elements.filter((element) => entryPinning(element) !== undefined);
-      const chunks = splitTopLevelEntries(docText(source));
+      const raws = rawDocs(source);
+      const parsedTables = parseScriptApiTables(docText(source));
+      expect(parsedTables).toHaveLength(raws.length);
       let corrected = 0;
-      for (const chunk of chunks) {
-        const raw = scriptApiToRefDoc(parse(chunk));
+      for (const [index, raw] of raws.entries()) {
         const additions = additionsListing(source, raw);
         corrected += pinned(raw).length + additions.length;
 
-        const parsed = parseScriptApi(chunk);
+        const parsed = parsedTables[index] as RefDoc;
 
         expect(pinned(parsed)).toEqual([]);
         for (const entry of additions) {

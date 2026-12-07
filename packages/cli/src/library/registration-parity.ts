@@ -34,7 +34,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { RefDoc, RefDocFunctionElement } from "@defold-typescript/types";
-import { type ApiDocJson, convertChunks, type ScriptApiLowering } from "../extension-emit";
+import { type ApiDocJson, lowerScriptApiTables, type ScriptApiLowering } from "../extension-emit";
 import { API_DOC_DIR, DEFOLD_EXTENSIONS_FILE } from "./library-data";
 import {
   type NestedTableInstall,
@@ -342,14 +342,14 @@ export function vendoredSurveyPages(
         `registration parity: ${library.key} vendors ${vendoredPath}, which no survey page of it is lowered from.`,
       );
     }
-    const chunks = convertChunks(
+    const tables = lowerScriptApiTables(
       readFileSync(join(upstreamRoot, scriptApi), "utf8"),
       library.key,
       lowering,
       "defold-extensions",
     );
     return kept.map(({ page, namespace }) => {
-      const doc = chunks.find((chunk) => chunk.info.namespace === namespace);
+      const doc = tables.find((table) => table.info.namespace === namespace);
       if (doc === undefined) {
         throw new Error(
           `registration parity: page ${page} is the ${namespace} table, which ${scriptApi} does not declare.`,

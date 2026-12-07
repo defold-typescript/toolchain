@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { RefDoc } from "@defold-typescript/types";
-import { scriptApiToFixtureJson, splitTopLevelEntries } from "@defold-typescript/types/cli-runtime";
+import { scriptApiTablesToFixtureJson } from "@defold-typescript/types/cli-runtime";
 import { API_DOC_DIR, DEFOLD_EXTENSIONS_FILE } from "./library-data";
 import { LIBRARY_DATA_DIR } from "./package-root";
 import {
@@ -664,8 +664,7 @@ describe("vendoredSurveyPages selects the pages lowered from the vendored .scrip
         }),
       );
       return vendoredSurveyPages(upstream, data, {
-        scriptApiToFixtureJson,
-        splitTopLevelEntries,
+        scriptApiTablesToFixtureJson,
       }).map(({ page, doc }) => ({
         page,
         namespace: doc.info.namespace,

@@ -5536,6 +5536,29 @@ const LOOSE = `
   desc: A function with no table around it.
 `;
 
+const BOM_TWIN = [
+  "\uFEFF- name: twin",
+  "  type: table",
+  "  desc: Twin functions.",
+  "  members: [{name: greet, type: function, desc: Greets.}]",
+  "- name: twin.cmd",
+  "  type: table",
+  "  desc: Twin commands.",
+  "  members:",
+  "  - name: send",
+  "    type: function",
+  "    desc: Sends.",
+  "",
+].join("\n");
+
+const FLOW_TWIN = [
+  "[",
+  "  {name: twin, type: table, desc: Twin functions., members: [{name: greet, type: function, desc: Greets.}]},",
+  "  {name: twin.cmd, type: table, desc: Twin commands., members: [{name: send, type: function, desc: Sends.}]}",
+  "]",
+  "",
+].join("\n");
+
 describe("runResolve declares each top-level table of a .script_api", () => {
   async function resolveArchive(contents: Record<string, string>) {
     const cwd = tmp();
@@ -5563,14 +5586,28 @@ describe("runResolve declares each top-level table of a .script_api", () => {
     expect(existsSync(join(cwd, ".defold-types", "extensions", "twin.cmd.d.ts"))).toBe(true);
   });
 
+  test.each([
+    ["a byte order mark before the first dash", BOM_TWIN],
+    ["a flow-style root list", FLOW_TWIN],
+  ])("a file written with %s writes a module for each table", async (_label, text) => {
+    const { cwd, result } = await resolveArchive({ "ext/api/twin.script_api": text });
+
+    expect(result.ok).toBe(true);
+    expect(result.extensions[0]?.namespaces).toEqual(["twin", "twin.cmd"]);
+    expect(result.extensions[0]?.scriptApiCount).toBe(1);
+    expect(existsSync(join(cwd, ".defold-types", "extensions", "twin.d.ts"))).toBe(true);
+    expect(existsSync(join(cwd, ".defold-types", "extensions", "twin.cmd.d.ts"))).toBe(true);
+  });
+
   test("a file with no top-level table declares nothing and still counts", async () => {
     const { result } = await resolveArchive({
       "ext/api/twin.script_api": TWIN,
       "ext/api/loose.script_api": LOOSE,
+      "ext/api/empty.script_api": "",
     });
 
     expect(result.ok).toBe(true);
     expect(result.extensions[0]?.namespaces).toEqual(["twin", "twin.cmd"]);
-    expect(result.extensions[0]?.scriptApiCount).toBe(2);
+    expect(result.extensions[0]?.scriptApiCount).toBe(3);
   });
 });

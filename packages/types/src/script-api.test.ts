@@ -10,8 +10,8 @@ import {
   parseScriptApi,
   type RefDoc,
   type RefDocFunctionElement,
+  scriptApiTableDocs,
   scriptApiToRefDoc,
-  splitTopLevelEntries,
 } from "./script-api";
 
 const SAMPLE = `
@@ -927,7 +927,7 @@ describe("scriptApiToRefDoc bracketed slots", () => {
   });
 });
 
-describe("splitTopLevelEntries", () => {
+describe("scriptApiTableDocs", () => {
   const UPSTREAM = join(import.meta.dir, "..", "fixtures", "upstream-extensions");
   const SOURCES = JSON.parse(readFileSync(join(UPSTREAM, "sources.json"), "utf8")) as Record<
     string,
@@ -940,92 +940,134 @@ describe("splitTopLevelEntries", () => {
     return readFileSync(join(UPSTREAM, scriptApi), "utf8");
   }
 
-  it("splits rive's vendored .script_api into its rive and rive.cmd tables, each lowering on its own", () => {
+  const namespaces = (docs: RefDoc[]): string[] => docs.map((doc) => doc.info.namespace);
+
+  it("lowers rive's vendored .script_api into its rive and rive.cmd tables", () => {
     const text = vendoredDoc("github.com/defold/extension-rive@13.1.0");
     expect(() => scriptApiToRefDoc(parse(text))).toThrow("found multiple");
 
-    const chunks = splitTopLevelEntries(text);
-
-    expect(chunks).toHaveLength(2);
-    expect(chunks.map((chunk) => scriptApiToRefDoc(parse(chunk)).info.namespace)).toEqual([
-      "rive",
-      "rive.cmd",
-    ]);
-    expect(chunks.join("\n")).toBe(text);
+    expect(namespaces(scriptApiTableDocs(text))).toEqual(["rive", "rive.cmd"]);
   });
 
-  it("returns a single-table .script_api as one chunk equal to its text", () => {
+  it("lowers a single-table vendored .script_api to its one table", () => {
     const text = vendoredDoc(
       "github.com/defold/extension-onion-runtime@ad12c4bba8dd286cb39be1151dfc5abcd8d87f70",
     );
 
-    expect(splitTopLevelEntries(text)).toEqual([text]);
+    expect(namespaces(scriptApiTableDocs(text))).toEqual(["onion"]);
   });
 
-  it("drops a leading chunk that holds no list item", () => {
-    expect(splitTopLevelEntries(`# header\n${SAMPLE.trimStart()}`)).toEqual([SAMPLE.trimStart()]);
+  // The canonical form opens on the `-` of its first item: a leading newline
+  // would let `yaml` read a byte order mark before it unaided.
+  const BLOCK = [
+    "- name: twin",
+    "  type: table",
+    "  members:",
+    "  - name: greet",
+    "    type: function",
+    "- name: twin.cmd",
+    "  type: table",
+    "  members:",
+    "  - name: send",
+    "    type: function",
+    "",
+  ].join("\n");
+
+  it("lowers the column-0 block form to one doc per table, in file order", () => {
+    const docs = scriptApiTableDocs(BLOCK);
+
+    expect(namespaces(docs)).toEqual(["twin", "twin.cmd"]);
+    expect(docs.map((doc) => doc.elements.map((element) => element.name))).toEqual([
+      ["twin.greet"],
+      ["twin.cmd.send"],
+    ]);
   });
 
-  const namespaces = (chunks: string[]): string[] =>
-    chunks.map((chunk) => scriptApiToRefDoc(parse(chunk)).info.namespace);
+  const VARIANTS: [string, string][] = [
+    [
+      "a root list indented two spaces",
+      BLOCK.split("\n")
+        .map((line) => (line === "" ? line : `  ${line}`))
+        .join("\n"),
+    ],
+    [
+      "bare dash item lines",
+      [
+        "-",
+        "  name: twin",
+        "  type: table",
+        "  members:",
+        "  - name: greet",
+        "    type: function",
+        "-",
+        "  name: twin.cmd",
+        "  type: table",
+        "  members:",
+        "  - name: send",
+        "    type: function",
+        "",
+      ].join("\n"),
+    ],
+    ["CRLF line endings", BLOCK.replaceAll("\n", "\r\n")],
+    [
+      "a one-line flow-style root list",
+      "[{name: twin, type: table, members: [{name: greet, type: function}]}, {name: twin.cmd, type: table, members: [{name: send, type: function}]}]\n",
+    ],
+    [
+      "a multi-line flow-style root list",
+      [
+        "[",
+        "  {name: twin, type: table, members: [{name: greet, type: function}]},",
+        "  {name: twin.cmd, type: table, members: [{name: send, type: function}]}",
+        "]",
+        "",
+      ].join("\n"),
+    ],
+    ["a byte order mark before the first dash", `﻿${BLOCK}`],
+    [
+      "a byte order mark before a first table with flow-style members",
+      [
+        "﻿- name: twin",
+        "  type: table",
+        "  members: [{name: greet, type: function}]",
+        "- name: twin.cmd",
+        "  type: table",
+        "  members:",
+        "  - name: send",
+        "    type: function",
+        "",
+      ].join("\n"),
+    ],
+  ];
 
-  it("splits a root sequence indented two spaces at its own indentation", () => {
+  it.each(VARIANTS)("lowers %s the same as the block form", (_label, text) => {
+    expect(scriptApiTableDocs(text)).toEqual(scriptApiTableDocs(BLOCK));
+  });
+
+  it.each([
+    ["an empty file", ""],
+    ["a comment-only file", "# only a comment\n"],
+    ["a list holding only a function entry", "- name: greet\n  type: function\n"],
+  ])("declares nothing for %s", (_label, text) => {
+    expect(scriptApiTableDocs(text)).toEqual([]);
+  });
+
+  it("throws on a root that is a mapping, not a list", () => {
     const text = [
-      "  - name: twin",
-      "    type: table",
-      "    members:",
-      "    - name: greet",
-      "      type: function",
-      "  - name: twin.cmd",
-      "    type: table",
-      "    members:",
-      "    - name: send",
-      "      type: function",
-      "",
-    ].join("\n");
-
-    const chunks = splitTopLevelEntries(text);
-
-    expect(chunks).toHaveLength(2);
-    expect(namespaces(chunks)).toEqual(["twin", "twin.cmd"]);
-    expect(chunks.join("\n")).toBe(text);
-  });
-
-  it("splits root items that open with a bare dash line", () => {
-    const text = [
-      "-",
-      "  name: twin",
-      "  type: table",
-      "  members:",
+      "name: twin",
+      "type: table",
+      "members:",
       "  - name: greet",
       "    type: function",
-      "-",
-      "  name: twin.cmd",
-      "  type: table",
       "",
     ].join("\n");
 
-    const chunks = splitTopLevelEntries(text);
-
-    expect(chunks).toHaveLength(2);
-    expect(namespaces(chunks)).toEqual(["twin", "twin.cmd"]);
+    expect(() => scriptApiTableDocs(text)).toThrow("expected a top-level YAML list");
   });
+});
 
-  it("splits bare dash root items in a file with CRLF line endings", () => {
-    const text = [
-      "-",
-      "  name: twin",
-      "  type: table",
-      "-",
-      "  name: twin.cmd",
-      "  type: table",
-      "",
-    ].join("\r\n");
-
-    const chunks = splitTopLevelEntries(text);
-
-    expect(chunks).toHaveLength(2);
-    expect(namespaces(chunks)).toEqual(["twin", "twin.cmd"]);
-    expect(chunks.join("\n")).toBe(text.replaceAll("\r\n", "\n"));
+describe("parseScriptApi byte order mark", () => {
+  it("reads a mark directly before the first dash as the text without it", () => {
+    expect(parseScriptApi(`﻿${SAMPLE.trimStart()}`)).toEqual(parseScriptApi(SAMPLE));
   });
 });

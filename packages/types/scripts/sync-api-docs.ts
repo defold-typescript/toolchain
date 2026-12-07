@@ -4,7 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import { inflateRawSync } from "node:zlib";
 import { type ApiModule, parseDefoldApiDoc } from "../src/api-doc";
 import { DEFOLD_TYPE_MAP } from "../src/core-types";
-import { parseScriptApi } from "../src/script-api";
+import { parseScriptApi, parseScriptApiTables } from "../src/script-api";
 import { MODULE_MANIFEST } from "./regen";
 
 // The current pinned Defold release. This value and the two fixture-path
@@ -236,11 +236,18 @@ export const UPSTREAM_MAPPED_NAMESPACES: ReadonlySet<string> = new Set(
   [...SYNC_MANIFEST, ...LUA_STDLIB_MANIFEST, ...EDITOR_MANIFEST].map((e) => e.namespace),
 );
 
-// Convert a raw `.script_api` YAML doc to the core ref-doc JSON string the
-// Libraries pages, the `script-api` lane and `resolve` all read. The result is
-// byte-compared by the same drift semantics core fixtures use.
+// Convert a raw single-table `.script_api` YAML doc to the core ref-doc JSON
+// string the `script-api` library lane reads. The result is byte-compared by the
+// same drift semantics core fixtures use.
 export function scriptApiToFixtureJson(text: string): string {
   return JSON.stringify(parseScriptApi(text));
+}
+
+// Convert every top-level table of a raw `.script_api` YAML doc to its own core
+// ref-doc JSON string, the form the extension survey pages and `resolve` read.
+// The JSON round trip drops `undefined` fields as `scriptApiToFixtureJson` does.
+export function scriptApiTablesToFixtureJson(text: string): string[] {
+  return parseScriptApiTables(text).map((doc) => JSON.stringify(doc));
 }
 
 // The types-api-coverage `What` checklist in vision.md lists every namespace as
