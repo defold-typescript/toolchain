@@ -835,6 +835,39 @@ describe("Defold extensions under Libraries", () => {
 });
 
 describe("loadApiSurface — .script_api pages show resolve's declarations", () => {
+  function readScriptApiSignatures(): Record<string, SymbolSignature[]> {
+    const path = REAL_DIRS.scriptApiSignatures;
+    if (path === undefined) throw new Error("the site dirs name no script-api signatures file");
+    // The expected side is the file the build writes, not the maps the loader
+    // derives from it, so a loader that drops or rewrites them cannot agree with itself.
+    return JSON.parse(readFileSync(path, "utf8")) as Record<string, SymbolSignature[]>;
+  }
+
+  // Walks the file's page keys, not the rendered pages, so a page the loader
+  // drops whole offends once per entry it signs.
+  function emittedNotRendered(
+    signatures: Record<string, SymbolSignature[]>,
+    rendered: Map<string, Set<string>>,
+    include: (entry: SymbolSignature) => boolean,
+  ): string[] {
+    const offenders: string[] = [];
+    for (const [namespace, entries] of Object.entries(signatures)) {
+      const identities = rendered.get(namespace);
+      for (const entry of entries) {
+        if (!include(entry)) continue;
+        if (identities?.has(symbolIdentityKey(entry.identity))) continue;
+        offenders.push(`${namespace} ${entry.identity.name}: emitted, not rendered`);
+      }
+    }
+    return offenders;
+  }
+
+  function addRendered(rendered: Map<string, Set<string>>, namespace: string, identity: string) {
+    const identities = rendered.get(namespace) ?? new Set<string>();
+    identities.add(identity);
+    rendered.set(namespace, identities);
+  }
+
   test("the mpeg page shows mpeg.stream's options as a required table or undefined", () => {
     const page = loadPages(REAL_DIRS).find(
       (p) => p.route === "/api/github.com/defold/extension-videoplayer-mpeg/mpeg",
@@ -866,6 +899,7 @@ describe("loadApiSurface — .script_api pages show resolve's declarations", () 
         .sort(),
     ).toEqual([...docs.keys()].sort());
     const offenders: string[] = [];
+    const rendered = new Map<string, Set<string>>();
     for (const page of pages) {
       if (!docs.has(page.namespace)) continue;
       for (const symbol of apiModuleSymbols(page)) {
@@ -879,22 +913,27 @@ describe("loadApiSurface — .script_api pages show resolve's declarations", () 
                 name: symbol.name,
                 signature: "",
               });
+        if (identity !== undefined) addRendered(rendered, page.namespace, identity);
         const emitted =
           identity === undefined ? undefined : page.authoritativeSignatures?.get(identity);
         if (emitted !== symbol.signature) offenders.push(`${page.namespace} ${symbol.name}`);
       }
     }
+    offenders.push(
+      ...emittedNotRendered(
+        readScriptApiSignatures(),
+        rendered,
+        (entry) => entry.identity.kind === "FUNCTION" || entry.identity.kind === "CONSTANT",
+      ),
+    );
     expect(offenders).toEqual([]);
   });
 
   test("every function's parameter and return rows on a .script_api page show its emitted slot types", () => {
-    const path = REAL_DIRS.scriptApiSignatures;
-    if (path === undefined) throw new Error("the site dirs name no script-api signatures file");
-    // The expected side is the file the build writes, not the maps the loader
-    // derives from it, so a loader that drops or rewrites them cannot agree with itself.
-    const signatures = JSON.parse(readFileSync(path, "utf8")) as Record<string, SymbolSignature[]>;
+    const signatures = readScriptApiSignatures();
     const docs = scriptApiPageDocs(REAL_DIRS);
     const offenders: string[] = [];
+    const rendered = new Map<string, Set<string>>();
     let rowCount = 0;
     for (const page of loadPages(REAL_DIRS)) {
       if (!docs.has(page.namespace)) continue;
@@ -906,6 +945,9 @@ describe("loadApiSurface — .script_api pages show resolve's declarations", () 
       );
       for (const symbol of apiModuleSymbols(page)) {
         if (symbol.kind !== "function") continue;
+        if (symbol.declarationIdentity !== undefined) {
+          addRendered(rendered, page.namespace, symbol.declarationIdentity);
+        }
         const where = `${page.namespace} ${symbol.name}`;
         const entry =
           symbol.declarationIdentity === undefined
@@ -940,6 +982,13 @@ describe("loadApiSurface — .script_api pages show resolve's declarations", () 
         }
       }
     }
+    offenders.push(
+      ...emittedNotRendered(
+        signatures,
+        rendered,
+        (entry) => entry.identity.kind === "FUNCTION" && Object.keys(entry.slotTypes).length > 0,
+      ),
+    );
     expect(rowCount).toBeGreaterThan(0);
     expect(offenders).toEqual([]);
   });
