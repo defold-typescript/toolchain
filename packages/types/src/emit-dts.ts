@@ -1019,7 +1019,8 @@ function textCurveKnotTs(up: string): string {
   const vector = TEXT_CURVE_VECTOR_TS;
   return `{ position: ${vector}; in_handle?: ${vector}; out_handle?: ${vector}; up?: ${up}; roll_degrees?: number; scale?: number }`;
 }
-const TEXT_CURVE_KNOTS_TS = `readonly [${textCurveKnotTs(TEXT_CURVE_VECTOR_TS)}, ${textCurveKnotTs("undefined")}, ...${textCurveKnotTs("undefined")}[]]`;
+const TEXT_CURVE_LATER_KNOT_TS = textCurveKnotTs("undefined");
+const TEXT_CURVE_KNOTS_TS = `readonly [${textCurveKnotTs(TEXT_CURVE_VECTOR_TS)}, ${TEXT_CURVE_LATER_KNOT_TS}, ...${TEXT_CURVE_LATER_KNOT_TS}[]]`;
 const TEXT_CURVE_KNOTS_UPSTREAM = [
   "{ position:vector3|number[], in_handle?:vector3|number[], out_handle?:vector3|number[], up?:vector3|number[], roll_degrees?:number, scale?:number }[]",
   "nil",
@@ -2193,6 +2194,16 @@ export type EngineSlotRule = CorrectionPins &
 
 const SCRIPT_BUFFER = "gamesys/src/gamesys/scripts/script_buffer.cpp";
 
+// The `model.cancel` slot rule and the `layer` member override share this pin,
+// so the call that drops the hash and the table that admits a nil layer apply
+// on the same targets.
+const MODEL_CANCEL_LAYER_BINDING: BindingPin = {
+  file: "gamesys/src/gamesys/scripts/script_model.cpp",
+  cFunction: "LuaModelComp_Cancel",
+  contains:
+    'lua_getfield(L, 2, "layer"); if (!lua_isnil(L, -1)) { dmRig::HAnimationLayer layer = CheckAnimationLayer(L, -1); ModelWorld* world; ModelComponent* component; dmScript::GetComponentFromLua(L, 1, MODEL_EXT',
+};
+
 export const ENGINE_SLOT_RULES: ReadonlyMap<string, EngineSlotRule> = new Map<
   string,
   EngineSlotRule
@@ -2280,12 +2291,7 @@ export const ENGINE_SLOT_RULES: ReadonlyMap<string, EngineSlotRule> = new Map<
       drops: ["Hash"],
       reason:
         "script_model.cpp:LuaModelComp_Cancel posts the cancel-all message to whatever the address resolves to, but with a non-nil layer looks the model component up through ResolveURL, which gives a hash an empty fragment, so no hash names it",
-      binding: {
-        file: "gamesys/src/gamesys/scripts/script_model.cpp",
-        cFunction: "LuaModelComp_Cancel",
-        contains:
-          'lua_getfield(L, 2, "layer"); if (!lua_isnil(L, -1)) { dmRig::HAnimationLayer layer = CheckAnimationLayer(L, -1); ModelWorld* world; ModelComponent* component; dmScript::GetComponentFromLua(L, 1, MODEL_EXT',
-      },
+      binding: MODEL_CANCEL_LAYER_BINDING,
     },
   ],
 ]);
@@ -2408,7 +2414,11 @@ function engineSlotRuleArms(
       const field = TS_IDENTIFIER.test(rule.field) ? rule.field : JSON.stringify(rule.field);
       // An intersection, not `Omit`: a table whose only field is `field` omits to
       // `{}`, which takes any value but nil, and the intersection stays a subtype
-      // of the table, so a value either call takes still reaches the other.
+      // of the table, so a value either call takes still reaches the other. The
+      // call without the field takes an explicit `undefined` only where the
+      // table's field admits it, which a member override on the rule's pin
+      // provides; otherwise the field narrows to never under
+      // exactOptionalPropertyTypes.
       const withoutField = (type: string): string => {
         const operand =
           splitTopLevel(type, "|").length > 1 || isFunctionTypeText(type) ? `(${type})` : type;
@@ -5338,6 +5348,13 @@ export const TABLE_FIELD_TYPE_OVERRIDES: ReadonlyMap<string, TableFieldTypeOverr
       { ts: LOCAL_FRAME_TS, binding: LOCAL_FRAME_READER },
     ]),
   ),
+  // LuaModelComp_Cancel cancels every layer when `layer` is nil, so an explicit
+  // nil is the omitted field; the slot rule's `{ layer?: undefined }` call needs
+  // it to keep a nil layer rather than narrow the field to never.
+  [
+    memberCorrectionKey("model.cancel_options", "layer"),
+    { ts: "number | undefined", binding: MODEL_CANCEL_LAYER_BINDING },
+  ],
 ]);
 
 // A field the engine accepts on an option bag whose `<dl>` upstream otherwise

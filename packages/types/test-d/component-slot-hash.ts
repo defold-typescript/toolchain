@@ -63,8 +63,10 @@ physics.create_joint(physics.JOINT_TYPE_FIXED, "#a", "joint", origin, address, o
 go.get_position(hash("/player"));
 
 // LuaModelComp_Cancel posts the cancel-all message to whatever the address
-// resolves to, but cancelling one layer looks up the model component.
+// resolves to, but cancelling one layer looks up the model component. A nil
+// `layer` is no layer, so it cancels all animation on any address.
 declare const layer: number;
+declare const maybeLayer: number | undefined;
 const actor = hash("/actor");
 // @ts-expect-error
 model.cancel(actor, { layer });
@@ -72,3 +74,9 @@ model.cancel(actor);
 model.cancel(actor, {});
 model.cancel("#model", { layer });
 model.cancel(address, { layer });
+model.cancel(actor, { layer: undefined });
+model.cancel("#model", { layer: undefined });
+model.cancel("#model", { layer: maybeLayer });
+model.cancel(address, { layer: maybeLayer });
+// @ts-expect-error a layer that may be a number needs the component's address
+model.cancel(actor, { layer: maybeLayer });

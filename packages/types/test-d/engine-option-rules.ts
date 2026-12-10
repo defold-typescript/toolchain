@@ -87,6 +87,13 @@ gui.set_curve(node, [{ position: origin }]);
 gui.set_curve(node, [{ position: [0, 0] }, { position: ahead }]);
 // @ts-expect-error only the first knot takes up
 gui.set_curve(node, [{ position: origin }, { position: ahead, up: [0, 1, 0] }]);
+gui.set_curve(node, [{ position: origin }, { position: ahead }, { position: origin }]);
+gui.set_curve(node, [
+  { position: origin },
+  { position: ahead },
+  // @ts-expect-error only the first knot takes up
+  { position: origin, up: [0, 1, 0] },
+]);
 label.set_curve("#label", [{ position: origin }, { position: ahead }]);
 label.set_curve("#label", [
   { position: [0, 0, 0], out_handle: [40, 40, 0], up: [0, 1, 0] },
@@ -101,3 +108,10 @@ label.set_curve("#label", [{ position: origin }]);
 label.set_curve("#label", [{ position: [0, 0] }, { position: ahead }]);
 // @ts-expect-error only the first knot takes up
 label.set_curve("#label", [{ position: origin }, { position: ahead, up: [0, 1, 0] }]);
+label.set_curve("#label", [{ position: origin }, { position: ahead }, { position: origin }]);
+label.set_curve("#label", [
+  { position: origin },
+  { position: ahead },
+  // @ts-expect-error only the first knot takes up
+  { position: origin, up: [0, 1, 0] },
+]);
