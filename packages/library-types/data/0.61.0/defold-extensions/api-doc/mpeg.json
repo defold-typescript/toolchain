@@ -12,26 +12,36 @@
       "parameters": [
         {
           "name": "video",
-          "doc": "The video data as a buffer or string. Ownership of the buffer is not transferred.",
+          "doc": "The video data: a string, or a buffer whose `data` stream holds it. Ownership of the buffer is not transferred.",
           "types": [
             "buffer",
             "string"
+          ]
+        },
+        {
+          "name": "options",
+          "doc": "The decoder options: `loop` and `audio`, each a boolean, or `nil` for none. Leaving it out raises once the data holds an MPEG stream.",
+          "types": [
+            "table",
+            "nil"
           ]
         }
       ],
       "returnvalues": [
         {
           "name": "handle",
-          "doc": "Returns video handle. Use in subsequent calls.",
+          "doc": "The video handle to use in later calls, or `false` when the data holds no MPEG video or audio stream.",
           "types": [
-            "number"
+            "number",
+            "false"
           ]
         },
         {
           "name": "err",
-          "doc": "Error message if video failed to open.",
+          "doc": "`nil` when the video opened, else `No MPEG video or audio streams found`.",
           "types": [
-            "string"
+            "string",
+            "nil"
           ]
         }
       ]

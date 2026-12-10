@@ -1947,6 +1947,53 @@ export const SCRIPT_API_CORRECTIONS: readonly ScriptApiCorrection[] = [
     ],
     binding: { registered: '{"init", Thermal_Init}', body: ["lua_pushnumber(L, available);"] },
   },
+  {
+    kind: "replace",
+    sources: [MPEG],
+    upstream: ["mpeg.open(video: buffer|string) -> (handle: number, err: string)"],
+    name: "mpeg.open",
+    calls: [
+      {
+        parameters: [
+          slot(
+            "video",
+            ["buffer", "string"],
+            "The video data: a string, or a buffer whose `data` stream holds it. Ownership of the buffer is not transferred.",
+          ),
+          // The C++ takes an explicit `nil` here but raises when the slot is left
+          // out, so the slot carries a `nil` type without `is_optional`: it must be
+          // passed and may be `nil`.
+          slot(
+            "options",
+            ["table", "nil"],
+            "The decoder options: `loop` and `audio`, each a boolean, or `nil` for none. Leaving it out raises once the data holds an MPEG stream.",
+          ),
+        ],
+        returnvalues: [
+          slot(
+            "handle",
+            ["number", "false"],
+            "The video handle to use in later calls, or `false` when the data holds no MPEG video or audio stream.",
+          ),
+          slot(
+            "err",
+            ["string", "nil"],
+            "`nil` when the video opened, else `No MPEG video or audio streams found`.",
+          ),
+        ],
+      },
+    ],
+    binding: {
+      registered: '{"open", Open}',
+      body: [
+        "CreateVideo(plm, 0x0, L, 2);",
+        "lua_pushboolean(L, 0);",
+        'lua_pushstring(L, "No MPEG video or audio streams found");',
+        "PushVideo(L, video);",
+        "lua_pushnil(L);",
+      ],
+    },
+  },
   // proto's `Module_methods` registers the `_totext`/`_fromtext` pair for the
   // `testp2` messages only; its `.script_api` documents one for `testp3` too.
   protoDrop("proto.encode_testp3_scalars_totext(msg: table) -> (msg: string)"),

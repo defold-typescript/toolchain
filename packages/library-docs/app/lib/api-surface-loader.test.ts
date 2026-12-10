@@ -886,6 +886,26 @@ describe("loadApiSurface — .script_api pages show resolve's declarations", () 
     ]);
   });
 
+  test("the mpeg page shows mpeg.open's options as a required table or undefined and its false handle", () => {
+    const page = loadPages(REAL_DIRS).find(
+      (p) => p.route === "/api/github.com/defold/extension-videoplayer-mpeg/mpeg",
+    );
+    if (!page) throw new Error("mpeg page missing");
+    const open = apiModuleSymbols(page).find((s) => s.name === "mpeg.open");
+    const video = 'Opaque<"buffer"> & { length: LuaLengthMethod<number> } | string';
+    expect(open?.signature).toBe(
+      `mpeg.open(video: ${video}, options: PlainTable | undefined): LuaMultiReturn<[number | false, string | undefined]>`,
+    );
+    expect(open?.parameters.map((p) => [p.name, p.types, p.isOptional])).toEqual([
+      ["video", [video], false],
+      ["options", ["PlainTable | undefined"], false],
+    ]);
+    expect(open?.returnValues.map((r) => [r.name, r.types])).toEqual([
+      ["handle", ["number | false"]],
+      ["err", ["string | undefined"]],
+    ]);
+  });
+
   test("every function and constant on a .script_api page renders its emitted signature", () => {
     const docs = scriptApiPageDocs(REAL_DIRS);
     const pages = loadPages(REAL_DIRS);
