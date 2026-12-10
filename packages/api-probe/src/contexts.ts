@@ -340,6 +340,9 @@ const TEXTURE_PARAMS =
 const TEXTURE_BUFFER =
   'buffer.create(16 * 16, [{ name: hash("rgba"), type: buffer.VALUE_TYPE_UINT8, count: 4 }])';
 const CAPSULE = "{ center1: vmath.vector3(0, 0, 0), center2: vmath.vector3(0, 16, 0), radius: 4 }";
+// The engine refuses a text curve whose knots coincide, which the default
+// vector3 witness would give every knot.
+const TEXT_CURVE = "[{ position: vmath.vector3(0, 0, 0) }, { position: vmath.vector3(16, 0, 0) }]";
 // The engine refuses a render target with no attachment.
 const RENDER_TARGET_PARAMS =
   "{ [graphics.BUFFER_TYPE_COLOR0_BIT]: { format: graphics.TEXTURE_FORMAT_RGBA!, width: 16, height: 16 } }";
@@ -375,6 +378,8 @@ export const WITNESS_OVERRIDES: Readonly<Record<string, string>> = {
   "gui.get_node:1": '"box"',
   // Only a text node holds text; any other node returns nil.
   "gui.get_text:1": 'gui.get_node("text")',
+  "gui.set_curve:1": 'gui.get_node("text")',
+  "gui.set_curve:2": TEXT_CURVE,
   "gui.play_flipbook:2": '"anim"',
   "gui.set_font:2": '"default"',
   "gui.get_font_resource:1": '"default"',
@@ -426,9 +431,12 @@ export const WITNESS_OVERRIDES: Readonly<Record<string, string>> = {
   // The style is opening-only rich-text markup; any other text is invalid.
   "font.set_style:3": '"<color=#66b3ff>"',
   "json.decode:1": '"{}"',
+  "label.set_curve:2": TEXT_CURVE,
   // CheckResource finds only a loaded resource; the tinted sprite and the probe
   // gui load this material.
   "material.*:1": '"/main/probe.materialc"',
+  // A layer handle is live only from `model.animation_layer` until destroyed.
+  "model.destroy_animation_layer:1": 'model.animation_layer(hash("doomed"), { order: 1 })',
   "model.get_mesh_enabled:2": '"Cube"',
   "model.set_mesh_enabled:2": '"Cube"',
   "profiler.view_recorded_frame:1": "{ frame: 0 }",
