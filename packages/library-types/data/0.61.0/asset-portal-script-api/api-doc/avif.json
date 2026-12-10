@@ -1,0 +1,358 @@
+{
+  "info": {
+    "namespace": "avif",
+    "brief": "Decode still AVIF images into Defold pixel buffers, GUI textures or sprite texture resources.",
+    "description": "Decode still AVIF images into Defold pixel buffers, GUI textures or sprite texture resources."
+  },
+  "elements": [
+    {
+      "type": "FUNCTION",
+      "name": "avif.decode",
+      "description": "Queues a still AVIF for asynchronous decoding into a Lua-owned pixel buffer.",
+      "parameters": [
+        {
+          "name": "bytes",
+          "doc": "Encoded AVIF bytes from sys.load_resource() or an HTTP response, up to 32 MiB.",
+          "types": [
+            "string"
+          ]
+        },
+        {
+          "name": "callback",
+          "doc": "Called in the submitting script instance when the request completes.",
+          "types": [
+            "function"
+          ],
+          "fields": [
+            {
+              "name": "self",
+              "doc": "The submitting script instance.",
+              "types": [
+                "script_instance"
+              ]
+            },
+            {
+              "name": "result",
+              "doc": "Contains the request ID and either the decoded image fields or an error.",
+              "types": [
+                "table"
+              ],
+              "fields": [
+                {
+                  "name": "id",
+                  "doc": "The request ID returned by avif.decode().",
+                  "types": [
+                    "number"
+                  ]
+                },
+                {
+                  "name": "error",
+                  "doc": "Error message on failure.",
+                  "types": [
+                    "string"
+                  ],
+                  "is_optional": "True"
+                },
+                {
+                  "name": "width",
+                  "doc": "Display width in pixels.",
+                  "types": [
+                    "number"
+                  ],
+                  "is_optional": "True"
+                },
+                {
+                  "name": "height",
+                  "doc": "Display height in pixels.",
+                  "types": [
+                    "number"
+                  ],
+                  "is_optional": "True"
+                },
+                {
+                  "name": "buffer",
+                  "doc": "Defold buffer with one packed rgba stream. Each pixel has four unsigned bytes with premultiplied alpha. Rows start at the bottom of the image.",
+                  "types": [
+                    "buffer_data"
+                  ],
+                  "is_optional": "True"
+                },
+                {
+                  "name": "backend",
+                  "doc": "The decoder that produced the pixels, either \"native\", \"browser\" or \"sidecar\".",
+                  "types": [
+                    "string"
+                  ],
+                  "is_optional": "True"
+                },
+                {
+                  "name": "decode_ms",
+                  "doc": "Milliseconds from dispatch until the pixels were ready.",
+                  "types": [
+                    "number"
+                  ],
+                  "is_optional": "True"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "backend",
+          "doc": "Defaults to \"auto\". HTML5 tries the browser first and falls back to downloadable WASM. Use \"browser\" or \"sidecar\" to select a web decoder, or \"native\" on native platforms.",
+          "types": [
+            "string"
+          ],
+          "is_optional": "True"
+        }
+      ],
+      "returnvalues": [
+        {
+          "name": "id",
+          "doc": "Request ID for avif.cancel(), or nil if the request was rejected.",
+          "types": [
+            "number",
+            "nil"
+          ]
+        },
+        {
+          "name": "reason",
+          "doc": "Reason for rejection. A rejected request has no callback.",
+          "types": [
+            "string"
+          ],
+          "is_optional": "True"
+        }
+      ],
+      "examples": "<div class=\"codehilite\"><pre><code class=\"language-lua\">function init(self)\n    local bytes = assert(sys.load_resource(\"/example/assets/ridgeline.avif\"))\n    assert(avif.decode(bytes, function(self, result)\n        if result.error then\n            print(result.error)\n            return\n        end\n        local rgba = buffer.get_stream(result.buffer, \"rgba\")\n        print(result.width, result.height, rgba[1], rgba[2], rgba[3], rgba[4])\n    end))\nend</code></pre></div>"
+    },
+    {
+      "type": "FUNCTION",
+      "name": "avif.load_texture",
+      "description": "Queues a still AVIF for decoding and uploads it to a dynamic GUI texture or a writable texture resource.",
+      "parameters": [
+        {
+          "name": "bytes",
+          "doc": "Encoded AVIF bytes from sys.load_resource() or an HTTP response, up to 32 MiB.",
+          "types": [
+            "string"
+          ]
+        },
+        {
+          "name": "target",
+          "doc": "Supply exactly one destination, gui or resource.",
+          "types": [
+            "table"
+          ],
+          "fields": [
+            {
+              "name": "gui",
+              "doc": "Dynamic texture name in the calling GUI scene. Creates the texture on first use and updates it on subsequent loads.",
+              "types": [
+                "string",
+                "hash"
+              ],
+              "is_optional": "True"
+            },
+            {
+              "name": "resource",
+              "doc": "Path or path hash of an existing writable, single-mipmap 2D RGBA texture, such as one created with resource.create_texture().",
+              "types": [
+                "string",
+                "hash"
+              ],
+              "is_optional": "True"
+            }
+          ]
+        },
+        {
+          "name": "callback",
+          "doc": "Called in the submitting script instance when the upload succeeds or the request fails.",
+          "types": [
+            "function"
+          ],
+          "fields": [
+            {
+              "name": "self",
+              "doc": "The submitting script instance.",
+              "types": [
+                "script_instance"
+              ]
+            },
+            {
+              "name": "result",
+              "doc": "Contains the request ID and either the uploaded texture fields or an error.",
+              "types": [
+                "table"
+              ],
+              "fields": [
+                {
+                  "name": "id",
+                  "doc": "The request ID returned by avif.load_texture().",
+                  "types": [
+                    "number"
+                  ]
+                },
+                {
+                  "name": "error",
+                  "doc": "Error message on failure.",
+                  "types": [
+                    "string"
+                  ],
+                  "is_optional": "True"
+                },
+                {
+                  "name": "width",
+                  "doc": "Uploaded texture width in pixels.",
+                  "types": [
+                    "number"
+                  ],
+                  "is_optional": "True"
+                },
+                {
+                  "name": "height",
+                  "doc": "Uploaded texture height in pixels.",
+                  "types": [
+                    "number"
+                  ],
+                  "is_optional": "True"
+                },
+                {
+                  "name": "texture",
+                  "doc": "Hash of the GUI texture name or texture resource path. For a GUI target, pass it to gui.set_texture().",
+                  "types": [
+                    "hash"
+                  ],
+                  "is_optional": "True"
+                },
+                {
+                  "name": "backend",
+                  "doc": "The decoder that produced the image, either \"native\", \"browser\" or \"sidecar\".",
+                  "types": [
+                    "string"
+                  ],
+                  "is_optional": "True"
+                },
+                {
+                  "name": "decode_ms",
+                  "doc": "Milliseconds from dispatch until the decoded image was ready for upload.",
+                  "types": [
+                    "number"
+                  ],
+                  "is_optional": "True"
+                },
+                {
+                  "name": "upload",
+                  "doc": "\"bitmap\" for a browser image, \"sidecar\" for pixels in downloadable WASM memory, or \"pixels\" for a Defold pixel upload.",
+                  "types": [
+                    "string"
+                  ],
+                  "is_optional": "True"
+                },
+                {
+                  "name": "upload_ms",
+                  "doc": "Milliseconds spent preparing the destination and submitting the upload.",
+                  "types": [
+                    "number"
+                  ],
+                  "is_optional": "True"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "backend",
+          "doc": "Defaults to \"auto\". HTML5 tries the browser first and falls back to downloadable WASM. Use \"browser\" or \"sidecar\" to select a web decoder, or \"native\" on native platforms.",
+          "types": [
+            "string"
+          ],
+          "is_optional": "True"
+        }
+      ],
+      "returnvalues": [
+        {
+          "name": "id",
+          "doc": "Request ID for avif.cancel(), or nil if the request was rejected.",
+          "types": [
+            "number",
+            "nil"
+          ]
+        },
+        {
+          "name": "reason",
+          "doc": "Reason for rejection. A rejected request has no callback.",
+          "types": [
+            "string"
+          ],
+          "is_optional": "True"
+        }
+      ],
+      "examples": "<div class=\"codehilite\"><pre><code class=\"language-lua\">-- In a GUI script with a box node named \"preview\".\nfunction init(self)\n    local bytes = assert(sys.load_resource(\"/example/assets/ridgeline.avif\"))\n    self.request = assert(avif.load_texture(bytes, { gui = \"picture\" }, function(self, result)\n        self.request = nil\n        if result.error then\n            print(result.error)\n        else\n            gui.set_texture(gui.get_node(\"preview\"), result.texture)\n        end\n    end))\nend</code></pre></div>"
+    },
+    {
+      "type": "FUNCTION",
+      "name": "avif.cancel",
+      "description": "Cancels a pending decode or texture load and suppresses its callback.",
+      "parameters": [
+        {
+          "name": "id",
+          "doc": "Request ID returned by avif.decode() or avif.load_texture().",
+          "types": [
+            "number"
+          ]
+        }
+      ],
+      "returnvalues": [
+        {
+          "name": "cancelled",
+          "doc": "True if the request was pending. Returns false for a completed, previously cancelled or unknown ID.",
+          "types": [
+            "boolean"
+          ]
+        }
+      ],
+      "examples": "<div class=\"codehilite\"><pre><code class=\"language-lua\">function final(self)\n    if self.request then avif.cancel(self.request) end\nend</code></pre></div>"
+    },
+    {
+      "type": "FUNCTION",
+      "name": "avif.new_gui_texture",
+      "description": "Creates a dynamic texture in the calling GUI scene from a successful avif.decode() result. Release it with gui.delete_texture() when finished.",
+      "parameters": [
+        {
+          "name": "id",
+          "doc": "Name for the new dynamic GUI texture.",
+          "types": [
+            "string",
+            "hash"
+          ]
+        },
+        {
+          "name": "result",
+          "doc": "Successful avif.decode() result containing width, height and the packed RGBA8 buffer.",
+          "types": [
+            "table"
+          ]
+        }
+      ],
+      "returnvalues": [
+        {
+          "name": "success",
+          "doc": "True if the GUI texture was created.",
+          "types": [
+            "boolean"
+          ]
+        },
+        {
+          "name": "gui_result_code",
+          "doc": "Numeric Defold GUI result code when texture creation fails.",
+          "types": [
+            "number"
+          ],
+          "is_optional": "True"
+        }
+      ],
+      "examples": "<div class=\"codehilite\"><pre><code class=\"language-lua\">-- Inside a successful avif.decode() callback in a GUI script.\nlocal ok, code = avif.new_gui_texture(\"picture\", result)\nif ok then\n    gui.set_texture(gui.get_node(\"preview\"), \"picture\")\nelse\n    print(code)\nend</code></pre></div>"
+    }
+  ]
+}
