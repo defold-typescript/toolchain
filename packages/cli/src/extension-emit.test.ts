@@ -403,13 +403,31 @@ imgui.input_double("d", 1, 0.1, 1, 3, 0);
 export { focused, opened, modal, context, ic, es, en };
 `;
 
+const STYLE_VAR_USAGE = `
+declare const padding: Vector3;
+declare const plainStyleVar: number;
+imgui.push_style_var(imgui.STYLEVAR_ALPHA, 0.5);
+imgui.push_style_var(imgui.STYLEVAR_WINDOWPADDING, padding);
+// @ts-expect-error
+imgui.push_style_var(imgui.STYLEVAR_ALPHA, padding);
+// @ts-expect-error
+imgui.push_style_var(imgui.STYLEVAR_WINDOWPADDING, 4);
+// @ts-expect-error
+imgui.push_style_var(plainStyleVar, 0.5);
+`;
+
 const MOUSE_POS_USAGE = `
 const [mx, my]: LuaMultiReturn<[number, number]> = imgui.get_mouse_pos();
 export { mx, my };
 `;
 
 function imguiUsage(source: string): string {
-  const shared = DRAG_DROP_USAGE + TEXT_GETSIZE_USAGE + FAILING_CALLS_USAGE + REFUSED_CALLS_USAGE;
+  const shared =
+    DRAG_DROP_USAGE +
+    TEXT_GETSIZE_USAGE +
+    FAILING_CALLS_USAGE +
+    REFUSED_CALLS_USAGE +
+    STYLE_VAR_USAGE;
   const body = source === IMGUI_3_1 ? shared + MOUSE_POS_USAGE : shared;
   return `import * as imgui from "imgui";\n${body}`;
 }

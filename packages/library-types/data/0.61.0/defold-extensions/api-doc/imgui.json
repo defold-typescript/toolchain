@@ -635,7 +635,7 @@
       "returnvalues": [
         {
           "name": "open",
-          "doc": "`true` while the node is expanded; then call `imgui.tree_pop`.",
+          "doc": "`true` while the node is open. On `true`, call `imgui.tree_pop` after the node's contents, unless `flags` includes `imgui.TREENODE_NO_TREE_PUSH_ON_OPEN`, which opens the node without pushing it.",
           "types": [
             "boolean"
           ]
@@ -3625,16 +3625,67 @@
       "parameters": [
         {
           "name": "style_var",
-          "doc": "An `imgui.STYLEVAR_*` style variable.",
+          "doc": "An `imgui.STYLEVAR_*` style variable that holds one value, such as `imgui.STYLEVAR_ALPHA`.",
           "types": [
-            "number"
+            "imgui.STYLEVAR_ALPHA",
+            "imgui.STYLEVAR_DISABLEDALPHA",
+            "imgui.STYLEVAR_WINDOWROUNDING",
+            "imgui.STYLEVAR_WINDOWBORDERSIZE",
+            "imgui.STYLEVAR_CHILDROUNDING",
+            "imgui.STYLEVAR_CHILDBORDERSIZE",
+            "imgui.STYLEVAR_POPUPROUNDING",
+            "imgui.STYLEVAR_POPUPBORDERSIZE",
+            "imgui.STYLEVAR_FRAMEROUNDING",
+            "imgui.STYLEVAR_FRAMEBORDERSIZE",
+            "imgui.STYLEVAR_INDENTSPACING",
+            "imgui.STYLEVAR_SCROLLBARSIZE",
+            "imgui.STYLEVAR_SCROLLBARROUNDING",
+            "imgui.STYLEVAR_GRABMINSIZE",
+            "imgui.STYLEVAR_GRABROUNDING",
+            "imgui.STYLEVAR_TABROUNDING",
+            "imgui.STYLEVAR_TABBORDERSIZE",
+            "imgui.STYLEVAR_TABBARBORDERSIZE",
+            "imgui.STYLEVAR_TABLEANGLEDHEADERSANGLE",
+            "imgui.STYLEVAR_SEPARATORTEXTBORDERSIZE"
           ]
         },
         {
           "name": "value",
-          "doc": "A number for a one-value style variable, or a `vmath.vector3` whose x and y set a two-value one.",
+          "doc": "The style variable's value.",
           "types": [
-            "number",
+            "number"
+          ]
+        }
+      ],
+      "returnvalues": []
+    },
+    {
+      "type": "FUNCTION",
+      "name": "imgui.push_style_var",
+      "description": "PushStyleVar.\n",
+      "parameters": [
+        {
+          "name": "style_var",
+          "doc": "An `imgui.STYLEVAR_*` style variable that holds two values, such as `imgui.STYLEVAR_WINDOWPADDING`.",
+          "types": [
+            "imgui.STYLEVAR_WINDOWPADDING",
+            "imgui.STYLEVAR_WINDOWMINSIZE",
+            "imgui.STYLEVAR_WINDOWTITLEALIGN",
+            "imgui.STYLEVAR_FRAMEPADDING",
+            "imgui.STYLEVAR_ITEMSPACING",
+            "imgui.STYLEVAR_ITEMINNERSPACING",
+            "imgui.STYLEVAR_CELLPADDING",
+            "imgui.STYLEVAR_TABLEANGLEDHEADERSTEXTALIGN",
+            "imgui.STYLEVAR_BUTTONTEXTALIGN",
+            "imgui.STYLEVAR_SELECTABLETEXTALIGN",
+            "imgui.STYLEVAR_SEPARATORTEXTALIGN",
+            "imgui.STYLEVAR_SEPARATORTEXTPADDING"
+          ]
+        },
+        {
+          "name": "value",
+          "doc": "A `vmath.vector3` whose x and y set the two values.",
+          "types": [
             "vector3"
           ]
         }
