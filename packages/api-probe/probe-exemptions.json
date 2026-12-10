@@ -105,6 +105,12 @@
     "reason": "only the Box2D v3 binding registers it, and the v3 pass reads it there",
     "message": "the engine does not define it"
   },
+  "b2d.joint.JOINT_TYPE_MOUSE:constant@v3": {
+    "outcome": "engine-error",
+    "verdict": "accepted",
+    "reason": "only the Box2D v2 binding registers it (v3/script_box2d_joint_v3.cpp has no mouse joint), and the v2 pass reads it there",
+    "message": "the engine does not define it"
+  },
   "b2d.joint.JOINT_TYPE_PULLEY:constant@v3": {
     "outcome": "engine-error",
     "verdict": "accepted",
@@ -667,6 +673,16 @@
     "verdict": "accepted",
     "reason": "the witness buffer is not ASTC data, and the probe project ships no .astc file",
     "message": "Data is not a valid .astc file"
+  },
+  "json.decode:negative-2": {
+    "outcome": "ok",
+    "verdict": "accepted",
+    "reason": "DecodeJson (script/src/script_json_decode.cpp) reads options only when lua_istable(L, options) and ignores any other kind"
+  },
+  "json.encode:negative-2": {
+    "outcome": "ok",
+    "verdict": "accepted",
+    "reason": "EncodeJson (script/src/script_json_encode.cpp) reads options only when lua_istable(L, options) and ignores any other kind"
   },
   "model.get_go:accepted-2-string": {
     "outcome": "engine-error",
