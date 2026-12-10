@@ -42,21 +42,21 @@
       "parameters": [
         {
           "name": "filename",
-          "doc": "",
+          "doc": "The name to load the image under. A name already loaded returns that image without reading `data`.",
           "types": [
             "string"
           ]
         },
         {
           "name": "data",
-          "doc": "",
+          "doc": "The encoded image bytes.",
           "types": [
             "string"
           ]
         },
         {
           "name": "data_length",
-          "doc": "",
+          "doc": "How many bytes of `data` to decode.",
           "types": [
             "number"
           ]
@@ -65,23 +65,26 @@
       "returnvalues": [
         {
           "name": "texture_id",
-          "doc": "",
+          "doc": "The texture id, or `nil` when the image cannot be loaded.",
           "types": [
-            "number"
+            "number",
+            "nil"
           ]
         },
         {
           "name": "width",
-          "doc": "",
+          "doc": "The image's width, or `nil` when the image cannot be loaded.",
           "types": [
-            "number"
+            "number",
+            "nil"
           ]
         },
         {
           "name": "height",
-          "doc": "",
+          "doc": "The image's height, or `nil` when the image cannot be loaded.",
           "types": [
-            "number"
+            "number",
+            "nil"
           ]
         }
       ]
@@ -93,7 +96,7 @@
       "parameters": [
         {
           "name": "filename",
-          "doc": "",
+          "doc": "The image file to load. A name already loaded returns that image without reading the file again.",
           "types": [
             "string"
           ]
@@ -102,23 +105,26 @@
       "returnvalues": [
         {
           "name": "texture_id",
-          "doc": "",
+          "doc": "The texture id, or `nil` when the image cannot be loaded.",
           "types": [
-            "number"
+            "number",
+            "nil"
           ]
         },
         {
           "name": "width",
-          "doc": "",
+          "doc": "The image's width, or `nil` when the image cannot be loaded.",
           "types": [
-            "number"
+            "number",
+            "nil"
           ]
         },
         {
           "name": "height",
-          "doc": "",
+          "doc": "The image's height, or `nil` when the image cannot be loaded.",
           "types": [
-            "number"
+            "number",
+            "nil"
           ]
         }
       ]
@@ -1851,21 +1857,21 @@
       "parameters": [
         {
           "name": "label",
-          "doc": "",
+          "doc": "The widget's label.",
           "types": [
             "string"
           ]
         },
         {
           "name": "text",
-          "doc": "",
+          "doc": "The text the field shows.",
           "types": [
             "string"
           ]
         },
         {
           "name": "flags",
-          "doc": "",
+          "doc": "`ImGuiInputTextFlags` bits; `0` when left out.",
           "types": [
             "number"
           ],
@@ -1875,16 +1881,17 @@
       "returnvalues": [
         {
           "name": "changed",
-          "doc": "",
+          "doc": "`true` when the user changed the text this frame.",
           "types": [
             "boolean"
           ]
         },
         {
           "name": "text",
-          "doc": "",
+          "doc": "The edited text when `changed` is `true`, else `nil`.",
           "types": [
-            "string"
+            "string",
+            "nil"
           ]
         }
       ]

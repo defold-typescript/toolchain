@@ -15,6 +15,7 @@ import {
   readEmittedSurface,
   returnCountMismatches,
   returnKindMismatches,
+  returnNilMismatches,
   seedExtensionVerdicts,
   sourceMismatches,
 } from "./extension-binding-oracle";
@@ -144,7 +145,10 @@ function binding(returns: BindingFunction["returns"]): BindingFunction {
   };
 }
 
-function declared(returnSlots: DeclaredFunction["returnSlots"]): DeclaredFunction {
+function declared(
+  returnSlots: DeclaredFunction["returnSlots"],
+  returnNil: DeclaredFunction["returnNil"] = returnSlots.map(() => false),
+): DeclaredFunction {
   return {
     name: "ext.fn",
     minArgs: 0,
@@ -152,6 +156,7 @@ function declared(returnSlots: DeclaredFunction["returnSlots"]): DeclaredFunctio
     slots: [],
     returnCounts: [returnSlots.length],
     returnSlots,
+    returnNil,
   };
 }
 
@@ -208,6 +213,115 @@ describe("returnKindMismatches", () => {
       returnKindMismatches(binding({ count: "dynamic", kinds: [["number"]] }), declared(["any"])),
     ).toEqual([]);
   });
+});
+
+describe("returnNilMismatches", () => {
+  test("a nil the binding pushes and the declaration omits is a finding", () => {
+    expect(
+      returnNilMismatches(
+        binding({ count: 2, kinds: [["boolean"], ["number", "nil"]] }),
+        declared([["boolean"], ["number"]]),
+      ),
+    ).toEqual([
+      { name: "ext.fn", rule: "return-nil", slot: "2", extracted: "nil", declared: "non-nil" },
+    ]);
+  });
+
+  test("a nil the declaration gives and the binding never pushes is a finding", () => {
+    expect(
+      returnNilMismatches(
+        binding({ count: 2, kinds: [["boolean"], ["number"]] }),
+        declared([["boolean"], ["number"]], [true, false]),
+      ),
+    ).toEqual([
+      { name: "ext.fn", rule: "return-nil", slot: "1", extracted: "non-nil", declared: "nil" },
+    ]);
+  });
+
+  test("agreement reports nothing", () => {
+    expect(
+      returnNilMismatches(
+        binding({ count: 2, kinds: [["boolean"], ["nil", "string"]] }),
+        declared([["boolean"], ["string"]], [false, true]),
+      ),
+    ).toEqual([]);
+  });
+
+  test("a position the extractor leaves manual, or the declaration leaves any, reports nothing", () => {
+    expect(
+      returnNilMismatches(
+        binding({
+          count: 2,
+          kinds: [[], ["nil", "number"]],
+          manual: [{ position: 1, reason: "helper Push pushes under a branch" }],
+        }),
+        declared([["number"], "any"]),
+      ),
+    ).toEqual([]);
+  });
+
+  test("a dynamic count, and a position past the declared returns, report nothing", () => {
+    expect(
+      returnNilMismatches(
+        binding({ count: "dynamic", kinds: [["nil", "number"]] }),
+        declared([["number"]]),
+      ),
+    ).toEqual([]);
+    expect(
+      returnNilMismatches(
+        binding({ count: 2, kinds: [["number"], ["nil", "number"]] }),
+        declared([["number"]]),
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe("oracleFindings compares return nil", () => {
+  // `input_text` returning `changed: boolean` and then `text` typed `textType`.
+  const inputText = (textType: string) =>
+    scriptApiEntry("imgui", "table", [
+      "  - name: input_text",
+      "    type: function",
+      "    desc: Edits text.",
+      "    returns:",
+      "    - name: changed",
+      "      type: boolean",
+      "    - name: text",
+      `      type: ${textType}`,
+    ]);
+  const inputTextCpp = registeringCpp(
+    ['  {"text", Imgui_Text},', '  {"input_text", Imgui_InputText},'],
+    [
+      "static int Imgui_InputText(lua_State* L) {",
+      "  bool changed = Imgui_Changed();",
+      "  lua_pushboolean(L, changed);",
+      "  if (changed) {",
+      '    lua_pushstring(L, "text");',
+      "  } else {",
+      "    lua_pushnil(L);",
+      "  }",
+      "  return 2;",
+      "}",
+    ],
+  );
+
+  test(
+    "a nil one branch pushes, which the declaration omits, is a return-nil finding",
+    async () => {
+      const findings = await findingsOver(inputText("string"), inputTextCpp);
+      expect([...findings.keys()]).toEqual([`${IMGUI_KEY}:imgui.input_text:return-nil:2`]);
+    },
+    EMIT_TIMEOUT,
+  );
+
+  test(
+    "documenting the value as string or nil reports nothing",
+    async () => {
+      const findings = await findingsOver(inputText("[string, nil]"), inputTextCpp);
+      expect([...findings]).toEqual([]);
+    },
+    EMIT_TIMEOUT,
+  );
 });
 
 describe("readEmittedSurface refuses what it cannot read", () => {

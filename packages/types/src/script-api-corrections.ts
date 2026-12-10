@@ -160,6 +160,21 @@ const IMGUI_FONT_INDEX = slot(
   "The font's id for `imgui.font_push`, or `nil` when the font fails to load.",
 );
 const IMGUI_IMAGE_ID = slot("texture_id", ["number"], "A texture id `imgui.image_load` returned.");
+// `imgui_ImageLoad` and `imgui_ImageLoadData` push three `nil`s when stb_image
+// cannot decode the image or `imgui_ImageInternalLoad` fails.
+const IMGUI_LOADED_IMAGE = [
+  slot(
+    "texture_id",
+    ["number", "nil"],
+    "The texture id, or `nil` when the image cannot be loaded.",
+  ),
+  slot("width", ["number", "nil"], "The image's width, or `nil` when the image cannot be loaded."),
+  slot(
+    "height",
+    ["number", "nil"],
+    "The image's height, or `nil` when the image cannot be loaded.",
+  ),
+];
 const IMGUI_COND = slot(
   "cond",
   ["number"],
@@ -1177,6 +1192,64 @@ export const SCRIPT_API_CORRECTIONS: readonly ScriptApiCorrection[] = [
     kind: "replace",
     sources: [IMGUI_2_14, IMGUI_3_1],
     upstream: [
+      "imgui.image_load(filename: string) -> (texture_id: number, width: number, height: number)",
+    ],
+    name: "imgui.image_load",
+    calls: [
+      {
+        parameters: [
+          slot(
+            "filename",
+            ["string"],
+            "The image file to load. A name already loaded returns that image without reading the file again.",
+          ),
+        ],
+        returnvalues: IMGUI_LOADED_IMAGE,
+      },
+    ],
+    binding: {
+      registered: '{"image_load", imgui_ImageLoad}',
+      body: [
+        "image.data = stbi_load(filename, &image.w, &image.h, NULL, STBI_rgb_alpha);",
+        "if (!imgui_ImageInternalLoad(filename, &image))",
+        "lua_pushnil(L);",
+      ],
+    },
+  },
+  {
+    kind: "replace",
+    sources: [IMGUI_2_14, IMGUI_3_1],
+    upstream: [
+      "imgui.image_load_data(filename: string, data: string, data_length: number) -> (texture_id: number, width: number, height: number)",
+    ],
+    name: "imgui.image_load_data",
+    calls: [
+      {
+        parameters: [
+          slot(
+            "filename",
+            ["string"],
+            "The name to load the image under. A name already loaded returns that image without reading `data`.",
+          ),
+          slot("data", ["string"], "The encoded image bytes."),
+          slot("data_length", ["number"], "How many bytes of `data` to decode."),
+        ],
+        returnvalues: IMGUI_LOADED_IMAGE,
+      },
+    ],
+    binding: {
+      registered: '{"image_load_data", imgui_ImageLoadData}',
+      body: [
+        "image.data = stbi_load_from_memory( strdata, lendata, &image.w, &image.h, NULL, STBI_rgb_alpha);",
+        "if (!imgui_ImageInternalLoad(filename, &image))",
+        "lua_pushnil(L);",
+      ],
+    },
+  },
+  {
+    kind: "replace",
+    sources: [IMGUI_2_14, IMGUI_3_1],
+    upstream: [
       "imgui.input_double(label: string, value: number, step: number, step_fast: number, precision_count: number, flags?: number) -> (changed: boolean, value: number)",
     ],
     name: "imgui.input_double",
@@ -1275,6 +1348,35 @@ export const SCRIPT_API_CORRECTIONS: readonly ScriptApiCorrection[] = [
     binding: {
       registered: '{"input_int4", imgui_InputInt4}',
       body: ["lua_pushboolean(L, changed);", "lua_pushnumber(L, v[3]);", "lua_pushnil(L);"],
+    },
+  },
+  {
+    kind: "replace",
+    sources: [IMGUI_2_14, IMGUI_3_1],
+    upstream: [
+      "imgui.input_text(label: string, text: string, flags?: number) -> (changed: boolean, text: string)",
+    ],
+    name: "imgui.input_text",
+    calls: [
+      {
+        parameters: [
+          IMGUI_LABEL,
+          slot("text", ["string"], "The text the field shows."),
+          imguiFlags("ImGuiInputTextFlags"),
+        ],
+        returnvalues: [
+          slot("changed", ["boolean"], "`true` when the user changed the text this frame."),
+          slot("text", ["string", "nil"], "The edited text when `changed` is `true`, else `nil`."),
+        ],
+      },
+    ],
+    binding: {
+      registered: '{"input_text", imgui_InputText}',
+      body: [
+        "bool changed = ImGui::InputText(label, g_imgui_TextBuffer, TEXTBUFFER_SIZE, flags);",
+        "lua_pushstring(L, g_imgui_TextBuffer);",
+        "lua_pushnil(L);",
+      ],
     },
   },
   {

@@ -416,6 +416,23 @@ imgui.push_style_var(imgui.STYLEVAR_WINDOWPADDING, 4);
 imgui.push_style_var(plainStyleVar, 0.5);
 `;
 
+const RETURN_NIL_USAGE = `
+const [textChanged, text] = imgui.input_text("t", "x");
+const textChangedFlag: boolean = textChanged;
+const textOrNil: string | undefined = text;
+// @ts-expect-error
+const textOnly: string = text;
+const [loadedId] = imgui.image_load("a.png");
+const loadedOrNil: number | undefined = loadedId;
+// @ts-expect-error
+const loadedOnly: number = loadedId;
+const [dataId] = imgui.image_load_data("a.png", "d", 1);
+const dataOrNil: number | undefined = dataId;
+// @ts-expect-error
+const dataOnly: number = dataId;
+export { textChangedFlag, textOrNil, textOnly, loadedOrNil, loadedOnly, dataOrNil, dataOnly };
+`;
+
 const MOUSE_POS_USAGE = `
 const [mx, my]: LuaMultiReturn<[number, number]> = imgui.get_mouse_pos();
 export { mx, my };
@@ -427,7 +444,8 @@ function imguiUsage(source: string): string {
     TEXT_GETSIZE_USAGE +
     FAILING_CALLS_USAGE +
     REFUSED_CALLS_USAGE +
-    STYLE_VAR_USAGE;
+    STYLE_VAR_USAGE +
+    RETURN_NIL_USAGE;
   const body = source === IMGUI_3_1 ? shared + MOUSE_POS_USAGE : shared;
   return `import * as imgui from "imgui";\n${body}`;
 }

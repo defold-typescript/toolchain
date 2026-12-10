@@ -397,9 +397,50 @@ describe("readDeclaredSurface on a string-named module", () => {
       ],
       returnCounts: [1],
       returnSlots: [["boolean"]],
+      returnNil: [false],
     });
     expect([...moduleSurface.functions.keys()]).toEqual(["ext.f"]);
     expect([...moduleSurface.constants]).toEqual(["ext.K"]);
     expect(moduleSurface.unmapped).toEqual([]);
+  });
+});
+
+describe("readDeclaredSurface return nil", () => {
+  const surface = readDeclaredSurface(
+    declarationProgram(
+      [
+        "type LuaMultiReturn<T extends unknown[]> = T & { readonly __multi: true };",
+        'declare module "ext" {',
+        "  function pair(): LuaMultiReturn<[boolean, number | undefined]>;",
+        "  function maybe(): string | undefined;",
+        "  function always(): number;",
+        "  function either(a: number): LuaMultiReturn<[boolean, number]>;",
+        "  function either(a: string): LuaMultiReturn<[boolean, number | undefined]>;",
+        "}",
+      ].join("\n"),
+    ),
+    ["ext"],
+  );
+  const read = (name: string) => {
+    const found = surface.functions.get(`ext.${name}`);
+    if (!found) throw new Error(`ext.${name} is not declared`);
+    return found;
+  };
+
+  test("marks each return position whose type has a nil member", () => {
+    expect(read("pair").returnNil).toEqual([false, true]);
+    expect(read("maybe").returnNil).toEqual([true]);
+    expect(read("always").returnNil).toEqual([false]);
+    expect(surface.unmapped).toEqual([]);
+  });
+
+  test("a position is nil when either overload's type there has a nil member", () => {
+    expect(read("either").returnNil).toEqual([false, true]);
+  });
+
+  test("returnSlots stays nil-free beside it", () => {
+    expect(read("pair").returnSlots).toEqual([["boolean"], ["number"]]);
+    expect(read("maybe").returnSlots).toEqual([["string"]]);
+    expect(read("either").returnSlots).toEqual([["boolean"], ["number"]]);
   });
 });

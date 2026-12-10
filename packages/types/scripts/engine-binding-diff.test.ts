@@ -63,6 +63,7 @@ function declared(overrides: Partial<DeclaredFunction> = {}): DeclaredFunction {
     slots,
     returnCounts: [0],
     returnSlots: [],
+    returnNil: [],
     ...overrides,
   };
 }
