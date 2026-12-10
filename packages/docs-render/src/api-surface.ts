@@ -500,7 +500,8 @@ export interface ApiPage {
    * The further arms of a generated declaration that declares several overloads
    * (the `b2d.shape` `body, shape_index` alternative), keyed by the same exact
    * identity as {@link authoritativeSignatures}, which carries the first arm.
-   * Present only on Combined pages; each arm renders as its own row.
+   * Present on Combined pages and on `.script_api` library pages, where an
+   * `omittableSlots` overload is one; each arm renders as its own row.
    */
   authoritativeArms?: ReadonlyMap<string, readonly string[]>;
   /**
@@ -1702,8 +1703,9 @@ function moduleLines(page: ApiModuleMarkdownPage, translations: TranslationStore
   const authoritative = page.authoritativeSignatures;
   // A LuaLS or ts-defold `library` page's JSON tokens are already TypeScript, so
   // re-mapping them through the ref-doc `DEFOLD_TYPE_MAP` would drift `/api` from
-  // the printed library declarations. A Defold-extension or Asset Portal page's
-  // tokens are Lua; its rows come from the signature maps the loader attaches.
+  // the printed library declarations. A Defold-extension, Asset Portal or vendored
+  // `.script_api` library page's tokens are Lua; its rows come from the signature
+  // maps the loader attaches.
   const mapType: MapType = page.category === "library" ? (t) => t : mapDocType;
   const isLibrary = page.category === "library";
   const nilInterior = nilsInteriorSlots(page);
@@ -1951,8 +1953,9 @@ export function apiModuleSymbols(
   const m = page.module;
   // A LuaLS or ts-defold `library` page's JSON tokens are already TypeScript, so
   // re-mapping them through the ref-doc `DEFOLD_TYPE_MAP` would drift `/api` from
-  // the printed library declarations. A Defold-extension or Asset Portal page's
-  // tokens are Lua; its rows come from the signature maps the loader attaches.
+  // the printed library declarations. A Defold-extension, Asset Portal or vendored
+  // `.script_api` library page's tokens are Lua; its rows come from the signature
+  // maps the loader attaches.
   const mapType: MapType = page.category === "library" ? (t) => t : mapDocType;
   const isLibrary = page.category === "library";
   const nilInterior = nilsInteriorSlots(page);

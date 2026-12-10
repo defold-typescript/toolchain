@@ -357,17 +357,26 @@ export function combinedAuthoritativeArms(
 ): ReadonlyMap<string, readonly string[]> {
   const map = new Map<string, readonly string[]>();
   for (const entry of ns.entries) {
-    if (entry.identity.kind !== "FUNCTION") continue;
-    const decl = entry.authoritativeSignature.trim();
-    if (!decl.startsWith("function ")) continue;
-    const arms = decl
-      .split("\n")
-      .slice(1)
-      .map((arm) => innerFunctionArm(entry.identity, arm))
-      .filter((arm) => arm !== "");
+    const arms = generatedArms(entry.identity, entry.authoritativeSignature);
     if (arms.length > 0) map.set(symbolIdentityKey(entry.identity), arms);
   }
   return map;
+}
+
+/**
+ * The inner render forms of arms 1..n of a generated `function ` declaration,
+ * one per further line; empty for any other kind or shape, an authored fold
+ * included.
+ */
+function generatedArms(identity: ApiSymbolIdentity, declaration: string): string[] {
+  if (identity.kind !== "FUNCTION") return [];
+  const decl = declaration.trim();
+  if (!decl.startsWith("function ")) return [];
+  return decl
+    .split("\n")
+    .slice(1)
+    .map((arm) => innerFunctionArm(identity, arm))
+    .filter((arm) => arm !== "");
 }
 
 /**
@@ -425,20 +434,31 @@ export function combinedAuthoritativeSignatures(
 }
 
 /**
- * The signature and slot-type maps a `.script_api` library page carries, built
- * from the signatures `resolve`'s emitter writes for that page's doc under the
- * same rule as a Combined page's.
+ * The signature, slot-type and arm maps a `.script_api` library page carries,
+ * built from the signatures the emitter writes for that page's doc under the
+ * same rules as a Combined page's: arm 0 in the signature map, arms 1..n in the
+ * arm map, and no arms for an entry whose arm 0 does not reduce.
  */
 export function emittedSignatureMaps(
   signatures: readonly SymbolSignature[],
-): Required<Pick<ApiPage, "authoritativeSignatures" | "authoritativeSlotTypes">> {
-  return reducedSignatureMaps(
+): Required<
+  Pick<ApiPage, "authoritativeSignatures" | "authoritativeSlotTypes" | "authoritativeArms">
+> {
+  const maps = reducedSignatureMaps(
     signatures.map(({ identity, tsSignature, slotTypes }) => ({
       identity,
       declaration: tsSignature,
       slotTypes,
     })),
   );
+  const arms = new Map<string, readonly string[]>();
+  for (const { identity, tsSignature } of signatures) {
+    const key = symbolIdentityKey(identity);
+    if (!maps.authoritativeSignatures.has(key)) continue;
+    const further = generatedArms(identity, tsSignature);
+    if (further.length > 0) arms.set(key, further);
+  }
+  return { ...maps, authoritativeArms: arms };
 }
 
 interface EmittedDeclaration {

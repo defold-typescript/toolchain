@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import type { ApiPage, LibraryMeta } from "@defold-typescript/docs-render/api-surface";
 import { emittedSignatureMaps } from "@defold-typescript/docs-render/combined-surface";
 import { repoTreeUrl } from "@defold-typescript/docs-render/forge";
@@ -34,8 +34,8 @@ import { type LibraryListing, type LibraryOrigin, libraryLineage } from "./nav";
 // whose engine namespaces a library doc can extend. A dir with no `typesDir`
 // extends nothing. `scriptApiSignatures` is the file `scripts/build-model.ts`
 // writes, page key to the signatures `resolve`'s emitter declares for each
-// `.script_api` page's doc; a dir without it renders those pages from their
-// ref-doc tokens.
+// `.script_api` page's doc, a vendored library's from the library lane's
+// declaration; a dir without it renders those pages from their ref-doc tokens.
 export interface LibraryDirs {
   dataDir: string;
   modelDir: string;
@@ -168,6 +168,17 @@ export function scriptApiPageDocs(dirs: LibraryDirs): Map<string, unknown> {
     }
   }
   return docs;
+}
+
+// The page key of each vendored `.script_api` library, its api-doc file name:
+// these pages' tokens are Lua too, and the build signs them with the declaration
+// the library lane writes.
+export function scriptApiLibraryPages(dirs: LibraryDirs): Set<string> {
+  return new Set(
+    siteLibraries(dirs).flatMap(({ scriptApi }) =>
+      scriptApi.map(({ apiDoc }) => basename(apiDoc, ".json")),
+    ),
+  );
 }
 
 // The signatures file `scripts/build-model.ts` writes, page key to the
@@ -818,6 +829,7 @@ export function loadLibraryPageSources(dirs: LibraryDirs): { page: ApiPage; doc:
     namespaces.push(page);
   }
   const scriptApiDocs = scriptApiPageDocs(dirs);
+  const scriptApiLibraries = scriptApiLibraryPages(dirs);
   const scriptApiSignatures =
     dirs.scriptApiSignatures === undefined
       ? undefined
@@ -879,10 +891,12 @@ export function loadLibraryPageSources(dirs: LibraryDirs): { page: ApiPage; doc:
       displayOverrides.get(namespace) ??
       libraryDisplayName(namespace, repo, owner, repoCounts.get(repo) ?? 1);
     // A `.script_api` page's tokens are Lua, so its rows show what `resolve`
-    // declares for its doc. A page the build did not sign means the signatures
-    // file is stale, which fails the build rather than render the tokens.
+    // declares for its doc, or for a vendored library what the library lane
+    // declares. A page the build did not sign means the signatures file is stale,
+    // which fails the build rather than render the tokens.
     let emitted: ReturnType<typeof emittedSignatureMaps> | undefined;
-    if (isScriptApi && scriptApiSignatures !== undefined) {
+    const signed = isScriptApi || scriptApiLibraries.has(namespace);
+    if (signed && scriptApiSignatures !== undefined) {
       const signatures = scriptApiSignatures.get(namespace);
       if (signatures === undefined) {
         throw new Error(

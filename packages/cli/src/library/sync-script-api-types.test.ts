@@ -2,18 +2,22 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { type SymbolSignature, symbolIdentityKey } from "@defold-typescript/types";
 import {
   FIXTURE_DATA_DIR,
   type FlatLibraryTargets,
   writeLibraryTargets,
 } from "../library-data-fixture";
+import { LIBRARY_DATA_DIR } from "./package-root";
 import {
   applyOmittableSlots,
   buildScriptApiFidelity,
   computeScriptApiFidelity,
   emitScriptApiDeclaration,
+  emitScriptApiSignatures,
   type FetchText,
   fetchScriptApiFixture,
+  foldOmittableVariants,
   loadTypeResolver,
   readScriptApiTargets,
   type ScriptApiDoc,
@@ -205,6 +209,85 @@ describe("emitScriptApiDeclaration", () => {
       "@param on_success - function(_, day). **0️⃣ `day` is 0-based; passed to `rewards` unchanged.**",
     );
     expect(contents).not.toContain("passed to Defold");
+  });
+});
+
+describe("emitScriptApiSignatures", () => {
+  const callback = "(...args: unknown[]) => unknown";
+
+  // `export function get(…)` in a namespace that re-exports a reserved name
+  // (`export { _delete as delete }`) is the same overload as `function get(…)`.
+  function declaredFunctionLines(declaration: string): string[] {
+    return declaration
+      .split("\n")
+      .map((line) => line.trim().replace(/^export function /, "function "))
+      .filter((line) => line.startsWith("function "))
+      .sort();
+  }
+
+  function signedFunctionLines(signatures: readonly SymbolSignature[]): string[] {
+    return signatures
+      .filter((entry) => entry.identity.kind === "FUNCTION")
+      .flatMap((entry) => entry.tsSignature.split("\n"))
+      .sort();
+  }
+
+  test("folds an omittable overload under the documented element as its second arm", async () => {
+    const signatures = await emitScriptApiSignatures(FIXTURE_DATA_DIR, BEACON);
+    const send = signatures.filter((entry) => entry.identity.name === "beacon.platform.send");
+    expect(send).toHaveLength(1);
+    expect(Object.keys(send[0]?.slotTypes ?? {})).toContain("param:1:options");
+    expect(send[0]?.tsSignature.split("\n")).toEqual([
+      `function send(message: string, options: PlainTable, on_success: ${callback}, on_failure: ${callback}): void;`,
+      `function send(message: string, on_success: ${callback}, on_failure: ${callback}): void;`,
+    ]);
+  });
+
+  test("signs exactly the function forms the declaration writes", async () => {
+    const bridge = readScriptApiTargets(LIBRARY_DATA_DIR).find((t) => t.namespace === "bridge");
+    if (bridge === undefined) throw new Error("library data holds no bridge script_api target");
+    for (const [dataDir, target] of [
+      [FIXTURE_DATA_DIR, BEACON],
+      [LIBRARY_DATA_DIR, bridge],
+    ] as const) {
+      const declared = declaredFunctionLines(await emitScriptApiDeclaration(dataDir, target));
+      expect(declared.length).toBeGreaterThan(0);
+      expect(signedFunctionLines(await emitScriptApiSignatures(dataDir, target))).toEqual(declared);
+    }
+  });
+});
+
+describe("foldOmittableVariants", () => {
+  function signature(name: string, params: string[]): SymbolSignature {
+    return {
+      identity: { namespace: "x", kind: "FUNCTION", name, signature: params.join(",") },
+      tsSignature: `function ${name.split(".").at(-1)}(${params.join(", ")}): void;`,
+      slotTypes: Object.fromEntries(
+        params.map((p, i) => [`param:${i}:${p}`, { type: "string", optional: false }]),
+      ),
+    };
+  }
+  const full = signature("x.f", ["a", "b"]);
+  const short = signature("x.f", ["a"]);
+  const other = signature("x.g", ["a"]);
+
+  test("appends a variant to its documented element's signature, keeping the entry order", () => {
+    const folded = foldOmittableVariants([full, other], [short, full, other], symbolIdentityKey);
+    expect(folded).toEqual([
+      { ...full, tsSignature: `${full.tsSignature}\n${short.tsSignature}` },
+      other,
+    ]);
+  });
+
+  test("throws naming the function when a variant has no documented element", () => {
+    expect(() => foldOmittableVariants([other], [short, other], symbolIdentityKey)).toThrow(/x\.f/);
+  });
+
+  test("throws naming the function when a variant has several documented elements", () => {
+    const wide = signature("x.f", ["a", "c"]);
+    expect(() =>
+      foldOmittableVariants([full, wide], [short, full, wide], symbolIdentityKey),
+    ).toThrow(/x\.f/);
   });
 });
 

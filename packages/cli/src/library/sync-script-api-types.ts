@@ -1,6 +1,10 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import type { LibraryIndexSlotClassifications } from "@defold-typescript/types";
+import type {
+  ApiSymbolIdentity,
+  LibraryIndexSlotClassifications,
+  SymbolSignature,
+} from "@defold-typescript/types";
 import { isKnownDefoldTypeToken } from "@defold-typescript/types/library-runtime";
 import { readLibraryIndexSlotClassifications } from "./index-slot-classifications";
 import { type ReadLibraryOptions, readLibraryData } from "./library-data";
@@ -134,23 +138,31 @@ interface SyncApiDocsModule {
   scriptApiToFixtureJson: (text: string) => string;
 }
 
+interface RegenEntry {
+  namespace: string;
+  doc: unknown;
+  outFile: string;
+  importsFrom?: string;
+  moduleId?: string;
+  indexBaseSource?: {
+    pages: readonly string[];
+    classifications: LibraryIndexSlotClassifications;
+  };
+}
+
+type IdentityKey = (identity: ApiSymbolIdentity) => string;
+
 interface RegenModule {
-  generateModuleDeclaration: (entry: {
-    namespace: string;
-    doc: unknown;
-    outFile: string;
-    importsFrom?: string;
-    moduleId?: string;
-    indexBaseSource?: {
-      pages: readonly string[];
-      classifications: LibraryIndexSlotClassifications;
-    };
-  }) => { contents: string; dropped: string[] };
+  generateModuleDeclaration: (entry: RegenEntry) => { contents: string; dropped: string[] };
+  generateModuleSignatures: (entry: RegenEntry) => SymbolSignature[];
+  symbolIdentityKey: IdentityKey;
 }
 
 interface TypesModules {
   scriptApiToFixtureJson: (text: string) => string;
   generateModuleDeclaration: RegenModule["generateModuleDeclaration"];
+  generateModuleSignatures: RegenModule["generateModuleSignatures"];
+  symbolIdentityKey: IdentityKey;
   resolver: TypeResolver;
 }
 
@@ -181,6 +193,8 @@ async function loadTypesModules(): Promise<TypesModules> {
   return {
     scriptApiToFixtureJson: runtime.scriptApiToFixtureJson,
     generateModuleDeclaration: runtime.generateModuleDeclaration,
+    generateModuleSignatures: runtime.generateModuleSignatures,
+    symbolIdentityKey: runtime.symbolIdentityKey,
     resolver: { resolves: (token) => isKnownDefoldTypeToken(token) },
   };
 }
@@ -260,8 +274,37 @@ export function applyOmittableSlots(
 
 // The library page key the docs site gives this target: its api-doc file name, so
 // the declaration's index notes read the same map entries the page renders.
-function scriptApiPage(target: ScriptApiTarget): string {
+export function scriptApiPage(target: ScriptApiTarget): string {
   return basename(target.apiDoc, ".json");
+}
+
+// The regen entry for one target's doc, shared by its declaration and its
+// signatures so the two cannot be emitted from different preparations.
+function scriptApiEntry(
+  packageRoot: string,
+  target: ScriptApiTarget,
+  doc: ScriptApiDoc,
+  read: ReadLibraryOptions,
+): RegenEntry {
+  return {
+    namespace: target.namespace,
+    doc,
+    outFile: `${target.moduleId}.d.ts`,
+    importsFrom: SCRIPT_API_CORE_TYPES_IMPORT,
+    moduleId: target.moduleId,
+    indexBaseSource: {
+      pages: [scriptApiPage(target)],
+      classifications: readLibraryIndexSlotClassifications(packageRoot, read),
+    },
+  };
+}
+
+function readTreeDoc(
+  target: ScriptApiTarget,
+  tree: LibrarySourceTree,
+  scriptApiToFixtureJson: (text: string) => string,
+): ScriptApiDoc {
+  return JSON.parse(scriptApiToFixtureJson(tree.read(target.scriptApi))) as ScriptApiDoc;
 }
 
 /**
@@ -279,21 +322,87 @@ export async function emitScriptApiDeclaration(
 ): Promise<string> {
   const { scriptApiToFixtureJson, generateModuleDeclaration } = await loadTypesModules();
   const doc = applyOmittableSlots(
-    JSON.parse(scriptApiToFixtureJson(tree.read(target.scriptApi))) as ScriptApiDoc,
+    readTreeDoc(target, tree, scriptApiToFixtureJson),
     target.omittableSlots ?? [],
   );
-  const { contents } = generateModuleDeclaration({
-    namespace: target.namespace,
-    doc,
-    outFile: `${target.moduleId}.d.ts`,
-    importsFrom: SCRIPT_API_CORE_TYPES_IMPORT,
-    moduleId: target.moduleId,
-    indexBaseSource: {
-      pages: [scriptApiPage(target)],
-      classifications: readLibraryIndexSlotClassifications(packageRoot, read),
-    },
+  return generateModuleDeclaration(scriptApiEntry(packageRoot, target, doc, read)).contents;
+}
+
+/**
+ * Each symbol's signature and slot types as `emitScriptApiDeclaration` writes
+ * them, for the target's reference page. The page lists the doc as upstream
+ * wrote it, so an overload an `omittableSlots` entry adds is folded into its
+ * documented element's signature as a later arm (see `foldOmittableVariants`).
+ */
+export async function emitScriptApiSignatures(
+  packageRoot: string,
+  target: ScriptApiTarget,
+  tree: LibrarySourceTree = scriptApiFixtureTree(packageRoot, target),
+  read: ReadLibraryOptions = {},
+): Promise<SymbolSignature[]> {
+  const { scriptApiToFixtureJson, generateModuleSignatures, symbolIdentityKey } =
+    await loadTypesModules();
+  const asWritten = readTreeDoc(target, tree, scriptApiToFixtureJson);
+  const applied = applyOmittableSlots(asWritten, target.omittableSlots ?? []);
+  return foldOmittableVariants(
+    generateModuleSignatures(scriptApiEntry(packageRoot, target, asWritten, read)),
+    generateModuleSignatures(scriptApiEntry(packageRoot, target, applied, read)),
+    symbolIdentityKey,
+  );
+}
+
+/**
+ * The `applied` signatures with each omittable variant folded into its
+ * documented element. An applied entry is documented while `asWritten` still
+ * holds an unclaimed entry of its identity; any other entry is a variant, whose
+ * signature line is appended to the one documented `FUNCTION` of the same name,
+ * so the documented form stays arm 0 and keeps its own slot types. Entries keep
+ * the applied order. Throws naming the function when a variant has no documented
+ * element of its name, or several, since its arm would then sit under a row it
+ * may not belong to.
+ */
+export function foldOmittableVariants(
+  asWritten: readonly SymbolSignature[],
+  applied: readonly SymbolSignature[],
+  identityKey: IdentityKey,
+): SymbolSignature[] {
+  const unclaimed = new Map<string, number>();
+  for (const { identity } of asWritten) {
+    const key = identityKey(identity);
+    unclaimed.set(key, (unclaimed.get(key) ?? 0) + 1);
+  }
+  const documented: SymbolSignature[] = [];
+  const variants: SymbolSignature[] = [];
+  for (const entry of applied) {
+    const key = identityKey(entry.identity);
+    const left = unclaimed.get(key) ?? 0;
+    if (left > 0) {
+      unclaimed.set(key, left - 1);
+      documented.push(entry);
+    } else {
+      variants.push(entry);
+    }
+  }
+  const arms = new Map<SymbolSignature, string[]>();
+  for (const variant of variants) {
+    const primaries = documented.filter(
+      (entry) =>
+        entry.identity.kind === "FUNCTION" && entry.identity.name === variant.identity.name,
+    );
+    const [primary] = primaries;
+    if (primary === undefined || primaries.length > 1) {
+      throw new Error(
+        `omittableSlots: ${variant.identity.name} has ${primaries.length} documented forms to fold an overload under; expected one.`,
+      );
+    }
+    arms.set(primary, [...(arms.get(primary) ?? []), variant.tsSignature]);
+  }
+  return documented.map((entry) => {
+    const extra = arms.get(entry);
+    return extra === undefined
+      ? entry
+      : { ...entry, tsSignature: [entry.tsSignature, ...extra].join("\n") };
   });
-  return contents;
 }
 
 /**

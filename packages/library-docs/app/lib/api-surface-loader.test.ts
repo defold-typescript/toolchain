@@ -35,6 +35,7 @@ import {
   loadLibraryPageSources,
   loadLibraryProvenance,
   portalListingsFromManifest,
+  scriptApiLibraryPages,
   scriptApiPageDocs,
 } from "./api-surface-loader";
 import { type LibraryListing, libraryOwnerGroups } from "./nav";
@@ -906,24 +907,79 @@ describe("loadApiSurface — .script_api pages show resolve's declarations", () 
     ]);
   });
 
-  test("every function and constant on a .script_api page renders its emitted signature", () => {
-    const docs = scriptApiPageDocs(REAL_DIRS);
-    const pages = loadPages(REAL_DIRS);
-    expect(docs.size).toBeGreaterThan(0);
-    // The pages that link a `.script_api` as their source are the pages the
-    // signature build signs, so no such page is left out of the check below.
+  function bridgePage() {
+    const page = loadPages(REAL_DIRS).find((p) => p.namespace === "bridge");
+    if (!page) throw new Error("bridge page missing");
+    return page;
+  }
+
+  test("the bridge page shows the library lane's declarations", () => {
+    const symbols = apiModuleSymbols(bridgePage());
+    expect(symbols.find((s) => s.name === "bridge.platform.on")?.signature).toBe(
+      "bridge.platform.on(event_name: string, callback: (...args: unknown[]) => unknown): void",
+    );
+    const id = symbols.find((s) => s.name === "bridge.platform.id");
+    expect(id?.signature).toBe("bridge.platform.id(): string | undefined");
+    expect(id?.returnValues.map((r) => [r.name, r.types])).toEqual([
+      ["result", ["string | undefined"]],
+    ]);
+  });
+
+  test("the bridge page shows an omittable slot's overload under the documented form", () => {
+    const callback = "(...args: unknown[]) => unknown";
+    const rows = apiModuleSymbols(bridgePage()).filter(
+      (s) => s.kind === "function" && s.name === "bridge.social.create_post",
+    );
+    expect(rows.map((row) => row.signature)).toEqual([
+      `bridge.social.create_post(id: string, payload: string, on_success: ${callback}, on_failure: ${callback}): void`,
+      `bridge.social.create_post(id: string, on_success: ${callback}, on_failure: ${callback}): void`,
+    ]);
+    const payload = rows[0]?.parameters.find((p) => p.name === "payload");
+    expect([payload?.types, payload?.isOptional]).toEqual([["string"], false]);
+  });
+
+  // The file signs every Defold-extension, portal and vendored `.script_api`
+  // page. The pages that link a `.script_api` as their source are the Defold and
+  // portal ones (a vendored library links its repo), so none of those is left
+  // out of the checks below.
+  function signedPageKeys(signatures: Record<string, SymbolSignature[]>): Set<string> {
+    const keys = Object.keys(signatures).sort();
+    const docs = [...scriptApiPageDocs(REAL_DIRS).keys()];
+    expect(keys).toEqual([...new Set([...docs, ...scriptApiLibraryPages(REAL_DIRS)])].sort());
     expect(
-      pages
+      loadPages(REAL_DIRS)
         .filter((page) => page.libraryMeta?.sourceUrl.endsWith(".script_api"))
         .map((page) => page.namespace)
         .sort(),
-    ).toEqual([...docs.keys()].sort());
+    ).toEqual(docs.sort());
+    return new Set(keys);
+  }
+
+  test("every function and constant on a .script_api page renders its emitted signature", () => {
+    const signatures = readScriptApiSignatures();
+    const signed = signedPageKeys(signatures);
+    expect(signed.size).toBeGreaterThan(0);
     const offenders: string[] = [];
     const rendered = new Map<string, Set<string>>();
-    for (const page of pages) {
-      if (!docs.has(page.namespace)) continue;
+    let armRows = 0;
+    for (const page of loadPages(REAL_DIRS)) {
+      if (!signed.has(page.namespace)) continue;
+      // A function row with no identity is the next arm of the last row that has one.
+      let armOf: string | undefined;
+      const arms = new Map<string, number>();
       for (const symbol of apiModuleSymbols(page)) {
         if (symbol.kind !== "function" && symbol.kind !== "constant") continue;
+        if (symbol.kind === "function" && symbol.declarationIdentity === undefined) {
+          const index = armOf === undefined ? 0 : (arms.get(armOf) ?? 0);
+          const expected =
+            armOf === undefined ? undefined : page.authoritativeArms?.get(armOf)?.[index];
+          if (expected !== symbol.signature) {
+            offenders.push(`${page.namespace} ${symbol.name}: arm ${index + 1} not emitted`);
+          }
+          if (armOf !== undefined) arms.set(armOf, index + 1);
+          armRows++;
+          continue;
+        }
         const identity =
           symbol.kind === "function"
             ? symbol.declarationIdentity
@@ -933,30 +989,42 @@ describe("loadApiSurface — .script_api pages show resolve's declarations", () 
                 name: symbol.name,
                 signature: "",
               });
+        if (symbol.kind === "function") armOf = identity;
         if (identity !== undefined) addRendered(rendered, page.namespace, identity);
         const emitted =
           identity === undefined ? undefined : page.authoritativeSignatures?.get(identity);
         if (emitted !== symbol.signature) offenders.push(`${page.namespace} ${symbol.name}`);
       }
+      for (const entry of signatures[page.namespace] ?? []) {
+        if (entry.identity.kind !== "FUNCTION") continue;
+        const expected = entry.tsSignature.split("\n").length - 1;
+        const actual = arms.get(symbolIdentityKey(entry.identity)) ?? 0;
+        if (actual !== expected) {
+          offenders.push(
+            `${page.namespace} ${entry.identity.name}: ${actual} arm rows, ${expected} emitted`,
+          );
+        }
+      }
     }
     offenders.push(
       ...emittedNotRendered(
-        readScriptApiSignatures(),
+        signatures,
         rendered,
         (entry) => entry.identity.kind === "FUNCTION" || entry.identity.kind === "CONSTANT",
       ),
     );
+    expect(armRows).toBeGreaterThan(0);
     expect(offenders).toEqual([]);
   });
 
   test("every function's parameter and return rows on a .script_api page show its emitted slot types", () => {
     const signatures = readScriptApiSignatures();
-    const docs = scriptApiPageDocs(REAL_DIRS);
+    const signed = signedPageKeys(signatures);
     const offenders: string[] = [];
     const rendered = new Map<string, Set<string>>();
     let rowCount = 0;
     for (const page of loadPages(REAL_DIRS)) {
-      if (!docs.has(page.namespace)) continue;
+      if (!signed.has(page.namespace)) continue;
       const entries = new Map(
         (signatures[page.namespace] ?? []).map((entry) => [
           symbolIdentityKey(entry.identity),
@@ -964,15 +1032,11 @@ describe("loadApiSurface — .script_api pages show resolve's declarations", () 
         ]),
       );
       for (const symbol of apiModuleSymbols(page)) {
-        if (symbol.kind !== "function") continue;
-        if (symbol.declarationIdentity !== undefined) {
-          addRendered(rendered, page.namespace, symbol.declarationIdentity);
-        }
+        // An arm row, which carries no identity, renders no tables.
+        if (symbol.kind !== "function" || symbol.declarationIdentity === undefined) continue;
+        addRendered(rendered, page.namespace, symbol.declarationIdentity);
         const where = `${page.namespace} ${symbol.name}`;
-        const entry =
-          symbol.declarationIdentity === undefined
-            ? undefined
-            : entries.get(symbol.declarationIdentity);
+        const entry = entries.get(symbol.declarationIdentity);
         if (entry === undefined) {
           offenders.push(`${where}: no emitted entry`);
           continue;
@@ -1021,6 +1085,27 @@ describe("loadApiSurface — .script_api pages show resolve's declarations", () 
     writeFileSync(scriptApiSignatures, "{}");
     expect(() => loadLibraryPageSources({ ...dirs, scriptApiSignatures })).toThrow(
       /no emitted signatures for page "fresh"/,
+    );
+  });
+
+  test("a vendored .script_api library page the signature file has no entry for fails the load", () => {
+    const dirs = libraryTypesWithDefoldPages(["fresh"]);
+    writeLibrary(dirs.dataDir, {
+      repo: "https://github.com/example/vend",
+      ref: "1.0.0",
+      namespace: "vend",
+      lane: "scriptApi",
+    });
+    writeFileSync(
+      join(dirs.modelDir, "vend.json"),
+      JSON.stringify({ info: { namespace: "vend", brief: "", description: "" }, elements: [] }),
+    );
+    const scriptApiSignatures = join(dirs.modelDir, "..", "script-api-signatures.json");
+    writeFileSync(scriptApiSignatures, JSON.stringify({ fresh: [], vend: [] }));
+    expect(() => loadLibraryPageSources({ ...dirs, scriptApiSignatures })).not.toThrow();
+    writeFileSync(scriptApiSignatures, JSON.stringify({ fresh: [] }));
+    expect(() => loadLibraryPageSources({ ...dirs, scriptApiSignatures })).toThrow(
+      /no emitted signatures for page "vend"/,
     );
   });
 });

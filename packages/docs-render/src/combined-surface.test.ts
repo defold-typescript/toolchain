@@ -23,6 +23,7 @@ import {
   combinedNamespaceToApiPage,
   compactAvailability,
   compareSemverDesc,
+  emittedSignatureMaps,
   namespaceBadgeCounts,
   reachableBadgeCounts,
   type SignaturesArtifact,
@@ -544,6 +545,43 @@ describe("combinedAuthoritativeSignatures", () => {
     expect(page.authoritativeSignatures?.get(symbolIdentityKey(funcId("go", getPos)))).toBe(
       "go.get_position(id: string): vector3",
     );
+  });
+});
+
+describe("emittedSignatureMaps", () => {
+  const identity = (name: string): ApiSymbolIdentity => ({
+    namespace: "x",
+    kind: "FUNCTION",
+    name,
+    signature: name,
+  });
+
+  test("keeps arm 0 as the signature and each further line as an arm", () => {
+    const maps = emittedSignatureMaps([
+      {
+        identity: identity("x.send"),
+        tsSignature: "function send(a: string, b: number): void;\nfunction send(a: string): void;",
+        slotTypes: { "param:0:a": { type: "string", optional: false } },
+      },
+      { identity: identity("x.once"), tsSignature: "function once(): void;", slotTypes: {} },
+    ]);
+    const send = symbolIdentityKey(identity("x.send"));
+    expect(maps.authoritativeSignatures.get(send)).toBe("x.send(a: string, b: number): void");
+    expect(maps.authoritativeArms.get(send)).toEqual(["x.send(a: string): void"]);
+    expect(maps.authoritativeArms.has(symbolIdentityKey(identity("x.once")))).toBe(false);
+  });
+
+  test("drops the arms of an entry whose first arm does not reduce", () => {
+    const maps = emittedSignatureMaps([
+      {
+        identity: identity("x.send"),
+        tsSignature: "function send;\nfunction send(a: string): void;",
+        slotTypes: {},
+      },
+    ]);
+    const send = symbolIdentityKey(identity("x.send"));
+    expect(maps.authoritativeSignatures.has(send)).toBe(false);
+    expect(maps.authoritativeArms.has(send)).toBe(false);
   });
 });
 
