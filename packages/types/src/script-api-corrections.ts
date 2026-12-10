@@ -258,6 +258,46 @@ const IMGUI_SIZED_BUTTON_BODY = [
   "int height = luaL_checkinteger(L, 3);",
 ];
 
+// The two `case` groups of `imgui_PushStyleVar`'s `switch`, in source order: the
+// first reads slot 2 with `luaL_checknumber`, the second with
+// `dmScript::CheckVector3`.
+const IMGUI_SCALAR_STYLE_VARS = [
+  "imgui.STYLEVAR_ALPHA",
+  "imgui.STYLEVAR_DISABLEDALPHA",
+  "imgui.STYLEVAR_WINDOWROUNDING",
+  "imgui.STYLEVAR_WINDOWBORDERSIZE",
+  "imgui.STYLEVAR_CHILDROUNDING",
+  "imgui.STYLEVAR_CHILDBORDERSIZE",
+  "imgui.STYLEVAR_POPUPROUNDING",
+  "imgui.STYLEVAR_POPUPBORDERSIZE",
+  "imgui.STYLEVAR_FRAMEROUNDING",
+  "imgui.STYLEVAR_FRAMEBORDERSIZE",
+  "imgui.STYLEVAR_INDENTSPACING",
+  "imgui.STYLEVAR_SCROLLBARSIZE",
+  "imgui.STYLEVAR_SCROLLBARROUNDING",
+  "imgui.STYLEVAR_GRABMINSIZE",
+  "imgui.STYLEVAR_GRABROUNDING",
+  "imgui.STYLEVAR_TABROUNDING",
+  "imgui.STYLEVAR_TABBORDERSIZE",
+  "imgui.STYLEVAR_TABBARBORDERSIZE",
+  "imgui.STYLEVAR_TABLEANGLEDHEADERSANGLE",
+  "imgui.STYLEVAR_SEPARATORTEXTBORDERSIZE",
+];
+const IMGUI_VECTOR_STYLE_VARS = [
+  "imgui.STYLEVAR_WINDOWPADDING",
+  "imgui.STYLEVAR_WINDOWMINSIZE",
+  "imgui.STYLEVAR_WINDOWTITLEALIGN",
+  "imgui.STYLEVAR_FRAMEPADDING",
+  "imgui.STYLEVAR_ITEMSPACING",
+  "imgui.STYLEVAR_ITEMINNERSPACING",
+  "imgui.STYLEVAR_CELLPADDING",
+  "imgui.STYLEVAR_TABLEANGLEDHEADERSTEXTALIGN",
+  "imgui.STYLEVAR_BUTTONTEXTALIGN",
+  "imgui.STYLEVAR_SELECTABLETEXTALIGN",
+  "imgui.STYLEVAR_SEPARATORTEXTALIGN",
+  "imgui.STYLEVAR_SEPARATORTEXTPADDING",
+];
+
 function protoDrop(signature: string): ScriptApiDrop {
   return { kind: "drop", sources: [PROTO], upstream: [signature] };
 }
@@ -1433,12 +1473,23 @@ export const SCRIPT_API_CORRECTIONS: readonly ScriptApiCorrection[] = [
     calls: [
       {
         parameters: [
-          slot("style_var", ["number"], "An `imgui.STYLEVAR_*` style variable."),
           slot(
-            "value",
-            ["number", "vector3"],
-            "A number for a one-value style variable, or a `vmath.vector3` whose x and y set a two-value one.",
+            "style_var",
+            IMGUI_SCALAR_STYLE_VARS,
+            "An `imgui.STYLEVAR_*` style variable that holds one value, such as `imgui.STYLEVAR_ALPHA`.",
           ),
+          slot("value", ["number"], "The style variable's value."),
+        ],
+        returnvalues: [],
+      },
+      {
+        parameters: [
+          slot(
+            "style_var",
+            IMGUI_VECTOR_STYLE_VARS,
+            "An `imgui.STYLEVAR_*` style variable that holds two values, such as `imgui.STYLEVAR_WINDOWPADDING`.",
+          ),
+          slot("value", ["vector3"], "A `vmath.vector3` whose x and y set the two values."),
         ],
         returnvalues: [],
       },
@@ -1446,7 +1497,9 @@ export const SCRIPT_API_CORRECTIONS: readonly ScriptApiCorrection[] = [
     binding: {
       registered: '{"push_style_var", imgui_PushStyleVar}',
       body: [
+        "case ImGuiStyleVar_Alpha:",
         "float val_float = luaL_checknumber(L, 2);",
+        "case ImGuiStyleVar_WindowPadding:",
         "dmVMath::Vector3* val_vec3 = dmScript::CheckVector3(L, 2);",
       ],
     },
@@ -1739,7 +1792,7 @@ export const SCRIPT_API_CORRECTIONS: readonly ScriptApiCorrection[] = [
           slot(
             "open",
             ["boolean"],
-            "`true` while the node is expanded; then call `imgui.tree_pop`.",
+            "`true` while the node is open. On `true`, call `imgui.tree_pop` after the node's contents, unless `flags` includes `imgui.TREENODE_NO_TREE_PUSH_ON_OPEN`, which opens the node without pushing it.",
           ),
         ],
       },
