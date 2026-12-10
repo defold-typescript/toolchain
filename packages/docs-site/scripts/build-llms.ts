@@ -416,12 +416,12 @@ export function buildLlmsFull(target: LlmsTarget = SITE_TARGET): string {
       if (entry.authoritativeSignature) {
         const signatures = llmsSignaturesForEntry(entry);
         const entryTag = compactAvailability(entry);
-        // The availability span is a fact about the symbol, so it rides the
-        // first arm rather than repeating on each — except where each arm was
-        // emitted from a ref-doc element of its own, which carries its own span.
-        for (const [index, signature] of signatures.entries()) {
+        // The tag describes the whole entry, and a tag applies to the signature
+        // it follows, so every arm repeats it — except an arm emitted from a
+        // ref-doc element of its own, which carries that element's span.
+        for (const signature of signatures) {
           const arm = entry.elementArms?.find((candidate) => candidate.signature === signature);
-          const tag = arm ? compactArmAvailability(entry, arm) : index === 0 ? entryTag : "";
+          const tag = arm ? compactArmAvailability(entry, arm) : entryTag;
           lines.push(tag ? `- ${signature} ${tag}` : `- ${signature}`);
         }
         continue;

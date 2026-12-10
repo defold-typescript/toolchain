@@ -43,7 +43,7 @@ declare global {
       /**
        * handle returned by model.animation_layer; omit to cancel all animation
        */
-      layer?: number;
+      layer?: number | undefined;
     }
     /**
      * Model animation playback properties

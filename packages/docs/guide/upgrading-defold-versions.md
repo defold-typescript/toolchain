@@ -996,11 +996,12 @@ accessors Box2D 3.2 introduces:
 
 `model.cancel` takes an optional second argument, a `model.CancelOptions` table.
 Its `layer` cancels only that animation layer, without a fade-out and without
-calling its completion callback; omit it to cancel all animation. A `layer`
-needs the model component's address, such as `"#model"` or a `Url`: a hash names
-only the game object, so a hash cancels all animation and does not compile with
-a `layer`. The [1.14.1 `model` page](/api/defold-1.14.1/model) keeps the
-one-argument signature.
+calling its completion callback; omit it, or leave it `undefined`, to cancel all
+animation. A `layer` needs the model component's address, such as `"#model"` or
+a `Url`: a hash names only the game object, so a hash cancels all animation and
+does not compile with a `layer`. The
+[1.14.1 `model` page](/api/defold-1.14.1/model) keeps the one-argument
+signature.
 
 ### Removed Lua APIs
 

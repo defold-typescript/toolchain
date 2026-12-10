@@ -586,6 +586,32 @@ describe("llms-full ## API serializes the Combined projection", () => {
     expect(api).toMatch(/^- [^\n[]*;$/m);
   });
 
+  test("prints every generated arm with its entry's availability tag", () => {
+    const combined = loadCombinedSurface(TYPES_DIR);
+    const misses: string[] = [];
+    let taggedOverloads = 0;
+    for (const ns of combined.namespaces) {
+      const start = api.indexOf(`### ${ns.namespace}\n`);
+      const end = api.indexOf("\n### ", start + 1);
+      const lines = new Set(
+        start === -1 ? [] : api.slice(start, end === -1 ? undefined : end).split("\n"),
+      );
+      for (const entry of ns.entries) {
+        if (!entry.authoritativeSignature || entry.authoredArms) continue;
+        const tag = compactAvailability(entry);
+        const signatures = llmsSignaturesForEntry(entry);
+        if (signatures.length > 1 && tag) taggedOverloads++;
+        for (const signature of signatures) {
+          if (entry.elementArms?.some((arm) => arm.signature === signature)) continue;
+          const line = tag ? `- ${signature} ${tag}` : `- ${signature}`;
+          if (!lines.has(line)) misses.push(`${ns.namespace}: ${line}`);
+        }
+      }
+    }
+    expect(misses).toEqual([]);
+    expect(taggedOverloads).toBeGreaterThan(0);
+  });
+
   test("lists every type each tracked version declares as a whole untagged line under its namespace", () => {
     const signatures = loadSignaturesArtifact(TYPES_DIR);
     const combined = loadCombinedSurface(TYPES_DIR);

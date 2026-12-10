@@ -14859,11 +14859,12 @@ accessors Box2D 3.2 introduces:
 
 `model.cancel` takes an optional second argument, a `model.CancelOptions` table.
 Its `layer` cancels only that animation layer, without a fade-out and without
-calling its completion callback; omit it to cancel all animation. A `layer`
-needs the model component's address, such as `"#model"` or a `Url`: a hash names
-only the game object, so a hash cancels all animation and does not compile with
-a `layer`. The [1.14.1 `model` page](/api/defold-1.14.1/model) keeps the
-one-argument signature.
+calling its completion callback; omit it, or leave it `undefined`, to cancel all
+animation. A `layer` needs the model component's address, such as `"#model"` or
+a `Url`: a hash names only the game object, so a hash cancels all animation and
+does not compile with a `layer`. The
+[1.14.1 `model` page](/api/defold-1.14.1/model) keeps the one-argument
+signature.
 
 ##### Removed Lua APIs
 
@@ -15943,49 +15944,49 @@ guide does not assert those values; consult your own template's `tsconfig.json`.
 ### b2d.shape
 
 - function are_contact_events_enabled(shape_id: Opaque<"b2Shape">): boolean; [since 1.13.0]
-- function are_contact_events_enabled(body: Opaque<"b2Body">, shape_index: number): boolean;
+- function are_contact_events_enabled(body: Opaque<"b2Body">, shape_index: number): boolean; [since 1.13.0]
 - function are_hit_events_enabled(shape_id: Opaque<"b2Shape">): boolean; [since 1.13.0]
-- function are_hit_events_enabled(body: Opaque<"b2Body">, shape_index: number): boolean;
+- function are_hit_events_enabled(body: Opaque<"b2Body">, shape_index: number): boolean; [since 1.13.0]
 - function are_pre_solve_events_enabled(shape_id: Opaque<"b2Shape">): boolean; [since 1.13.0]
-- function are_pre_solve_events_enabled(body: Opaque<"b2Body">, shape_index: number): boolean;
+- function are_pre_solve_events_enabled(body: Opaque<"b2Body">, shape_index: number): boolean; [since 1.13.0]
 - function are_sensor_events_enabled(shape_id: Opaque<"b2Shape">): boolean; [since 1.13.0]
-- function are_sensor_events_enabled(body: Opaque<"b2Body">, shape_index: number): boolean;
+- function are_sensor_events_enabled(body: Opaque<"b2Body">, shape_index: number): boolean; [since 1.13.0]
 - function enable_contact_events(shape_id: Opaque<"b2Shape">, enable: boolean): void; [since 1.13.0]
-- function enable_contact_events(body: Opaque<"b2Body">, shape_index: number, enable: boolean): void;
+- function enable_contact_events(body: Opaque<"b2Body">, shape_index: number, enable: boolean): void; [since 1.13.0]
 - function enable_hit_events(shape_id: Opaque<"b2Shape">, enable: boolean): void; [since 1.13.0]
-- function enable_hit_events(body: Opaque<"b2Body">, shape_index: number, enable: boolean): void;
+- function enable_hit_events(body: Opaque<"b2Body">, shape_index: number, enable: boolean): void; [since 1.13.0]
 - function enable_pre_solve_events(shape_id: Opaque<"b2Shape">, enable: boolean): void; [since 1.13.0]
-- function enable_pre_solve_events(body: Opaque<"b2Body">, shape_index: number, enable: boolean): void;
+- function enable_pre_solve_events(body: Opaque<"b2Body">, shape_index: number, enable: boolean): void; [since 1.13.0]
 - function enable_sensor_events(shape_id: Opaque<"b2Shape">, enable: boolean): void; [since 1.13.0]
-- function enable_sensor_events(body: Opaque<"b2Body">, shape_index: number, enable: boolean): void;
+- function enable_sensor_events(body: Opaque<"b2Body">, shape_index: number, enable: boolean): void; [since 1.13.0]
 - function get_body(shape_id: Opaque<"b2Shape">): Opaque<"b2Body">; [since 1.13.0]
-- function get_body(body: Opaque<"b2Body">, shape_index: number): Opaque<"b2Body">;
+- function get_body(body: Opaque<"b2Body">, shape_index: number): Opaque<"b2Body">; [since 1.13.0]
 - function get_closest_point(shape_id: Opaque<"b2Shape">, target: Vector3): Vector3; [since 1.13.0]
-- function get_closest_point(body: Opaque<"b2Body">, shape_index: number, target: Vector3): Vector3;
+- function get_closest_point(body: Opaque<"b2Body">, shape_index: number, target: Vector3): Vector3; [since 1.13.0]
 - function get_contact_capacity(shape_id: Opaque<"b2Shape">): number; [since 1.13.0]
-- function get_contact_capacity(body: Opaque<"b2Body">, shape_index: number): number;
+- function get_contact_capacity(body: Opaque<"b2Body">, shape_index: number): number; [since 1.13.0]
 - function get_contact_data(shape_id: Opaque<"b2Shape">): b2d.ContactData[]; [since 1.13.0]
-- function get_contact_data(body: Opaque<"b2Body">, shape_index: number): b2d.ContactData[];
+- function get_contact_data(body: Opaque<"b2Body">, shape_index: number): b2d.ContactData[]; [since 1.13.0]
 - function get_mass_data(shape_id: Opaque<"b2Shape">): b2d.MassData; [since 1.13.0]
-- function get_mass_data(body: Opaque<"b2Body">, shape_index: number): b2d.MassData;
+- function get_mass_data(body: Opaque<"b2Body">, shape_index: number): b2d.MassData; [since 1.13.0]
 - function get_material(shape_id: Opaque<"b2Shape">): number; [since 1.13.0]
-- function get_material(body: Opaque<"b2Body">, shape_index: number): number;
+- function get_material(body: Opaque<"b2Body">, shape_index: number): number; [since 1.13.0]
 - function get_sensor_capacity(shape_id: Opaque<"b2Shape">): number; [since 1.13.0]
-- function get_sensor_capacity(body: Opaque<"b2Body">, shape_index: number): number;
+- function get_sensor_capacity(body: Opaque<"b2Body">, shape_index: number): number; [since 1.13.0]
 - function get_sensor_overlaps(shape_id: Opaque<"b2Shape">): b2d.ShapeInfo[]; [since 1.13.0]
-- function get_sensor_overlaps(body: Opaque<"b2Body">, shape_index: number): b2d.ShapeInfo[];
+- function get_sensor_overlaps(body: Opaque<"b2Body">, shape_index: number): b2d.ShapeInfo[]; [since 1.13.0]
 - function get_shape(shape_id: Opaque<"b2Shape">): { type: typeof b2d.shape.SHAPE_TYPE_POLYGON; vertices: Vector3[] } | { type: typeof b2d.shape.SHAPE_TYPE_CIRCLE; radius: number; center: Vector3 } | { type: typeof b2d.shape.SHAPE_TYPE_CAPSULE; radius: number; center1: Vector3; center2: Vector3 } | { type: typeof b2d.shape.SHAPE_TYPE_SEGMENT; v1: Vector3; v2: Vector3; v0?: Vector3; v3?: Vector3 }; [since 1.13.0]
-- function get_shape(body: Opaque<"b2Body">, shape_index: number): { type: typeof b2d.shape.SHAPE_TYPE_POLYGON; vertices: Vector3[] } | { type: typeof b2d.shape.SHAPE_TYPE_CIRCLE; radius: number; center: Vector3 } | { type: typeof b2d.shape.SHAPE_TYPE_CAPSULE; radius: number; center1: Vector3; center2: Vector3 } | { type: typeof b2d.shape.SHAPE_TYPE_SEGMENT; v1: Vector3; v2: Vector3; v0?: Vector3; v3?: Vector3 };
+- function get_shape(body: Opaque<"b2Body">, shape_index: number): { type: typeof b2d.shape.SHAPE_TYPE_POLYGON; vertices: Vector3[] } | { type: typeof b2d.shape.SHAPE_TYPE_CIRCLE; radius: number; center: Vector3 } | { type: typeof b2d.shape.SHAPE_TYPE_CAPSULE; radius: number; center1: Vector3; center2: Vector3 } | { type: typeof b2d.shape.SHAPE_TYPE_SEGMENT; v1: Vector3; v2: Vector3; v0?: Vector3; v3?: Vector3 }; [since 1.13.0]
 - function get_world(shape_id: Opaque<"b2Shape">): Opaque<"b2World">; [since 1.13.0]
-- function get_world(body: Opaque<"b2Body">, shape_index: number): Opaque<"b2World">;
+- function get_world(body: Opaque<"b2Body">, shape_index: number): Opaque<"b2World">; [since 1.13.0]
 - function is_valid(shape_id: Opaque<"b2Shape">): boolean; [since 1.13.0]
-- function is_valid(body: Opaque<"b2Body">, shape_index: number): boolean;
+- function is_valid(body: Opaque<"b2Body">, shape_index: number): boolean; [since 1.13.0]
 - function ray_cast(shape_id: Opaque<"b2Shape">, origin: Vector3, translation: Vector3, max_fraction?: number): b2d.ShapeCastOutput | undefined; [since 1.13.0]
-- function ray_cast(body: Opaque<"b2Body">, shape_index: number, origin: Vector3, translation: Vector3, max_fraction?: number): b2d.ShapeCastOutput | undefined;
+- function ray_cast(body: Opaque<"b2Body">, shape_index: number, origin: Vector3, translation: Vector3, max_fraction?: number): b2d.ShapeCastOutput | undefined; [since 1.13.0]
 - function set_material(shape_id: Opaque<"b2Shape">, material: number): void; [since 1.13.0]
-- function set_material(body: Opaque<"b2Body">, shape_index: number, material: number): void;
+- function set_material(body: Opaque<"b2Body">, shape_index: number, material: number): void; [since 1.13.0]
 - function set_shape(shape_id: Opaque<"b2Shape">, definition: { type: typeof b2d.shape.SHAPE_TYPE_POLYGON | typeof b2d.shape.SHAPE_TYPE_BOX; hx: number; hy: number; center?: Vector3; angle?: number; vertices?: never } | { type: typeof b2d.shape.SHAPE_TYPE_POLYGON | typeof b2d.shape.SHAPE_TYPE_BOX; vertices: Vector3[]; hx?: never; hy?: never } | { type: typeof b2d.shape.SHAPE_TYPE_CIRCLE; radius: number; center?: Vector3 } | { type: typeof b2d.shape.SHAPE_TYPE_CAPSULE; radius: number; center1: Vector3; center2: Vector3 } | { type: typeof b2d.shape.SHAPE_TYPE_EDGE | typeof b2d.shape.SHAPE_TYPE_SEGMENT; v1: Vector3; v2: Vector3 }, update_mass?: boolean): void; [since 1.13.0]
-- function set_shape(body: Opaque<"b2Body">, shape_index: number, definition: { type: typeof b2d.shape.SHAPE_TYPE_POLYGON | typeof b2d.shape.SHAPE_TYPE_BOX; hx: number; hy: number; center?: Vector3; angle?: number; vertices?: never } | { type: typeof b2d.shape.SHAPE_TYPE_POLYGON | typeof b2d.shape.SHAPE_TYPE_BOX; vertices: Vector3[]; hx?: never; hy?: never } | { type: typeof b2d.shape.SHAPE_TYPE_CIRCLE; radius: number; center?: Vector3 } | { type: typeof b2d.shape.SHAPE_TYPE_CAPSULE; radius: number; center1: Vector3; center2: Vector3 } | { type: typeof b2d.shape.SHAPE_TYPE_EDGE | typeof b2d.shape.SHAPE_TYPE_SEGMENT; v1: Vector3; v2: Vector3 }, update_mass?: boolean): void;
+- function set_shape(body: Opaque<"b2Body">, shape_index: number, definition: { type: typeof b2d.shape.SHAPE_TYPE_POLYGON | typeof b2d.shape.SHAPE_TYPE_BOX; hx: number; hy: number; center?: Vector3; angle?: number; vertices?: never } | { type: typeof b2d.shape.SHAPE_TYPE_POLYGON | typeof b2d.shape.SHAPE_TYPE_BOX; vertices: Vector3[]; hx?: never; hy?: never } | { type: typeof b2d.shape.SHAPE_TYPE_CIRCLE; radius: number; center?: Vector3 } | { type: typeof b2d.shape.SHAPE_TYPE_CAPSULE; radius: number; center1: Vector3; center2: Vector3 } | { type: typeof b2d.shape.SHAPE_TYPE_EDGE | typeof b2d.shape.SHAPE_TYPE_SEGMENT; v1: Vector3; v2: Vector3 }, update_mass?: boolean): void; [since 1.13.0]
 - b2d.shape.SHAPE_TYPE_BOX: number & { readonly __brand: "b2d.shape.SHAPE_TYPE_BOX" } [since 1.13.0]
 - b2d.shape.SHAPE_TYPE_CAPSULE: number & { readonly __brand: "b2d.shape.SHAPE_TYPE_CAPSULE" } [since 1.13.0]
 - b2d.shape.SHAPE_TYPE_CHAIN: number & { readonly __brand: "b2d.shape.SHAPE_TYPE_CHAIN" } [since 1.13.0]
@@ -16138,17 +16139,17 @@ guide does not assert those values; consult your own template's `tsconfig.json`.
 ### bullet3d.constraint
 
 - function create_cone_twist(body_a: Opaque<"btRigidBody">, body_b: Opaque<"btRigidBody"> | undefined, params: bullet3d.constraint.ConeTwistParams & Required<Pick<bullet3d.constraint.ConeTwistParams, "frame_b_position" | "frame_b_rotation">>): bullet3d.constraint.BtTypedConstraint; [since 1.13.2]
-- function create_cone_twist(body_a: Opaque<"btRigidBody">, body_b: undefined, params: bullet3d.constraint.ConeTwistParams): bullet3d.constraint.BtTypedConstraint;
+- function create_cone_twist(body_a: Opaque<"btRigidBody">, body_b: undefined, params: bullet3d.constraint.ConeTwistParams): bullet3d.constraint.BtTypedConstraint; [since 1.13.2]
 - function create_generic_6dof(body_a: Opaque<"btRigidBody">, body_b: Opaque<"btRigidBody"> | undefined, params: bullet3d.constraint.Generic6DofParams & Required<Pick<bullet3d.constraint.Generic6DofParams, "frame_b_position" | "frame_b_rotation">>): bullet3d.constraint.BtTypedConstraint; [since 1.13.2]
-- function create_generic_6dof(body_a: Opaque<"btRigidBody">, body_b: undefined, params: bullet3d.constraint.Generic6DofParams): bullet3d.constraint.BtTypedConstraint;
+- function create_generic_6dof(body_a: Opaque<"btRigidBody">, body_b: undefined, params: bullet3d.constraint.Generic6DofParams): bullet3d.constraint.BtTypedConstraint; [since 1.13.2]
 - function create_generic_6dof_spring(body_a: Opaque<"btRigidBody">, body_b: Opaque<"btRigidBody">, params: bullet3d.constraint.Generic6DofSpringParams): bullet3d.constraint.BtTypedConstraint; [since 1.13.2]
 - function create_hinge(body_a: Opaque<"btRigidBody">, body_b: Opaque<"btRigidBody"> | undefined, params: bullet3d.constraint.HingeParams & Required<Pick<bullet3d.constraint.HingeParams, "frame_b_position" | "frame_b_rotation">>): bullet3d.constraint.BtTypedConstraint; [since 1.13.2]
-- function create_hinge(body_a: Opaque<"btRigidBody">, body_b: undefined, params: bullet3d.constraint.HingeParams): bullet3d.constraint.BtTypedConstraint;
+- function create_hinge(body_a: Opaque<"btRigidBody">, body_b: undefined, params: bullet3d.constraint.HingeParams): bullet3d.constraint.BtTypedConstraint; [since 1.13.2]
 - function create_hinge2(body_a: Opaque<"btRigidBody">, body_b: Opaque<"btRigidBody">, params: bullet3d.constraint.AnchorAxesParams): bullet3d.constraint.BtTypedConstraint; [since 1.13.2]
 - function create_point_to_point(body_a: Opaque<"btRigidBody">, body_b: Opaque<"btRigidBody"> | undefined, params: bullet3d.constraint.PointToPointParams & Required<Pick<bullet3d.constraint.PointToPointParams, "pivot_b">>): bullet3d.constraint.BtTypedConstraint; [since 1.13.2]
-- function create_point_to_point(body_a: Opaque<"btRigidBody">, body_b: undefined, params: bullet3d.constraint.PointToPointParams): bullet3d.constraint.BtTypedConstraint;
+- function create_point_to_point(body_a: Opaque<"btRigidBody">, body_b: undefined, params: bullet3d.constraint.PointToPointParams): bullet3d.constraint.BtTypedConstraint; [since 1.13.2]
 - function create_slider(body_a: Opaque<"btRigidBody">, body_b: Opaque<"btRigidBody"> | undefined, params: bullet3d.constraint.SliderParams & Required<Pick<bullet3d.constraint.SliderParams, "frame_b_position" | "frame_b_rotation">>): bullet3d.constraint.BtTypedConstraint; [since 1.13.2]
-- function create_slider(body_a: Opaque<"btRigidBody">, body_b: undefined, params: bullet3d.constraint.SliderParams): bullet3d.constraint.BtTypedConstraint;
+- function create_slider(body_a: Opaque<"btRigidBody">, body_b: undefined, params: bullet3d.constraint.SliderParams): bullet3d.constraint.BtTypedConstraint; [since 1.13.2]
 - function create_universal(body_a: Opaque<"btRigidBody">, body_b: Opaque<"btRigidBody">, params: bullet3d.constraint.AnchorAxesParams): bullet3d.constraint.BtTypedConstraint; [since 1.13.2]
 - function destroy(constraint: bullet3d.constraint.BtTypedConstraint): void; [since 1.13.2]
 - function enable_cone_twist_motor(constraint: bullet3d.constraint.BtTypedConstraint, enabled: boolean): void; [since 1.13.2]
@@ -16798,9 +16799,9 @@ guide does not assert those values; consult your own template's `tsconfig.json`.
 - function new_pie_node(pos: Vector3 | Vector4, size: Vector3): Opaque<"node">;
 - function new_text_node(pos: Vector3 | Vector4, text: string): Opaque<"node">;
 - function new_texture(texture_id: string | Hash, width: number, height: number, type: string | Opaque<"constant">, buffer: string): LuaMultiReturn<[boolean, number | undefined]>; [through 1.13.1] [signature transition]
-- function new_texture(texture_id: string | Hash, width: number, height: number, type: string | Opaque<"constant">, buffer: string, flip: boolean): LuaMultiReturn<[boolean, number | undefined]>;
+- function new_texture(texture_id: string | Hash, width: number, height: number, type: string | Opaque<"constant">, buffer: string, flip: boolean): LuaMultiReturn<[boolean, number | undefined]>; [through 1.13.1] [signature transition]
 - function new_texture(texture_id: string | Hash, width: number, height: number, type: string | image.Type, buffer: string): LuaMultiReturn<[boolean, gui.Result | undefined]>; [since 1.13.2] [signature transition]
-- function new_texture(texture_id: string | Hash, width: number, height: number, type: string | image.Type, buffer: string, flip: boolean): LuaMultiReturn<[boolean, gui.Result | undefined]>;
+- function new_texture(texture_id: string | Hash, width: number, height: number, type: string | image.Type, buffer: string, flip: boolean): LuaMultiReturn<[boolean, gui.Result | undefined]>; [since 1.13.2] [signature transition]
 - function pick_node(node: Opaque<"node">, x: number, y: number): boolean;
 - function play_flipbook(node: Opaque<"node">, animation: string | Hash, complete_function?: (self: unknown, node: Opaque<"node">) => void): void;
 - function play_flipbook(node: Opaque<"node">, animation: string | Hash, complete_function: ((self: unknown, node: Opaque<"node">) => void) | undefined, play_properties: gui.PlayProperties): void;
@@ -16856,9 +16857,9 @@ guide does not assert those values; consult your own template's `tsconfig.json`.
 - function set_text(node: Opaque<"node">, text: string | number): void;
 - function set_texture(node: Opaque<"node">, texture: string | Hash): void;
 - function set_texture_data(texture: string | Hash, width: number, height: number, type: string | Opaque<"constant">, buffer: string): boolean; [through 1.13.1] [signature transition]
-- function set_texture_data(texture: string | Hash, width: number, height: number, type: string | Opaque<"constant">, buffer: string, flip: boolean): boolean;
+- function set_texture_data(texture: string | Hash, width: number, height: number, type: string | Opaque<"constant">, buffer: string, flip: boolean): boolean; [through 1.13.1] [signature transition]
 - function set_texture_data(texture: string | Hash, width: number, height: number, type: string | image.Type, buffer: string): boolean; [since 1.13.2] [signature transition]
-- function set_texture_data(texture: string | Hash, width: number, height: number, type: string | image.Type, buffer: string, flip: boolean): boolean;
+- function set_texture_data(texture: string | Hash, width: number, height: number, type: string | image.Type, buffer: string, flip: boolean): boolean; [since 1.13.2] [signature transition]
 - function set_tracking(node: Opaque<"node">, tracking: number): void;
 - function set_visible(node: Opaque<"node">, visible: boolean): void;
 - function set_xanchor(node: Opaque<"node">, anchor: Exclude<gui.Anchor, typeof gui.ANCHOR_BOTTOM | typeof gui.ANCHOR_TOP>): void;
@@ -17010,13 +17011,13 @@ guide does not assert those values; consult your own template's `tsconfig.json`.
 
 - function get_astc_header(buffer: string): image.AstcHeader;
 - function load(buffer: string): { width: number; height: number; type: Opaque<"constant">; buffer: string } | undefined; [through 1.13.1] [signature transition]
-- function load(buffer: string, options: { premultiply_alpha?: boolean; flip_vertically?: boolean }): { width: number; height: number; type: Opaque<"constant">; buffer: string } | undefined;
+- function load(buffer: string, options: { premultiply_alpha?: boolean; flip_vertically?: boolean }): { width: number; height: number; type: Opaque<"constant">; buffer: string } | undefined; [through 1.13.1] [signature transition]
 - function load(buffer: string): image.LoadResult | undefined; [since 1.13.2] [signature transition]
-- function load(buffer: string, options: boolean | image.LoadOptions): image.LoadResult | undefined;
+- function load(buffer: string, options: boolean | image.LoadOptions): image.LoadResult | undefined; [since 1.13.2] [signature transition]
 - function load_buffer(buffer: string): { width: number; height: number; type: Opaque<"constant">; buffer: Opaque<"buffer"> & { length: LuaLengthMethod<number> } } | undefined; [through 1.13.1] [signature transition]
-- function load_buffer(buffer: string, options: { premultiply_alpha?: boolean; flip_vertically?: boolean }): { width: number; height: number; type: Opaque<"constant">; buffer: Opaque<"buffer"> & { length: LuaLengthMethod<number> } } | undefined;
+- function load_buffer(buffer: string, options: { premultiply_alpha?: boolean; flip_vertically?: boolean }): { width: number; height: number; type: Opaque<"constant">; buffer: Opaque<"buffer"> & { length: LuaLengthMethod<number> } } | undefined; [through 1.13.1] [signature transition]
 - function load_buffer(buffer: string): image.LoadBufferResult | undefined; [since 1.13.2] [signature transition]
-- function load_buffer(buffer: string, options: boolean | image.LoadOptions): image.LoadBufferResult | undefined;
+- function load_buffer(buffer: string, options: boolean | image.LoadOptions): image.LoadBufferResult | undefined; [since 1.13.2] [signature transition]
 - image.TYPE_LUMINANCE: string & { readonly __brand: "image.TYPE_LUMINANCE" }
 - image.TYPE_LUMINANCE_ALPHA: string & { readonly __brand: "image.TYPE_LUMINANCE_ALPHA" }
 - image.TYPE_RGB: string & { readonly __brand: "image.TYPE_RGB" }
@@ -17127,7 +17128,7 @@ guide does not assert those values; consult your own template's `tsconfig.json`.
 - function animation_layer(name: string | Hash, options: model.AnimationLayerOptions): number; [since 1.14.2]
 - function cancel(url: string | Hash | Url): void; [through 1.14.1] [signature transition]
 - function cancel(url: string | Hash | Url, options?: model.CancelOptions & { layer?: undefined }): void; [since 1.14.2] [signature transition]
-- function cancel(url: string | Url, options?: model.CancelOptions): void;
+- function cancel(url: string | Url, options?: model.CancelOptions): void; [since 1.14.2] [signature transition]
 - function destroy_animation_layer(layer_id: number): void; [since 1.14.2]
 - function get_aabb(url: SceneComponentAddress | Url): model.Aabb;
 - function get_blend_weights(url: SceneComponentAddress | Url): number[]; [since 1.13.0]
@@ -17145,7 +17146,7 @@ guide does not assert those values; consult your own template's `tsconfig.json`.
 - textureN: Hash
 - interface Aabb { min: Vector3; max: Vector3; } [since 1.13.2]
 - interface AnimationLayerOptions { order: number; weight?: number; bones?: (string | Hash)[]; } [since 1.14.2]
-- interface CancelOptions { layer?: number; } [since 1.14.2]
+- interface CancelOptions { layer?: number | undefined; } [since 1.14.2]
 - interface PlayProperties { blend_duration?: number; offset?: number; layer?: number; playback_rate?: number; } [since 1.13.2]
 
 ### msg

@@ -15,6 +15,7 @@ What changed in each published `defold-typescript` toolchain release.
 >
 > - **Defold 1.14.2 is the default API target** ([what changed](./upgrading-defold-versions.md#defold-1142)), with model animation layers, curved text and display density typed.
 > - **[Box2D v3 APIs Box2D 3.2 removes](./upgrading-defold-versions.md#removed-lua-apis)** no longer compile, such as `b2d.world.set_joint_tuning` and the motor joint's offset fields.
+> - **[`llms-full.txt`](./agent-runbooks.md#offline-knowledge-pack) tags every overload** of a version-limited function, such as the second `gui.new_texture`.
 
 ### Breaking
 
@@ -31,6 +32,10 @@ What changed in each published `defold-typescript` toolchain release.
   - **Curved text**: `label.set_curve` and `gui.set_curve`, which take at least two knots of `Vector3` or `[x, y, z]` points with `up` on the first knot only, the `arc_radius` and `arc_angle` properties, which `gui.get`, `gui.set` and `gui.animate` take as numbers through `gui.PROP_ARC_RADIUS` and `gui.PROP_ARC_ANGLE`, and the `z` of each text layout object.
   - **Display density**: `window.get_display_density` and `window.get_display_density_scale`.
   - **Box2D v3 joints**: `b2d.joint.get_local_frame_a`, `b2d.joint.set_local_frame_a`, `b2d.joint.get_local_frame_b` and `b2d.joint.set_local_frame_b`, whose setters, like `local_frame_a` and `local_frame_b` on joint definitions, take `position` or `angle` alone, the motor joint's velocity and spring accessors such as `b2d.joint.set_linear_velocity` and `b2d.joint.set_max_spring_force`, and `b2d.joint.get_constraint_tuning` and `b2d.joint.set_constraint_tuning`.
+
+### Fixed
+
+- **`llms-full.txt` tags every overload of a version-limited function with its availability**, so later overloads such as the second forms of `gui.new_texture` and `image.load` no longer read as available on every tracked Defold version.
 
 ## v0.75.0
 
