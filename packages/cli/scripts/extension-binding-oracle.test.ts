@@ -24,8 +24,9 @@ const WRITE_COMMAND = "bun packages/cli/scripts/extension-binding-oracle.ts --wr
 
 const IMGUI_KEY = "github.com/defold/extension-imgui@0.0.0";
 
-// A `.script_api` whose one root entry is `name`, typed `type`, documenting `text`.
-function scriptApiEntry(name: string, type: string): string[] {
+// A `.script_api` whose one root entry is `name`, typed `type`, documenting
+// `text` and then the `members` lines.
+function scriptApiEntry(name: string, type: string, members: readonly string[] = []): string[] {
   return [
     `- name: ${name}`,
     `  type: ${type}`,
@@ -34,23 +35,71 @@ function scriptApiEntry(name: string, type: string): string[] {
     "  - name: text",
     "    type: function",
     "    desc: Draws text.",
+    ...members,
   ];
 }
 
-// C++ that defines `Imgui_Text` and registers `methods` under `imgui`.
-function registeringCpp(methods: readonly string[]): string[] {
+// C++ that defines `Imgui_Text` and the `definitions`, registers `methods`
+// under `imgui`, and runs the `registrations` while that table is on the stack.
+function registeringCpp(
+  methods: readonly string[],
+  definitions: readonly string[] = [],
+  registrations: readonly string[] = [],
+): string[] {
   return [
     "static int Imgui_Text(lua_State* L) { return 0; }",
+    ...definitions,
     "static const luaL_reg Module_methods[] = {",
     ...methods,
     "  {0, 0}",
     "};",
     "static void LuaInit(lua_State* L) {",
     '  luaL_register(L, "imgui", Module_methods);',
+    ...registrations,
     "  lua_pop(L, 1);",
     "}",
   ];
 }
+
+// A `flags` member of type `flagsType` documenting `get(id: number): number`.
+function flagsMember(flagsType: string): string[] {
+  return [
+    "  - name: flags",
+    `    type: ${flagsType}`,
+    "    desc: Flags.",
+    "    members:",
+    "    - name: get",
+    "      type: function",
+    "      desc: Reads a flag.",
+    "      parameters:",
+    "      - name: id",
+    "        type: number",
+    "      returns:",
+    "      - name: value",
+    "        type: number",
+  ];
+}
+
+// `Imgui_FlagsGet`, which reads one number and returns two, in `Flags_methods`.
+const FLAGS_DEFINITIONS = [
+  "static int Imgui_FlagsGet(lua_State* L) {",
+  "  lua_Number id = luaL_checknumber(L, 1);",
+  "  lua_pushnumber(L, id);",
+  "  lua_pushnumber(L, id);",
+  "  return 2;",
+  "}",
+  "static const luaL_reg Flags_methods[] = {",
+  '  {"get", Imgui_FlagsGet},',
+  "  {0, 0}",
+  "};",
+];
+
+// Sets a new table holding `Flags_methods` as the `flags` field of `imgui`.
+const FLAGS_REGISTRATIONS = [
+  "  lua_newtable(L);",
+  "  luaL_register(L, 0, Flags_methods);",
+  '  lua_setfield(L, -2, "flags");',
+];
 
 // `oracleFindings` over a vendored root holding one imgui ref, `IMGUI_KEY`,
 // whose `.script_api` and registering C++ hold the given lines.
@@ -239,6 +288,21 @@ describe("oracleFindings refuses a ref it cannot compare", () => {
   );
 
   test(
+    "a registered subtable the .script_api documents as a scalar throws naming it",
+    async () => {
+      await expect(
+        findingsOver(
+          scriptApiEntry("imgui", "table", flagsMember("number")),
+          registeringCpp(['  {"text", Imgui_Text},'], FLAGS_DEFINITIONS, FLAGS_REGISTRATIONS),
+        ),
+      ).rejects.toThrow(
+        /github\.com\/defold\/extension-imgui@0\.0\.0: \S+imgui\.script_api declares no table for imgui\.flags, which its C\+\+ registers/,
+      );
+    },
+    EMIT_TIMEOUT,
+  );
+
+  test(
     "C++ that registers no namespace throws naming the source",
     async () => {
       await expect(
@@ -248,6 +312,47 @@ describe("oracleFindings refuses a ref it cannot compare", () => {
       ).rejects.toThrow(
         /github\.com\/defold\/extension-imgui@0\.0\.0: the C\+\+ under \S+ registers no namespace/,
       );
+    },
+    EMIT_TIMEOUT,
+  );
+});
+
+describe("oracleFindings compares a declared subtable", () => {
+  test(
+    "a subtable both sides define diffs its members",
+    async () => {
+      const findings = await findingsOver(
+        scriptApiEntry("imgui", "table", flagsMember("table")),
+        registeringCpp(['  {"text", Imgui_Text},'], FLAGS_DEFINITIONS, FLAGS_REGISTRATIONS),
+      );
+      expect([...findings]).toEqual([
+        [
+          `${IMGUI_KEY}:imgui.flags.get:return-count`,
+          { name: "imgui.flags.get", rule: "return-count", extracted: "2", declared: "1" },
+        ],
+      ]);
+    },
+    EMIT_TIMEOUT,
+  );
+
+  test(
+    "a documented subtable the C++ never registers reports each function unbound",
+    async () => {
+      const findings = await findingsOver(
+        scriptApiEntry("imgui", "table", flagsMember("table")),
+        registeringCpp(['  {"text", Imgui_Text},']),
+      );
+      expect([...findings]).toEqual([
+        [
+          `${IMGUI_KEY}:imgui.flags.get:missing-binding`,
+          {
+            name: "imgui.flags.get",
+            rule: "missing-binding",
+            extracted: "absent",
+            declared: "declared",
+          },
+        ],
+      ]);
     },
     EMIT_TIMEOUT,
   );

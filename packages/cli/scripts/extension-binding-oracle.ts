@@ -30,6 +30,7 @@ import type { Verdict } from "../../types/scripts/engine-binding-verdicts";
 import {
   type DeclaredFunction,
   type DeclaredSurface,
+  declaredNamespaces,
   readDeclaredSurface,
 } from "../../types/scripts/lua-kind";
 import { type EmittedExtension, emitExtensionDeclarations } from "../src/extension-emit";
@@ -93,12 +94,17 @@ export function returnKindMismatches(
   return out;
 }
 
-// The surface the emitted declarations give a consumer of the types package.
-// A declaration that does not compile, or a type with no Lua kind, throws: either
-// would read as `any` and hide the findings behind it.
+export interface EmittedSurface extends DeclaredSurface {
+  readonly namespaces: readonly string[];
+}
+
+// The surface the emitted declarations give a consumer of the types package,
+// read in every namespace they define, nested ones included, which `namespaces`
+// names. A declaration that does not compile, or a type with no Lua kind,
+// throws: either would read as `any` and hide the findings behind it.
 export function readEmittedSurface(
   declarations: readonly Pick<EmittedExtension, "namespace" | "contents">[],
-): DeclaredSurface {
+): EmittedSurface {
   const dir = mkdtempSync(join(tmpdir(), "extension-oracle-"));
   try {
     const coreTypes = join(TYPES_ROOT, "src", "core-types").replaceAll("\\", "/");
@@ -119,14 +125,15 @@ export function readEmittedSurface(
         throw new Error(`${basename(file)}: TS${first.code}: ${message}`);
       }
     }
-    const surface = readDeclaredSurface(
+    const namespaces = declaredNamespaces(
       program,
       declarations.map(({ namespace }) => namespace),
     );
+    const surface = readDeclaredSurface(program, namespaces);
     if (surface.unmapped.length > 0) {
       throw new Error(`no Lua kind for declared types:\n${surface.unmapped.join("\n")}`);
     }
-    return surface;
+    return { ...surface, namespaces };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -187,7 +194,9 @@ export function sourceMismatches(
   return found;
 }
 
-// Every finding at every vendored imgui ref under `root`, sorted by key. A binding
+// Every finding at every vendored imgui ref under `root`, sorted by key. Each
+// namespace the C++ registers resolves against the namespaces the declaration
+// defines, subtables included, and every one of those is compared. A binding
 // table entry naming a C function the extractor cannot find throws, so a binding
 // it cannot read never passes as one with no finding. So do C++ that registers no
 // namespace and a `.script_api` that declares no table for a namespace its C++
@@ -220,15 +229,14 @@ export async function oracleFindings(
       readFileSync(join(root, scriptApi), "utf8"),
       key,
     );
-    const namespaces = declarations.map(({ namespace }) => namespace);
-    const undeclared = registered.filter((namespace) => !namespaces.includes(namespace));
+    const surface = readEmittedSurface(declarations);
+    const undeclared = registered.filter((namespace) => !surface.namespaces.includes(namespace));
     if (undeclared.length > 0) {
       throw new Error(
         `${key}: ${scriptApi} declares no table for ${undeclared.join(", ")}, which its C++ registers`,
       );
     }
-    const surface = readEmittedSurface(declarations);
-    for (const m of sourceMismatches(bindings, surface, namespaces)) {
+    for (const m of sourceMismatches(bindings, surface, surface.namespaces)) {
       findings.push([`${key}:${mismatchKey(m)}`, m]);
     }
   }
