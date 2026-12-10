@@ -17,7 +17,7 @@ What changed in each published `defold-typescript` toolchain release.
 > - **[Registered functions a `.script_api` omits](./resolve.md#dependency-kinds)** are declared as their C++ reads and returns them, such as `fusion.pop_log_event`, onion's `onion.service` functions and rive's listener setters.
 > - **[Library reference pages](./extensions.md#browsing-defolds-own-extensions)** for Defold extensions and Asset Portal libraries show the signatures `resolve` declares, such as `mpeg.stream`'s required `options: PlainTable | undefined`.
 > - **[Each top-level table of a `.script_api`](./resolve.md#the-generated-surface)** is its own module, so rive `13.1.0` resolves as `"rive"` and `"rive.cmd"`, and a doc with a byte order mark, only comments or no table no longer stops `resolve`.
-> - **[imgui and adpf functions](./resolve.md#dependency-kinds)** take and return what their C++ reads and pushes, so `imgui.button` takes `width` and `height` together or neither, `imgui.input_text` can return `undefined`, and `imgui.push_style_var` takes an `imgui.STYLEVAR_*` constant with a value of the kind it holds.
+> - **[imgui, adpf and mpeg functions](./resolve.md#dependency-kinds)** take and return what their C++ reads and pushes, so `imgui.button` takes `width` and `height` together or neither, `imgui.push_style_var` takes an `imgui.STYLEVAR_*` constant with a value of the kind it holds, and `mpeg.open` takes options or `undefined` and returns a `false` handle for data with no MPEG stream.
 
 ### Breaking
 
@@ -26,6 +26,7 @@ What changed in each published `defold-typescript` toolchain release.
   - **[adpf](https://defold-typescript.github.io/library-data/api/github.com/defold/extension-adpf/adpf)**: call `adpf.hint.init` and `adpf.thermal.init` for `adpf.hint.initialize` and `adpf.thermal.initialize`.
   - **[proto](https://defold-typescript.github.io/library-data/api/github.com/defold/extension-proto/proto)**: `proto.encode_testp3_scalars_totext`, `proto.decode_testp3_scalars_fromtext`, `proto.encode_testp3_outer_totext`, `proto.decode_testp3_outer_fromtext`, `proto.encode_testp3_basic_totext`, `proto.decode_testp3_basic_fromtext`, `proto.encode_testp3_container_totext`, `proto.decode_testp3_container_fromtext`, `proto.encode_testp3_oneof_totext` and `proto.decode_testp3_oneof_fromtext` have no registered counterpart, since only the `testp2` messages have text encoding.
 - `imgui.push_style_var` takes an `imgui.STYLEVAR_*` constant as `style_var`, not a plain number, and a value of the kind that constant holds. Pass the constant itself, or narrow a `number` to one first.
+- `mpeg.open` takes an options table or `undefined` after `video`, since a call without it raises on any video it can decode, and returns `false` and a message when the data holds no MPEG video or audio stream, else the handle and `undefined`. Pass `undefined` for no options, and check that the handle is not `false` before passing it on.
 
 ### Improved
 

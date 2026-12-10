@@ -534,6 +534,26 @@ mpeg.stream(123);
 export { id, none };
 `;
 
+const MPEG_OPEN_USAGE = `import * as mpeg from "mpeg";
+declare const bytes: string;
+declare const data: ReturnType<typeof buffer.create>;
+const [handle, err] = mpeg.open(bytes, undefined);
+mpeg.open(data, { loop: true, audio: false });
+// @ts-expect-error
+mpeg.open(bytes);
+// @ts-expect-error
+mpeg.open(bytes, 123);
+// @ts-expect-error
+mpeg.close(handle);
+if (handle !== false) mpeg.close(handle);
+const message: string | undefined = err;
+// @ts-expect-error
+const always: string = err;
+// @ts-expect-error
+const opened: undefined = err;
+export { message, always, opened };
+`;
+
 describe("mpeg corrections as resolve declares them", () => {
   const typesRoot = resolveTypesPackageRoot();
   if (typesRoot === null) throw new Error("@defold-typescript/types must resolve in the monorepo");
@@ -543,7 +563,7 @@ describe("mpeg corrections as resolve declares them", () => {
     { scriptApi?: string }
   >;
 
-  test("mpeg.stream takes an options table or undefined and refuses a number or a call without it", async () => {
+  const mpegUsageDiagnostics = async (usage: string): Promise<string[]> => {
     const scriptApi = sources[MPEG_1_1_1]?.scriptApi;
     if (scriptApi === undefined) throw new Error(`no vendored .script_api for ${MPEG_1_1_1}`);
     const { namespace, contents } = await emitOne(
@@ -558,10 +578,18 @@ describe("mpeg corrections as resolve declares them", () => {
         join(dir, "mpeg.d.ts"),
         contents.replaceAll('"../src/core-types"', JSON.stringify(coreTypes)),
       );
-      expect(usageDiagnostics(typesRoot, dir, ["mpeg.d.ts"], MPEG_STREAM_USAGE)).toEqual([]);
+      return usageDiagnostics(typesRoot, dir, ["mpeg.d.ts"], usage);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  };
+
+  test("mpeg.stream takes an options table or undefined and refuses a number or a call without it", async () => {
+    expect(await mpegUsageDiagnostics(MPEG_STREAM_USAGE)).toEqual([]);
+  }, 60_000);
+
+  test("mpeg.open requires options, and returns false and a message when the data holds no MPEG stream", async () => {
+    expect(await mpegUsageDiagnostics(MPEG_OPEN_USAGE)).toEqual([]);
   }, 60_000);
 });
 
