@@ -5,6 +5,7 @@ import {
   type DeclaredRecord,
   declaredKinds,
   declaredMembers,
+  declaredNamespaces,
   declaredRecord,
   declaredSignatures,
   declaredSlotTypes,
@@ -342,10 +343,9 @@ describe("declaredRecord on recursive types", () => {
   });
 });
 
-describe("readDeclaredSurface on a string-named module", () => {
+// A program holding one in-memory declaration file whose text is `source`.
+function declarationProgram(source: string): ts.Program {
   const fileName = "/ext.d.ts";
-  const source =
-    'declare module "ext" { function f(a: number, b?: string): boolean; const K: number; }';
   const options: ts.CompilerOptions = { strict: true, noEmit: true, types: [] };
   const host = ts.createCompilerHost(options);
   const isFixture = (name: string) => name.replaceAll("\\", "/").endsWith(fileName);
@@ -356,7 +356,35 @@ describe("readDeclaredSurface on a string-named module", () => {
     isFixture(name)
       ? ts.createSourceFile(name, source, languageVersion)
       : getSourceFile.call(host, name, languageVersion, ...rest);
-  const moduleSurface = readDeclaredSurface(ts.createProgram([fileName], options, host), ["ext"]);
+  return ts.createProgram([fileName], options, host);
+}
+
+describe("declaredNamespaces", () => {
+  test("names every runtime table a declaration defines, at any depth", () => {
+    const program = declarationProgram(
+      [
+        'declare module "ext" {',
+        "  function f(): void;",
+        "  const K: number;",
+        "  namespace a {",
+        "    function g(): void;",
+        "    namespace b { const C: number; }",
+        "  }",
+        "  namespace t { type T = number; }",
+        "}",
+      ].join("\n"),
+    );
+    expect(declaredNamespaces(program, ["ext", "missing"])).toEqual(["ext", "ext.a", "ext.a.b"]);
+  });
+});
+
+describe("readDeclaredSurface on a string-named module", () => {
+  const moduleSurface = readDeclaredSurface(
+    declarationProgram(
+      'declare module "ext" { function f(a: number, b?: string): boolean; const K: number; }',
+    ),
+    ["ext"],
+  );
 
   test("reads the module's functions and constants under its name", () => {
     expect(moduleSurface.functions.get("ext.f")).toEqual({

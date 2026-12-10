@@ -695,6 +695,26 @@ export function declaredMembers(
   return { functions, constants };
 }
 
+// Each named namespace that resolves, and every namespace nested in it at any
+// depth, by the dotted name `readDeclaredSurface` reads. Only an instantiated
+// namespace counts: one holding only types is no Lua table at runtime.
+export function declaredNamespaces(program: ts.Program, namespaces: readonly string[]): string[] {
+  const checker = program.getTypeChecker();
+  const roots = globalNamespaces(program, checker);
+  const found = new Set<string>();
+  const walk = (name: string, symbol: ts.Symbol) => {
+    found.add(name);
+    for (const exported of checker.getExportsOfModule(symbol)) {
+      if (exported.flags & ts.SymbolFlags.ValueModule) walk(`${name}.${exported.name}`, exported);
+    }
+  };
+  for (const namespace of namespaces) {
+    const symbol = namespaceSymbol(roots, checker, namespace);
+    if (symbol) walk(namespace, symbol);
+  }
+  return [...found].sort();
+}
+
 // Every function and constant declared directly in each named namespace, read
 // through the checker so overlays, overloads and aliases are resolved.
 export function readDeclaredSurface(
