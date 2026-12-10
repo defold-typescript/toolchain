@@ -20,6 +20,32 @@ declare global {
       max: Vector3;
     }
     /**
+     * Model animation layer options
+     */
+    interface AnimationLayerOptions {
+      /**
+       * positive evaluation order; names and orders must be unique among layers on a model
+       */
+      order: number;
+      /**
+       * influence in [0, 1], defaults to 1; a zero-weight layer still advances and completes
+       */
+      weight?: number;
+      /**
+       * bone names whose subtrees are selected; omit or pass an empty array to select all bones; names must exist on each target model
+       */
+      bones?: (string | Hash)[];
+    }
+    /**
+     * Model animation cancellation options
+     */
+    interface CancelOptions {
+      /**
+       * handle returned by model.animation_layer; omit to cancel all animation
+       */
+      layer?: number;
+    }
+    /**
      * Model animation playback properties
      */
     interface PlayProperties {
@@ -32,16 +58,76 @@ declare global {
        */
       offset?: number;
       /**
+       * animation layer returned by model.animation_layer; omit to play on the base layer
+       */
+      layer?: number;
+      /**
        * positive animation playback rate
        */
       playback_rate?: number;
     }
     /**
-     * Cancels all animation on a model component.
+     * Creates an immutable layer definition, independent of any model component.
+     * Reuse the returned handle in the `layer` property of model.play_anim.
+     * Each model keeps its own playback cursor, crossfade and completion callback.
+     * Release the definition with model.destroy_animation_layer when it is no longer
+     * needed. Storing or discarding the numeric handle does not affect its lifetime.
+     * Destroying a handle prevents reuse but leaves existing playback undisturbed.
+     * The base animation is evaluated first, followed by layers in increasing order.
+     * Layers override the pose beneath them with their weight; weights are not normalized.
+     * Masks select local bone transforms, including descendants of each listed bone.
+     * Bones still inherit movement from their parents. Missing animation channels use
+     * the skeleton's rest transforms. Additional layers only affect skeletal animation.
+     *
+     * @param name - non-empty layer name
+     * @param options - layer configuration, copied at creation
+     * @returns opaque layer handle
+     * @example
+     * ```ts
+     * const upper_body = model.animation_layer("upper_body", {
+     *   order: 1,
+     *   weight: 0.8,
+     *   bones: ["spine"],
+     * });
+     *
+     * export default defineScript({
+     *   init() {
+     *     model.play_anim("#model", "run", go.PLAYBACK_LOOP_FORWARD);
+     *     model.play_anim("#model", "wave", go.PLAYBACK_ONCE_FORWARD, { layer: upper_body });
+     *   },
+     * });
+     * ```
+     */
+    function animation_layer(name: string | Hash, options: model.AnimationLayerOptions): number;
+    /**
+     * Without a layer, cancels all animation, freezes the base pose and releases
+     * additional layers, without invoking their completion callbacks.
+     * With a layer, removes only that layer from this model. Its contribution disappears
+     * on the next pose update, revealing the base and remaining layers. Their playback
+     * is unaffected. The cancelled layer's completion callback is not invoked.
+     * Cancelling a layer that is not attached to the model has no effect.
+     * The handle remains reusable and other models using it are unaffected.
      *
      * @param url - the model for which to cancel the animation
+     * @param options - optional cancellation properties
+     * @example
+     * ```ts
+     * const upper_body = model.animation_layer("upper_body", { order: 1 });
+     * model.cancel("#model", { layer: upper_body });
+     * ```
      */
-    function cancel(url: string | Hash | Url): void;
+    function cancel(url: string | Hash | Url, options?: model.CancelOptions): void;
+    /**
+     * Invalidates a handle returned by model.animation_layer. Further use of the
+     * handle, including another destroy, raises an error. Existing animations continue
+     * and keep the definition alive until cancelled or their model is destroyed/reloaded.
+     * Once-mode animations retain their final pose. Cancel individual layers before
+     * destroying their handle if their contribution should be removed immediately.
+     * Remaining definitions are released when the script context is finalized.
+     *
+     * @param layer_id - opaque animation layer handle
+     */
+    function destroy_animation_layer(layer_id: number): void;
     /**
      * Get AABB of the whole model in local coordinate space.
      *
@@ -133,6 +219,12 @@ declare global {
     /**
      * Plays an animation on a model component with specified playback
      * mode and parameters.
+     * With `play_properties.layer`, only playback on that layer is replaced. Other
+     * layers and base playback continue independently. `blend_duration` crossfades
+     * within the selected layer, or fades its influence in on first use. Once-mode
+     * animations hold their final pose until replaced or cancelled. Layered completion
+     * callbacks and messages include the layer name hash in `message.layer`.
+     * Base playback omits this field. Callback arguments are unchanged.
      * An optional completion callback function can be provided that will be called when
      * the animation has completed playing. If no function is provided,
      * a model_animation_done message is sent to the script that started the animation.
@@ -236,15 +328,27 @@ declare global {
     interface Properties {
       /**
        * The current animation set on the component. The type of the property is hash.
+       * Pass `{ key = hash("layer_name") }` in the go.get
+       * options to address a layer on this model. Omit the key to address base playback.
+       * The name remains usable while the model retains the layer, even after its handle is destroyed.
+       * This property is read-only; use model.play_anim to change the animation.
        */
       readonly animation: Hash;
       /**
        * The normalized animation cursor. The type of the property is number.
+       * Pass `{ key = hash("layer_name") }` in the go.get
+       * options to address a layer on this model. Omit the key to address base playback.
+       * The name remains usable while the model retains the layer, even after its handle is destroyed.
        * Please note that model events may not fire as expected when the cursor is manipulated directly.
+       * go.set accepts the same selector. Changes affect only this model's layer playback.
        */
       cursor: number;
       /**
        * The animation playback rate. A multiplier to the animation playback rate. The type of the property is number.
+       * Pass `{ key = hash("layer_name") }` in the go.get
+       * options to address a layer on this model. Omit the key to address base playback.
+       * The name remains usable while the model retains the layer, even after its handle is destroyed.
+       * go.set accepts the same selector. Changes affect only this model's layer playback.
        */
       playback_rate: number;
       /**

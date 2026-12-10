@@ -939,6 +939,12 @@
       "ts": "export default defineScript({\n  init() {\n    const text = go.get<label.Properties>()(\"#label\", \"text\");\n    print(text);\n  },\n});"
     }
   ],
+  "label.set_curve": [
+    {
+      "sourceHash": "76b1eac49aa4ae06",
+      "ts": "label.set_curve(\"#label\", [\n  { position: [0, 0, 0], out_handle: [80, 80, 0], up: [0, 1, 0] },\n  { position: [240, 0, 0], in_handle: [-80, -80, 0], roll_degrees: 30, scale: 1.2 },\n]);"
+    }
+  ],
   "label.set_text": [
     {
       "sourceHash": "0d47c9a209b0d646",
@@ -1031,6 +1037,18 @@
     {
       "sourceHash": "a78800caef15ee12",
       "ts": "// Configures a vertex attribute in a material specified as a resource property\nexport default defineScript({\n  // Never call `go.property` yourself: the transpiler emits the chunk-scope\n  // registration from this field, and only this field types the property onto `self`.\n  properties: { my_material: resource.material() },\n\n  init(self) {\n    material.set_vertex_attributes(self.my_material, {\n      tint_attribute: { value: vmath.vector4(1, 0, 0, 1), semantic_type: graphics.SEMANTIC_TYPE_COLOR },\n      weights: { value: vmath.vector4(0, 1, 0, 0), semantic_type: graphics.SEMANTIC_TYPE_NONE },\n    });\n  },\n});"
+    }
+  ],
+  "model.animation_layer": [
+    {
+      "sourceHash": "3ca04af636a0c0cb",
+      "ts": "const upper_body = model.animation_layer(\"upper_body\", {\n  order: 1,\n  weight: 0.8,\n  bones: [\"spine\"],\n});\n\nexport default defineScript({\n  init() {\n    model.play_anim(\"#model\", \"run\", go.PLAYBACK_LOOP_FORWARD);\n    model.play_anim(\"#model\", \"wave\", go.PLAYBACK_ONCE_FORWARD, { layer: upper_body });\n  },\n});"
+    }
+  ],
+  "model.cancel": [
+    {
+      "sourceHash": "c2f868335d6fe36a",
+      "ts": "const upper_body = model.animation_layer(\"upper_body\", { order: 1 });\nmodel.cancel(\"#model\", { layer: upper_body });"
     }
   ],
   "model.get_aabb": [

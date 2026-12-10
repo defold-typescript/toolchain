@@ -918,6 +918,7 @@ const COMPONENT_SLOT_LOOKUPS: readonly (readonly [
     [
       ["label.get_layout_objects:param:url", "GetLayoutObjects"],
       ["label.get_text:param:url", "GetText"],
+      ["label.set_curve:param:url", "SetCurve"],
     ],
   ],
   [
@@ -5028,7 +5029,8 @@ const SOUND_DATA_BINDING: BindingPin = {
 const TEXTURE_INFO_FLAGS_BINDING: BindingPin = {
   file: "gamesys/src/gamesys/gamesys_script.cpp",
   cFunction: "PushTextureInfo",
-  contains: 'lua_pushinteger(L, texture_flags); lua_setfield(L, -2, "flags");',
+  contains: 'lua_pushinteger(L, texture_info.m_UsageHintFlags); lua_setfield(L, -2, "flags");',
+  formerContains: ['lua_pushinteger(L, texture_flags); lua_setfield(L, -2, "flags");'],
 };
 const ATLAS_INPUT_PLAYBACK_BINDING: BindingPin = {
   file: ATLAS_BINDING_FILE,
@@ -7647,6 +7649,8 @@ export const STRING_CONSTANTS: ReadonlyMap<string, StringConstantSource> = new M
     "leading",
     "tracking",
     "slice9",
+    "arc_radius",
+    "arc_angle",
   ].map((prop): [string, StringConstantSource] => {
     const name = prop.toUpperCase();
     const call = `SETPROP(${prop}, ${name})`;

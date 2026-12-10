@@ -548,7 +548,7 @@ declare global {
      * Set the body name.
      *
      * @param body - body
-     * @param name - body name
+     * @param name - body name, truncated to 10 characters
      */
     function set_name(body: Opaque<"b2Body">, name: string): void;
     /**

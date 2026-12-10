@@ -718,8 +718,7 @@ Same change as `gui.get_layout_objects`, relative to the label's pivot. See the
 
 ## Defold 1.14.1
 
-Defold 1.14.1 is a **patch** over [1.14.0](#defold-1140) and the toolchain's
-default API target. Its Lua API changes add and widen: every call written
+Defold 1.14.1 is a **patch** over [1.14.0](#defold-1140). Its Lua API changes add and widen: every call written
 against 1.14.0 keeps compiling, so **a project on 1.14.0 needs no source change
 for the Lua API**. The one removal is the `start_record` and `stop_record`
 messages, which only an untyped `msg.post` reaches. The release also changes
@@ -868,3 +867,235 @@ build time.
   arrives after orientation transitions and safe-area inset changes, and, once
   `window.get_reserved_areas` has been queried, when reserved areas change. A
   listener that assumes the size changed has to compare it with the last size.
+
+<!-- release: 1.14.2 -->
+
+## Defold 1.14.2
+
+Defold 1.14.2 is a **patch** over [1.14.1](#defold-1141) and the toolchain's
+default API target. Most of its Lua API changes add, but it moves the Box2D v3
+backend to Box2D 3.2.0, which removes nine `b2d` functions and reshapes the
+motor joint definition, so **a project that uses the Box2D v3 joint or world API
+needs source changes**. The compiler flags each one. A project on Box2D v2, or
+one that uses only `physics.*` joints, needs no source change for the Lua API.
+The release also changes physics event timing, GUI node ordering and text
+blending, and the default graphics backend on Windows and Linux; walk the last
+topic below by hand. The [1.14.1 `b2d.joint`
+reference](/api/defold-1.14.1/b2d.joint) keeps the previous joint surface. A
+project on 1.13.2 migrates through the 1.14.0 and 1.14.1 notes above as well;
+the [1.13.2 reference](/api/defold-1.13.2/b2d.joint) keeps that release's
+surface.
+
+The runbook above, with this release's concrete targets:
+
+```sh
+# what you ship today
+bunx @defold-typescript/cli build --defold-target 1.14.1
+
+# the same project against the new surface
+bunx @defold-typescript/cli build --defold-target 1.14.2
+```
+
+### Added Lua APIs
+
+These are additive, so no existing call changes. A project that uses any API in
+this topic or the next two must pin `--defold-target 1.14.2` or newer.
+
+#### model.animation_layer
+
+`model.animation_layer` creates a reusable animation layer on the 1.14.2
+[`model`](/api/defold-1.14.2/model) surface and returns its numeric handle. It
+takes a name and a `model.AnimationLayerOptions` table (`order`, and optional
+`weight` and `bones`). Pass the handle as the `layer` field of the
+`model.PlayProperties` table `model.play_anim` takes to play an animation on
+that layer, such as a wave over a run; the base animation keeps playing beneath
+it.
+
+To read or write one layer's `animation`, `cursor` and `playback_rate`, pass the
+layer's name hash as the `key` option of `go.get` and `go.set`:
+`go.get("#model", "cursor", { key: hash("upper_body") })`. Omit `key` to address
+the base animation. `animation` is read-only.
+
+#### model.destroy_animation_layer
+
+`model.destroy_animation_layer` invalidates a layer handle. Animations already
+playing on the layer continue until cancelled; any later use of the handle
+raises an error.
+
+#### window.get_display_density
+
+`window.get_display_density` returns the platform's logical display density in
+dots per inch, on the 1.14.2 [`window`](/api/defold-1.14.2/window) surface, and
+96 where the platform has none. It is a scaling hint, not a measurement: Android
+reports its density bucket, iOS the screen's native scale and HTML5 the device
+pixel ratio, each expressed as dots per inch.
+
+#### window.get_display_density_scale
+
+`window.get_display_density_scale` divides that density by a reference density
+you pass, such as 160 for Android's baseline, and returns the multiplier to
+scale UI sizes by.
+
+### Curved and arced text
+
+Labels and GUI text nodes can bend their text along a circle or follow a
+Bezier path. Two numeric properties set the circle: `arc_angle`, the span in
+degrees from 0 to 360, where the default 0 keeps ordinary layout, and
+`arc_radius`, the signed radius of the first baseline, 100 by default. Read and
+write them with `go.get` and `go.set` on a label, and with `gui.get`, `gui.set`
+and `gui.animate` on a text node, by name or through `gui.PROP_ARC_RADIUS` and
+`gui.PROP_ARC_ANGLE`. Both are scalars: they take a number and have no `.x` to
+`.w` sub-keys. Against 1.14.1 or older, either name is a compile error.
+
+The text layout objects that `gui.get_layout_objects` and
+`label.get_layout_objects` return carry a `z` coordinate, which is nonzero only
+on text that follows a curve.
+
+#### label.set_curve
+
+`label.set_curve` lays every line of a label along one cubic Bezier path, on the
+1.14.2 [`label`](/api/defold-1.14.2/label) surface. It takes the label's address,
+an array of at least two knots (`position`, and optional `in_handle`,
+`out_handle`, `up`, `roll_degrees` and `scale`) and an optional `{ closed }`
+table. Pass `undefined` as the knots to clear the curve. A curve overrides the
+arc properties above and the size.
+
+#### gui.set_curve
+
+`gui.set_curve` does the same for a GUI text node, on the 1.14.2
+[`gui`](/api/defold-1.14.2/gui) surface.
+
+### Box2D v3 joint accessors
+
+The 1.14.2 [`b2d.joint`](/api/defold-1.14.2/b2d.joint) surface adds the
+accessors Box2D 3.2 introduces:
+
+- `b2d.joint.get_local_frame_a`, `b2d.joint.set_local_frame_a`,
+  `b2d.joint.get_local_frame_b` and `b2d.joint.set_local_frame_b` read and write
+  a joint's attachment frame on each body as a `b2d.Transform` (`position` and
+  `angle`). The distance, prismatic, revolute, weld and wheel joint definitions
+  take the same two frames as `local_frame_a` and `local_frame_b`.
+- On a motor joint, `b2d.joint.get_linear_velocity`,
+  `b2d.joint.set_linear_velocity`, `b2d.joint.get_angular_velocity` and
+  `b2d.joint.set_angular_velocity` drive the joint, and
+  `b2d.joint.get_max_velocity_force`, `b2d.joint.set_max_velocity_force`,
+  `b2d.joint.get_max_velocity_torque`, `b2d.joint.set_max_velocity_torque`,
+  `b2d.joint.get_max_spring_force`, `b2d.joint.set_max_spring_force`,
+  `b2d.joint.get_max_spring_torque` and `b2d.joint.set_max_spring_torque` cap it.
+- `b2d.joint.get_constraint_tuning` returns a joint's constraint stiffness and
+  damping ratio, and `b2d.joint.set_constraint_tuning` sets them on that joint.
+
+### Widened Lua APIs
+
+#### model.cancel
+
+`model.cancel` takes an optional second argument, a `model.CancelOptions` table.
+Its `layer` cancels only that animation layer, without a fade-out and without
+calling its completion callback; omit it to cancel all animation. The [1.14.1
+`model` page](/api/defold-1.14.1/model) keeps the one-argument signature.
+
+### Removed Lua APIs
+
+Each removed symbol is a compile error against the 1.14.2 surface. Only the
+Box2D v3 binding registered them, so a Box2D v2 project never called them. Their
+frozen signatures stay on the 1.14.1 [`b2d.joint`](/api/defold-1.14.1/b2d.joint)
+and [`b2d.world`](/api/defold-1.14.1/b2d.world) pages.
+
+#### b2d.joint.get_linear_offset
+
+A motor joint's offset is the relative pose of its two local frames. Read them
+with `b2d.joint.get_local_frame_a` and `b2d.joint.get_local_frame_b`.
+
+#### b2d.joint.set_linear_offset
+
+Set the offset through the frames with `b2d.joint.set_local_frame_a` or
+`b2d.joint.set_local_frame_b`. To move the joint at a speed instead, use
+`b2d.joint.set_linear_velocity`.
+
+#### b2d.joint.get_angular_offset
+
+Read the `angle` of each frame with `b2d.joint.get_local_frame_a` and
+`b2d.joint.get_local_frame_b`.
+
+#### b2d.joint.set_angular_offset
+
+Set the `angle` of a frame with `b2d.joint.set_local_frame_a` or
+`b2d.joint.set_local_frame_b`, or turn the joint at a speed with
+`b2d.joint.set_angular_velocity`.
+
+#### b2d.joint.get_correction_factor
+
+Box2D 3.2 has no correction factor: a motor joint pulls toward its target
+through a spring. Read the spring's caps with `b2d.joint.get_max_spring_force`
+and `b2d.joint.get_max_spring_torque`.
+
+#### b2d.joint.set_correction_factor
+
+Shape how hard the motor joint pulls toward its target with
+`b2d.joint.set_max_spring_force`, `b2d.joint.set_max_spring_torque` and the
+`linear_hertz`, `linear_damping_ratio`, `angular_hertz` and
+`angular_damping_ratio` fields of its definition.
+
+#### b2d.joint.set_reference_angle
+
+The rest angle between the two bodies is the difference between the `angle` of
+the joint's local frames. Set it with `b2d.joint.set_local_frame_a` or
+`b2d.joint.set_local_frame_b`.
+
+#### b2d.world.set_joint_tuning
+
+Constraint tuning is per joint: call `b2d.joint.set_constraint_tuning` on each
+joint that needs it.
+
+#### b2d.world.enable_speculative
+
+Box2D 3.2 has no world-level speculative-collision switch, and nothing replaces
+it. Delete the call.
+
+### Box2D v3 definition and profile changes
+
+`b2d.joint.create_motor` drops the `linear_offset`, `angular_offset`,
+`max_force`, `max_torque` and `correction_factor` fields of its definition, and
+each is a compile error. Use `local_frame_a` and `local_frame_b` for the offsets,
+`max_velocity_force` and `max_velocity_torque` for the force caps, and the
+velocity and spring fields (`linear_velocity`, `angular_velocity`,
+`max_spring_force`, `max_spring_torque`, `linear_hertz`,
+`linear_damping_ratio`, `angular_hertz`, `angular_damping_ratio`) in place of the
+correction factor.
+
+`b2d.world.get_profile` returns Box2D 3.2's profile: `b2d.WorldProfile` drops
+`merge_islands`, `prepare_stages`, `solve_constraints` and `apply_restitution`,
+and adds `solver_setup`, `constraints` and `restitution`.
+
+`b2d.joint.create_mouse`, the mouse target accessors and the other functions
+Box2D 3.2 drops from the v3 binding stay declared, because the Box2D v2 binding
+still registers them. They compile on a Box2D v3 project and raise at run time.
+
+### Widened messages
+
+The `model_animation_done` message carries `layer`, the name hash of the
+animation layer that finished. Base playback sends no `layer`, so the built-in
+message types declare it optional. They follow the default target, so a project
+pinned to 1.14.1 or older also sees the field, which its engine never sends.
+
+### Behavior and project migrations
+
+These compile unchanged against 1.14.2 and behave differently at run time.
+
+- **Box2D v3 body names and joint types.** A Box2D v3 body name truncates to 10
+  characters, and the numbers `b2d.joint.get_type` returns follow Box2D 3.2.
+  Compare them against the `b2d.joint.JOINT_TYPE_*` constants, never against
+  stored numbers.
+- **Physics events arrive during the fixed update.** With
+  `physics.use_fixed_timestep` on, `physics.set_event_listener` callbacks run
+  once per fixed step during the fixed update, the same way `fixed_update`
+  does, rather than in a batch after `update`.
+- **GUI moves relative to a descendant raise.** `gui.move_above` and
+  `gui.move_below` raise an error, and change nothing, when the move would make
+  a node its own ancestor. Such a call made the node vanish silently.
+- **GUI text nodes honor their blend mode.** A text node renders with its Add,
+  Multiply or Screen blend mode at run time, where it always used Alpha. Check
+  text nodes whose blend mode was set but never showed.
+- **Windows defaults to DirectX 12 and Linux to Vulkan.** Linux falls back to
+  OpenGL when Vulkan fails to start. Select another backend in the app manifest
+  if the game depends on OpenGL.

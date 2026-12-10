@@ -22,7 +22,7 @@ declare global {
     init: Record<string, never>;
     layout_changed: { id: Hash; previous_id: Hash };
     load: Record<string, never>;
-    model_animation_done: { animation_id: Hash; playback: go.Playback };
+    model_animation_done: { animation_id: Hash; playback: go.Playback; layer?: Hash };
     pause_sound: { pause?: boolean };
     play_animation: { id: Hash; offset?: number; playback_rate?: number };
     play_sound: { delay?: number; gain?: number; play_id?: number; start_time?: number; start_frame?: number; pan?: number; speed?: number };

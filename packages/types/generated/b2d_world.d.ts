@@ -80,13 +80,6 @@ declare global {
      */
     function enable_sleeping(world: Opaque<"b2World">, enable: boolean): void;
     /**
-     * Enable or disable speculative collision.
-     *
-     * @param world - world
-     * @param enable - true to enable speculative collision
-     */
-    function enable_speculative(world: Opaque<"b2World">, enable: boolean): void;
-    /**
      * Enable or disable warm starting.
      *
      * @param world - world
@@ -242,14 +235,6 @@ declare global {
      * @param threshold - hit event threshold in project units per second
      */
     function set_hit_event_threshold(world: Opaque<"b2World">, threshold: number): void;
-    /**
-     * Set joint solver tuning.
-     *
-     * @param world - world
-     * @param hertz - joint stiffness frequency in hertz
-     * @param damping_ratio - joint damping ratio
-     */
-    function set_joint_tuning(world: Opaque<"b2World">, hertz: number, damping_ratio: number): void;
     /**
      * Set the maximum linear speed.
      *

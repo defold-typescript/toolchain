@@ -779,6 +779,30 @@
     "annotated": "required",
     "declared": "optional"
   },
+  "runtime:gui.PROP_ARC_ANGLE:too-loose:value": {
+    "verdict": "corrected",
+    "correction": "STRING_CONSTANTS:gui.PROP_ARC_ANGLE",
+    "annotated": "number",
+    "declared": "string"
+  },
+  "runtime:gui.PROP_ARC_ANGLE:too-narrow:value": {
+    "verdict": "corrected",
+    "correction": "STRING_CONSTANTS:gui.PROP_ARC_ANGLE",
+    "annotated": "number",
+    "declared": "string"
+  },
+  "runtime:gui.PROP_ARC_RADIUS:too-loose:value": {
+    "verdict": "corrected",
+    "correction": "STRING_CONSTANTS:gui.PROP_ARC_RADIUS",
+    "annotated": "number",
+    "declared": "string"
+  },
+  "runtime:gui.PROP_ARC_RADIUS:too-narrow:value": {
+    "verdict": "corrected",
+    "correction": "STRING_CONSTANTS:gui.PROP_ARC_RADIUS",
+    "annotated": "number",
+    "declared": "string"
+  },
   "runtime:gui.PROP_COLOR:too-loose:value": {
     "verdict": "corrected",
     "correction": "STRING_CONSTANTS:gui.PROP_COLOR",
@@ -1043,6 +1067,12 @@
     "annotated": "hash|string|url",
     "declared": "string|url"
   },
+  "runtime:label.set_curve:too-narrow:1": {
+    "verdict": "corrected",
+    "correction": "PARAM_TYPE_CORRECTIONS:label.set_curve:param:url",
+    "annotated": "hash|string|url",
+    "declared": "string|url"
+  },
   "runtime:material.get_textures:too-loose:return1.handle": {
     "verdict": "accepted",
     "reason": "PushTextureInfo (gamesys_script.cpp:165) pushes the texture handle as a number asset handle; the declaration keeps the Opaque<\"texture\"> brand so a texture handle is never passed where a plain number or another handle is expected, as the accepted render.render_target verdicts do for render targets",
@@ -1090,6 +1120,12 @@
     "correction": "PARAM_TYPE_CORRECTIONS:model.get_mesh_enabled:param:mesh_id",
     "annotated": "hash|string|url",
     "declared": "hash|string"
+  },
+  "runtime:model.play_anim:required-as-optional:5.arg3.layer": {
+    "verdict": "accepted",
+    "reason": "ModelAnimationDoneDecoder (script_model.cpp) sets layer to nil when m_Layer is 0, which base playback leaves it, so MESSAGE_ENGINE_CORRECTIONS makes the field optional; the annotation copies the reference marking it required",
+    "annotated": "required",
+    "declared": "optional"
   },
   "runtime:model.play_anim:too-narrow:1": {
     "verdict": "corrected",

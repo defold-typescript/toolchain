@@ -151,6 +151,17 @@ const _modelAnimationDone: BuiltinMessages["model_animation_done"] = {
 };
 const _modelAnimationDoneShape: { animation_id: Hash; playback: go.Playback } = _modelAnimationDone;
 void _modelAnimationDoneShape;
+// The layer name hash arrives for layered playback only; base playback leaves it nil.
+const _modelAnimationDoneLayer: Equal<
+  BuiltinMessages["model_animation_done"]["layer"],
+  Hash | undefined
+> = true;
+void _modelAnimationDoneLayer;
+const _layeredAnimationDone: BuiltinMessages["model_animation_done"] = {
+  ..._modelAnimationDone,
+  layer: _hash,
+};
+void _layeredAnimationDone;
 const _modelAnimationDonePlayback: Equal<
   BuiltinMessages["model_animation_done"]["playback"],
   go.Playback

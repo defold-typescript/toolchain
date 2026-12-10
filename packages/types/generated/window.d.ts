@@ -124,6 +124,31 @@ declare global {
      */
     function get_dim_mode(): window.Dimming;
     /**
+     * Returns a platform specific estimate of the display density, in dots per inch. Returns 96 on
+     * platforms that do not support it. This is not the same value as `window.get_display_scale()`,
+     * which reports the ratio between framebuffer pixels and logical pixels and is therefore 1 on most
+     * mobile devices.
+     * The value is a logical density used for pixel scaling rather than a measurement of the display:
+     * the density bucket on Android, which a user or an OEM can override and which `densityDpi` reports,
+     * the native scale of the screen expressed as dpi on iOS, the device pixel ratio expressed as dpi on
+     * HTML5 and the monitor size on desktop platforms.
+     * Use it together with `window.get_display_density_scale()` to scale sizes against a reference
+     * density rather than to measure the display.
+     *
+     * @returns platform specific display density estimate in dots per inch
+     */
+    function get_display_density(): number;
+    /**
+     * Returns the display density divided by a reference density, which is the multiplier UI code
+     * multiplies its sizes with. A common reference is 160 dots per inch, the Android mdpi baseline that
+     * density values are normally expressed against; a project tuned against another baseline passes
+     * that one instead.
+     *
+     * @param reference_dpi - reference density in dots per inch
+     * @returns display density divided by the reference density
+     */
+    function get_display_density_scale(reference_dpi: number): number;
+    /**
      * This returns the content scale of the current display.
      * On HTML5, the scale respects `display.high_dpi`, `html5.min_pixel_ratio`
      * and `html5.max_pixel_ratio`. When High DPI is disabled, the scale is 1.

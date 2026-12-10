@@ -150,6 +150,7 @@ const targetEnums = loadApiTargets()
   .filter((target) => target.source == null)
   .map((target) => {
     const byHome = new Map<string, Map<string, readonly string[]>>();
+    const constantsByHome = new Map<string, Set<string>>();
     for (const entry of loadTargetModules(target)) {
       const module = parseDefoldApiDoc(entry.doc);
       const home = byHome.get(module.namespace) ?? new Map<string, readonly string[]>();
@@ -157,11 +158,38 @@ const targetEnums = loadApiTargets()
         home.set(e.name.slice(module.namespace.length + 1), e.members);
       }
       byHome.set(module.namespace, home);
+      const constants = constantsByHome.get(module.namespace) ?? new Set<string>();
+      for (const c of module.constants) constants.add(c.name);
+      constantsByHome.set(module.namespace, constants);
     }
-    return { id: target.id, byHome };
+    return { id: target.id, byHome, constantsByHome };
   });
 
 const memberKey = (members: readonly string[]): string => [...new Set(members)].sort().join(",");
+
+// Whether `members`, the ENUM a later target names after `row`, keeps every
+// member of the row and adds only constants no target the row speaks for
+// declares. With no such target the row speaks for nothing, so it never holds.
+function grownAfterRow(
+  row: ConstantUnionAlias & { readonly name: string },
+  members: readonly string[],
+): boolean {
+  const grown = new Set(members);
+  if (!row.members.every((member) => grown.has(member))) return false;
+  const added = [...grown].filter((member) => !row.members.includes(member));
+  const rowTargets = targetEnums.filter(({ byHome }) => {
+    const home = byHome.get(row.home);
+    if (home === undefined) return false;
+    const own = home.get(row.name);
+    return own === undefined || memberKey(own) === memberKey(row.members);
+  });
+  return (
+    rowTargets.length > 0 &&
+    rowTargets.every(({ constantsByHome }) =>
+      added.every((member) => !constantsByHome.get(row.home)?.has(member)),
+    )
+  );
+}
 
 describe("constant union names agree with the reference ENUM names", () => {
   test("some retained target documents an ENUM a row matches", () => {
@@ -192,6 +220,10 @@ describe("constant union names agree with the reference ENUM names", () => {
     expect(misnamed).toEqual([]);
   });
 
+  // A later release may grow the ENUM a row is named after. The row still states
+  // the set on the targets it speaks for (its home declares no such ENUM, or one
+  // with the row's set), so it may differ from the grown ENUM only by constants
+  // none of those targets declares.
   test("a row named after an ENUM in its home has that ENUM's member set", () => {
     const diverged: string[] = [];
     for (const { id, byHome } of targetEnums) {
@@ -199,6 +231,7 @@ describe("constant union names agree with the reference ENUM names", () => {
         if (!("name" in row)) continue;
         const members = byHome.get(row.home)?.get(row.name);
         if (members === undefined || memberKey(members) === memberKey(row.members)) continue;
+        if (grownAfterRow(row, members)) continue;
         diverged.push(
           `${id}: ${row.home}.${row.name} row [${memberKey(row.members)}] vs ENUM [${memberKey(members)}]`,
         );

@@ -74,6 +74,9 @@ function definedBody(label: string, body: readonly string[] | undefined): readon
 }
 
 function pinHolds(label: string, pin: BindingPin, read: BodyReader): boolean {
+  if (pin.formerContains !== undefined && (pin.contains === undefined || pin.guard !== undefined)) {
+    throw new Error(`${label}: names formerContains without a contains or beside a guard`);
+  }
   if (pin.opensWith === undefined && pin.contains === undefined && pin.lacks === undefined) {
     throw new Error(`${label}: names none of opensWith, contains and lacks`);
   }
@@ -88,7 +91,10 @@ function pinHolds(label: string, pin: BindingPin, read: BodyReader): boolean {
         snippet(label, pin.opensWith),
         0,
       )) &&
-    (pin.contains === undefined || containsRun(body, snippet(label, pin.contains))) &&
+    (pin.contains === undefined ||
+      [pin.contains, ...(pin.formerContains ?? [])].some((spelling) =>
+        containsRun(body, snippet(label, spelling)),
+      )) &&
     (pin.lacks === undefined || !containsRun(body, snippet(label, pin.lacks)));
   if (!holds || pin.guard === undefined || pin.contains === undefined) return holds;
   const unguarded = read({ skippedGuard: pin.guard });
@@ -111,7 +117,7 @@ function pinHoldsAt(targetId: string, pin: BindingPin, file: string): boolean {
 
 // Whether the pinned function's body, in `targetId`'s vendored engine source,
 // opens with `opensWith` and has no preprocessor conditional before or inside
-// that run, contains `contains` and lacks `lacks`, compared token by token after
+// that run, contains `contains` (or one of its `formerContains`) and lacks `lacks`, compared token by token after
 // comment stripping, and, for a pin with a `guard`, lacks `contains` once that
 // guard's `#ifdef` arms are skipped. A file or function the target does not
 // vendor throws.

@@ -70,6 +70,23 @@ gui.set(node, "tracking", v4);
 gui.get(node, "tracking.x");
 void [_innerRadius, _fillAngle, _leading, _tracking];
 
+// The text-arc properties are scalars too, on the targets whose `gui.Prop`
+// declares them.
+const arcRadius = gui.get(node, "arc_radius");
+const _arcRadius: Equal<typeof arcRadius, number> = true;
+const propArcAngle = gui.get(node, gui.PROP_ARC_ANGLE);
+const _propArcAngle: Equal<typeof propArcAngle, number> = true;
+gui.set(node, "arc_angle", 120);
+// @ts-expect-error `arc_angle` takes a number
+gui.set(node, "arc_angle", vmath.vector4());
+// @ts-expect-error `arc_angle` has no sub-keys
+gui.get(node, "arc_angle.x");
+gui.animate(node, gui.PROP_ARC_ANGLE, 360, gui.EASING_LINEAR, 1);
+// @ts-expect-error a scalar animates to a number
+gui.animate(node, "arc_radius", vmath.vector3(), gui.EASING_LINEAR, 1);
+const _arcRadiusName: string = gui.PROP_ARC_RADIUS;
+void [_arcRadius, _propArcAngle, _arcRadiusName];
+
 // Writes are gated per name.
 gui.set(node, "rotation", quat);
 // @ts-expect-error `rotation` takes a quaternion

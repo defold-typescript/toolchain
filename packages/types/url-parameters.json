@@ -304,6 +304,14 @@
     "evidence": "the label to get the text from"
   },
   {
+    "fqn": "label.set_curve",
+    "parameter": "url",
+    "class": "component",
+    "socketScope": "same-world",
+    "source": "generated",
+    "evidence": "label component"
+  },
+  {
     "fqn": "model.get_aabb",
     "parameter": "url",
     "class": "component",

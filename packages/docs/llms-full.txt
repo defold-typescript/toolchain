@@ -20,7 +20,7 @@ Only guide pages are inlined into `llms-full.txt`; pages marked `llms-full: fals
 - [Messages](guide/messages.md)
 - [Vector math](guide/vector-math.md)
 
-> Tracked Defold versions: 1.14.1, 1.14.0, 1.13.2, 1.13.1, 1.13.0, 1.12.4 (newest first).
+> Tracked Defold versions: 1.14.2, 1.14.1, 1.14.0, 1.13.2, 1.13.1, 1.13.0, 1.12.4 (newest first).
 
 The `## API` section below is the **Combined** surface: the union of every tracked version's engine API. Each entry is its authoritative TypeScript signature, optionally followed by one or more compact **Availability** tags in this order: a version span — `[since X]`, `[through X]`, the closed range `[X–Y]`, or the discrete list `[versions: …]` — then any curated lifecycle facts: `[signature transition]` (one arm of a same-name overload change), `[deprecated since X]`, `[replaced by namespace.symbol]`, and `[Box2D: …]` (the backend a symbol applies to). No tag means the symbol exists in every tracked version with no curated lifecycle caveat. Multiple tags may coexist on one line, and each tag applies to the exact signature it follows, not to the symbol name in general.
 
@@ -36,7 +36,7 @@ To target one project: (1) resolve the project's configured Defold target and it
 
 Build your [Defold](https://defold.com/) game in [TypeScript](https://www.typescriptlang.org/) and get VSCode's full editor experience — autocomplete, inline type errors, and safe refactors — across the whole Defold API, while still shipping the plain [Lua](https://www.lua.org/) the engine runs.
 
-> Defold versions supported: 1.12.4, 1.13.0, 1.13.1, 1.13.2, 1.14.0, 1.14.1
+> Defold versions supported: 1.12.4, 1.13.0, 1.13.1, 1.13.2, 1.14.0, 1.14.1, 1.14.2
 
 > [!NOTE]
 > **Want to help shape v1.0?** Nothing is locked in yet, and the project ships often — see the [changelog](./changelog.md). Use it on a real project and [open an issue](https://github.com/defold-typescript/toolchain/issues) about whatever you hit: a missing or mistyped API, a rough edge in the tooling, docs that left your coding agent guessing, or what you would want built next. Pull requests stay closed until the release.
@@ -7666,8 +7666,9 @@ rejected with the resolvable targets listed, and nothing is written:
 
 ```
 defold-typescript set-target: error: '1.42.99' names a version the API registry
-cannot provide; nothing was written. Resolvable targets: 1.14.1, 1.14.0, 1.13.2,
-1.13.1, 1.13.0, 1.12.4, 1.9.8. Pin one of them, or a channel (stable|beta|alpha).
+cannot provide; nothing was written. Resolvable targets: 1.14.2, 1.14.1, 1.14.0,
+1.13.2, 1.13.1, 1.13.0, 1.12.4, 1.9.8. Pin one of them, or a channel
+(stable|beta|alpha).
 ```
 
 That catches the typo where you made it, instead of letting it surface later as
@@ -14580,8 +14581,7 @@ Same change as `gui.get_layout_objects`, relative to the label's pivot. See the
 
 #### Defold 1.14.1
 
-Defold 1.14.1 is a **patch** over [1.14.0](#defold-1140) and the toolchain's
-default API target. Its Lua API changes add and widen: every call written
+Defold 1.14.1 is a **patch** over [1.14.0](#defold-1140). Its Lua API changes add and widen: every call written
 against 1.14.0 keeps compiling, so **a project on 1.14.0 needs no source change
 for the Lua API**. The one removal is the `start_record` and `stop_record`
 messages, which only an untyped `msg.post` reaches. The release also changes
@@ -14730,6 +14730,238 @@ build time.
   arrives after orientation transitions and safe-area inset changes, and, once
   `window.get_reserved_areas` has been queried, when reserved areas change. A
   listener that assumes the size changed has to compare it with the last size.
+
+<!-- release: 1.14.2 -->
+
+#### Defold 1.14.2
+
+Defold 1.14.2 is a **patch** over [1.14.1](#defold-1141) and the toolchain's
+default API target. Most of its Lua API changes add, but it moves the Box2D v3
+backend to Box2D 3.2.0, which removes nine `b2d` functions and reshapes the
+motor joint definition, so **a project that uses the Box2D v3 joint or world API
+needs source changes**. The compiler flags each one. A project on Box2D v2, or
+one that uses only `physics.*` joints, needs no source change for the Lua API.
+The release also changes physics event timing, GUI node ordering and text
+blending, and the default graphics backend on Windows and Linux; walk the last
+topic below by hand. The [1.14.1 `b2d.joint`
+reference](/api/defold-1.14.1/b2d.joint) keeps the previous joint surface. A
+project on 1.13.2 migrates through the 1.14.0 and 1.14.1 notes above as well;
+the [1.13.2 reference](/api/defold-1.13.2/b2d.joint) keeps that release's
+surface.
+
+The runbook above, with this release's concrete targets:
+
+```sh
+# what you ship today
+bunx @defold-typescript/cli build --defold-target 1.14.1
+
+# the same project against the new surface
+bunx @defold-typescript/cli build --defold-target 1.14.2
+```
+
+##### Added Lua APIs
+
+These are additive, so no existing call changes. A project that uses any API in
+this topic or the next two must pin `--defold-target 1.14.2` or newer.
+
+###### model.animation_layer
+
+`model.animation_layer` creates a reusable animation layer on the 1.14.2
+[`model`](/api/defold-1.14.2/model) surface and returns its numeric handle. It
+takes a name and a `model.AnimationLayerOptions` table (`order`, and optional
+`weight` and `bones`). Pass the handle as the `layer` field of the
+`model.PlayProperties` table `model.play_anim` takes to play an animation on
+that layer, such as a wave over a run; the base animation keeps playing beneath
+it.
+
+To read or write one layer's `animation`, `cursor` and `playback_rate`, pass the
+layer's name hash as the `key` option of `go.get` and `go.set`:
+`go.get("#model", "cursor", { key: hash("upper_body") })`. Omit `key` to address
+the base animation. `animation` is read-only.
+
+###### model.destroy_animation_layer
+
+`model.destroy_animation_layer` invalidates a layer handle. Animations already
+playing on the layer continue until cancelled; any later use of the handle
+raises an error.
+
+###### window.get_display_density
+
+`window.get_display_density` returns the platform's logical display density in
+dots per inch, on the 1.14.2 [`window`](/api/defold-1.14.2/window) surface, and
+96 where the platform has none. It is a scaling hint, not a measurement: Android
+reports its density bucket, iOS the screen's native scale and HTML5 the device
+pixel ratio, each expressed as dots per inch.
+
+###### window.get_display_density_scale
+
+`window.get_display_density_scale` divides that density by a reference density
+you pass, such as 160 for Android's baseline, and returns the multiplier to
+scale UI sizes by.
+
+##### Curved and arced text
+
+Labels and GUI text nodes can bend their text along a circle or follow a
+Bezier path. Two numeric properties set the circle: `arc_angle`, the span in
+degrees from 0 to 360, where the default 0 keeps ordinary layout, and
+`arc_radius`, the signed radius of the first baseline, 100 by default. Read and
+write them with `go.get` and `go.set` on a label, and with `gui.get`, `gui.set`
+and `gui.animate` on a text node, by name or through `gui.PROP_ARC_RADIUS` and
+`gui.PROP_ARC_ANGLE`. Both are scalars: they take a number and have no `.x` to
+`.w` sub-keys. Against 1.14.1 or older, either name is a compile error.
+
+The text layout objects that `gui.get_layout_objects` and
+`label.get_layout_objects` return carry a `z` coordinate, which is nonzero only
+on text that follows a curve.
+
+###### label.set_curve
+
+`label.set_curve` lays every line of a label along one cubic Bezier path, on the
+1.14.2 [`label`](/api/defold-1.14.2/label) surface. It takes the label's address,
+an array of at least two knots (`position`, and optional `in_handle`,
+`out_handle`, `up`, `roll_degrees` and `scale`) and an optional `{ closed }`
+table. Pass `undefined` as the knots to clear the curve. A curve overrides the
+arc properties above and the size.
+
+###### gui.set_curve
+
+`gui.set_curve` does the same for a GUI text node, on the 1.14.2
+[`gui`](/api/defold-1.14.2/gui) surface.
+
+##### Box2D v3 joint accessors
+
+The 1.14.2 [`b2d.joint`](/api/defold-1.14.2/b2d.joint) surface adds the
+accessors Box2D 3.2 introduces:
+
+- `b2d.joint.get_local_frame_a`, `b2d.joint.set_local_frame_a`,
+  `b2d.joint.get_local_frame_b` and `b2d.joint.set_local_frame_b` read and write
+  a joint's attachment frame on each body as a `b2d.Transform` (`position` and
+  `angle`). The distance, prismatic, revolute, weld and wheel joint definitions
+  take the same two frames as `local_frame_a` and `local_frame_b`.
+- On a motor joint, `b2d.joint.get_linear_velocity`,
+  `b2d.joint.set_linear_velocity`, `b2d.joint.get_angular_velocity` and
+  `b2d.joint.set_angular_velocity` drive the joint, and
+  `b2d.joint.get_max_velocity_force`, `b2d.joint.set_max_velocity_force`,
+  `b2d.joint.get_max_velocity_torque`, `b2d.joint.set_max_velocity_torque`,
+  `b2d.joint.get_max_spring_force`, `b2d.joint.set_max_spring_force`,
+  `b2d.joint.get_max_spring_torque` and `b2d.joint.set_max_spring_torque` cap it.
+- `b2d.joint.get_constraint_tuning` returns a joint's constraint stiffness and
+  damping ratio, and `b2d.joint.set_constraint_tuning` sets them on that joint.
+
+##### Widened Lua APIs
+
+###### model.cancel
+
+`model.cancel` takes an optional second argument, a `model.CancelOptions` table.
+Its `layer` cancels only that animation layer, without a fade-out and without
+calling its completion callback; omit it to cancel all animation. The [1.14.1
+`model` page](/api/defold-1.14.1/model) keeps the one-argument signature.
+
+##### Removed Lua APIs
+
+Each removed symbol is a compile error against the 1.14.2 surface. Only the
+Box2D v3 binding registered them, so a Box2D v2 project never called them. Their
+frozen signatures stay on the 1.14.1 [`b2d.joint`](/api/defold-1.14.1/b2d.joint)
+and [`b2d.world`](/api/defold-1.14.1/b2d.world) pages.
+
+###### b2d.joint.get_linear_offset
+
+A motor joint's offset is the relative pose of its two local frames. Read them
+with `b2d.joint.get_local_frame_a` and `b2d.joint.get_local_frame_b`.
+
+###### b2d.joint.set_linear_offset
+
+Set the offset through the frames with `b2d.joint.set_local_frame_a` or
+`b2d.joint.set_local_frame_b`. To move the joint at a speed instead, use
+`b2d.joint.set_linear_velocity`.
+
+###### b2d.joint.get_angular_offset
+
+Read the `angle` of each frame with `b2d.joint.get_local_frame_a` and
+`b2d.joint.get_local_frame_b`.
+
+###### b2d.joint.set_angular_offset
+
+Set the `angle` of a frame with `b2d.joint.set_local_frame_a` or
+`b2d.joint.set_local_frame_b`, or turn the joint at a speed with
+`b2d.joint.set_angular_velocity`.
+
+###### b2d.joint.get_correction_factor
+
+Box2D 3.2 has no correction factor: a motor joint pulls toward its target
+through a spring. Read the spring's caps with `b2d.joint.get_max_spring_force`
+and `b2d.joint.get_max_spring_torque`.
+
+###### b2d.joint.set_correction_factor
+
+Shape how hard the motor joint pulls toward its target with
+`b2d.joint.set_max_spring_force`, `b2d.joint.set_max_spring_torque` and the
+`linear_hertz`, `linear_damping_ratio`, `angular_hertz` and
+`angular_damping_ratio` fields of its definition.
+
+###### b2d.joint.set_reference_angle
+
+The rest angle between the two bodies is the difference between the `angle` of
+the joint's local frames. Set it with `b2d.joint.set_local_frame_a` or
+`b2d.joint.set_local_frame_b`.
+
+###### b2d.world.set_joint_tuning
+
+Constraint tuning is per joint: call `b2d.joint.set_constraint_tuning` on each
+joint that needs it.
+
+###### b2d.world.enable_speculative
+
+Box2D 3.2 has no world-level speculative-collision switch, and nothing replaces
+it. Delete the call.
+
+##### Box2D v3 definition and profile changes
+
+`b2d.joint.create_motor` drops the `linear_offset`, `angular_offset`,
+`max_force`, `max_torque` and `correction_factor` fields of its definition, and
+each is a compile error. Use `local_frame_a` and `local_frame_b` for the offsets,
+`max_velocity_force` and `max_velocity_torque` for the force caps, and the
+velocity and spring fields (`linear_velocity`, `angular_velocity`,
+`max_spring_force`, `max_spring_torque`, `linear_hertz`,
+`linear_damping_ratio`, `angular_hertz`, `angular_damping_ratio`) in place of the
+correction factor.
+
+`b2d.world.get_profile` returns Box2D 3.2's profile: `b2d.WorldProfile` drops
+`merge_islands`, `prepare_stages`, `solve_constraints` and `apply_restitution`,
+and adds `solver_setup`, `constraints` and `restitution`.
+
+`b2d.joint.create_mouse`, the mouse target accessors and the other functions
+Box2D 3.2 drops from the v3 binding stay declared, because the Box2D v2 binding
+still registers them. They compile on a Box2D v3 project and raise at run time.
+
+##### Widened messages
+
+The `model_animation_done` message carries `layer`, the name hash of the
+animation layer that finished. Base playback sends no `layer`, so the built-in
+message types declare it optional. They follow the default target, so a project
+pinned to 1.14.1 or older also sees the field, which its engine never sends.
+
+##### Behavior and project migrations
+
+These compile unchanged against 1.14.2 and behave differently at run time.
+
+- **Box2D v3 body names and joint types.** A Box2D v3 body name truncates to 10
+  characters, and the numbers `b2d.joint.get_type` returns follow Box2D 3.2.
+  Compare them against the `b2d.joint.JOINT_TYPE_*` constants, never against
+  stored numbers.
+- **Physics events arrive during the fixed update.** With
+  `physics.use_fixed_timestep` on, `physics.set_event_listener` callbacks run
+  once per fixed step during the fixed update, the same way `fixed_update`
+  does, rather than in a batch after `update`.
+- **GUI moves relative to a descendant raise.** `gui.move_above` and
+  `gui.move_below` raise an error, and change nothing, when the move would make
+  a node its own ancestor. Such a call made the node vanish silently.
+- **GUI text nodes honor their blend mode.** A text node renders with its Add,
+  Multiply or Screen blend mode at run time, where it always used Alpha. Check
+  text nodes whose blend mode was set but never showed.
+- **Windows defaults to DirectX 12 and Linux to Vulkan.** Linux falls back to
+  OpenGL when Vulkan fails to start. Select another backend in the app manifest
+  if the game depends on OpenGL.
 
 ### Typing native extensions
 
@@ -15421,7 +15653,7 @@ guide does not assert those values; consult your own template's `tsconfig.json`.
 - interface TreeStats { node_visits: number; leaf_visits: number; } [since 1.13.2]
 - interface VersionInfo { version: string; major: number; middle: number; minor: number; } [since 1.13.2]
 - interface WorldCounters { body_count: number; shape_count: number; contact_count: number; joint_count: number; island_count: number; stack_used: number; static_tree_height: number; tree_height: number; byte_count: number; task_count: number; color_counts: number[]; } [since 1.13.2]
-- interface WorldProfile { step: number; pairs: number; collide: number; solve: number; merge_islands: number; prepare_stages: number; solve_constraints: number; prepare_constraints: number; integrate_velocities: number; warm_start: number; solve_impulses: number; integrate_positions: number; relax_impulses: number; apply_restitution: number; store_impulses: number; split_islands: number; transforms: number; hit_events: number; refit: number; bullets: number; sleep_islands: number; sensors: number; } [since 1.13.2]
+- interface WorldProfile { step: number; pairs: number; collide: number; solve: number; solver_setup: number; constraints: number; prepare_constraints: number; integrate_velocities: number; warm_start: number; solve_impulses: number; integrate_positions: number; relax_impulses: number; restitution: number; store_impulses: number; split_islands: number; transforms: number; hit_events: number; refit: number; bullets: number; sleep_islands: number; sensors: number; } [since 1.13.2]
 
 ### b2d.body
 
@@ -15567,11 +15799,13 @@ guide does not assert those values; consult your own template's `tsconfig.json`.
 - function get_anchor_b(joint: Opaque<"b2Joint">): Vector3; [since 1.13.0]
 - function get_angular_damping_ratio(joint: Opaque<"b2Joint">): number; [since 1.13.0]
 - function get_angular_hertz(joint: Opaque<"b2Joint">): number; [since 1.13.0]
-- function get_angular_offset(joint: Opaque<"b2Joint">): number; [since 1.13.0]
+- function get_angular_offset(joint: Opaque<"b2Joint">): number; [1.13.0–1.14.1]
+- function get_angular_velocity(joint: Opaque<"b2Joint">): number; [since 1.14.2]
 - function get_body_a(joint: Opaque<"b2Joint">): Opaque<"b2Body">; [since 1.13.0]
 - function get_body_b(joint: Opaque<"b2Joint">): Opaque<"b2Body">; [since 1.13.0]
 - function get_collide_connected(joint: Opaque<"b2Joint">): boolean; [since 1.13.0]
-- function get_correction_factor(joint: Opaque<"b2Joint">): number; [since 1.13.0]
+- function get_constraint_tuning(joint: Opaque<"b2Joint">): LuaMultiReturn<[number, number]>; [since 1.14.2]
+- function get_correction_factor(joint: Opaque<"b2Joint">): number; [1.13.0–1.14.1]
 - function get_current_length(joint: Opaque<"b2Joint">): number; [since 1.13.0]
 - function get_damping_ratio(joint: Opaque<"b2Joint">): number; [since 1.13.0]
 - function get_frequency(joint: Opaque<"b2Joint">): number; [since 1.13.0]
@@ -15589,16 +15823,23 @@ guide does not assert those values; consult your own template's `tsconfig.json`.
 - function get_limit_state(joint: Opaque<"b2Joint">): b2d.joint.LimitState; [since 1.13.0]
 - function get_linear_damping_ratio(joint: Opaque<"b2Joint">): number; [since 1.13.0]
 - function get_linear_hertz(joint: Opaque<"b2Joint">): number; [since 1.13.0]
-- function get_linear_offset(joint: Opaque<"b2Joint">): Vector3; [since 1.13.0]
+- function get_linear_offset(joint: Opaque<"b2Joint">): Vector3; [1.13.0–1.14.1]
+- function get_linear_velocity(joint: Opaque<"b2Joint">): Vector3; [since 1.14.2]
 - function get_local_anchor_a(joint: Opaque<"b2Joint">): Vector3; [since 1.13.0]
 - function get_local_anchor_b(joint: Opaque<"b2Joint">): Vector3; [since 1.13.0]
 - function get_local_axis_a(joint: Opaque<"b2Joint">): Vector3; [since 1.13.0]
+- function get_local_frame_a(joint: Opaque<"b2Joint">): b2d.Transform; [since 1.14.2]
+- function get_local_frame_b(joint: Opaque<"b2Joint">): b2d.Transform; [since 1.14.2]
 - function get_lower_limit(joint: Opaque<"b2Joint">): number; [since 1.13.0]
 - function get_max_force(joint: Opaque<"b2Joint">): number; [since 1.13.0]
 - function get_max_length(joint: Opaque<"b2Joint">): number; [since 1.13.0]
 - function get_max_motor_force(joint: Opaque<"b2Joint">): number; [since 1.13.0]
 - function get_max_motor_torque(joint: Opaque<"b2Joint">): number; [since 1.13.0]
+- function get_max_spring_force(joint: Opaque<"b2Joint">): number; [since 1.14.2]
+- function get_max_spring_torque(joint: Opaque<"b2Joint">): number; [since 1.14.2]
 - function get_max_torque(joint: Opaque<"b2Joint">): number; [since 1.13.0]
+- function get_max_velocity_force(joint: Opaque<"b2Joint">): number; [since 1.14.2]
+- function get_max_velocity_torque(joint: Opaque<"b2Joint">): number; [since 1.14.2]
 - function get_min_length(joint: Opaque<"b2Joint">): number; [since 1.13.0]
 - function get_motor_force(joint: Opaque<"b2Joint">, inv_dt?: number): number; [since 1.13.0]
 - function get_motor_force(joint: Opaque<"b2Joint">): number; [since 1.13.0]
@@ -15624,9 +15865,11 @@ guide does not assert those values; consult your own template's `tsconfig.json`.
 - function is_valid(joint: Opaque<"b2Joint">): boolean; [since 1.13.0]
 - function set_angular_damping_ratio(joint: Opaque<"b2Joint">, ratio: number): void; [since 1.13.0]
 - function set_angular_hertz(joint: Opaque<"b2Joint">, hertz: number): void; [since 1.13.0]
-- function set_angular_offset(joint: Opaque<"b2Joint">, offset: number): void; [since 1.13.0]
+- function set_angular_offset(joint: Opaque<"b2Joint">, offset: number): void; [1.13.0–1.14.1]
+- function set_angular_velocity(joint: Opaque<"b2Joint">, value: number): void; [since 1.14.2]
 - function set_collide_connected(joint: Opaque<"b2Joint">, collide: boolean): void; [since 1.13.0]
-- function set_correction_factor(joint: Opaque<"b2Joint">, factor: number): void; [since 1.13.0]
+- function set_constraint_tuning(joint: Opaque<"b2Joint">, hertz: number, damping_ratio: number): void; [since 1.14.2]
+- function set_correction_factor(joint: Opaque<"b2Joint">, factor: number): void; [1.13.0–1.14.1]
 - function set_damping_ratio(joint: Opaque<"b2Joint">, ratio: number): void; [since 1.13.0]
 - function set_frequency(joint: Opaque<"b2Joint">, frequency: number): void; [since 1.13.0]
 - function set_hertz(joint: Opaque<"b2Joint">, hertz: number): void; [since 1.13.0]
@@ -15635,17 +15878,24 @@ guide does not assert those values; consult your own template's `tsconfig.json`.
 - function set_limits(joint: Opaque<"b2Joint">, lower: number, upper: number): void; [since 1.13.0]
 - function set_linear_damping_ratio(joint: Opaque<"b2Joint">, ratio: number): void; [since 1.13.0]
 - function set_linear_hertz(joint: Opaque<"b2Joint">, hertz: number): void; [since 1.13.0]
-- function set_linear_offset(joint: Opaque<"b2Joint">, offset: Vector3): void; [since 1.13.0]
+- function set_linear_offset(joint: Opaque<"b2Joint">, offset: Vector3): void; [1.13.0–1.14.1]
+- function set_linear_velocity(joint: Opaque<"b2Joint">, value: Vector3): void; [since 1.14.2]
+- function set_local_frame_a(joint: Opaque<"b2Joint">, frame: b2d.Transform): void; [since 1.14.2]
+- function set_local_frame_b(joint: Opaque<"b2Joint">, frame: b2d.Transform): void; [since 1.14.2]
 - function set_max_force(joint: Opaque<"b2Joint">, force: number): void; [since 1.13.0]
 - function set_max_length(joint: Opaque<"b2Joint">, length: number): void; [since 1.13.0]
 - function set_max_motor_force(joint: Opaque<"b2Joint">, force: number): void; [since 1.13.0]
 - function set_max_motor_torque(joint: Opaque<"b2Joint">, torque: number): void; [since 1.13.0]
+- function set_max_spring_force(joint: Opaque<"b2Joint">, value: number): void; [since 1.14.2]
+- function set_max_spring_torque(joint: Opaque<"b2Joint">, value: number): void; [since 1.14.2]
 - function set_max_torque(joint: Opaque<"b2Joint">, torque: number): void; [since 1.13.0]
+- function set_max_velocity_force(joint: Opaque<"b2Joint">, value: number): void; [since 1.14.2]
+- function set_max_velocity_torque(joint: Opaque<"b2Joint">, torque: number): void; [since 1.14.2]
 - function set_min_length(joint: Opaque<"b2Joint">, length: number): void; [since 1.13.0]
 - function set_motor_speed(joint: Opaque<"b2Joint">, speed: number): void; [since 1.13.0]
 - function set_mouse_target(joint: Opaque<"b2Joint">, target: Vector3): void; [since 1.13.0]
 - function set_ratio(joint: Opaque<"b2Joint">, ratio: number): void; [since 1.13.0]
-- function set_reference_angle(joint: Opaque<"b2Joint">, angle: number): void; [since 1.13.0]
+- function set_reference_angle(joint: Opaque<"b2Joint">, angle: number): void; [1.13.0–1.14.1]
 - function set_spring_damping_ratio(joint: Opaque<"b2Joint">, ratio: number): void; [since 1.13.0]
 - function set_spring_hertz(joint: Opaque<"b2Joint">, hertz: number): void; [since 1.13.0]
 - function wake_bodies(joint: Opaque<"b2Joint">): void; [since 1.13.0]
@@ -15667,20 +15917,20 @@ guide does not assert those values; consult your own template's `tsconfig.json`.
 - b2d.joint.LIMIT_STATE_EQUAL: number & { readonly __brand: "b2d.joint.LIMIT_STATE_EQUAL" } [since 1.13.0]
 - b2d.joint.LIMIT_STATE_INACTIVE: number & { readonly __brand: "b2d.joint.LIMIT_STATE_INACTIVE" } [since 1.13.0]
 - type B2Joint = Opaque<"b2Joint"> [since 1.13.0]
-- interface DistanceDefinition { local_anchor_a?: Vector3; local_anchor_b?: Vector3; length?: number; min_length?: number; max_length?: number; enable_spring?: boolean; hertz?: number; frequency?: number; damping_ratio?: number; damping?: number; enable_limit?: boolean; enable_motor?: boolean; max_motor_force?: number; motor_speed?: number; collide_connected?: boolean; } [since 1.13.2]
+- interface DistanceDefinition { local_anchor_a?: Vector3; local_anchor_b?: Vector3; local_frame_a?: b2d.Transform; local_frame_b?: b2d.Transform; length?: number; min_length?: number; max_length?: number; enable_spring?: boolean; hertz?: number; frequency?: number; damping_ratio?: number; damping?: number; enable_limit?: boolean; enable_motor?: boolean; max_motor_force?: number; motor_speed?: number; collide_connected?: boolean; } [since 1.13.2]
 - type FilterDefinition = {} [since 1.13.2]
 - interface FrictionDefinition { local_anchor_a?: Vector3; local_anchor_b?: Vector3; max_force?: number; max_torque?: number; collide_connected?: boolean; } [since 1.13.2]
 - interface GearDefinition { ratio?: number; collide_connected?: boolean; } [since 1.13.2]
 - type JointType = typeof b2d.joint.JOINT_TYPE_DISTANCE | typeof b2d.joint.JOINT_TYPE_FILTER | typeof b2d.joint.JOINT_TYPE_FRICTION | typeof b2d.joint.JOINT_TYPE_GEAR | typeof b2d.joint.JOINT_TYPE_MOTOR | typeof b2d.joint.JOINT_TYPE_MOUSE | typeof b2d.joint.JOINT_TYPE_PRISMATIC | typeof b2d.joint.JOINT_TYPE_PULLEY | typeof b2d.joint.JOINT_TYPE_REVOLUTE | typeof b2d.joint.JOINT_TYPE_ROPE | typeof b2d.joint.JOINT_TYPE_UNKNOWN | typeof b2d.joint.JOINT_TYPE_WELD | typeof b2d.joint.JOINT_TYPE_WHEEL [since 1.13.2]
 - type LimitState = typeof b2d.joint.LIMIT_STATE_AT_LOWER | typeof b2d.joint.LIMIT_STATE_AT_UPPER | typeof b2d.joint.LIMIT_STATE_EQUAL | typeof b2d.joint.LIMIT_STATE_INACTIVE [since 1.13.2]
-- interface MotorDefinition { linear_offset?: Vector3; angular_offset?: number; max_force?: number; max_torque?: number; correction_factor?: number; collide_connected?: boolean; } [since 1.13.2]
+- interface MotorDefinition { local_frame_a?: b2d.Transform; local_frame_b?: b2d.Transform; linear_velocity?: Vector3; angular_velocity?: number; max_velocity_force?: number; max_velocity_torque?: number; linear_hertz?: number; linear_damping_ratio?: number; max_spring_force?: number; angular_hertz?: number; angular_damping_ratio?: number; max_spring_torque?: number; collide_connected?: boolean; } [since 1.13.2]
 - interface MouseDefinition { target?: Vector3; max_force?: number; hertz?: number; frequency?: number; damping_ratio?: number; damping?: number; collide_connected?: boolean; } [since 1.13.2]
-- interface PrismaticDefinition { local_anchor_a?: Vector3; local_anchor_b?: Vector3; local_axis_a?: Vector3; reference_angle?: number; enable_spring?: boolean; hertz?: number; frequency?: number; damping_ratio?: number; damping?: number; enable_limit?: boolean; lower_translation?: number; upper_translation?: number; enable_motor?: boolean; max_motor_force?: number; motor_speed?: number; collide_connected?: boolean; } [since 1.13.2]
+- interface PrismaticDefinition { local_anchor_a?: Vector3; local_anchor_b?: Vector3; local_frame_a?: b2d.Transform; local_frame_b?: b2d.Transform; local_axis_a?: Vector3; reference_angle?: number; enable_spring?: boolean; hertz?: number; frequency?: number; damping_ratio?: number; damping?: number; enable_limit?: boolean; lower_translation?: number; upper_translation?: number; enable_motor?: boolean; max_motor_force?: number; motor_speed?: number; collide_connected?: boolean; } [since 1.13.2]
 - interface PulleyDefinition { ground_anchor_a?: Vector3; ground_anchor_b?: Vector3; local_anchor_a?: Vector3; local_anchor_b?: Vector3; length_a?: number; length_b?: number; ratio?: number; collide_connected?: boolean; } [since 1.13.2]
-- interface RevoluteDefinition { local_anchor_a?: Vector3; local_anchor_b?: Vector3; reference_angle?: number; enable_spring?: boolean; hertz?: number; frequency?: number; damping_ratio?: number; damping?: number; enable_limit?: boolean; lower_angle?: number; upper_angle?: number; enable_motor?: boolean; max_motor_torque?: number; motor_speed?: number; collide_connected?: boolean; } [since 1.13.2]
+- interface RevoluteDefinition { local_anchor_a?: Vector3; local_anchor_b?: Vector3; local_frame_a?: b2d.Transform; local_frame_b?: b2d.Transform; reference_angle?: number; enable_spring?: boolean; hertz?: number; frequency?: number; damping_ratio?: number; damping?: number; enable_limit?: boolean; lower_angle?: number; upper_angle?: number; enable_motor?: boolean; max_motor_torque?: number; motor_speed?: number; collide_connected?: boolean; } [since 1.13.2]
 - interface RopeDefinition { local_anchor_a?: Vector3; local_anchor_b?: Vector3; max_length?: number; collide_connected?: boolean; } [since 1.13.2]
-- interface WeldDefinition { local_anchor_a?: Vector3; local_anchor_b?: Vector3; reference_angle?: number; hertz?: number; frequency?: number; damping_ratio?: number; damping?: number; linear_hertz?: number; angular_hertz?: number; linear_damping_ratio?: number; angular_damping_ratio?: number; collide_connected?: boolean; } [since 1.13.2]
-- interface WheelDefinition { local_anchor_a?: Vector3; local_anchor_b?: Vector3; local_axis_a?: Vector3; enable_spring?: boolean; hertz?: number; frequency?: number; damping_ratio?: number; damping?: number; enable_limit?: boolean; lower_translation?: number; upper_translation?: number; enable_motor?: boolean; max_motor_torque?: number; motor_speed?: number; collide_connected?: boolean; } [since 1.13.2]
+- interface WeldDefinition { local_anchor_a?: Vector3; local_anchor_b?: Vector3; local_frame_a?: b2d.Transform; local_frame_b?: b2d.Transform; reference_angle?: number; hertz?: number; frequency?: number; damping_ratio?: number; damping?: number; linear_hertz?: number; angular_hertz?: number; linear_damping_ratio?: number; angular_damping_ratio?: number; collide_connected?: boolean; } [since 1.13.2]
+- interface WheelDefinition { local_anchor_a?: Vector3; local_anchor_b?: Vector3; local_frame_a?: b2d.Transform; local_frame_b?: b2d.Transform; local_axis_a?: Vector3; enable_spring?: boolean; hertz?: number; frequency?: number; damping_ratio?: number; damping?: number; enable_limit?: boolean; lower_translation?: number; upper_translation?: number; enable_motor?: boolean; max_motor_torque?: number; motor_speed?: number; collide_connected?: boolean; } [since 1.13.2]
 
 ### b2d.shape
 
@@ -15752,7 +16002,7 @@ guide does not assert those values; consult your own template's `tsconfig.json`.
 - function collide_mover(world: Opaque<"b2World">, capsule: b2d.MoverCapsule, filter?: b2d.QueryFilter, max_results?: number): b2d.MoverPlane[]; [since 1.13.0]
 - function enable_continuous(world: Opaque<"b2World">, enable: boolean): void; [since 1.13.0]
 - function enable_sleeping(world: Opaque<"b2World">, enable: boolean): void; [since 1.13.0]
-- function enable_speculative(world: Opaque<"b2World">, enable: boolean): void; [since 1.13.0]
+- function enable_speculative(world: Opaque<"b2World">, enable: boolean): void; [1.13.0–1.14.1]
 - function enable_warm_starting(world: Opaque<"b2World">, enable: boolean): void; [since 1.13.0]
 - function explode(world: Opaque<"b2World">, definition: b2d.ExplosionDefinition): void; [since 1.13.0]
 - function get_awake_body_count(world: Opaque<"b2World">): number; [since 1.13.0]
@@ -15775,7 +16025,7 @@ guide does not assert those values; consult your own template's `tsconfig.json`.
 - function set_contact_tuning(world: Opaque<"b2World">, hertz: number, damping_ratio: number, pushout: number): void; [since 1.13.0]
 - function set_gravity(world: Opaque<"b2World">, gravity: Vector3): void; [since 1.13.0]
 - function set_hit_event_threshold(world: Opaque<"b2World">, threshold: number): void; [since 1.13.0]
-- function set_joint_tuning(world: Opaque<"b2World">, hertz: number, damping_ratio: number): void; [since 1.13.0]
+- function set_joint_tuning(world: Opaque<"b2World">, hertz: number, damping_ratio: number): void; [1.13.0–1.14.1]
 - function set_maximum_linear_speed(world: Opaque<"b2World">, speed: number): void; [since 1.13.0]
 - function set_restitution_threshold(world: Opaque<"b2World">, threshold: number): void; [since 1.13.0]
 
@@ -16564,6 +16814,7 @@ guide does not assert those values; consult your own template's `tsconfig.json`.
 - function set_clipping_mode(node: Opaque<"node">, clipping_mode: gui.ClippingMode): void;
 - function set_clipping_visible(node: Opaque<"node">, visible: boolean): void;
 - function set_color(node: Opaque<"node">, color: Vector3 | Vector4): void;
+- function set_curve(node: Opaque<"node">, knots?: ({ position: Vector3 | number[]; in_handle?: Vector3 | number[]; out_handle?: Vector3 | number[]; up?: Vector3 | number[]; roll_degrees?: number; scale?: number })[], options?: { closed?: boolean }): void; [since 1.14.2]
 - function set_enabled(node: Opaque<"node">, enabled: boolean): void;
 - function set_euler(node: Opaque<"node">, rotation: Vector3 | Vector4): void;
 - function set_fill_angle(node: Opaque<"node">, angle: number): void;
@@ -16684,6 +16935,8 @@ guide does not assert those values; consult your own template's `tsconfig.json`.
 - gui.PLAYBACK_ONCE_BACKWARD: number & { readonly __brand: "gui.PLAYBACK_ONCE_BACKWARD" }
 - gui.PLAYBACK_ONCE_FORWARD: number & { readonly __brand: "gui.PLAYBACK_ONCE_FORWARD" }
 - gui.PLAYBACK_ONCE_PINGPONG: number & { readonly __brand: "gui.PLAYBACK_ONCE_PINGPONG" }
+- gui.PROP_ARC_ANGLE: string & { readonly __brand: "gui.PROP_ARC_ANGLE" } [since 1.14.2]
+- gui.PROP_ARC_RADIUS: string & { readonly __brand: "gui.PROP_ARC_RADIUS" } [since 1.14.2]
 - gui.PROP_COLOR: string & { readonly __brand: "gui.PROP_COLOR" }
 - gui.PROP_EULER: string & { readonly __brand: "gui.PROP_EULER" }
 - gui.PROP_FILL_ANGLE: string & { readonly __brand: "gui.PROP_FILL_ANGLE" }
@@ -16721,13 +16974,13 @@ guide does not assert those values; consult your own template's `tsconfig.json`.
 - type ClippingMode = typeof gui.CLIPPING_MODE_NONE | typeof gui.CLIPPING_MODE_STENCIL
 - type Easing = typeof gui.EASING_INBACK | typeof gui.EASING_INBOUNCE | typeof gui.EASING_INCIRC | typeof gui.EASING_INCUBIC | typeof gui.EASING_INELASTIC | typeof gui.EASING_INEXPO | typeof gui.EASING_INOUTBACK | typeof gui.EASING_INOUTBOUNCE | typeof gui.EASING_INOUTCIRC | typeof gui.EASING_INOUTCUBIC | typeof gui.EASING_INOUTELASTIC | typeof gui.EASING_INOUTEXPO | typeof gui.EASING_INOUTQUAD | typeof gui.EASING_INOUTQUART | typeof gui.EASING_INOUTQUINT | typeof gui.EASING_INOUTSINE | typeof gui.EASING_INQUAD | typeof gui.EASING_INQUART | typeof gui.EASING_INQUINT | typeof gui.EASING_INSINE | typeof gui.EASING_LINEAR | typeof gui.EASING_OUTBACK | typeof gui.EASING_OUTBOUNCE | typeof gui.EASING_OUTCIRC | typeof gui.EASING_OUTCUBIC | typeof gui.EASING_OUTELASTIC | typeof gui.EASING_OUTEXPO | typeof gui.EASING_OUTINBACK | typeof gui.EASING_OUTINBOUNCE | typeof gui.EASING_OUTINCIRC | typeof gui.EASING_OUTINCUBIC | typeof gui.EASING_OUTINELASTIC | typeof gui.EASING_OUTINEXPO | typeof gui.EASING_OUTINQUAD | typeof gui.EASING_OUTINQUART | typeof gui.EASING_OUTINQUINT | typeof gui.EASING_OUTINSINE | typeof gui.EASING_OUTQUAD | typeof gui.EASING_OUTQUART | typeof gui.EASING_OUTQUINT | typeof gui.EASING_OUTSINE
 - type KeyboardType = typeof gui.KEYBOARD_TYPE_DEFAULT | typeof gui.KEYBOARD_TYPE_EMAIL | typeof gui.KEYBOARD_TYPE_NUMBER_PAD | typeof gui.KEYBOARD_TYPE_PASSWORD
-- interface LayoutObject { type: string; id: Hash; text_offset: number; text_length: number; x: number; y: number; width: number; height: number; attributes: LuaTable<string, string>; } [since 1.13.2]
+- interface LayoutObject { type: string; id: Hash; text_offset: number; text_length: number; x: number; y: number; z: number; width: number; height: number; attributes: LuaTable<string, string>; } [since 1.13.2]
 - type Node = Opaque<"node"> [since 1.13.2]
 - type PieBounds = typeof gui.PIEBOUNDS_ELLIPSE | typeof gui.PIEBOUNDS_RECTANGLE
 - type Pivot = typeof gui.PIVOT_CENTER | typeof gui.PIVOT_E | typeof gui.PIVOT_N | typeof gui.PIVOT_NE | typeof gui.PIVOT_NW | typeof gui.PIVOT_S | typeof gui.PIVOT_SE | typeof gui.PIVOT_SW | typeof gui.PIVOT_W
 - interface PlayProperties { offset?: number; playback_rate?: number; } [since 1.13.2]
 - type Playback = typeof gui.PLAYBACK_LOOP_BACKWARD | typeof gui.PLAYBACK_LOOP_FORWARD | typeof gui.PLAYBACK_LOOP_PINGPONG | typeof gui.PLAYBACK_ONCE_BACKWARD | typeof gui.PLAYBACK_ONCE_FORWARD | typeof gui.PLAYBACK_ONCE_PINGPONG
-- type Prop = typeof gui.PROP_COLOR | typeof gui.PROP_EULER | typeof gui.PROP_FILL_ANGLE | typeof gui.PROP_INNER_RADIUS | typeof gui.PROP_LEADING | typeof gui.PROP_OUTLINE | typeof gui.PROP_POSITION | typeof gui.PROP_ROTATION | typeof gui.PROP_SCALE | typeof gui.PROP_SHADOW | typeof gui.PROP_SIZE | typeof gui.PROP_SLICE9 | typeof gui.PROP_TRACKING
+- type Prop = typeof gui.PROP_COLOR | typeof gui.PROP_EULER | typeof gui.PROP_FILL_ANGLE | typeof gui.PROP_INNER_RADIUS | typeof gui.PROP_LEADING | typeof gui.PROP_OUTLINE | typeof gui.PROP_POSITION | typeof gui.PROP_ROTATION | typeof gui.PROP_SCALE | typeof gui.PROP_SHADOW | typeof gui.PROP_SIZE | typeof gui.PROP_SLICE9 | typeof gui.PROP_TRACKING | typeof gui.PROP_ARC_RADIUS | typeof gui.PROP_ARC_ANGLE
 - type Result = typeof gui.RESULT_DATA_ERROR | typeof gui.RESULT_OUT_OF_RESOURCES | typeof gui.RESULT_TEXTURE_ALREADY_EXISTS [since 1.13.2]
 - type SafeArea = typeof gui.SAFE_AREA_BOTH | typeof gui.SAFE_AREA_LONG | typeof gui.SAFE_AREA_NONE | typeof gui.SAFE_AREA_SHORT
 - interface SetOptions { index?: number; key?: string | Hash; } [since 1.13.2]
@@ -16780,7 +17033,10 @@ guide does not assert those values; consult your own template's `tsconfig.json`.
 
 - function get_layout_objects(url: SceneComponentAddress | Url): label.LayoutObject[]; [since 1.13.2]
 - function get_text(url: SceneComponentAddress | Url): string; [deprecated since 1.13.2]
+- function set_curve(url: SceneComponentAddress | Url, knots?: ({ position: Vector3 | number[]; in_handle?: Vector3 | number[]; out_handle?: Vector3 | number[]; up?: Vector3 | number[]; roll_degrees?: number; scale?: number })[], options?: { closed?: boolean }): void; [since 1.14.2]
 - function set_text(url: string | Hash | Url, text: string | number): void; [deprecated since 1.13.2]
+- arc_angle: number [since 1.14.2]
+- arc_radius: number [since 1.14.2]
 - color: Vector4
 - font: Hash
 - leading: number
@@ -16792,7 +17048,7 @@ guide does not assert those values; consult your own template's `tsconfig.json`.
 - size: Vector3
 - text: string [since 1.13.2]
 - tracking: number
-- interface LayoutObject { type: string; id: Hash; text_offset: number; text_length: number; x: number; y: number; width: number; height: number; attributes: LuaTable<string, string>; } [since 1.13.2]
+- interface LayoutObject { type: string; id: Hash; text_offset: number; text_length: number; x: number; y: number; z: number; width: number; height: number; attributes: LuaTable<string, string>; } [since 1.13.2]
 
 ### liveupdate
 
@@ -16860,7 +17116,10 @@ guide does not assert those values; consult your own template's `tsconfig.json`.
 
 ### model
 
-- function cancel(url: string | Hash | Url): void;
+- function animation_layer(name: string | Hash, options: model.AnimationLayerOptions): number; [since 1.14.2]
+- function cancel(url: string | Hash | Url): void; [through 1.14.1] [signature transition]
+- function cancel(url: string | Hash | Url, options?: model.CancelOptions): void; [since 1.14.2] [signature transition]
+- function destroy_animation_layer(layer_id: number): void; [since 1.14.2]
 - function get_aabb(url: SceneComponentAddress | Url): model.Aabb;
 - function get_blend_weights(url: SceneComponentAddress | Url): number[]; [since 1.13.0]
 - function get_go(url: SceneComponentAddress | Url, bone_id: string | Hash): Hash;
@@ -16876,7 +17135,9 @@ guide does not assert those values; consult your own template's `tsconfig.json`.
 - playback_rate: number
 - textureN: Hash
 - interface Aabb { min: Vector3; max: Vector3; } [since 1.13.2]
-- interface PlayProperties { blend_duration?: number; offset?: number; playback_rate?: number; } [since 1.13.2]
+- interface AnimationLayerOptions { order: number; weight?: number; bones?: (string | Hash)[]; } [since 1.14.2]
+- interface CancelOptions { layer?: number; } [since 1.14.2]
+- interface PlayProperties { blend_duration?: number; offset?: number; layer?: number; playback_rate?: number; } [since 1.13.2]
 
 ### msg
 
@@ -17423,6 +17684,8 @@ guide does not assert those values; consult your own template's `tsconfig.json`.
 ### window
 
 - function get_dim_mode(): window.Dimming;
+- function get_display_density(): number; [since 1.14.2]
+- function get_display_density_scale(reference_dpi: number): number; [since 1.14.2]
 - function get_display_scale(): number;
 - function get_mouse_lock(): boolean;
 - function get_reserved_areas(): window.ReservedArea[]; [since 1.14.1]

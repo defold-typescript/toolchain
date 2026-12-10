@@ -19,6 +19,9 @@ export interface BindingPin {
   // Token snippets the function body must contain and must lack. A pin names at
   // least one of `opensWith`, `contains` and `lacks`.
   readonly contains?: string;
+  // Spellings of `contains` an older release shows instead, so the pin holds on
+  // a body that shows `contains` or one of these. Never beside a `guard`.
+  readonly formerContains?: readonly string[];
   readonly lacks?: string;
   // A macro whose `#ifdef` must enclose `contains`; the pin holds only if the
   // function shows the snippet and, read with that `#ifdef`'s arms skipped, the

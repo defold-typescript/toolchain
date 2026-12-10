@@ -27,13 +27,17 @@ declare global {
        */
       text_length: number;
       /**
-       * unscaled lower-left x-coordinate relative to the label's pivot
+       * local lower-left x-coordinate after arc/curve mapping
        */
       x: number;
       /**
-       * unscaled lower-left y-coordinate relative to the label's pivot
+       * local lower-left y-coordinate after arc/curve mapping
        */
       y: number;
+      /**
+       * local lower-left z-coordinate after curve mapping; zero for flat text and arcs
+       */
+      z: number;
       /**
        * resolved object width
        */
@@ -50,9 +54,10 @@ declare global {
     /**
      * Returns the sprites and links found in the label's current layout.
      * Each entry contains `type`, `id`, the zero-based UTF-32 `text_offset`,
-     * `text_length`, resolved `x`, `y`, `width`
+     * `text_length`, resolved `x`, `y`, `z`, `width`
      * and `height`, and an `attributes` table. The position is the lower-left
-     * object corner relative to the label's pivot, before applying scale and rotation.
+     * object corner after arc/curve mapping, before applying component scale and rotation.
+     * Flat text coordinates remain relative to the label's pivot. Width and height are layout dimensions.
      * Inline resource rendering is not part of this MVP; sprites use their explicit
      * dimensions or a one-em square fallback.
      *
@@ -89,6 +94,30 @@ declare global {
      */
     function get_text(url: SceneComponentAddress | Url): string;
     /**
+     * Maps each glyph cluster onto an ordered cubic Bezier chain in local space.
+     * All text lines use the same curve, offset by their baseline distance along up.
+     * Each knot has position, optional in_handle/out_handle offsets, roll_degrees
+     * (default zero), and positive uniform scale (default one).
+     * Only the first knot accepts up, the initial direction to transport along the
+     * curve. It defaults to {0, 1, 0}; its length does not affect scale. Vectors can
+     * be vector3 values or {x, y, z} tables. Handles default to zero offsets.
+     * A curve overrides arc and size. Line Break wraps at the curve's length.
+     * Open endpoints extrapolate their tangents. Passing nil restores arc/textbox mapping.
+     * Each call copies and bakes the knots; call again when the path changes.
+     *
+     * @param url - label component
+     * @param knots - ordered array of at least two knots, or nil to clear
+     * @param options - optional table with closed (boolean, default false)
+     * @example
+     * ```ts
+     * label.set_curve("#label", [
+     *   { position: [0, 0, 0], out_handle: [80, 80, 0], up: [0, 1, 0] },
+     *   { position: [240, 0, 0], in_handle: [-80, -80, 0], roll_degrees: 30, scale: 1.2 },
+     * ]);
+     * ```
+     */
+    function set_curve(url: SceneComponentAddress | Url, knots?: ({ position: Vector3 | number[]; in_handle?: Vector3 | number[]; out_handle?: Vector3 | number[]; up?: Vector3 | number[]; roll_degrees?: number; scale?: number })[], options?: { closed?: boolean }): void;
+    /**
      * Sets the text of a label component
      * This function is deprecated. Use `go.set("#label", "text", value)` instead.
      * This method uses the message passing that means the value will be set after `dispatch messages` step.
@@ -108,6 +137,20 @@ declare global {
     function set_text(url: string | Hash | Url, text: string | number): void;
     interface Properties {
       /**
+       * Angular span available for text, between 0 and 360 degrees, inclusive.
+       * 360 forms a full circle. Defaults to 0, which selects ordinary textbox layout. Arc layout ignores size. When
+       * line_break is enabled, text wraps at the arc length (absolute radius times the absolute
+       * angle in radians). Each line preserves its laid-out character spacing along
+       * its own radius. A zero-radius baseline follows a straight tangent through the origin.
+       * Explicit newlines and glyph-cluster size are preserved.
+       */
+      arc_angle: number;
+      /**
+       * Signed radius of the first text baseline in local units, default 100.
+       * The arc is centered on the component origin. Later lines retain their layout baseline spacing.
+       */
+      arc_radius: number;
+      /**
        * The color of the label. The type of the property is vector4.
        */
       color: Vector4;
@@ -122,6 +165,7 @@ declare global {
       leading: number;
       /**
        * The line break of the label.
+       * In arc layout, automatic wrapping uses the arc length instead of size.x.
        * This value is used to adjust the vertical spacing of characters in the text.
        * The type of the property is boolean.
        */

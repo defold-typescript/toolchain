@@ -27,13 +27,17 @@ declare global {
        */
       text_length: number;
       /**
-       * unscaled lower-left x-coordinate relative to the label's pivot
+       * local lower-left x-coordinate after arc/curve mapping
        */
       x: number;
       /**
-       * unscaled lower-left y-coordinate relative to the label's pivot
+       * local lower-left y-coordinate after arc/curve mapping
        */
       y: number;
+      /**
+       * local lower-left z-coordinate after curve mapping; zero for flat text and arcs
+       */
+      z: number;
       /**
        * resolved object width
        */
@@ -49,6 +53,20 @@ declare global {
     }
     interface Properties {
       /**
+       * Angular span available for text, between 0 and 360 degrees, inclusive.
+       * 360 forms a full circle. Defaults to 0, which selects ordinary textbox layout. Arc layout ignores size. When
+       * line_break is enabled, text wraps at the arc length (absolute radius times the absolute
+       * angle in radians). Each line preserves its laid-out character spacing along
+       * its own radius. A zero-radius baseline follows a straight tangent through the origin.
+       * Explicit newlines and glyph-cluster size are preserved.
+       */
+      arc_angle: number;
+      /**
+       * Signed radius of the first text baseline in local units, default 100.
+       * The arc is centered on the component origin. Later lines retain their layout baseline spacing.
+       */
+      arc_radius: number;
+      /**
        * The color of the label. The type of the property is vector4.
        */
       color: Vector4;
@@ -63,6 +81,7 @@ declare global {
       leading: number;
       /**
        * The line break of the label.
+       * In arc layout, automatic wrapping uses the arc length instead of size.x.
        * This value is used to adjust the vertical spacing of characters in the text.
        * The type of the property is boolean.
        */
