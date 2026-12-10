@@ -255,7 +255,7 @@ describe("returnNilMismatches", () => {
           kinds: [[], ["nil", "number"]],
           manual: [{ position: 1, reason: "helper Push pushes under a branch" }],
         }),
-        declared([["number"], "any"]),
+        declared([["number"], "any"], [true, false]),
       ),
     ).toEqual([]);
   });

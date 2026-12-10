@@ -414,7 +414,7 @@ describe("readDeclaredSurface return nil", () => {
         "  function pair(): LuaMultiReturn<[boolean, number | undefined]>;",
         "  function maybe(): string | undefined;",
         "  function always(): number;",
-        "  function either(a: number): LuaMultiReturn<[boolean, number]>;",
+        "  function either(a: number): LuaMultiReturn<[boolean | undefined, number]>;",
         "  function either(a: string): LuaMultiReturn<[boolean, number | undefined]>;",
         "}",
       ].join("\n"),
@@ -435,7 +435,7 @@ describe("readDeclaredSurface return nil", () => {
   });
 
   test("a position is nil when either overload's type there has a nil member", () => {
-    expect(read("either").returnNil).toEqual([false, true]);
+    expect(read("either").returnNil).toEqual([true, true]);
   });
 
   test("returnSlots stays nil-free beside it", () => {

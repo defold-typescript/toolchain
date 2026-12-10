@@ -1922,7 +1922,7 @@ function walkStack(
 
 // Past this many branch keys a binding is walked once with every branch
 // replayed, as `2 ** keys` walks would cost more than the positions are worth.
-const MAX_BRANCH_KEYS = 8;
+export const MAX_BRANCH_KEYS = 8;
 
 function isErrorReturn(value: Token[]): boolean {
   const head = value[0]?.kind === "ident" ? guardedCall({ tokens: value, positive: true }) : null;
