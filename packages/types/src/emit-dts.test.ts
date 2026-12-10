@@ -45,6 +45,7 @@ import window114Doc from "../fixtures/defold-1.14.0/window_doc.json" with { type
 import collectionproxy1141Doc from "../fixtures/defold-1.14.1/collectionproxy_doc.json" with {
   type: "json",
 };
+import model1142Doc from "../fixtures/defold-1.14.2/model_doc.json" with { type: "json" };
 import iapDoc from "../fixtures/extension-docs/iap.json" with { type: "json" };
 import pushDoc from "../fixtures/extension-docs/push.json" with { type: "json" };
 import goDoc from "../fixtures/go_doc.json" with { type: "json" };
@@ -114,6 +115,7 @@ import {
   isKnownDefoldTypeToken,
   MAPPING_TABLE_SLOTS,
   mapTypeWithVocabulary,
+  memberCorrectionKey,
   NESTED_FIELD_CURATIONS,
   OPTIONAL_SLOT_CORRECTIONS,
   OVERLOAD_COVERED_SKIPS,
@@ -9421,6 +9423,57 @@ describe("engine-pinned correction gates", () => {
     expect(pinned).toEndWith(`\n *\n * ${note}\n */`);
     expect(jsdocBefore(emitDeclarations(camera, NONE), "declare namespace camera {")).not.toContain(
       note,
+    );
+  });
+
+  test("a binding-pinned struct member override names a missing member only where its pin holds", () => {
+    const key = memberCorrectionKey("b2d.joint.distance_definition", "local_frame_a");
+    expect(TABLE_FIELD_TYPE_OVERRIDES.get(key)?.binding).toBeDefined();
+    const module: ApiModule = {
+      namespace: "b2d",
+      brief: "",
+      description: "",
+      functions: [],
+      variables: [],
+      constants: [],
+      properties: [],
+      typedefs: [],
+      structs: [
+        {
+          name: "b2d.joint.distance_definition",
+          brief: "",
+          description: "",
+          members: [{ name: "length", doc: "", type: "number", isOptional: true }],
+        },
+      ],
+    };
+    expect(emitDeclarations(module, NONE)).toContain("interface DistanceDefinition {");
+    expect(() => emitDeclarations(module, evidenceOf("TABLE_FIELD_TYPE_OVERRIDES", key))).toThrow(
+      `member-keyed field correction names no member: ${key}`,
+    );
+  });
+
+  test("a field-narrows slot rule splits the call at a field its table declares", () => {
+    const model = parseDefoldApiDoc(model1142Doc);
+    const only = { ...model, functions: [requireFunction(model, "model.cancel")] };
+    const key = "model.cancel:param:url";
+    const evidence = evidenceOf("ENGINE_SLOT_RULES", key);
+    const calls = emitDeclarations(only, evidence)
+      .split("\n")
+      .filter((line) => line.includes("function cancel("))
+      .map((line) => line.trim());
+    expect(calls).toEqual([
+      "function cancel(url: string | Hash | Url, options?: model.CancelOptions & { layer?: undefined }): void;",
+      "function cancel(url: string | Url, options?: model.CancelOptions): void;",
+    ]);
+    const unlayered: ApiModule = {
+      ...only,
+      structs: (only.structs ?? []).map((struct) =>
+        struct.name === "model.cancel_options" ? { ...struct, members: [] } : struct,
+      ),
+    };
+    expect(() => emitDeclarations(unlayered, evidence)).toThrow(
+      `engine slot rule ${key}: the table declares no layer`,
     );
   });
 });

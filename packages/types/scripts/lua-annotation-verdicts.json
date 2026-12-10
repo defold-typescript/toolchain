@@ -83,6 +83,174 @@
     "annotated": "hash|string|url",
     "declared": "string|url"
   },
+  "runtime:b2d.joint.create_distance:required-as-optional:3.local_frame_a.angle": {
+    "verdict": "accepted",
+    "reason": "ReadCommonJointDef (script_box2d_joint_v3.cpp) hands a present frame to GetLocalFrame, which starts from the definition's default frame and replaces position and angle only where each is present, so either field may be omitted; the declaration types the frame Partial<b2d.Transform> through TABLE_FIELD_TYPE_OVERRIDES `b2d.joint.distance_definition:member:local_frame_a`",
+    "annotated": "required",
+    "declared": "optional"
+  },
+  "runtime:b2d.joint.create_distance:required-as-optional:3.local_frame_a.position": {
+    "verdict": "accepted",
+    "reason": "ReadCommonJointDef (script_box2d_joint_v3.cpp) hands a present frame to GetLocalFrame, which starts from the definition's default frame and replaces position and angle only where each is present, so either field may be omitted; the declaration types the frame Partial<b2d.Transform> through TABLE_FIELD_TYPE_OVERRIDES `b2d.joint.distance_definition:member:local_frame_a`",
+    "annotated": "required",
+    "declared": "optional"
+  },
+  "runtime:b2d.joint.create_distance:required-as-optional:3.local_frame_b.angle": {
+    "verdict": "accepted",
+    "reason": "ReadCommonJointDef (script_box2d_joint_v3.cpp) hands a present frame to GetLocalFrame, which starts from the definition's default frame and replaces position and angle only where each is present, so either field may be omitted; the declaration types the frame Partial<b2d.Transform> through TABLE_FIELD_TYPE_OVERRIDES `b2d.joint.distance_definition:member:local_frame_b`",
+    "annotated": "required",
+    "declared": "optional"
+  },
+  "runtime:b2d.joint.create_distance:required-as-optional:3.local_frame_b.position": {
+    "verdict": "accepted",
+    "reason": "ReadCommonJointDef (script_box2d_joint_v3.cpp) hands a present frame to GetLocalFrame, which starts from the definition's default frame and replaces position and angle only where each is present, so either field may be omitted; the declaration types the frame Partial<b2d.Transform> through TABLE_FIELD_TYPE_OVERRIDES `b2d.joint.distance_definition:member:local_frame_b`",
+    "annotated": "required",
+    "declared": "optional"
+  },
+  "runtime:b2d.joint.create_motor:required-as-optional:3.local_frame_a.angle": {
+    "verdict": "accepted",
+    "reason": "ReadCommonJointDef (script_box2d_joint_v3.cpp) hands a present frame to GetLocalFrame, which starts from the definition's default frame and replaces position and angle only where each is present, so either field may be omitted; the declaration types the frame Partial<b2d.Transform> through TABLE_FIELD_TYPE_OVERRIDES `b2d.joint.motor_definition:member:local_frame_a`",
+    "annotated": "required",
+    "declared": "optional"
+  },
+  "runtime:b2d.joint.create_motor:required-as-optional:3.local_frame_a.position": {
+    "verdict": "accepted",
+    "reason": "ReadCommonJointDef (script_box2d_joint_v3.cpp) hands a present frame to GetLocalFrame, which starts from the definition's default frame and replaces position and angle only where each is present, so either field may be omitted; the declaration types the frame Partial<b2d.Transform> through TABLE_FIELD_TYPE_OVERRIDES `b2d.joint.motor_definition:member:local_frame_a`",
+    "annotated": "required",
+    "declared": "optional"
+  },
+  "runtime:b2d.joint.create_motor:required-as-optional:3.local_frame_b.angle": {
+    "verdict": "accepted",
+    "reason": "ReadCommonJointDef (script_box2d_joint_v3.cpp) hands a present frame to GetLocalFrame, which starts from the definition's default frame and replaces position and angle only where each is present, so either field may be omitted; the declaration types the frame Partial<b2d.Transform> through TABLE_FIELD_TYPE_OVERRIDES `b2d.joint.motor_definition:member:local_frame_b`",
+    "annotated": "required",
+    "declared": "optional"
+  },
+  "runtime:b2d.joint.create_motor:required-as-optional:3.local_frame_b.position": {
+    "verdict": "accepted",
+    "reason": "ReadCommonJointDef (script_box2d_joint_v3.cpp) hands a present frame to GetLocalFrame, which starts from the definition's default frame and replaces position and angle only where each is present, so either field may be omitted; the declaration types the frame Partial<b2d.Transform> through TABLE_FIELD_TYPE_OVERRIDES `b2d.joint.motor_definition:member:local_frame_b`",
+    "annotated": "required",
+    "declared": "optional"
+  },
+  "runtime:b2d.joint.create_prismatic:required-as-optional:3.local_frame_a.angle": {
+    "verdict": "accepted",
+    "reason": "ReadCommonJointDef (script_box2d_joint_v3.cpp) hands a present frame to GetLocalFrame, which starts from the definition's default frame and replaces position and angle only where each is present, so either field may be omitted; the declaration types the frame Partial<b2d.Transform> through TABLE_FIELD_TYPE_OVERRIDES `b2d.joint.prismatic_definition:member:local_frame_a`",
+    "annotated": "required",
+    "declared": "optional"
+  },
+  "runtime:b2d.joint.create_prismatic:required-as-optional:3.local_frame_a.position": {
+    "verdict": "accepted",
+    "reason": "ReadCommonJointDef (script_box2d_joint_v3.cpp) hands a present frame to GetLocalFrame, which starts from the definition's default frame and replaces position and angle only where each is present, so either field may be omitted; the declaration types the frame Partial<b2d.Transform> through TABLE_FIELD_TYPE_OVERRIDES `b2d.joint.prismatic_definition:member:local_frame_a`",
+    "annotated": "required",
+    "declared": "optional"
+  },
+  "runtime:b2d.joint.create_prismatic:required-as-optional:3.local_frame_b.angle": {
+    "verdict": "accepted",
+    "reason": "ReadCommonJointDef (script_box2d_joint_v3.cpp) hands a present frame to GetLocalFrame, which starts from the definition's default frame and replaces position and angle only where each is present, so either field may be omitted; the declaration types the frame Partial<b2d.Transform> through TABLE_FIELD_TYPE_OVERRIDES `b2d.joint.prismatic_definition:member:local_frame_b`",
+    "annotated": "required",
+    "declared": "optional"
+  },
+  "runtime:b2d.joint.create_prismatic:required-as-optional:3.local_frame_b.position": {
+    "verdict": "accepted",
+    "reason": "ReadCommonJointDef (script_box2d_joint_v3.cpp) hands a present frame to GetLocalFrame, which starts from the definition's default frame and replaces position and angle only where each is present, so either field may be omitted; the declaration types the frame Partial<b2d.Transform> through TABLE_FIELD_TYPE_OVERRIDES `b2d.joint.prismatic_definition:member:local_frame_b`",
+    "annotated": "required",
+    "declared": "optional"
+  },
+  "runtime:b2d.joint.create_revolute:required-as-optional:3.local_frame_a.angle": {
+    "verdict": "accepted",
+    "reason": "ReadCommonJointDef (script_box2d_joint_v3.cpp) hands a present frame to GetLocalFrame, which starts from the definition's default frame and replaces position and angle only where each is present, so either field may be omitted; the declaration types the frame Partial<b2d.Transform> through TABLE_FIELD_TYPE_OVERRIDES `b2d.joint.revolute_definition:member:local_frame_a`",
+    "annotated": "required",
+    "declared": "optional"
+  },
+  "runtime:b2d.joint.create_revolute:required-as-optional:3.local_frame_a.position": {
+    "verdict": "accepted",
+    "reason": "ReadCommonJointDef (script_box2d_joint_v3.cpp) hands a present frame to GetLocalFrame, which starts from the definition's default frame and replaces position and angle only where each is present, so either field may be omitted; the declaration types the frame Partial<b2d.Transform> through TABLE_FIELD_TYPE_OVERRIDES `b2d.joint.revolute_definition:member:local_frame_a`",
+    "annotated": "required",
+    "declared": "optional"
+  },
+  "runtime:b2d.joint.create_revolute:required-as-optional:3.local_frame_b.angle": {
+    "verdict": "accepted",
+    "reason": "ReadCommonJointDef (script_box2d_joint_v3.cpp) hands a present frame to GetLocalFrame, which starts from the definition's default frame and replaces position and angle only where each is present, so either field may be omitted; the declaration types the frame Partial<b2d.Transform> through TABLE_FIELD_TYPE_OVERRIDES `b2d.joint.revolute_definition:member:local_frame_b`",
+    "annotated": "required",
+    "declared": "optional"
+  },
+  "runtime:b2d.joint.create_revolute:required-as-optional:3.local_frame_b.position": {
+    "verdict": "accepted",
+    "reason": "ReadCommonJointDef (script_box2d_joint_v3.cpp) hands a present frame to GetLocalFrame, which starts from the definition's default frame and replaces position and angle only where each is present, so either field may be omitted; the declaration types the frame Partial<b2d.Transform> through TABLE_FIELD_TYPE_OVERRIDES `b2d.joint.revolute_definition:member:local_frame_b`",
+    "annotated": "required",
+    "declared": "optional"
+  },
+  "runtime:b2d.joint.create_weld:required-as-optional:3.local_frame_a.angle": {
+    "verdict": "accepted",
+    "reason": "ReadCommonJointDef (script_box2d_joint_v3.cpp) hands a present frame to GetLocalFrame, which starts from the definition's default frame and replaces position and angle only where each is present, so either field may be omitted; the declaration types the frame Partial<b2d.Transform> through TABLE_FIELD_TYPE_OVERRIDES `b2d.joint.weld_definition:member:local_frame_a`",
+    "annotated": "required",
+    "declared": "optional"
+  },
+  "runtime:b2d.joint.create_weld:required-as-optional:3.local_frame_a.position": {
+    "verdict": "accepted",
+    "reason": "ReadCommonJointDef (script_box2d_joint_v3.cpp) hands a present frame to GetLocalFrame, which starts from the definition's default frame and replaces position and angle only where each is present, so either field may be omitted; the declaration types the frame Partial<b2d.Transform> through TABLE_FIELD_TYPE_OVERRIDES `b2d.joint.weld_definition:member:local_frame_a`",
+    "annotated": "required",
+    "declared": "optional"
+  },
+  "runtime:b2d.joint.create_weld:required-as-optional:3.local_frame_b.angle": {
+    "verdict": "accepted",
+    "reason": "ReadCommonJointDef (script_box2d_joint_v3.cpp) hands a present frame to GetLocalFrame, which starts from the definition's default frame and replaces position and angle only where each is present, so either field may be omitted; the declaration types the frame Partial<b2d.Transform> through TABLE_FIELD_TYPE_OVERRIDES `b2d.joint.weld_definition:member:local_frame_b`",
+    "annotated": "required",
+    "declared": "optional"
+  },
+  "runtime:b2d.joint.create_weld:required-as-optional:3.local_frame_b.position": {
+    "verdict": "accepted",
+    "reason": "ReadCommonJointDef (script_box2d_joint_v3.cpp) hands a present frame to GetLocalFrame, which starts from the definition's default frame and replaces position and angle only where each is present, so either field may be omitted; the declaration types the frame Partial<b2d.Transform> through TABLE_FIELD_TYPE_OVERRIDES `b2d.joint.weld_definition:member:local_frame_b`",
+    "annotated": "required",
+    "declared": "optional"
+  },
+  "runtime:b2d.joint.create_wheel:required-as-optional:3.local_frame_a.angle": {
+    "verdict": "accepted",
+    "reason": "ReadCommonJointDef (script_box2d_joint_v3.cpp) hands a present frame to GetLocalFrame, which starts from the definition's default frame and replaces position and angle only where each is present, so either field may be omitted; the declaration types the frame Partial<b2d.Transform> through TABLE_FIELD_TYPE_OVERRIDES `b2d.joint.wheel_definition:member:local_frame_a`",
+    "annotated": "required",
+    "declared": "optional"
+  },
+  "runtime:b2d.joint.create_wheel:required-as-optional:3.local_frame_a.position": {
+    "verdict": "accepted",
+    "reason": "ReadCommonJointDef (script_box2d_joint_v3.cpp) hands a present frame to GetLocalFrame, which starts from the definition's default frame and replaces position and angle only where each is present, so either field may be omitted; the declaration types the frame Partial<b2d.Transform> through TABLE_FIELD_TYPE_OVERRIDES `b2d.joint.wheel_definition:member:local_frame_a`",
+    "annotated": "required",
+    "declared": "optional"
+  },
+  "runtime:b2d.joint.create_wheel:required-as-optional:3.local_frame_b.angle": {
+    "verdict": "accepted",
+    "reason": "ReadCommonJointDef (script_box2d_joint_v3.cpp) hands a present frame to GetLocalFrame, which starts from the definition's default frame and replaces position and angle only where each is present, so either field may be omitted; the declaration types the frame Partial<b2d.Transform> through TABLE_FIELD_TYPE_OVERRIDES `b2d.joint.wheel_definition:member:local_frame_b`",
+    "annotated": "required",
+    "declared": "optional"
+  },
+  "runtime:b2d.joint.create_wheel:required-as-optional:3.local_frame_b.position": {
+    "verdict": "accepted",
+    "reason": "ReadCommonJointDef (script_box2d_joint_v3.cpp) hands a present frame to GetLocalFrame, which starts from the definition's default frame and replaces position and angle only where each is present, so either field may be omitted; the declaration types the frame Partial<b2d.Transform> through TABLE_FIELD_TYPE_OVERRIDES `b2d.joint.wheel_definition:member:local_frame_b`",
+    "annotated": "required",
+    "declared": "optional"
+  },
+  "runtime:b2d.joint.set_local_frame_a:required-as-optional:2.angle": {
+    "verdict": "accepted",
+    "reason": "GetLocalFrame (script_box2d_joint_v3.cpp) starts from the joint's current frame and replaces position and angle only where each is present, so either field may be omitted; the declaration types the frame Partial<b2d.Transform> through PARAM_TYPE_CORRECTIONS `b2d.joint.set_local_frame_a:param:frame`",
+    "annotated": "required",
+    "declared": "optional"
+  },
+  "runtime:b2d.joint.set_local_frame_a:required-as-optional:2.position": {
+    "verdict": "accepted",
+    "reason": "GetLocalFrame (script_box2d_joint_v3.cpp) starts from the joint's current frame and replaces position and angle only where each is present, so either field may be omitted; the declaration types the frame Partial<b2d.Transform> through PARAM_TYPE_CORRECTIONS `b2d.joint.set_local_frame_a:param:frame`",
+    "annotated": "required",
+    "declared": "optional"
+  },
+  "runtime:b2d.joint.set_local_frame_b:required-as-optional:2.angle": {
+    "verdict": "accepted",
+    "reason": "GetLocalFrame (script_box2d_joint_v3.cpp) starts from the joint's current frame and replaces position and angle only where each is present, so either field may be omitted; the declaration types the frame Partial<b2d.Transform> through PARAM_TYPE_CORRECTIONS `b2d.joint.set_local_frame_b:param:frame`",
+    "annotated": "required",
+    "declared": "optional"
+  },
+  "runtime:b2d.joint.set_local_frame_b:required-as-optional:2.position": {
+    "verdict": "accepted",
+    "reason": "GetLocalFrame (script_box2d_joint_v3.cpp) starts from the joint's current frame and replaces position and angle only where each is present, so either field may be omitted; the declaration types the frame Partial<b2d.Transform> through PARAM_TYPE_CORRECTIONS `b2d.joint.set_local_frame_b:param:frame`",
+    "annotated": "required",
+    "declared": "optional"
+  },
   "runtime:b2d.shape.are_contact_events_enabled:arity": {
     "verdict": "accepted",
     "reason": "the declaration adds the `(body, shape_index, ...)` overload: CheckShape (and Shape_IsValid) in script_box2d_shape_v3.cpp read a body and 1-based shape index when slot 1 is not a shape handle; the annotation states that form only in its `shape_id` prose",

@@ -325,6 +325,14 @@
   ],
   "parameterCorrections": {
     "b2d.get_body:param:url": { "pins": [["string", "hash", "url"]], "removes": ["Hash"] },
+    "b2d.joint.set_local_frame_a:param:frame": {
+      "pins": [["b2d.transform"]],
+      "replaces": ["Partial<b2d.Transform>"]
+    },
+    "b2d.joint.set_local_frame_b:param:frame": {
+      "pins": [["b2d.transform"]],
+      "replaces": ["Partial<b2d.Transform>"]
+    },
     "buffer.get_bytes:param:stream_name": { "pins": [["hash"]], "adds": ["string"] },
     "bullet3d.constraint.get_slider_motor:param:motor": {
       "pins": [["string"]],
@@ -490,6 +498,17 @@
     "gui.clone_tree:param:node": { "pins": [["node"]], "adds": ["undefined"] },
     "gui.get_tree:param:node": { "pins": [["node"]], "adds": ["undefined"] },
     "gui.screen_to_local:param:screen_position": { "pins": [["vector3"]], "adds": ["Vector4"] },
+    "gui.set_curve:param:knots": {
+      "pins": [
+        [
+          "{ position:vector3|number[], in_handle?:vector3|number[], out_handle?:vector3|number[], up?:vector3|number[], roll_degrees?:number, scale?:number }[]",
+          "nil"
+        ]
+      ],
+      "replaces": [
+        "readonly [{ position: Vector3 | readonly [number, number, number]; in_handle?: Vector3 | readonly [number, number, number]; out_handle?: Vector3 | readonly [number, number, number]; up?: Vector3 | readonly [number, number, number]; roll_degrees?: number; scale?: number }, { position: Vector3 | readonly [number, number, number]; in_handle?: Vector3 | readonly [number, number, number]; out_handle?: Vector3 | readonly [number, number, number]; up?: undefined; roll_degrees?: number; scale?: number }, ...{ position: Vector3 | readonly [number, number, number]; in_handle?: Vector3 | readonly [number, number, number]; out_handle?: Vector3 | readonly [number, number, number]; up?: undefined; roll_degrees?: number; scale?: number }[]]"
+      ]
+    },
     "gui.set_rotation:param:rotation": { "pins": [["quaternion", "vector4"]], "adds": ["Vector3"] },
     "gui.set_screen_position:param:screen_position": { "pins": [["vector3"]], "adds": ["Vector4"] },
     "gui.set_xanchor:param:anchor": {
@@ -505,6 +524,17 @@
       "removes": ["Hash"]
     },
     "label.get_text:param:url": { "pins": [["string", "hash", "url"]], "removes": ["Hash"] },
+    "label.set_curve:param:knots": {
+      "pins": [
+        [
+          "{ position:vector3|number[], in_handle?:vector3|number[], out_handle?:vector3|number[], up?:vector3|number[], roll_degrees?:number, scale?:number }[]",
+          "nil"
+        ]
+      ],
+      "replaces": [
+        "readonly [{ position: Vector3 | readonly [number, number, number]; in_handle?: Vector3 | readonly [number, number, number]; out_handle?: Vector3 | readonly [number, number, number]; up?: Vector3 | readonly [number, number, number]; roll_degrees?: number; scale?: number }, { position: Vector3 | readonly [number, number, number]; in_handle?: Vector3 | readonly [number, number, number]; out_handle?: Vector3 | readonly [number, number, number]; up?: undefined; roll_degrees?: number; scale?: number }, ...{ position: Vector3 | readonly [number, number, number]; in_handle?: Vector3 | readonly [number, number, number]; out_handle?: Vector3 | readonly [number, number, number]; up?: undefined; roll_degrees?: number; scale?: number }[]]"
+      ]
+    },
     "label.set_curve:param:url": { "pins": [["string", "hash", "url"]], "removes": ["Hash"] },
     "model.get_aabb:param:url": { "pins": [["string", "hash", "url"]], "removes": ["Hash"] },
     "model.get_blend_weights:param:url": {

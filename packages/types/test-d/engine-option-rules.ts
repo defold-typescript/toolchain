@@ -1,5 +1,5 @@
 /// <reference path="../index.d.ts" />
-import type { Hash, Url } from "../src/core-types";
+import type { Hash, Opaque, Url } from "../src/core-types";
 
 // Each rejected call passes arguments of the types the ref-doc names, in a shape
 // the engine binding raises on. The accepted calls are the shapes it takes.
@@ -65,3 +65,39 @@ go.get(url, "p", { key: "k", keys: ["e"] });
 go.set(url, "p", 1, { index: 1, key: "k" });
 // @ts-expect-error the options table names at most one of index, key and keys
 go.set(url, "p", 1, { key: "k", keys: ["e"] });
+
+// gui.set_curve and label.set_curve (text_curve.cpp:CheckTextCurve) raise on
+// fewer than two knots, read a table vector's first three numbers, and take
+// `up` on the first knot only.
+declare const node: Opaque<"node">;
+const origin = vmath.vector3();
+const ahead = vmath.vector3(100, 0, 0);
+const knotArray = [{ position: [0, 0, 0] }, { position: [100, 0, 0], roll_degrees: 15 }] as const;
+gui.set_curve(node, [{ position: origin }, { position: ahead }]);
+gui.set_curve(node, [
+  { position: [0, 0, 0], out_handle: [40, 40, 0], up: [0, 1, 0] },
+  { position: [100, 0, 0], in_handle: [60, 40, 0] },
+]);
+gui.set_curve(node, knotArray, { closed: true });
+gui.set_curve(node, undefined);
+gui.set_curve(node);
+// @ts-expect-error a curve needs at least two knots
+gui.set_curve(node, [{ position: origin }]);
+// @ts-expect-error a table vector needs three numbers
+gui.set_curve(node, [{ position: [0, 0] }, { position: ahead }]);
+// @ts-expect-error only the first knot takes up
+gui.set_curve(node, [{ position: origin }, { position: ahead, up: [0, 1, 0] }]);
+label.set_curve("#label", [{ position: origin }, { position: ahead }]);
+label.set_curve("#label", [
+  { position: [0, 0, 0], out_handle: [40, 40, 0], up: [0, 1, 0] },
+  { position: [100, 0, 0], in_handle: [60, 40, 0] },
+]);
+label.set_curve("#label", knotArray, { closed: true });
+label.set_curve("#label", undefined);
+label.set_curve("#label");
+// @ts-expect-error a curve needs at least two knots
+label.set_curve("#label", [{ position: origin }]);
+// @ts-expect-error a table vector needs three numbers
+label.set_curve("#label", [{ position: [0, 0] }, { position: ahead }]);
+// @ts-expect-error only the first knot takes up
+label.set_curve("#label", [{ position: origin }, { position: ahead, up: [0, 1, 0] }]);

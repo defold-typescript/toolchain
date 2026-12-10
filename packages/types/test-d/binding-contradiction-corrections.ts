@@ -88,3 +88,25 @@ const notInitialized: liveupdate.LiveUpdate = liveupdate.LIVEUPDATE_NOT_INITIALI
 void notInitialized;
 const unmounted = liveupdate.remove_mount("pack") === liveupdate.LIVEUPDATE_NOT_INITIALIZED;
 void unmounted;
+
+// GetLocalFrame starts from the joint's current frame, or the definition's
+// default, and replaces position and angle only when each is present.
+// PushLocalFrame always writes both fields.
+declare const joint: Opaque<"b2Joint">;
+b2d.joint.set_local_frame_a(joint, { angle: 0 });
+b2d.joint.set_local_frame_b(joint, { position: vmath.vector3() });
+b2d.joint.set_local_frame_a(joint, { position: vmath.vector3(), angle: 0 });
+// @ts-expect-error
+b2d.joint.set_local_frame_a(joint, { angel: 0 });
+b2d.joint.create_revolute(body, body, {
+  local_frame_a: { angle: 0 },
+  local_frame_b: { position: vmath.vector3() },
+});
+b2d.joint.create_motor(body, body, {
+  local_frame_a: { angle: 0 },
+  local_frame_b: { position: vmath.vector3() },
+});
+const framePosition: Vector3 = b2d.joint.get_local_frame_a(joint).position;
+const frameAngle: number = b2d.joint.get_local_frame_b(joint).angle;
+void framePosition;
+void frameAngle;
