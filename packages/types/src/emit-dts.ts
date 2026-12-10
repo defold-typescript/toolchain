@@ -997,6 +997,34 @@ export const COMPONENT_SLOT_KEYS: readonly string[] = [
   COLLECTIONPROXY_RESOURCES_SLOT,
 ];
 
+// The reader behind every Box2D v3 local-frame input: the setters hand it the
+// joint's current frame and ReadCommonJointDef the definition's default, and it
+// replaces position and angle only where each is present. PushLocalFrame still
+// returns both.
+const LOCAL_FRAME_READER: BindingPin = {
+  file: "gamesys/src/gamesys/scripts/box2d/v3/script_box2d_joint_v3.cpp",
+  cFunction: "GetLocalFrame",
+  contains:
+    'frame.p = GetVec2Field(L, index, "position", frame.p, GetPhysicsScale()); if (HasField(L, index, "angle"))',
+};
+const LOCAL_FRAME_TS = "Partial<b2d.Transform>";
+const LOCAL_FRAME_REASON =
+  "script_box2d_joint_v3.cpp:GetLocalFrame starts from the joint's current frame and replaces position and angle only where each is present";
+
+// text_curve.cpp:CheckTextCurve, which the engine binds outside the vendored
+// files, raises on fewer than two knots, reads three numbers from a table
+// vector, and raises on `up` past the first knot.
+const TEXT_CURVE_VECTOR_TS = "Vector3 | readonly [number, number, number]";
+function textCurveKnotTs(up: string): string {
+  const vector = TEXT_CURVE_VECTOR_TS;
+  return `{ position: ${vector}; in_handle?: ${vector}; out_handle?: ${vector}; up?: ${up}; roll_degrees?: number; scale?: number }`;
+}
+const TEXT_CURVE_KNOTS_TS = `readonly [${textCurveKnotTs(TEXT_CURVE_VECTOR_TS)}, ${textCurveKnotTs("undefined")}, ...${textCurveKnotTs("undefined")}[]]`;
+const TEXT_CURVE_KNOTS_UPSTREAM = [
+  "{ position:vector3|number[], in_handle?:vector3|number[], out_handle?:vector3|number[], up?:vector3|number[], roll_degrees?:number, scale?:number }[]",
+  "nil",
+];
+
 // Keyed `<element>:param:<slot>` like OPTIONAL_SLOT_CORRECTIONS, so a
 // same-named slot on another element is untouched.
 export const PARAM_TYPE_CORRECTIONS: ReadonlyMap<string, ParamTypeCorrection> = new Map<
@@ -1514,6 +1542,33 @@ export const PARAM_TYPE_CORRECTIONS: ReadonlyMap<string, ParamTypeCorrection> = 
       },
     },
   ],
+  ...(["a", "b"] as const).map((side): [string, ParamTypeCorrection] => [
+    `b2d.joint.set_local_frame_${side}:param:frame`,
+    {
+      ts: LOCAL_FRAME_TS,
+      upstream: ["b2d.transform"],
+      reason: `${LOCAL_FRAME_REASON}, which Joint_SetLocalFrame${side.toUpperCase()} passes`,
+      binding: LOCAL_FRAME_READER,
+    },
+  ]),
+  ...(
+    [
+      ["gui.set_curve", "gui/src/gui_script.cpp", "LuaSetCurve"],
+      ["label.set_curve", "gamesys/src/gamesys/scripts/script_label.cpp", "SetCurve"],
+    ] as const
+  ).map(([name, file, cFunction]): [string, ParamTypeCorrection] => [
+    `${name}:param:knots`,
+    {
+      ts: TEXT_CURVE_KNOTS_TS,
+      upstream: TEXT_CURVE_KNOTS_UPSTREAM,
+      reason: `${file.slice(file.lastIndexOf("/") + 1)}:${cFunction} reads the knots with dmScript::CheckTextCurve, which at 1.14.2 (text_curve.cpp, not vendored) raises on fewer than two knots, on a table vector without three numbers (ReadVector) and on \`up\` past the first knot`,
+      binding: {
+        file,
+        cFunction,
+        contains: "HFontTextCurve curve = dmScript::CheckTextCurve(L, 2, 3);",
+      },
+    },
+  ]),
 ]);
 
 // A property whose upstream `<span class="type">` states a type the engine does
@@ -2125,6 +2180,15 @@ export type EngineSlotRule = CorrectionPins &
         readonly drops: readonly string[];
         readonly reason: string;
       }
+    // In each call whose `table` carries a non-nil `field`, this slot's top-level
+    // union loses `drops`; the call beside it types `field` as absent.
+    | {
+        readonly kind: "field-narrows";
+        readonly table: string;
+        readonly field: string;
+        readonly drops: readonly string[];
+        readonly reason: string;
+      }
   );
 
 const SCRIPT_BUFFER = "gamesys/src/gamesys/scripts/script_buffer.cpp";
@@ -2204,6 +2268,23 @@ export const ENGINE_SLOT_RULES: ReadonlyMap<string, EngineSlotRule> = new Map<
         cFunction: "Script_Delete",
         contains:
           'if(lua_isboolean(L, 1)) { if(args > 1) { return luaL_error(L, "go.delete expected one argument when argument #1 is boolean type"); }',
+      },
+    },
+  ],
+  [
+    "model.cancel:param:url",
+    {
+      kind: "field-narrows",
+      table: "options",
+      field: "layer",
+      drops: ["Hash"],
+      reason:
+        "script_model.cpp:LuaModelComp_Cancel posts the cancel-all message to whatever the address resolves to, but with a non-nil layer looks the model component up through ResolveURL, which gives a hash an empty fragment, so no hash names it",
+      binding: {
+        file: "gamesys/src/gamesys/scripts/script_model.cpp",
+        cFunction: "LuaModelComp_Cancel",
+        contains:
+          'lua_getfield(L, 2, "layer"); if (!lua_isnil(L, -1)) { dmRig::HAnimationLayer layer = CheckAnimationLayer(L, -1); ModelWorld* world; ModelComponent* component; dmScript::GetComponentFromLua(L, 1, MODEL_EXT',
       },
     },
   ],
@@ -2309,6 +2390,39 @@ function engineSlotRuleArms(
               required: new Set([...(arm.required ?? []), index]),
             }
           : arm,
+      );
+    }
+    case "field-narrows": {
+      const tableIndex = parameters.findIndex((p) => p.name === rule.table);
+      const table = parameters[tableIndex];
+      if (table === undefined) {
+        // Without the target's nil-raising slots this is no target's emit, so
+        // the evidence may come from a release whose binding reads a table this
+        // reference does not declare.
+        if (!bindingsRead) return [...arms];
+        throw new Error(`engine slot rule ${key}: ${name} has no ${rule.table} parameter`);
+      }
+      if (!slotFieldNames(table, structs).includes(rule.field)) {
+        throw new Error(`engine slot rule ${key}: the table declares no ${rule.field}`);
+      }
+      const field = TS_IDENTIFIER.test(rule.field) ? rule.field : JSON.stringify(rule.field);
+      // An intersection, not `Omit`: a table whose only field is `field` omits to
+      // `{}`, which takes any value but nil, and the intersection stays a subtype
+      // of the table, so a value either call takes still reaches the other.
+      const withoutField = (type: string): string => {
+        const operand =
+          splitTopLevel(type, "|").length > 1 || isFunctionTypeText(type) ? `(${type})` : type;
+        return `${operand} & { ${field}?: undefined }`;
+      };
+      return arms.flatMap((arm) =>
+        tableIndex < arm.original.parameters.length
+          ? [
+              withRetype(arm, tableIndex, withoutField),
+              takes(arm)
+                ? withRetype(arm, index, (type) => withoutMembers(type, rule.drops, key))
+                : arm,
+            ]
+          : [arm],
       );
     }
   }
@@ -5217,6 +5331,13 @@ export const TABLE_FIELD_TYPE_OVERRIDES: ReadonlyMap<string, TableFieldTypeOverr
       },
     },
   ],
+  // ReadCommonJointDef hands each present frame to GetLocalFrame.
+  ...(["distance", "motor", "prismatic", "revolute", "weld", "wheel"] as const).flatMap((joint) =>
+    (["a", "b"] as const).map((side): [string, TableFieldTypeOverride] => [
+      memberCorrectionKey(`b2d.joint.${joint}_definition`, `local_frame_${side}`),
+      { ts: LOCAL_FRAME_TS, binding: LOCAL_FRAME_READER },
+    ]),
+  ),
 ]);
 
 // A field the engine accepts on an option bag whose `<dl>` upstream otherwise
@@ -6331,7 +6452,11 @@ function structDeclaration(
         pinnedEntryApplies("LIST_FIELD_CORRECTIONS", key, list, bindingEvidence),
       )
       .map(([key]) => key),
-    ...TABLE_FIELD_TYPE_OVERRIDES.keys(),
+    ...[...TABLE_FIELD_TYPE_OVERRIDES]
+      .filter(([key, retype]) =>
+        pinnedEntryApplies("TABLE_FIELD_TYPE_OVERRIDES", key, retype, bindingEvidence),
+      )
+      .map(([key]) => key),
     ...OPTIONAL_MEMBER_CORRECTIONS.keys(),
   ].filter((key) => key.startsWith(memberPrefix) && !declared.has(key.slice(memberPrefix.length)));
   if (stale.length > 0) {
@@ -6345,12 +6470,12 @@ function structDeclaration(
       key,
       bindingEvidence,
     );
-    const listedRetype = TABLE_FIELD_TYPE_OVERRIDES.get(key);
-    const retyped =
-      listedRetype?.binding === undefined ||
-      bindingEvidence.has(pinEvidenceKey("TABLE_FIELD_TYPE_OVERRIDES", key))
-        ? listedRetype
-        : undefined;
+    const retyped = evidencedEntry(
+      "TABLE_FIELD_TYPE_OVERRIDES",
+      TABLE_FIELD_TYPE_OVERRIDES,
+      key,
+      bindingEvidence,
+    );
     const optional =
       (member.isOptional || OPTIONAL_MEMBER_CORRECTIONS.has(key)) &&
       !REQUIRED_FIELD_CORRECTIONS.has(key);

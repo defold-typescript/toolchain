@@ -22,11 +22,11 @@ declare global {
       /**
        * Local joint frame on the first body (Box2D v3).
        */
-      local_frame_a?: b2d.Transform;
+      local_frame_a?: Partial<b2d.Transform>;
       /**
        * Local joint frame on the second body (Box2D v3).
        */
-      local_frame_b?: b2d.Transform;
+      local_frame_b?: Partial<b2d.Transform>;
       /**
        * Rest length.
        */
@@ -126,11 +126,11 @@ declare global {
       /**
        * Local joint frame on the first body.
        */
-      local_frame_a?: b2d.Transform;
+      local_frame_a?: Partial<b2d.Transform>;
       /**
        * Local joint frame on the second body.
        */
-      local_frame_b?: b2d.Transform;
+      local_frame_b?: Partial<b2d.Transform>;
       /**
        * Target relative linear velocity.
        */
@@ -224,11 +224,11 @@ declare global {
       /**
        * Local joint frame on the first body (Box2D v3). Its x-axis defines the translation or suspension axis.
        */
-      local_frame_a?: b2d.Transform;
+      local_frame_a?: Partial<b2d.Transform>;
       /**
        * Local joint frame on the second body (Box2D v3). Relative frame angles replace reference_angle.
        */
-      local_frame_b?: b2d.Transform;
+      local_frame_b?: Partial<b2d.Transform>;
       /**
        * Local translation axis on the first body (Box2D v2).
        */
@@ -338,11 +338,11 @@ declare global {
       /**
        * Local joint frame on the first body (Box2D v3).
        */
-      local_frame_a?: b2d.Transform;
+      local_frame_a?: Partial<b2d.Transform>;
       /**
        * Local joint frame on the second body (Box2D v3). Relative frame angles replace reference_angle.
        */
-      local_frame_b?: b2d.Transform;
+      local_frame_b?: Partial<b2d.Transform>;
       /**
        * Reference angle (Box2D v2).
        */
@@ -432,11 +432,11 @@ declare global {
       /**
        * Local joint frame on the first body (Box2D v3).
        */
-      local_frame_a?: b2d.Transform;
+      local_frame_a?: Partial<b2d.Transform>;
       /**
        * Local joint frame on the second body (Box2D v3). Relative frame angles replace reference_angle.
        */
-      local_frame_b?: b2d.Transform;
+      local_frame_b?: Partial<b2d.Transform>;
       /**
        * Reference angle (Box2D v2).
        */
@@ -493,11 +493,11 @@ declare global {
       /**
        * Local joint frame on the first body (Box2D v3). Its x-axis defines the translation or suspension axis.
        */
-      local_frame_a?: b2d.Transform;
+      local_frame_a?: Partial<b2d.Transform>;
       /**
        * Local joint frame on the second body (Box2D v3).
        */
-      local_frame_b?: b2d.Transform;
+      local_frame_b?: Partial<b2d.Transform>;
       /**
        * Local suspension axis on the first body (Box2D v2).
        */
@@ -1321,14 +1321,14 @@ declare global {
      * @param joint - joint
      * @param frame - Local frame with optional position (vector3) and angle (radians). Omitted fields are preserved.
      */
-    function set_local_frame_a(joint: Opaque<"b2Joint">, frame: b2d.Transform): void;
+    function set_local_frame_a(joint: Opaque<"b2Joint">, frame: Partial<b2d.Transform>): void;
     /**
      * Set the local frame on body B.
      *
      * @param joint - joint
      * @param frame - Local frame with optional position (vector3) and angle (radians). Omitted fields are preserved.
      */
-    function set_local_frame_b(joint: Opaque<"b2Joint">, frame: b2d.Transform): void;
+    function set_local_frame_b(joint: Opaque<"b2Joint">, frame: Partial<b2d.Transform>): void;
     /**
      * Set maximum force.
      *

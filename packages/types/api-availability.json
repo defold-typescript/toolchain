@@ -1662,7 +1662,7 @@
         "namespace": "b2d.joint",
         "kind": "FUNCTION",
         "name": "b2d.joint.set_local_frame_a",
-        "signature": "[{\"types\":[\"Opaque<\\\"b2Joint\\\">\"],\"isOptional\":false},{\"types\":[\"table\"],\"isOptional\":false}]->[]"
+        "signature": "[{\"types\":[\"Opaque<\\\"b2Joint\\\">\"],\"isOptional\":false},{\"types\":[\"Partial<b2d.Transform>\"],\"isOptional\":false}]->[]"
       },
       "availableIn": ["1.14.2"]
     },
@@ -1671,7 +1671,7 @@
         "namespace": "b2d.joint",
         "kind": "FUNCTION",
         "name": "b2d.joint.set_local_frame_b",
-        "signature": "[{\"types\":[\"Opaque<\\\"b2Joint\\\">\"],\"isOptional\":false},{\"types\":[\"table\"],\"isOptional\":false}]->[]"
+        "signature": "[{\"types\":[\"Opaque<\\\"b2Joint\\\">\"],\"isOptional\":false},{\"types\":[\"Partial<b2d.Transform>\"],\"isOptional\":false}]->[]"
       },
       "availableIn": ["1.14.2"]
     },
@@ -5125,7 +5125,7 @@
         "namespace": "gui",
         "kind": "FUNCTION",
         "name": "gui.set_curve",
-        "signature": "[{\"types\":[\"Opaque<\\\"node\\\">\"],\"isOptional\":false},{\"types\":[\"table\"],\"isOptional\":true},{\"types\":[\"table\"],\"isOptional\":true}]->[]"
+        "signature": "[{\"types\":[\"Opaque<\\\"node\\\">\"],\"isOptional\":false},{\"types\":[\"readonly [{ position: Vector3 | readonly [number, number, number]; in_handle?: Vector3 | readonly [number, number, number]; out_handle?: Vector3 | readonly [number, number, number]; up?: Vector3 | readonly [number, number, number]; roll_degrees?: number; scale?: number }, { position: Vector3 | readonly [number, number, number]; in_handle?: Vector3 | readonly [number, number, number]; out_handle?: Vector3 | readonly [number, number, number]; up?: undefined; roll_degrees?: number; scale?: number }, ...{ position: Vector3 | readonly [number, number, number]; in_handle?: Vector3 | readonly [number, number, number]; out_handle?: Vector3 | readonly [number, number, number]; up?: undefined; roll_degrees?: number; scale?: number }[]]\"],\"isOptional\":false},{\"types\":[\"table\"],\"isOptional\":true}]->[]"
       },
       "availableIn": ["1.14.2"]
     },
@@ -5265,7 +5265,7 @@
         "namespace": "label",
         "kind": "FUNCTION",
         "name": "label.set_curve",
-        "signature": "[{\"types\":[\"Url\",\"string\"],\"isOptional\":false},{\"types\":[\"table\"],\"isOptional\":true},{\"types\":[\"table\"],\"isOptional\":true}]->[]"
+        "signature": "[{\"types\":[\"Url\",\"string\"],\"isOptional\":false},{\"types\":[\"readonly [{ position: Vector3 | readonly [number, number, number]; in_handle?: Vector3 | readonly [number, number, number]; out_handle?: Vector3 | readonly [number, number, number]; up?: Vector3 | readonly [number, number, number]; roll_degrees?: number; scale?: number }, { position: Vector3 | readonly [number, number, number]; in_handle?: Vector3 | readonly [number, number, number]; out_handle?: Vector3 | readonly [number, number, number]; up?: undefined; roll_degrees?: number; scale?: number }, ...{ position: Vector3 | readonly [number, number, number]; in_handle?: Vector3 | readonly [number, number, number]; out_handle?: Vector3 | readonly [number, number, number]; up?: undefined; roll_degrees?: number; scale?: number }[]]\"],\"isOptional\":false},{\"types\":[\"table\"],\"isOptional\":true}]->[]"
       },
       "availableIn": ["1.14.2"]
     },

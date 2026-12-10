@@ -61,3 +61,14 @@ physics.create_joint(physics.JOINT_TYPE_FIXED, "#a", "joint", origin, address, o
 
 // A game-object slot resolves the hash as the object's id and keeps it.
 go.get_position(hash("/player"));
+
+// LuaModelComp_Cancel posts the cancel-all message to whatever the address
+// resolves to, but cancelling one layer looks up the model component.
+declare const layer: number;
+const actor = hash("/actor");
+// @ts-expect-error
+model.cancel(actor, { layer });
+model.cancel(actor);
+model.cancel(actor, {});
+model.cancel("#model", { layer });
+model.cancel(address, { layer });

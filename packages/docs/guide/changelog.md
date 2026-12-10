@@ -27,10 +27,10 @@ What changed in each published `defold-typescript` toolchain release.
 ### Improved
 
 - **Defold 1.14.2 is the default API target**, so a project that pins no target compiles against it, and `--defold-target 1.14.1` keeps the previous surface. [Upgrading Defold versions](./upgrading-defold-versions.md#defold-1142) lists the engine and project changes the compiler cannot check. Its new APIs are typed:
-  - **Model animation layers**: `model.animation_layer` and `model.destroy_animation_layer`, the `layer` option of `model.play_anim` and `model.cancel`, and the optional `layer` of the `model_animation_done` message.
-  - **Curved text**: `label.set_curve` and `gui.set_curve`, the `arc_radius` and `arc_angle` properties, which `gui.get`, `gui.set` and `gui.animate` take as numbers through `gui.PROP_ARC_RADIUS` and `gui.PROP_ARC_ANGLE`, and the `z` of each text layout object.
+  - **Model animation layers**: `model.animation_layer` and `model.destroy_animation_layer`, the `layer` option of `model.play_anim` and of `model.cancel`, which takes the model component's address rather than a hash, and the optional `layer` of the `model_animation_done` message.
+  - **Curved text**: `label.set_curve` and `gui.set_curve`, which take at least two knots of `Vector3` or `[x, y, z]` points with `up` on the first knot only, the `arc_radius` and `arc_angle` properties, which `gui.get`, `gui.set` and `gui.animate` take as numbers through `gui.PROP_ARC_RADIUS` and `gui.PROP_ARC_ANGLE`, and the `z` of each text layout object.
   - **Display density**: `window.get_display_density` and `window.get_display_density_scale`.
-  - **Box2D v3 joints**: `b2d.joint.get_local_frame_a`, `b2d.joint.set_local_frame_a`, `b2d.joint.get_local_frame_b` and `b2d.joint.set_local_frame_b`, the motor joint's velocity and spring accessors such as `b2d.joint.set_linear_velocity` and `b2d.joint.set_max_spring_force`, `b2d.joint.get_constraint_tuning` and `b2d.joint.set_constraint_tuning`, and `local_frame_a` and `local_frame_b` on joint definitions.
+  - **Box2D v3 joints**: `b2d.joint.get_local_frame_a`, `b2d.joint.set_local_frame_a`, `b2d.joint.get_local_frame_b` and `b2d.joint.set_local_frame_b`, whose setters, like `local_frame_a` and `local_frame_b` on joint definitions, take `position` or `angle` alone, the motor joint's velocity and spring accessors such as `b2d.joint.set_linear_velocity` and `b2d.joint.set_max_spring_force`, and `b2d.joint.get_constraint_tuning` and `b2d.joint.set_constraint_tuning`.
 
 ## v0.75.0
 

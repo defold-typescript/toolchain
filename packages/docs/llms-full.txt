@@ -14818,9 +14818,12 @@ on text that follows a curve.
 
 `label.set_curve` lays every line of a label along one cubic Bezier path, on the
 1.14.2 [`label`](/api/defold-1.14.2/label) surface. It takes the label's address,
-an array of at least two knots (`position`, and optional `in_handle`,
-`out_handle`, `up`, `roll_degrees` and `scale`) and an optional `{ closed }`
-table. Pass `undefined` as the knots to clear the curve. A curve overrides the
+an array of at least two knots and an optional `{ closed }` table. A knot has a
+`position` and optional `in_handle`, `out_handle`, `roll_degrees` and `scale`;
+only the first knot may also set `up`. Each point is a `Vector3` or an
+`[x, y, z]` table. Write the knots inline, or declare the array `as const` so
+the compiler sees its length: a knot array typed as a plain array does not
+compile. Pass `undefined` as the knots to clear the curve. A curve overrides the
 arc properties above and the size.
 
 ###### gui.set_curve
@@ -14835,9 +14838,11 @@ accessors Box2D 3.2 introduces:
 
 - `b2d.joint.get_local_frame_a`, `b2d.joint.set_local_frame_a`,
   `b2d.joint.get_local_frame_b` and `b2d.joint.set_local_frame_b` read and write
-  a joint's attachment frame on each body as a `b2d.Transform` (`position` and
-  `angle`). The distance, prismatic, revolute, weld and wheel joint definitions
-  take the same two frames as `local_frame_a` and `local_frame_b`.
+  a joint's attachment frame on each body. The getters return a `b2d.Transform`
+  with both `position` and `angle`; the setters take either field alone and keep
+  the other's current value. The distance, motor, prismatic, revolute, weld and
+  wheel joint definitions take the same two frames as `local_frame_a` and
+  `local_frame_b`, where an omitted field keeps its default.
 - On a motor joint, `b2d.joint.get_linear_velocity`,
   `b2d.joint.set_linear_velocity`, `b2d.joint.get_angular_velocity` and
   `b2d.joint.set_angular_velocity` drive the joint, and
@@ -14854,8 +14859,11 @@ accessors Box2D 3.2 introduces:
 
 `model.cancel` takes an optional second argument, a `model.CancelOptions` table.
 Its `layer` cancels only that animation layer, without a fade-out and without
-calling its completion callback; omit it to cancel all animation. The [1.14.1
-`model` page](/api/defold-1.14.1/model) keeps the one-argument signature.
+calling its completion callback; omit it to cancel all animation. A `layer`
+needs the model component's address, such as `"#model"` or a `Url`: a hash names
+only the game object, so a hash cancels all animation and does not compile with
+a `layer`. The [1.14.1 `model` page](/api/defold-1.14.1/model) keeps the
+one-argument signature.
 
 ##### Removed Lua APIs
 
@@ -15880,8 +15888,8 @@ guide does not assert those values; consult your own template's `tsconfig.json`.
 - function set_linear_hertz(joint: Opaque<"b2Joint">, hertz: number): void; [since 1.13.0]
 - function set_linear_offset(joint: Opaque<"b2Joint">, offset: Vector3): void; [1.13.0–1.14.1]
 - function set_linear_velocity(joint: Opaque<"b2Joint">, value: Vector3): void; [since 1.14.2]
-- function set_local_frame_a(joint: Opaque<"b2Joint">, frame: b2d.Transform): void; [since 1.14.2]
-- function set_local_frame_b(joint: Opaque<"b2Joint">, frame: b2d.Transform): void; [since 1.14.2]
+- function set_local_frame_a(joint: Opaque<"b2Joint">, frame: Partial<b2d.Transform>): void; [since 1.14.2]
+- function set_local_frame_b(joint: Opaque<"b2Joint">, frame: Partial<b2d.Transform>): void; [since 1.14.2]
 - function set_max_force(joint: Opaque<"b2Joint">, force: number): void; [since 1.13.0]
 - function set_max_length(joint: Opaque<"b2Joint">, length: number): void; [since 1.13.0]
 - function set_max_motor_force(joint: Opaque<"b2Joint">, force: number): void; [since 1.13.0]
@@ -15917,20 +15925,20 @@ guide does not assert those values; consult your own template's `tsconfig.json`.
 - b2d.joint.LIMIT_STATE_EQUAL: number & { readonly __brand: "b2d.joint.LIMIT_STATE_EQUAL" } [since 1.13.0]
 - b2d.joint.LIMIT_STATE_INACTIVE: number & { readonly __brand: "b2d.joint.LIMIT_STATE_INACTIVE" } [since 1.13.0]
 - type B2Joint = Opaque<"b2Joint"> [since 1.13.0]
-- interface DistanceDefinition { local_anchor_a?: Vector3; local_anchor_b?: Vector3; local_frame_a?: b2d.Transform; local_frame_b?: b2d.Transform; length?: number; min_length?: number; max_length?: number; enable_spring?: boolean; hertz?: number; frequency?: number; damping_ratio?: number; damping?: number; enable_limit?: boolean; enable_motor?: boolean; max_motor_force?: number; motor_speed?: number; collide_connected?: boolean; } [since 1.13.2]
+- interface DistanceDefinition { local_anchor_a?: Vector3; local_anchor_b?: Vector3; local_frame_a?: Partial<b2d.Transform>; local_frame_b?: Partial<b2d.Transform>; length?: number; min_length?: number; max_length?: number; enable_spring?: boolean; hertz?: number; frequency?: number; damping_ratio?: number; damping?: number; enable_limit?: boolean; enable_motor?: boolean; max_motor_force?: number; motor_speed?: number; collide_connected?: boolean; } [since 1.13.2]
 - type FilterDefinition = {} [since 1.13.2]
 - interface FrictionDefinition { local_anchor_a?: Vector3; local_anchor_b?: Vector3; max_force?: number; max_torque?: number; collide_connected?: boolean; } [since 1.13.2]
 - interface GearDefinition { ratio?: number; collide_connected?: boolean; } [since 1.13.2]
 - type JointType = typeof b2d.joint.JOINT_TYPE_DISTANCE | typeof b2d.joint.JOINT_TYPE_FILTER | typeof b2d.joint.JOINT_TYPE_FRICTION | typeof b2d.joint.JOINT_TYPE_GEAR | typeof b2d.joint.JOINT_TYPE_MOTOR | typeof b2d.joint.JOINT_TYPE_MOUSE | typeof b2d.joint.JOINT_TYPE_PRISMATIC | typeof b2d.joint.JOINT_TYPE_PULLEY | typeof b2d.joint.JOINT_TYPE_REVOLUTE | typeof b2d.joint.JOINT_TYPE_ROPE | typeof b2d.joint.JOINT_TYPE_UNKNOWN | typeof b2d.joint.JOINT_TYPE_WELD | typeof b2d.joint.JOINT_TYPE_WHEEL [since 1.13.2]
 - type LimitState = typeof b2d.joint.LIMIT_STATE_AT_LOWER | typeof b2d.joint.LIMIT_STATE_AT_UPPER | typeof b2d.joint.LIMIT_STATE_EQUAL | typeof b2d.joint.LIMIT_STATE_INACTIVE [since 1.13.2]
-- interface MotorDefinition { local_frame_a?: b2d.Transform; local_frame_b?: b2d.Transform; linear_velocity?: Vector3; angular_velocity?: number; max_velocity_force?: number; max_velocity_torque?: number; linear_hertz?: number; linear_damping_ratio?: number; max_spring_force?: number; angular_hertz?: number; angular_damping_ratio?: number; max_spring_torque?: number; collide_connected?: boolean; } [since 1.13.2]
+- interface MotorDefinition { local_frame_a?: Partial<b2d.Transform>; local_frame_b?: Partial<b2d.Transform>; linear_velocity?: Vector3; angular_velocity?: number; max_velocity_force?: number; max_velocity_torque?: number; linear_hertz?: number; linear_damping_ratio?: number; max_spring_force?: number; angular_hertz?: number; angular_damping_ratio?: number; max_spring_torque?: number; collide_connected?: boolean; } [since 1.13.2]
 - interface MouseDefinition { target?: Vector3; max_force?: number; hertz?: number; frequency?: number; damping_ratio?: number; damping?: number; collide_connected?: boolean; } [since 1.13.2]
-- interface PrismaticDefinition { local_anchor_a?: Vector3; local_anchor_b?: Vector3; local_frame_a?: b2d.Transform; local_frame_b?: b2d.Transform; local_axis_a?: Vector3; reference_angle?: number; enable_spring?: boolean; hertz?: number; frequency?: number; damping_ratio?: number; damping?: number; enable_limit?: boolean; lower_translation?: number; upper_translation?: number; enable_motor?: boolean; max_motor_force?: number; motor_speed?: number; collide_connected?: boolean; } [since 1.13.2]
+- interface PrismaticDefinition { local_anchor_a?: Vector3; local_anchor_b?: Vector3; local_frame_a?: Partial<b2d.Transform>; local_frame_b?: Partial<b2d.Transform>; local_axis_a?: Vector3; reference_angle?: number; enable_spring?: boolean; hertz?: number; frequency?: number; damping_ratio?: number; damping?: number; enable_limit?: boolean; lower_translation?: number; upper_translation?: number; enable_motor?: boolean; max_motor_force?: number; motor_speed?: number; collide_connected?: boolean; } [since 1.13.2]
 - interface PulleyDefinition { ground_anchor_a?: Vector3; ground_anchor_b?: Vector3; local_anchor_a?: Vector3; local_anchor_b?: Vector3; length_a?: number; length_b?: number; ratio?: number; collide_connected?: boolean; } [since 1.13.2]
-- interface RevoluteDefinition { local_anchor_a?: Vector3; local_anchor_b?: Vector3; local_frame_a?: b2d.Transform; local_frame_b?: b2d.Transform; reference_angle?: number; enable_spring?: boolean; hertz?: number; frequency?: number; damping_ratio?: number; damping?: number; enable_limit?: boolean; lower_angle?: number; upper_angle?: number; enable_motor?: boolean; max_motor_torque?: number; motor_speed?: number; collide_connected?: boolean; } [since 1.13.2]
+- interface RevoluteDefinition { local_anchor_a?: Vector3; local_anchor_b?: Vector3; local_frame_a?: Partial<b2d.Transform>; local_frame_b?: Partial<b2d.Transform>; reference_angle?: number; enable_spring?: boolean; hertz?: number; frequency?: number; damping_ratio?: number; damping?: number; enable_limit?: boolean; lower_angle?: number; upper_angle?: number; enable_motor?: boolean; max_motor_torque?: number; motor_speed?: number; collide_connected?: boolean; } [since 1.13.2]
 - interface RopeDefinition { local_anchor_a?: Vector3; local_anchor_b?: Vector3; max_length?: number; collide_connected?: boolean; } [since 1.13.2]
-- interface WeldDefinition { local_anchor_a?: Vector3; local_anchor_b?: Vector3; local_frame_a?: b2d.Transform; local_frame_b?: b2d.Transform; reference_angle?: number; hertz?: number; frequency?: number; damping_ratio?: number; damping?: number; linear_hertz?: number; angular_hertz?: number; linear_damping_ratio?: number; angular_damping_ratio?: number; collide_connected?: boolean; } [since 1.13.2]
-- interface WheelDefinition { local_anchor_a?: Vector3; local_anchor_b?: Vector3; local_frame_a?: b2d.Transform; local_frame_b?: b2d.Transform; local_axis_a?: Vector3; enable_spring?: boolean; hertz?: number; frequency?: number; damping_ratio?: number; damping?: number; enable_limit?: boolean; lower_translation?: number; upper_translation?: number; enable_motor?: boolean; max_motor_torque?: number; motor_speed?: number; collide_connected?: boolean; } [since 1.13.2]
+- interface WeldDefinition { local_anchor_a?: Vector3; local_anchor_b?: Vector3; local_frame_a?: Partial<b2d.Transform>; local_frame_b?: Partial<b2d.Transform>; reference_angle?: number; hertz?: number; frequency?: number; damping_ratio?: number; damping?: number; linear_hertz?: number; angular_hertz?: number; linear_damping_ratio?: number; angular_damping_ratio?: number; collide_connected?: boolean; } [since 1.13.2]
+- interface WheelDefinition { local_anchor_a?: Vector3; local_anchor_b?: Vector3; local_frame_a?: Partial<b2d.Transform>; local_frame_b?: Partial<b2d.Transform>; local_axis_a?: Vector3; enable_spring?: boolean; hertz?: number; frequency?: number; damping_ratio?: number; damping?: number; enable_limit?: boolean; lower_translation?: number; upper_translation?: number; enable_motor?: boolean; max_motor_torque?: number; motor_speed?: number; collide_connected?: boolean; } [since 1.13.2]
 
 ### b2d.shape
 
@@ -16814,7 +16822,7 @@ guide does not assert those values; consult your own template's `tsconfig.json`.
 - function set_clipping_mode(node: Opaque<"node">, clipping_mode: gui.ClippingMode): void;
 - function set_clipping_visible(node: Opaque<"node">, visible: boolean): void;
 - function set_color(node: Opaque<"node">, color: Vector3 | Vector4): void;
-- function set_curve(node: Opaque<"node">, knots?: ({ position: Vector3 | number[]; in_handle?: Vector3 | number[]; out_handle?: Vector3 | number[]; up?: Vector3 | number[]; roll_degrees?: number; scale?: number })[], options?: { closed?: boolean }): void; [since 1.14.2]
+- function set_curve(node: Opaque<"node">, knots?: readonly [{ position: Vector3 | readonly [number, number, number]; in_handle?: Vector3 | readonly [number, number, number]; out_handle?: Vector3 | readonly [number, number, number]; up?: Vector3 | readonly [number, number, number]; roll_degrees?: number; scale?: number }, { position: Vector3 | readonly [number, number, number]; in_handle?: Vector3 | readonly [number, number, number]; out_handle?: Vector3 | readonly [number, number, number]; up?: undefined; roll_degrees?: number; scale?: number }, ...{ position: Vector3 | readonly [number, number, number]; in_handle?: Vector3 | readonly [number, number, number]; out_handle?: Vector3 | readonly [number, number, number]; up?: undefined; roll_degrees?: number; scale?: number }[]], options?: { closed?: boolean }): void; [since 1.14.2]
 - function set_enabled(node: Opaque<"node">, enabled: boolean): void;
 - function set_euler(node: Opaque<"node">, rotation: Vector3 | Vector4): void;
 - function set_fill_angle(node: Opaque<"node">, angle: number): void;
@@ -17033,7 +17041,7 @@ guide does not assert those values; consult your own template's `tsconfig.json`.
 
 - function get_layout_objects(url: SceneComponentAddress | Url): label.LayoutObject[]; [since 1.13.2]
 - function get_text(url: SceneComponentAddress | Url): string; [deprecated since 1.13.2]
-- function set_curve(url: SceneComponentAddress | Url, knots?: ({ position: Vector3 | number[]; in_handle?: Vector3 | number[]; out_handle?: Vector3 | number[]; up?: Vector3 | number[]; roll_degrees?: number; scale?: number })[], options?: { closed?: boolean }): void; [since 1.14.2]
+- function set_curve(url: SceneComponentAddress | Url, knots?: readonly [{ position: Vector3 | readonly [number, number, number]; in_handle?: Vector3 | readonly [number, number, number]; out_handle?: Vector3 | readonly [number, number, number]; up?: Vector3 | readonly [number, number, number]; roll_degrees?: number; scale?: number }, { position: Vector3 | readonly [number, number, number]; in_handle?: Vector3 | readonly [number, number, number]; out_handle?: Vector3 | readonly [number, number, number]; up?: undefined; roll_degrees?: number; scale?: number }, ...{ position: Vector3 | readonly [number, number, number]; in_handle?: Vector3 | readonly [number, number, number]; out_handle?: Vector3 | readonly [number, number, number]; up?: undefined; roll_degrees?: number; scale?: number }[]], options?: { closed?: boolean }): void; [since 1.14.2]
 - function set_text(url: string | Hash | Url, text: string | number): void; [deprecated since 1.13.2]
 - arc_angle: number [since 1.14.2]
 - arc_radius: number [since 1.14.2]
@@ -17118,7 +17126,8 @@ guide does not assert those values; consult your own template's `tsconfig.json`.
 
 - function animation_layer(name: string | Hash, options: model.AnimationLayerOptions): number; [since 1.14.2]
 - function cancel(url: string | Hash | Url): void; [through 1.14.1] [signature transition]
-- function cancel(url: string | Hash | Url, options?: model.CancelOptions): void; [since 1.14.2] [signature transition]
+- function cancel(url: string | Hash | Url, options?: model.CancelOptions & { layer?: undefined }): void; [since 1.14.2] [signature transition]
+- function cancel(url: string | Url, options?: model.CancelOptions): void;
 - function destroy_animation_layer(layer_id: number): void; [since 1.14.2]
 - function get_aabb(url: SceneComponentAddress | Url): model.Aabb;
 - function get_blend_weights(url: SceneComponentAddress | Url): number[]; [since 1.13.0]

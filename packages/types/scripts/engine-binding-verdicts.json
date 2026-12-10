@@ -4521,7 +4521,7 @@
     "verdict": "accepted",
     "extracted": "string|url",
     "declared": "hash|string|url",
-    "reason": "ResolveURL reads slot 1 for the cancel message and takes a hash; only the layer option resolves the component through GetComponentFromLua, which refuses one"
+    "reason": "ResolveURL reads slot 1 for the cancel message and takes a hash; only the layer option resolves the component through GetComponentFromLua, which refuses one, so the call with a layer drops Hash through ENGINE_SLOT_RULES `model.cancel:param:url` and the hash stays on the call without one"
   },
   "defold-1.14.2:render.set_blend_equation_separate:manual": {
     "verdict": "manual",

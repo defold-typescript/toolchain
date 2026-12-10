@@ -116,7 +116,7 @@ declare global {
      * ]);
      * ```
      */
-    function set_curve(url: SceneComponentAddress | Url, knots?: ({ position: Vector3 | number[]; in_handle?: Vector3 | number[]; out_handle?: Vector3 | number[]; up?: Vector3 | number[]; roll_degrees?: number; scale?: number })[], options?: { closed?: boolean }): void;
+    function set_curve(url: SceneComponentAddress | Url, knots?: readonly [{ position: Vector3 | readonly [number, number, number]; in_handle?: Vector3 | readonly [number, number, number]; out_handle?: Vector3 | readonly [number, number, number]; up?: Vector3 | readonly [number, number, number]; roll_degrees?: number; scale?: number }, { position: Vector3 | readonly [number, number, number]; in_handle?: Vector3 | readonly [number, number, number]; out_handle?: Vector3 | readonly [number, number, number]; up?: undefined; roll_degrees?: number; scale?: number }, ...{ position: Vector3 | readonly [number, number, number]; in_handle?: Vector3 | readonly [number, number, number]; out_handle?: Vector3 | readonly [number, number, number]; up?: undefined; roll_degrees?: number; scale?: number }[]], options?: { closed?: boolean }): void;
     /**
      * Sets the text of a label component
      * This function is deprecated. Use `go.set("#label", "text", value)` instead.

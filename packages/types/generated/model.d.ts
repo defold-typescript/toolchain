@@ -116,7 +116,25 @@ declare global {
      * model.cancel("#model", { layer: upper_body });
      * ```
      */
-    function cancel(url: string | Hash | Url, options?: model.CancelOptions): void;
+    function cancel(url: string | Hash | Url, options?: model.CancelOptions & { layer?: undefined }): void;
+    /**
+     * Without a layer, cancels all animation, freezes the base pose and releases
+     * additional layers, without invoking their completion callbacks.
+     * With a layer, removes only that layer from this model. Its contribution disappears
+     * on the next pose update, revealing the base and remaining layers. Their playback
+     * is unaffected. The cancelled layer's completion callback is not invoked.
+     * Cancelling a layer that is not attached to the model has no effect.
+     * The handle remains reusable and other models using it are unaffected.
+     *
+     * @param url - the model for which to cancel the animation
+     * @param options - optional cancellation properties
+     * @example
+     * ```ts
+     * const upper_body = model.animation_layer("upper_body", { order: 1 });
+     * model.cancel("#model", { layer: upper_body });
+     * ```
+     */
+    function cancel(url: string | Url, options?: model.CancelOptions): void;
     /**
      * Invalidates a handle returned by model.animation_layer. Further use of the
      * handle, including another destroy, raises an error. Existing animations continue

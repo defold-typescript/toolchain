@@ -1533,7 +1533,7 @@ declare global {
      * @param knots - ordered array of at least two knots, or nil to clear
      * @param options - optional table with closed (boolean, default false)
      */
-    function set_curve(node: Opaque<"node">, knots?: ({ position: Vector3 | number[]; in_handle?: Vector3 | number[]; out_handle?: Vector3 | number[]; up?: Vector3 | number[]; roll_degrees?: number; scale?: number })[], options?: { closed?: boolean }): void;
+    function set_curve(node: Opaque<"node">, knots?: readonly [{ position: Vector3 | readonly [number, number, number]; in_handle?: Vector3 | readonly [number, number, number]; out_handle?: Vector3 | readonly [number, number, number]; up?: Vector3 | readonly [number, number, number]; roll_degrees?: number; scale?: number }, { position: Vector3 | readonly [number, number, number]; in_handle?: Vector3 | readonly [number, number, number]; out_handle?: Vector3 | readonly [number, number, number]; up?: undefined; roll_degrees?: number; scale?: number }, ...{ position: Vector3 | readonly [number, number, number]; in_handle?: Vector3 | readonly [number, number, number]; out_handle?: Vector3 | readonly [number, number, number]; up?: undefined; roll_degrees?: number; scale?: number }[]], options?: { closed?: boolean }): void;
     /**
      * Sets a node to the disabled or enabled state.
      * Disabled nodes are not rendered and animations acting on them are not evaluated.

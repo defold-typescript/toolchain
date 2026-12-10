@@ -955,9 +955,12 @@ on text that follows a curve.
 
 `label.set_curve` lays every line of a label along one cubic Bezier path, on the
 1.14.2 [`label`](/api/defold-1.14.2/label) surface. It takes the label's address,
-an array of at least two knots (`position`, and optional `in_handle`,
-`out_handle`, `up`, `roll_degrees` and `scale`) and an optional `{ closed }`
-table. Pass `undefined` as the knots to clear the curve. A curve overrides the
+an array of at least two knots and an optional `{ closed }` table. A knot has a
+`position` and optional `in_handle`, `out_handle`, `roll_degrees` and `scale`;
+only the first knot may also set `up`. Each point is a `Vector3` or an
+`[x, y, z]` table. Write the knots inline, or declare the array `as const` so
+the compiler sees its length: a knot array typed as a plain array does not
+compile. Pass `undefined` as the knots to clear the curve. A curve overrides the
 arc properties above and the size.
 
 #### gui.set_curve
@@ -972,9 +975,11 @@ accessors Box2D 3.2 introduces:
 
 - `b2d.joint.get_local_frame_a`, `b2d.joint.set_local_frame_a`,
   `b2d.joint.get_local_frame_b` and `b2d.joint.set_local_frame_b` read and write
-  a joint's attachment frame on each body as a `b2d.Transform` (`position` and
-  `angle`). The distance, prismatic, revolute, weld and wheel joint definitions
-  take the same two frames as `local_frame_a` and `local_frame_b`.
+  a joint's attachment frame on each body. The getters return a `b2d.Transform`
+  with both `position` and `angle`; the setters take either field alone and keep
+  the other's current value. The distance, motor, prismatic, revolute, weld and
+  wheel joint definitions take the same two frames as `local_frame_a` and
+  `local_frame_b`, where an omitted field keeps its default.
 - On a motor joint, `b2d.joint.get_linear_velocity`,
   `b2d.joint.set_linear_velocity`, `b2d.joint.get_angular_velocity` and
   `b2d.joint.set_angular_velocity` drive the joint, and
@@ -991,8 +996,11 @@ accessors Box2D 3.2 introduces:
 
 `model.cancel` takes an optional second argument, a `model.CancelOptions` table.
 Its `layer` cancels only that animation layer, without a fade-out and without
-calling its completion callback; omit it to cancel all animation. The [1.14.1
-`model` page](/api/defold-1.14.1/model) keeps the one-argument signature.
+calling its completion callback; omit it to cancel all animation. A `layer`
+needs the model component's address, such as `"#model"` or a `Url`: a hash names
+only the game object, so a hash cancels all animation and does not compile with
+a `layer`. The [1.14.1 `model` page](/api/defold-1.14.1/model) keeps the
+one-argument signature.
 
 ### Removed Lua APIs
 
