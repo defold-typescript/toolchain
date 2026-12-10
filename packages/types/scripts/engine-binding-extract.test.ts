@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import {
   type BindingFunction,
   extractBindings,
+  MAX_BRANCH_KEYS,
   readBindingsForTarget,
   UNBOUND_NAMESPACES,
 } from "./engine-binding-extract";
@@ -620,6 +621,11 @@ describe("returns", () => {
     returns.kinds.map((kinds) => [...kinds].sort());
 
   test("each branch's pushes land in their own return positions", () => {
+    // With `c` these fill the cap exactly, so one more counted guard passes it.
+    const flagReturns = Array.from(
+      { length: MAX_BRANCH_KEYS - 1 },
+      (_, i) => `if (flags & ${1 << i}) return 2;`,
+    ).join("\n          ");
     const dir = mkdtempSync(join(tmpdir(), "branch-returns-"));
     try {
       writeFileSync(
@@ -657,10 +663,49 @@ describe("returns", () => {
           }
           return 2;
         }
+        static int Probe_SwitchShared(lua_State* L) {
+          int k = luaL_checknumber(L, 1);
+          lua_pushstring(L, "below");
+          if (k) {
+            lua_pushboolean(L, 1);
+            return 1;
+          }
+          switch (k) {
+            case 0:
+              lua_pushnumber(L, 0);
+              break;
+          }
+          return 1;
+        }
+        static int Probe_UncountedGuards(lua_State* L) {
+          bool c = luaL_checknumber(L, 1) > 0;
+          int flags = luaL_checknumber(L, 2);
+          int s = luaL_checknumber(L, 3);
+          bool e = luaL_checknumber(L, 4) > 0;
+          bool n = luaL_checknumber(L, 5) > 0;
+          if (e) return luaL_error(L, "bad");
+          lua_pushboolean(L, c);
+          if (c) {
+            lua_pushinteger(L, 1);
+          } else {
+            lua_pushnil(L);
+          }
+          if (n) {
+            luaL_checknumber(L, 6);
+          }
+          ${flagReturns}
+          switch (s) {
+            case 0:
+              return 2;
+          }
+          return 2;
+        }
         static const luaL_reg PROBE_FUNCTIONS[] = {
           {"if_else", Probe_IfElse},
           {"early_return", Probe_EarlyReturn},
           {"negated", Probe_Negated},
+          {"switch_shared", Probe_SwitchShared},
+          {"uncounted_guards", Probe_UncountedGuards},
           {0, 0}
         };
         void ScriptProbeRegister(lua_State* L) {
@@ -669,12 +714,21 @@ describe("returns", () => {
         }`,
       );
       const returns = new Map(extractBindings(dir).functions.map((f) => [f.name, f.returns]));
-      expect([...returns.keys()].sort()).toEqual(["early_return", "if_else", "negated"]);
-      for (const name of returns.keys()) {
+      expect([...returns.keys()].sort()).toEqual([
+        "early_return",
+        "if_else",
+        "negated",
+        "switch_shared",
+        "uncounted_guards",
+      ]);
+      for (const name of ["early_return", "if_else", "negated", "uncounted_guards"]) {
         const found = returns.get(name) as BindingFunction["returns"];
         expect(found.count).toBe(2);
         expect(found.manual).toBeUndefined();
       }
+      const switchShared = returns.get("switch_shared") as BindingFunction["returns"];
+      expect(switchShared.count).toBe(1);
+      expect(switchShared.manual).toBeUndefined();
       expect(sortedKinds(returns.get("if_else") as BindingFunction["returns"])).toEqual([
         ["boolean"],
         ["nil", "number"],
@@ -684,6 +738,11 @@ describe("returns", () => {
         ["nil", "number"],
       ]);
       expect(sortedKinds(returns.get("negated") as BindingFunction["returns"])).toEqual([
+        ["boolean"],
+        ["nil", "number"],
+      ]);
+      expect(sortedKinds(switchShared)).toEqual([["boolean", "number"]]);
+      expect(sortedKinds(returns.get("uncounted_guards") as BindingFunction["returns"])).toEqual([
         ["boolean"],
         ["nil", "number"],
       ]);
