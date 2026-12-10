@@ -512,6 +512,8 @@ gone. Three things are specific to a script_api target and worth knowing:
   trailing parameter as optional without marking it `optional: true`. A target
   lists either kind of slot under `omittableSlots` (`element`, `slot`, and the
   upstream `evidence` that allows it), and the emitted declaration carries two
-  overloads, with and without it. The api-doc page and the fidelity report stay
-  as upstream wrote them. A slot the fixture no longer has fails the emit, so the
+  overloads, with and without it. The api-doc JSON and the fidelity report stay
+  as upstream wrote them, while the reference page shows both overloads, as it
+  shows every signature the declaration carries: the documented form, then the
+  one without the slot. A slot the fixture no longer has fails the emit, so the
   entry cannot go stale.

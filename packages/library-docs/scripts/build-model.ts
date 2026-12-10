@@ -2,6 +2,11 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { SymbolSignature } from "@defold-typescript/types";
 import { emitExtensionSignaturesFromDoc } from "../../cli/src/extension-emit";
+import {
+  emitScriptApiSignatures,
+  readScriptApiTargets,
+  scriptApiPage,
+} from "../../cli/src/library/sync-script-api-types";
 import { siteDirs } from "../app/lib/api-content";
 import { scriptApiPageDocs } from "../app/lib/api-surface-loader";
 
@@ -54,17 +59,26 @@ writeFileSync(
   `${JSON.stringify({ dataFolder: result.dataFolder }, null, 2)}\n`,
 );
 
-// A `.script_api` page shows the signatures `resolve` declares for its doc. The
-// emitter reads the types package's registries from disk, which the bundled site
+// A `.script_api` page shows the signatures `resolve` declares for its doc, and a
+// vendored `.script_api` library's page those the library lane declares. The
+// emitters read the types package's registries from disk, which the bundled site
 // cannot, so the build signs every page here and the loader reads the result.
 try {
-  const signatures: Record<string, SymbolSignature[]> = {};
-  const docs = [...scriptApiPageDocs(siteDirs(root))].sort(([a], [b]) =>
-    a < b ? -1 : a > b ? 1 : 0,
-  );
-  for (const [page, doc] of docs) {
-    signatures[page] = await emitExtensionSignaturesFromDoc(doc as { info: { namespace: string } });
+  const dirs = siteDirs(root);
+  const signed = new Map<string, SymbolSignature[]>();
+  const sign = (page: string, entries: SymbolSignature[]) => {
+    if (signed.has(page)) throw new Error(`.script_api page "${page}" is signed twice`);
+    signed.set(page, entries);
+  };
+  for (const [page, doc] of scriptApiPageDocs(dirs)) {
+    sign(page, await emitExtensionSignaturesFromDoc(doc as { info: { namespace: string } }));
   }
+  for (const target of readScriptApiTargets(dirs.dataDir)) {
+    sign(scriptApiPage(target), await emitScriptApiSignatures(dirs.dataDir, target));
+  }
+  const signatures = Object.fromEntries(
+    [...signed].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+  );
   writeFileSync(join(generated, "script-api-signatures.json"), `${JSON.stringify(signatures)}\n`);
 } catch (error) {
   rmSync(generated, { recursive: true, force: true });
