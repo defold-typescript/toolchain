@@ -153,23 +153,11 @@
     "reason": "the witness is a rope joint, and the Box2D v3 binding cannot create one",
     "message": "attempt to call field 'create_rope' (a nil value)"
   },
-  "b2d.joint.get_max_torque:required@v3": {
-    "outcome": "engine-error",
-    "verdict": "accepted",
-    "reason": "the witness is a friction joint, and the Box2D v3 binding cannot create one",
-    "message": "attempt to call field 'create_friction' (a nil value)"
-  },
   "b2d.joint.set_max_length:required@v3": {
     "outcome": "engine-error",
     "verdict": "accepted",
     "reason": "the witness is a rope joint, and the Box2D v3 binding cannot create one",
     "message": "attempt to call field 'create_rope' (a nil value)"
-  },
-  "b2d.joint.set_max_torque:required@v3": {
-    "outcome": "engine-error",
-    "verdict": "accepted",
-    "reason": "the witness is a friction joint, and the Box2D v3 binding cannot create one",
-    "message": "attempt to call field 'create_friction' (a nil value)"
   },
   "b2d.shape.ShapeType:distinct": {
     "outcome": "engine-error",

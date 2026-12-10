@@ -1,0 +1,46 @@
+{
+  "tag": "1.14.2",
+  "commit": "91910c486f53ff3d7bf87d3877c3f4946a5ec894",
+  "files": [
+    {
+      "path": "engine/gameobject/src/gameobject/gameobject.cpp",
+      "blobSha": "98f4c7230a9cb3cf6aee7f87cc2420eadc9e8333",
+      "sha256": "8939c2acd1e8bd491c24655d8ce831bff173f6ee619b71ca32babe85b5e7a37b"
+    },
+    {
+      "path": "engine/gamesys/proto/gamesys/camera_ddf.proto",
+      "blobSha": "baf30250b888bdca675a22852d90e6a2b9029c6a",
+      "sha256": "7ddc51b7e1c590be102bd1654135daabcdc0665294d959f481f2e7dc4d041c87"
+    },
+    {
+      "path": "engine/gamesys/proto/gamesys/gamesys_ddf.proto",
+      "blobSha": "d540c69dc7ff954faefe7c990fff60de5a7e5d39",
+      "sha256": "0fb82c850d2845ff90ab147718d01374104852ce6180888ad7cd1aa85244f6d5"
+    },
+    {
+      "path": "engine/gamesys/proto/gamesys/physics_ddf.proto",
+      "blobSha": "9455e7ce68c91f12a0857d4347a1f42d7276b5f2",
+      "sha256": "eac5cfb0f09242c9b130bade6c7a6d9c51fae7084c0acbafc2388f4f41ef468d"
+    },
+    {
+      "path": "engine/gamesys/src/gamesys/components/comp_label.cpp",
+      "blobSha": "106b1d04b3fd18d0202b37d06fe9a2afbe41db56",
+      "sha256": "1205498dacfd198ae3ea63d10364fef997beda3827828db2ad9f0cee7534e8f9"
+    },
+    {
+      "path": "engine/gamesys/src/gamesys/components/comp_model.cpp",
+      "blobSha": "4db34e466987349204236750616c001b4165c64a",
+      "sha256": "897a785e0d1bb6d02e2fe9dc0fc8c1161585a0cf6899444e6b30ef8d3cac3981"
+    },
+    {
+      "path": "engine/gamesys/src/gamesys/gamesys.cpp",
+      "blobSha": "3e45387047db80f59e15ea00214b86dc2da92914",
+      "sha256": "6e5f18f1fe1c5f859d018cb4903392230ce7f2a82e725412dfca10391021466f"
+    },
+    {
+      "path": "engine/render/src/dmsdk/render/render.h",
+      "blobSha": "f08534a2b783af08a2c2337b17c4423e20cb76c2",
+      "sha256": "df7b4a3e9b91ae999333ff7f5082347b6011d2634531bb5ecd163d34c03f6780"
+    }
+  ]
+}

@@ -576,7 +576,7 @@ describe("message field constant groups", () => {
       "set_time_step: { factor: number; mode: collectionproxy.TimeStepMode };",
     );
     expect(payloadOf(emitted, "model_animation_done")).toBe(
-      "model_animation_done: { animation_id: Hash; playback: go.Playback };",
+      "model_animation_done: { animation_id: Hash; playback: go.Playback; layer?: Hash };",
     );
     expect(payloadOf(emitted, "set_camera")).toContain("orthographic_mode?: camera.OrthoMode");
   });
@@ -589,7 +589,7 @@ describe("message field constant groups", () => {
     expect(payloadOf(emitted, "set_camera")).toContain("orthographic_mode?: number");
     // `go.Playback` is a constant-union alias row on a target with no `go.PLAYBACK` enum.
     expect(payloadOf(emitted, "model_animation_done")).toBe(
-      "model_animation_done: { animation_id: Hash; playback: go.Playback };",
+      "model_animation_done: { animation_id: Hash; playback: go.Playback; layer?: Hash };",
     );
     expect(payloadOf(emitBuiltinMessages(catalog), "set_time_step")).toBe(
       "set_time_step: { factor: number; mode: number };",

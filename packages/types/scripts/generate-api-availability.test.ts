@@ -9,7 +9,7 @@ import {
   selectCompleteVersionSurfaces,
   serializeAvailabilityArtifact,
 } from "./generate-api-availability";
-import { loadApiTargets } from "./regen";
+import { loadApiTargets, loadTargetModules } from "./regen";
 import { versionOf } from "./target-version";
 
 const AVAILABILITY_PATH = resolve(import.meta.dirname, "..", "api-availability.json");
@@ -56,18 +56,37 @@ describe("availability derivation over the committed target snapshots", () => {
   // promotion forward and none before it — asserted as the prefix property rather
   // than as a fixed version list, which only held while exactly two were tracked.
   // Per logical name: a signature that changed after the promotion splits the
-  // run across two identities, which together still cover it.
-  test("a promoted symbol carries a newest-anchored run that stops short of the oldest release", () => {
+  // run across two identities, which together still cover it. A symbol a later
+  // release removed ends its run there instead; the newest target's own
+  // reference, not the artifact, says which ones it removed.
+  test("a promoted symbol carries a contiguous run from its promotion that stops short of the oldest release", () => {
     const promoted = artifact.records.filter((r) => r.identity.namespace === "b2d.world");
     expect(promoted.length).toBeGreaterThan(0);
+    const newestTarget = selectCompleteVersionSurfaces(loadApiTargets())[0];
+    if (newestTarget === undefined) throw new Error("no committed target");
+    const newestNames = new Set(
+      loadTargetModules(newestTarget)
+        .filter((entry) => entry.namespace === "b2d.world")
+        .flatMap((entry) => (entry.doc as { elements: { name: string }[] }).elements)
+        .map((element) => element.name),
+    );
+    expect(newestNames.size).toBeGreaterThan(0);
+    let anchored = 0;
     for (const group of groupByLogicalName(promoted, artifact.versions)) {
       const run = artifact.versions.filter((version) =>
         group.overloads.some((overload) => overload.availableIn.includes(version)),
       );
-      expect(isNewestAnchoredPrefix(run)).toBe(true);
-      expect(run).toContain(NEWEST_VERSION);
+      const start = COMPLETE_VERSIONS.indexOf(run[0] as string);
+      expect(run).toEqual(COMPLETE_VERSIONS.slice(start, start + run.length));
       expect(run).not.toContain(OLDEST_VERSION);
+      if (newestNames.has(group.name)) {
+        expect(isNewestAnchoredPrefix(run)).toBe(true);
+        anchored += 1;
+      } else {
+        expect(run).not.toContain(NEWEST_VERSION);
+      }
     }
+    expect(anchored).toBeGreaterThan(0);
   });
 
   test("a genuinely removed symbol becomes availableIn:[1.12.4] (removedIn:X migration)", () => {

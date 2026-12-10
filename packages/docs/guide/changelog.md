@@ -9,6 +9,29 @@ What changed in each published `defold-typescript` toolchain release.
 > [!TIP]
 > [Upgrading the toolchain](./upgrade.md) and upgrading your [pinned Defold target](./pinning-defold-target.md) are independent moves.
 
+## v0.76.0
+
+> Summary:
+>
+> - **Defold 1.14.2 is the default API target** ([what changed](./upgrading-defold-versions.md#defold-1142)), with model animation layers, curved text and display density typed.
+> - **[Box2D v3 APIs Box2D 3.2 removes](./upgrading-defold-versions.md#removed-lua-apis)** no longer compile, such as `b2d.world.set_joint_tuning` and the motor joint's offset fields.
+
+### Breaking
+
+- **Box2D v3 APIs that Defold 1.14.2's Box2D 3.2 removes are compile errors** against the 1.14.2 surface; [Removed Lua APIs](./upgrading-defold-versions.md#removed-lua-apis) names each replacement, and `--defold-target 1.14.1` keeps them:
+  - **`b2d.joint` functions**: `b2d.joint.get_linear_offset`, `b2d.joint.set_linear_offset`, `b2d.joint.get_angular_offset`, `b2d.joint.set_angular_offset`, `b2d.joint.get_correction_factor`, `b2d.joint.set_correction_factor` and `b2d.joint.set_reference_angle`.
+  - **`b2d.world` functions**: `b2d.world.set_joint_tuning`, replaced by `b2d.joint.set_constraint_tuning` on each joint, and `b2d.world.enable_speculative`, with no replacement.
+  - **Motor joint definition**: `b2d.joint.create_motor` drops `linear_offset`, `angular_offset`, `max_force`, `max_torque` and `correction_factor` for local frames and velocity and spring fields.
+  - **World profile**: `b2d.world.get_profile` drops `merge_islands`, `prepare_stages`, `solve_constraints` and `apply_restitution`, and adds `solver_setup`, `constraints` and `restitution`.
+
+### Improved
+
+- **Defold 1.14.2 is the default API target**, so a project that pins no target compiles against it, and `--defold-target 1.14.1` keeps the previous surface. [Upgrading Defold versions](./upgrading-defold-versions.md#defold-1142) lists the engine and project changes the compiler cannot check. Its new APIs are typed:
+  - **Model animation layers**: `model.animation_layer` and `model.destroy_animation_layer`, the `layer` option of `model.play_anim` and `model.cancel`, and the optional `layer` of the `model_animation_done` message.
+  - **Curved text**: `label.set_curve` and `gui.set_curve`, the `arc_radius` and `arc_angle` properties, which `gui.get`, `gui.set` and `gui.animate` take as numbers through `gui.PROP_ARC_RADIUS` and `gui.PROP_ARC_ANGLE`, and the `z` of each text layout object.
+  - **Display density**: `window.get_display_density` and `window.get_display_density_scale`.
+  - **Box2D v3 joints**: `b2d.joint.get_local_frame_a`, `b2d.joint.set_local_frame_a`, `b2d.joint.get_local_frame_b` and `b2d.joint.set_local_frame_b`, the motor joint's velocity and spring accessors such as `b2d.joint.set_linear_velocity` and `b2d.joint.set_max_spring_force`, `b2d.joint.get_constraint_tuning` and `b2d.joint.set_constraint_tuning`, and `local_frame_a` and `local_frame_b` on joint definitions.
+
 ## v0.75.0
 
 > Summary:

@@ -77,6 +77,8 @@
     "message.physics.contact_point_info",
     "message.physics.trigger_info",
     "model.aabb",
+    "model.animation_layer_options",
+    "model.cancel_options",
     "model.play_properties",
     "on_input.action",
     "on_input.gamepad_guid_info",
@@ -503,6 +505,7 @@
       "removes": ["Hash"]
     },
     "label.get_text:param:url": { "pins": [["string", "hash", "url"]], "removes": ["Hash"] },
+    "label.set_curve:param:url": { "pins": [["string", "hash", "url"]], "removes": ["Hash"] },
     "model.get_aabb:param:url": { "pins": [["string", "hash", "url"]], "removes": ["Hash"] },
     "model.get_blend_weights:param:url": {
       "pins": [["string", "hash", "url"]],

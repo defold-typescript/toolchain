@@ -1,7 +1,7 @@
 {
   "info": {
     "namespace": "builtin_messages",
-    "version": "1.14.1",
+    "version": "1.14.2",
     "description": "Defold's built-in message ids and the payload shape each one carries."
   },
   "messages": [
@@ -461,6 +461,12 @@
           "types": ["number"],
           "optional": false,
           "doc": "Playback mode constant of the completed animation."
+        },
+        {
+          "name": "layer",
+          "types": ["hash"],
+          "optional": false,
+          "doc": "Hashed name of the layer for layered playback; absent for base playback."
         }
       ]
     },

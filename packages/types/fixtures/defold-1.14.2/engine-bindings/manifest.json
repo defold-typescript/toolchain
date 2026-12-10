@@ -1,0 +1,400 @@
+{
+  "tag": "1.14.2",
+  "commit": "91910c486f53ff3d7bf87d3877c3f4946a5ec894",
+  "files": [
+    {
+      "path": "engine/crash/src/script_crash.cpp",
+      "blobSha": "b975d2275840cebed583bf9531fd4e60e7a96d36",
+      "sha256": "29df1f2a7701cd7ed9ee36bcc8d844ab304211b7443c384806606167764e8636"
+    },
+    {
+      "path": "engine/engine/src/script/script_engine.cpp",
+      "blobSha": "9aa41ba04bc2f4a399633a850ca360904a38049a",
+      "sha256": "9815b5349497842b8a76c6e3b02c5915d7050e57c2f3008dc6a65e37f1e69c40"
+    },
+    {
+      "path": "engine/gameobject/src/gameobject/comp_script.cpp",
+      "blobSha": "b25aa9ea5402772170e72183cf50f5c99105ca37",
+      "sha256": "1f303ea631243b262e58a644fe5c71d246861845ce7fdde39d19c6a7245b26dc"
+    },
+    {
+      "path": "engine/gameobject/src/gameobject/gameobject_props_lua.cpp",
+      "blobSha": "13ab419b6465a0b03c69cb99b48c54df25d226e9",
+      "sha256": "c30cc0344dbadce292d9182f8fed0f1a03b733c5ac1ab1c37a21e2307a083ff4"
+    },
+    {
+      "path": "engine/gameobject/src/gameobject/gameobject_script.cpp",
+      "blobSha": "7dc96025ce27468c599dcf0092a1cfe8823390c4",
+      "sha256": "85474e46313767daf661a714ade147adccbfce1aa0207c4f39fbc28bf769255b"
+    },
+    {
+      "path": "engine/gameobject/src/gameobject/gameobject_script_util.cpp",
+      "blobSha": "a3de54572d34a2af617ed64355cb64ddc36addf5",
+      "sha256": "b565a5dc8d31fc7f5cbb04ca9eb172507894c988a5b2dd89f0aa571868edbf7f"
+    },
+    {
+      "path": "engine/gamesys/src/gamesys/gamesys_script.cpp",
+      "blobSha": "35e6992e463920ac02719bf982a00a86fde4cba1",
+      "sha256": "f80e4972b2cdf86a002742fe802b0975274de8ad6c2f88e98806940ca814a139"
+    },
+    {
+      "path": "engine/gamesys/src/gamesys/scripts/box2d/script_box2d.cpp",
+      "blobSha": "15ee5269e41b8107cd3f9cbf0416ff4932b8e8f0",
+      "sha256": "0dcbdead9d3c07a0af8c44ae56be99bd266e27dc1ef9b6d57f659c42ef5a3bb2"
+    },
+    {
+      "path": "engine/gamesys/src/gamesys/scripts/box2d/v2/script_box2d_body_v2.cpp",
+      "blobSha": "c47e5cf56b1882137b321b8ce2f63ff3fcf3e086",
+      "sha256": "84c04df46498d13079b4cbe2b2e16e696059d982e64eea36121308d2fad044c1"
+    },
+    {
+      "path": "engine/gamesys/src/gamesys/scripts/box2d/v2/script_box2d_fixture_v2.cpp",
+      "blobSha": "2674734930317b162eca0c2f4688a039c1fb16a3",
+      "sha256": "9db6c1e5ecc0ad0bd4203e065eb960c25a9508be0368cfbf1749bfabb8d3d7a4"
+    },
+    {
+      "path": "engine/gamesys/src/gamesys/scripts/box2d/v2/script_box2d_joint_v2.cpp",
+      "blobSha": "0df8206764fcc295d8b50d733c8b4697141ef21a",
+      "sha256": "a52269b0775185668c1507b5e3072f1dd9099bc064ce0cdf279c1722503d4f78"
+    },
+    {
+      "path": "engine/gamesys/src/gamesys/scripts/box2d/v2/script_box2d_shape_v2.cpp",
+      "blobSha": "78184ef4877bf62137dbec70275a8465605895f6",
+      "sha256": "35fe71404a9855014d7d9b4f732c648d900a299b0dece08322133f9352961fe3"
+    },
+    {
+      "path": "engine/gamesys/src/gamesys/scripts/box2d/v2/script_box2d_world_v2.cpp",
+      "blobSha": "72eb3f0671a174a40a44c1f002892ffb3ab59dee",
+      "sha256": "9eeb498d4287d2fffe9b3ec69dc6205c20cba0974b2311e71b42715900e7c253"
+    },
+    {
+      "path": "engine/gamesys/src/gamesys/scripts/box2d/v3/script_box2d_body_v3.cpp",
+      "blobSha": "703ad03d39320e7bc777cacb0c87254e36782bb4",
+      "sha256": "e0dc4431ccda780e4edb3912eac2854fde5c728cec4ed491302d62ce8f110c44"
+    },
+    {
+      "path": "engine/gamesys/src/gamesys/scripts/box2d/v3/script_box2d_chain_v3.cpp",
+      "blobSha": "f6b926a057e4280e72e92edf1748bec92b9652ca",
+      "sha256": "991302d1e96bf7a429facad87bb4736eddbb33358ef62920a4b5fdae7198939d"
+    },
+    {
+      "path": "engine/gamesys/src/gamesys/scripts/box2d/v3/script_box2d_joint_v3.cpp",
+      "blobSha": "c3e76e4a6cf5c603b983f583be391933ccb02b88",
+      "sha256": "a62929622c280ff4975a8ca4a39564aa0e53b8e021899d6102a1b28a363b2ef5"
+    },
+    {
+      "path": "engine/gamesys/src/gamesys/scripts/box2d/v3/script_box2d_shape_v3.cpp",
+      "blobSha": "647b3a5d9220a7b1db6bd7add3ffa97ae2636081",
+      "sha256": "a0a9df054b4ea186258ddf36299e81a46526f8633120f0b80efa40bdb096f35d"
+    },
+    {
+      "path": "engine/gamesys/src/gamesys/scripts/box2d/v3/script_box2d_world_v3.cpp",
+      "blobSha": "e94b51c26de40bf22241e01ae6506bace8da5aa0",
+      "sha256": "af1e4097e712f92e10b47403f14a07743c7e7e4379b10feb013122a0efda9e27"
+    },
+    {
+      "path": "engine/gamesys/src/gamesys/scripts/bullet3d/script_bullet3d.cpp",
+      "blobSha": "890a5bd851e62af25872b072b6e8057cde394671",
+      "sha256": "dd02552700888dad45e90497f2ed9b5b7a3143c2f9315996e3e6d121dd2af602"
+    },
+    {
+      "path": "engine/gamesys/src/gamesys/scripts/bullet3d/script_bullet3d_collision_object.cpp",
+      "blobSha": "d73027017337f7d986055b840c8969f07cfcaa52",
+      "sha256": "b5a456ec2a3b94ba930a169a909c1d7e98bb1348b78df0fb11ea6c044c99c0bd"
+    },
+    {
+      "path": "engine/gamesys/src/gamesys/scripts/bullet3d/script_bullet3d_constraint.cpp",
+      "blobSha": "478621d8528e4db16cf6e7550314ce8a7c33835b",
+      "sha256": "6422d8ea292ffd32a6631ca50204c7c879e2ad9162cfcb2e2af9d5e0f8f0a3bc"
+    },
+    {
+      "path": "engine/gamesys/src/gamesys/scripts/bullet3d/script_bullet3d_rigid_body.cpp",
+      "blobSha": "8238c15d108f2f530efbf8eaf871a4d8cfa30802",
+      "sha256": "28b02a8fe8b2ecedccb5f112800794f1a95d0f8b7c3cafa66ef378bda61a6143"
+    },
+    {
+      "path": "engine/gamesys/src/gamesys/scripts/bullet3d/script_bullet3d_shape.cpp",
+      "blobSha": "ac6cca86468be8e264c6b18f7d55e08f06176414",
+      "sha256": "aa1ca02105c00863f3d0356e7ce107eb518bdb7db5bf542d6adc024f5b6a4351"
+    },
+    {
+      "path": "engine/gamesys/src/gamesys/scripts/bullet3d/script_bullet3d_world.cpp",
+      "blobSha": "47186351ef4aee9e9dd96d327bde06ac38fd5239",
+      "sha256": "892c71f135f7dfe862c2ba14d0cb83f93dfd89af146aead9772b95a9c6e27b69"
+    },
+    {
+      "path": "engine/gamesys/src/gamesys/scripts/script_buffer.cpp",
+      "blobSha": "05accabd477de2f38b65b4d2b22c533eff4a412e",
+      "sha256": "9c74a08b7aa39afe4f88c26f78b9bf11fd162b67bc5b0c270f85a523568f7b22"
+    },
+    {
+      "path": "engine/gamesys/src/gamesys/scripts/script_collection_factory.cpp",
+      "blobSha": "3c6cd63102a0794a7ceb93d653e7112ab3bfbccb",
+      "sha256": "19be3742037721011b2bbecf7fed445261fc91bd58a5729da40809fbd9e9c82c"
+    },
+    {
+      "path": "engine/gamesys/src/gamesys/scripts/script_collectionproxy.cpp",
+      "blobSha": "8492d30c46f25b5cfe718c4f683cb8abbfe8339a",
+      "sha256": "9faa771335aad10970cf904252d5faae977962c407f2fa93e44b1dd0514a8561"
+    },
+    {
+      "path": "engine/gamesys/src/gamesys/scripts/script_compute.cpp",
+      "blobSha": "0af2485e72253c3a1482d871459ace50e0d7c4c7",
+      "sha256": "8cc9837a6e761cc8ed883721cf86d0cc3d90040add4d279640ff08703d3fa9f0"
+    },
+    {
+      "path": "engine/gamesys/src/gamesys/scripts/script_factory.cpp",
+      "blobSha": "f59dee8fb4f2c4baa0b38bf9131386e567171d4e",
+      "sha256": "df20de4ae9494abf875e71f468b56b732add418c770f745aaeb79d0b0affbfbb"
+    },
+    {
+      "path": "engine/gamesys/src/gamesys/scripts/script_font.cpp",
+      "blobSha": "776203736065c7b7a61a270d6edc260013e18bb4",
+      "sha256": "2a02fa3ac408c39d0c940a69a46574102814f1ce81fcc24f3a829a58d11706bd"
+    },
+    {
+      "path": "engine/gamesys/src/gamesys/scripts/script_http.cpp",
+      "blobSha": "d4de2410565a3f256f9f12b79f474e18edfd8e28",
+      "sha256": "e043e1e671272e4bead005dce1cb38475a95b89e4aabb9cfeade852d6c1c1765"
+    },
+    {
+      "path": "engine/gamesys/src/gamesys/scripts/script_http_js.cpp",
+      "blobSha": "3d23b64da5d260b4c720e9f87354546288b7cbd9",
+      "sha256": "8cfd31ede9b9b51a8d5ca258eb810008bff445f63ca1cc0a9d183ffab33be1d4"
+    },
+    {
+      "path": "engine/gamesys/src/gamesys/scripts/script_image.cpp",
+      "blobSha": "7806d82438338668846cf93623bbb831da1da5c4",
+      "sha256": "f8338b290eec8d80e84a830951ab24eff40dfa47b3deeafa79823ffd980b5120"
+    },
+    {
+      "path": "engine/gamesys/src/gamesys/scripts/script_label.cpp",
+      "blobSha": "dd5869cc6de9fcd5c880fca4f6a1250de1fef0bf",
+      "sha256": "c4b8cb7fe7e3687a3b1a3a21882fc3b8b181145ad57fd04c252d9cd00870eeaa"
+    },
+    {
+      "path": "engine/gamesys/src/gamesys/scripts/script_material.cpp",
+      "blobSha": "38544bed7a222319c59da26f15fb238ccc8c885d",
+      "sha256": "c4208fa25b26d9a8584dc573081614af1ae81eb4d2a01d317fc752a8e8189b5a"
+    },
+    {
+      "path": "engine/gamesys/src/gamesys/scripts/script_model.cpp",
+      "blobSha": "255e625d115b1408aedf81d1c9136ad8ac8be298",
+      "sha256": "96ebfd860a659327997c6c5892cd813ff1abc878557f945ebfb9e2e98a3f4ad7"
+    },
+    {
+      "path": "engine/gamesys/src/gamesys/scripts/script_particlefx.cpp",
+      "blobSha": "0bed866dcd5865c8c18b0cac6801385d7139a81b",
+      "sha256": "3950c2efdad304ebff96d43f411c5b7226e9b06feb956897d02e8378db4d5e6c"
+    },
+    {
+      "path": "engine/gamesys/src/gamesys/scripts/script_physics.cpp",
+      "blobSha": "9d50c7d5bb8e68ca648f7339217ee9ec00a13aee",
+      "sha256": "d1eaf5e76f2781612c7b516313b4d9dce88c8acb983eb65c754cb6586ab730ce"
+    },
+    {
+      "path": "engine/gamesys/src/gamesys/scripts/script_resource.cpp",
+      "blobSha": "e0844e4452c3b2ad603d05903244137c2bd797bb",
+      "sha256": "4f9c6165a827c9517f1d29d17f3e0118cecab3d624f588989545c968c6f21a42"
+    },
+    {
+      "path": "engine/gamesys/src/gamesys/scripts/script_sound.cpp",
+      "blobSha": "2c99f42eba00e1937b32cb9ebfb1da3514dbcc48",
+      "sha256": "afe5be2d3d20fee6affa9563ea2b0f4d04f7faa25cd0fcf91cedd568c18f4597"
+    },
+    {
+      "path": "engine/gamesys/src/gamesys/scripts/script_sprite.cpp",
+      "blobSha": "912ab5749d92e1839eae0fc967fb1997cd401a78",
+      "sha256": "edd87a83ca56025d56d3685d61b2ed126f8b74e112388147d8b864becdd2d427"
+    },
+    {
+      "path": "engine/gamesys/src/gamesys/scripts/script_sys_gamesys.cpp",
+      "blobSha": "d656dd6539754c6f1bd179ecb8b702ccb64300ca",
+      "sha256": "481369d78fc90d305310372a29f554a228c1a4d2193705f74128221ceb56f35b"
+    },
+    {
+      "path": "engine/gamesys/src/gamesys/scripts/script_tilemap.cpp",
+      "blobSha": "f7fecd219d94b74c1c5620af8785e5cde6c7eea7",
+      "sha256": "e1d5494660c8092bfc9278e3f200e897f7055f9b90272a1bcca4f00a7c06e555"
+    },
+    {
+      "path": "engine/gamesys/src/gamesys/scripts/script_window.cpp",
+      "blobSha": "bde082fe775d36e45aececa193d38ea81a96f57a",
+      "sha256": "11de88b473a5300f541878fc66d9a8edb420744536c1702ae1827e72f681ea93"
+    },
+    {
+      "path": "engine/gui/src/gui_script.cpp",
+      "blobSha": "9af2239d5cfe54d1eb3d3e38665a5028f69f1e69",
+      "sha256": "f9c8cdb89f5df51ac941083a60a77a88f855e9612eafa38a8de8662a444774fe"
+    },
+    {
+      "path": "engine/liveupdate/src/script_liveupdate.cpp",
+      "blobSha": "c59746567041a3a418ac051ed5573110d5d67149",
+      "sha256": "6f57a284913b580296ccd22a6e92d2d0b09d631cb10bf9e38bf9bbdb15889cf9"
+    },
+    {
+      "path": "engine/profiler/src/profiler.cpp",
+      "blobSha": "56c9f8b772071ac11e4d70d6ce58e843210c02f1",
+      "sha256": "b3fe516263831c784f3f42cf777333e2789192e9ee483ba59445d59194224b0c"
+    },
+    {
+      "path": "engine/record/src/record/record_script_extension.cpp",
+      "blobSha": "920828eaf103dc819cfc7fe7cd1a2fdc5c80c2e6",
+      "sha256": "85145b3acbaee16059d27b2482af6ebe722094531a82dbc0cde4a1eb02f796f0"
+    },
+    {
+      "path": "engine/render/src/render/render_script.cpp",
+      "blobSha": "df05142ee30887b756f82925a47f0b362afd0590",
+      "sha256": "8bd7375b6ba38053c5e65d0d6988827fe6af7a4669e91670352c62b77085d8e2"
+    },
+    {
+      "path": "engine/render/src/render/render_script_camera.cpp",
+      "blobSha": "b5abae4accb281f67277894c4675b443119317a1",
+      "sha256": "51780c4136b02c238f00e8f37179807f6b185a0c7a80fa0756ef88f8e3d255f2"
+    },
+    {
+      "path": "engine/script/src/luasocket/except.c",
+      "blobSha": "002e701068efba4ebe6c9e4969f0bf80d834120a",
+      "sha256": "0243d84fbbd01cd9c8c437e7d6fa651c9d02cda8ab6bffebfb3eae0db8abe3f6"
+    },
+    {
+      "path": "engine/script/src/luasocket/luasocket.c",
+      "blobSha": "0596315920852eb522c9018b00c393f67cd02363",
+      "sha256": "0d6632d082e1790e2175d1aff21a8b22a8870e0bd4f66ba0337e65d188782c3f"
+    },
+    {
+      "path": "engine/script/src/script.cpp",
+      "blobSha": "87007aa3096409d3a7037b0c12431288da962d17",
+      "sha256": "ca840f6ead896c7d7844def9ef457a2aa7016666d0e02749281af36950428dce"
+    },
+    {
+      "path": "engine/script/src/script_asan.cpp",
+      "blobSha": "7557a0ec0f4bd806d3bb081de63359d39bc45f8b",
+      "sha256": "c109a86b7c523dd0480dc66aae094e296be1060eee7ba7b046318117772f191f"
+    },
+    {
+      "path": "engine/script/src/script_bitop.cpp",
+      "blobSha": "b294a6c1005ab6d9548a352d5dc13d5b4101d18a",
+      "sha256": "51bfe5489889a5fb90ff83509ce4943bbb5d03527b262b1be7581407a0e2c544"
+    },
+    {
+      "path": "engine/script/src/script_ddf.cpp",
+      "blobSha": "91c09bc677caf56e9fa1164841d616847685cddc",
+      "sha256": "9c1c8cd496e9a3c820d12550d4194ea215e3446b77da363756827a110d6eea50"
+    },
+    {
+      "path": "engine/script/src/script_graphics.cpp",
+      "blobSha": "43402c9182bf3d34974a21b710ccb488cdce6ae1",
+      "sha256": "9434a4c59237c386957d462fce648948218029eda41097b33a323f51b3a37e22"
+    },
+    {
+      "path": "engine/script/src/script_hash.cpp",
+      "blobSha": "253af599082fc6e54e029fcc0592ffac1910adf1",
+      "sha256": "0d76c65543191cc9866615ba37109e77f430a216c98dedf474d4f546f9f9ed10"
+    },
+    {
+      "path": "engine/script/src/script_html5.cpp",
+      "blobSha": "e8c4fec3927042098fdd5212649a4525913c5a77",
+      "sha256": "a0c1fbb55c6655d45a030cbdd705cc32f78b6a5f624542ac7be102bbbd5956a3"
+    },
+    {
+      "path": "engine/script/src/script_html5_js.cpp",
+      "blobSha": "bb25d899bea7769d192e724b0154244b76b55bb7",
+      "sha256": "42eea1b18a557ce9dd507eff3c1a88ab713d2a5eb3e5b3b1a60190ee3cc61f07"
+    },
+    {
+      "path": "engine/script/src/script_json.cpp",
+      "blobSha": "e200022a562380c3365e23fd567eac03a47b75b1",
+      "sha256": "009d053675fb47b92ac3223036ae6800ba30cf52e13e69862e91de1ab1b0a22e"
+    },
+    {
+      "path": "engine/script/src/script_json_decode.cpp",
+      "blobSha": "6c6a07777d2ffe08faff9c19f5a831707b014f4d",
+      "sha256": "deecac83e20f6c0481a14afaf642d7046c02e6a8508836523031227d975cd9b4"
+    },
+    {
+      "path": "engine/script/src/script_json_encode.cpp",
+      "blobSha": "8c3daf196d38d398981312a7dad37824d6d97bd2",
+      "sha256": "eddd569889cf430318330b0c62f529004071106d84bf5235ab7763dd3119d5b5"
+    },
+    {
+      "path": "engine/script/src/script_luasocket.cpp",
+      "blobSha": "b9fe287016025c631d6d86ccbe1f9ea09e7127e2",
+      "sha256": "889345c46384cd17a76a30991fe6d97f529497191acc64fa73f899de818398ef"
+    },
+    {
+      "path": "engine/script/src/script_module.cpp",
+      "blobSha": "5178c9d5474feebd0530ba7167379aa1c4a10103",
+      "sha256": "cd11b30e708904c7d8b7b48a7ea1a7f7ac313c1d04f78bc16562b12004600b75"
+    },
+    {
+      "path": "engine/script/src/script_msg.cpp",
+      "blobSha": "8f0270eea52467f0aa6fd78f58c76c8675e465cb",
+      "sha256": "089d40349a4f6241743580801fe38d9704f0ba1bb66a666d013ab6ad850a73d2"
+    },
+    {
+      "path": "engine/script/src/script_sys.cpp",
+      "blobSha": "0e9e05b397a201201726ca90abe2d4e37bc4e2b8",
+      "sha256": "fa5873e3bd6eadb10133115d5965f4d889a64a82ae7d2249679b26fc9ebcaf63"
+    },
+    {
+      "path": "engine/script/src/script_table.cpp",
+      "blobSha": "dcf3e428c5735404c890075b82b10866f98f0e46",
+      "sha256": "03b5249bc9f09dad035b460a143e6edd071d2f72ff6e01ab14576db0d58b948b"
+    },
+    {
+      "path": "engine/script/src/script_timer.cpp",
+      "blobSha": "76834d3f8df07ba5378fbe2d2adb31b2886f8265",
+      "sha256": "0cd3b722411122f32613dad73a7a5c313a4e3eb5b7bcaf83c1fbc861978bbe74"
+    },
+    {
+      "path": "engine/script/src/script_types.cpp",
+      "blobSha": "8f95e296963ca6e4fb02304bdf33f01f81268cda",
+      "sha256": "a9a261cf7fa312df7a0e995be458594f1b66a0bcb0ee9df62df814de5d0b226e"
+    },
+    {
+      "path": "engine/script/src/script_vmath.cpp",
+      "blobSha": "0f161b747860db0c36526652f2df9b2f925fa7de",
+      "sha256": "79186ed2a9eb0d5bfc2d2c9878a3eb551cf4209b22dea73901ca16ee8a3138ee"
+    },
+    {
+      "path": "engine/script/src/script_zlib.cpp",
+      "blobSha": "451d9db550c7dc60b92e88d358b96fd218ddb786",
+      "sha256": "8708e3b1190d447e53f303cb46cd11ff8f407e6802e28a6b18f2d35d11465927"
+    }
+  ],
+  "evidence": [
+    {
+      "path": "engine/gameobject/src/gameobject/gameobject.cpp",
+      "blobSha": "98f4c7230a9cb3cf6aee7f87cc2420eadc9e8333"
+    },
+    {
+      "path": "engine/gamesys/proto/gamesys/camera_ddf.proto",
+      "blobSha": "baf30250b888bdca675a22852d90e6a2b9029c6a"
+    },
+    {
+      "path": "engine/gamesys/proto/gamesys/gamesys_ddf.proto",
+      "blobSha": "d540c69dc7ff954faefe7c990fff60de5a7e5d39"
+    },
+    {
+      "path": "engine/gamesys/proto/gamesys/physics_ddf.proto",
+      "blobSha": "9455e7ce68c91f12a0857d4347a1f42d7276b5f2"
+    },
+    {
+      "path": "engine/gamesys/src/gamesys/components/comp_label.cpp",
+      "blobSha": "106b1d04b3fd18d0202b37d06fe9a2afbe41db56"
+    },
+    {
+      "path": "engine/gamesys/src/gamesys/components/comp_model.cpp",
+      "blobSha": "4db34e466987349204236750616c001b4165c64a"
+    },
+    {
+      "path": "engine/gamesys/src/gamesys/gamesys.cpp",
+      "blobSha": "3e45387047db80f59e15ea00214b86dc2da92914"
+    },
+    {
+      "path": "engine/render/src/dmsdk/render/render.h",
+      "blobSha": "f08534a2b783af08a2c2337b17c4423e20cb76c2"
+    }
+  ]
+}

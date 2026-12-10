@@ -1153,7 +1153,9 @@ describe("annotation verdict gate", () => {
     const propKeys = Object.keys(verdicts).filter(
       (key) => key.startsWith("runtime:gui.PROP_") && key.endsWith(":value"),
     );
-    expect(propKeys).toHaveLength(26);
+    // Each `gui.PROP_*` string constant carries a too-loose and a too-narrow verdict.
+    const propConstants = [...STRING_CONSTANTS.keys()].filter((fqn) => fqn.startsWith("gui.PROP_"));
+    expect(propKeys).toHaveLength(propConstants.length * 2);
     expect(
       problemKeys(annotationVerdictProblems(mismatches, verdicts, { ...diffModel, enums })),
     ).toEqual(propKeys);

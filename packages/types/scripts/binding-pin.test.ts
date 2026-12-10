@@ -147,6 +147,28 @@ describe("bindingPinHolds", () => {
     expect(bindingPinHoldsInSource(PROBE_SOURCE, { ...PROBE, contains: "return a;" })).toBe(true);
   });
 
+  test("formerContains holds the pin on a body that shows an older spelling of contains", () => {
+    const pin = { ...PROBE, contains: "int b = 1;", formerContains: ["int a = 1;"] };
+    expect(bindingPinHoldsInSource(PROBE_SOURCE, pin)).toBe(true);
+    expect(bindingPinHoldsInSource(PROBE_SOURCE.replace("int a", "int b"), pin)).toBe(true);
+    expect(bindingPinHoldsInSource(PROBE_SOURCE.replace("int a", "int c"), pin)).toBe(false);
+    expect(bindingPinHoldsInSource(PROBE_SOURCE, { ...pin, lacks: "return a;" })).toBe(false);
+  });
+
+  test("formerContains without contains, or beside a guard, throws", () => {
+    expect(() =>
+      bindingPinHoldsInSource(PROBE_SOURCE, { ...PROBE, formerContains: ["int a = 1;"] }),
+    ).toThrow(/Probe.*formerContains/);
+    expect(() =>
+      bindingPinHoldsInSource(PROBE_SOURCE, {
+        ...PROBE,
+        contains: "int b = 1;",
+        formerContains: ["int a = 1;"],
+        guard: "X",
+      }),
+    ).toThrow(/Probe.*formerContains/);
+  });
+
   test("opensWith refuses a run a preprocessor conditional splits", () => {
     const conditional =
       "static int Probe(lua_State* L) { int a = 1;\n#ifdef X\n#else\nint b = 2;\n#endif\nreturn a; }";

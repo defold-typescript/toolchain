@@ -295,7 +295,8 @@ function physicsEventPush(cFunction: string, body: string): CorrectionPins {
     binding: {
       file: "gamesys/src/gamesys/scripts/script_physics.cpp",
       cFunction,
-      contains: `dmScript::PushHash(L, ${body}->m_Group);`,
+      contains: `PushPhysicsGroupHash(L, ${body}->m_Group, hashes);`,
+      formerContains: [`dmScript::PushHash(L, ${body}->m_Group);`],
     },
   };
 }
@@ -353,6 +354,14 @@ export const MESSAGE_ENGINE_CORRECTIONS: readonly MessageEngineCorrection[] = [
     name: "play_animation",
     fields: ["offset", "playback_rate"],
     evidence: `gamesys/proto/gamesys/sprite_ddf.proto:PlayAnimation declares both optional with defaults 0 and 1, comp_sprite.cpp:CompSpriteOnMessage passes both to PlayAnimation, and ${SCRIPT_DDF_DEFAULTS}`,
+  },
+  {
+    kind: "optional",
+    origin: "model",
+    name: "model_animation_done",
+    fields: ["layer"],
+    evidence:
+      "gamesys/src/gamesys/scripts/script_model.cpp:ModelAnimationDoneDecoder sets layer to nil when m_Layer is 0, as dmRig::GetAnimationLayerName leaves it for base playback in ScriptModelAnimationCallback",
   },
   {
     kind: "optional",

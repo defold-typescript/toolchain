@@ -187,6 +187,37 @@ describe("versioned API surface — consumer tsconfig proof", () => {
     }
   });
 
+  test("committed defold-1.14.1 rejects the text-arc node properties 1.14.2 adds", async () => {
+    const target = loadApiTargets().find((candidate) => candidate.id === "defold-1.14.1");
+    if (!target) throw new Error("no defold-1.14.1 target");
+    const root = mkdtempSync(resolve(PACKAGE_ROOT, "mat-proof-"));
+    try {
+      await materializeVersionedSurface(target, {
+        destDir: resolve(root, "versions", "defold-1.14.1"),
+      });
+      const tsconfigPath = writeProofConfig(
+        root,
+        [
+          "export {};",
+          'const node = gui.get_node("text");',
+          'const _leading: number = gui.get(node, "leading");',
+          "void _leading;",
+          "// @ts-expect-error arc_angle is first a node property in 1.14.2",
+          'gui.set(node, "arc_angle", 1);',
+          "// @ts-expect-error arc_radius is first a node property in 1.14.2",
+          'gui.get(node, "arc_radius");',
+          "",
+        ].join("\n"),
+        "defold-1.14.1",
+      );
+      const { exitCode, output } = typecheck(tsconfigPath);
+      if (exitCode !== 0) throw new Error(`defold-1.14.1 text-arc proof failed:\n${output}`);
+      expect(exitCode).toBe(0);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   test("defold-1.12.4 window events are exactly the WINDOW_EVENT_* constants its window namespace declares", async () => {
     const target = loadApiTargets().find((candidate) => candidate.id === "defold-1.12.4");
     if (!target) throw new Error("no defold-1.12.4 target");

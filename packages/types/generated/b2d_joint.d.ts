@@ -12,13 +12,21 @@ declare global {
      */
     interface DistanceDefinition {
       /**
-       * Local anchor on the first body.
+       * Local anchor on the first body (Box2D v2).
        */
       local_anchor_a?: Vector3;
       /**
-       * Local anchor on the second body.
+       * Local anchor on the second body (Box2D v2).
        */
       local_anchor_b?: Vector3;
+      /**
+       * Local joint frame on the first body (Box2D v3).
+       */
+      local_frame_a?: b2d.Transform;
+      /**
+       * Local joint frame on the second body (Box2D v3).
+       */
+      local_frame_b?: b2d.Transform;
       /**
        * Rest length.
        */
@@ -116,32 +124,60 @@ declare global {
      */
     interface MotorDefinition {
       /**
-       * Linear target offset.
+       * Local joint frame on the first body.
        */
-      linear_offset?: Vector3;
+      local_frame_a?: b2d.Transform;
       /**
-       * Angular target offset.
+       * Local joint frame on the second body.
        */
-      angular_offset?: number;
+      local_frame_b?: b2d.Transform;
       /**
-       * Maximum motor force.
+       * Target relative linear velocity.
        */
-      max_force?: number;
+      linear_velocity?: Vector3;
       /**
-       * Maximum motor torque.
+       * Target relative angular velocity in radians per second.
        */
-      max_torque?: number;
+      angular_velocity?: number;
       /**
-       * Position correction factor.
+       * Maximum velocity motor force. Defaults to zero.
        */
-      correction_factor?: number;
+      max_velocity_force?: number;
+      /**
+       * Maximum velocity motor torque. Defaults to zero.
+       */
+      max_velocity_torque?: number;
+      /**
+       * Linear spring frequency.
+       */
+      linear_hertz?: number;
+      /**
+       * Linear spring damping ratio.
+       */
+      linear_damping_ratio?: number;
+      /**
+       * Maximum spring force. Defaults to zero.
+       */
+      max_spring_force?: number;
+      /**
+       * Angular spring frequency.
+       */
+      angular_hertz?: number;
+      /**
+       * Angular spring damping ratio.
+       */
+      angular_damping_ratio?: number;
+      /**
+       * Maximum spring torque. Defaults to zero.
+       */
+      max_spring_torque?: number;
       /**
        * Whether connected bodies collide.
        */
       collide_connected?: boolean;
     }
     /**
-     * Box2D mouse-joint definition
+     * Box2D v2 mouse-joint definition
      */
     interface MouseDefinition {
       /**
@@ -178,19 +214,27 @@ declare global {
      */
     interface PrismaticDefinition {
       /**
-       * Local anchor on the first body.
+       * Local anchor on the first body (Box2D v2).
        */
       local_anchor_a?: Vector3;
       /**
-       * Local anchor on the second body.
+       * Local anchor on the second body (Box2D v2).
        */
       local_anchor_b?: Vector3;
       /**
-       * Local translation axis on the first body.
+       * Local joint frame on the first body (Box2D v3). Its x-axis defines the translation or suspension axis.
+       */
+      local_frame_a?: b2d.Transform;
+      /**
+       * Local joint frame on the second body (Box2D v3). Relative frame angles replace reference_angle.
+       */
+      local_frame_b?: b2d.Transform;
+      /**
+       * Local translation axis on the first body (Box2D v2).
        */
       local_axis_a?: Vector3;
       /**
-       * Reference angle.
+       * Reference angle (Box2D v2).
        */
       reference_angle?: number;
       /**
@@ -284,15 +328,23 @@ declare global {
      */
     interface RevoluteDefinition {
       /**
-       * Local anchor on the first body.
+       * Local anchor on the first body (Box2D v2).
        */
       local_anchor_a?: Vector3;
       /**
-       * Local anchor on the second body.
+       * Local anchor on the second body (Box2D v2).
        */
       local_anchor_b?: Vector3;
       /**
-       * Reference angle.
+       * Local joint frame on the first body (Box2D v3).
+       */
+      local_frame_a?: b2d.Transform;
+      /**
+       * Local joint frame on the second body (Box2D v3). Relative frame angles replace reference_angle.
+       */
+      local_frame_b?: b2d.Transform;
+      /**
+       * Reference angle (Box2D v2).
        */
       reference_angle?: number;
       /**
@@ -370,15 +422,23 @@ declare global {
      */
     interface WeldDefinition {
       /**
-       * Local anchor on the first body.
+       * Local anchor on the first body (Box2D v2).
        */
       local_anchor_a?: Vector3;
       /**
-       * Local anchor on the second body.
+       * Local anchor on the second body (Box2D v2).
        */
       local_anchor_b?: Vector3;
       /**
-       * Reference angle.
+       * Local joint frame on the first body (Box2D v3).
+       */
+      local_frame_a?: b2d.Transform;
+      /**
+       * Local joint frame on the second body (Box2D v3). Relative frame angles replace reference_angle.
+       */
+      local_frame_b?: b2d.Transform;
+      /**
+       * Reference angle (Box2D v2).
        */
       reference_angle?: number;
       /**
@@ -423,15 +483,23 @@ declare global {
      */
     interface WheelDefinition {
       /**
-       * Local anchor on the first body.
+       * Local anchor on the first body (Box2D v2).
        */
       local_anchor_a?: Vector3;
       /**
-       * Local anchor on the second body.
+       * Local anchor on the second body (Box2D v2).
        */
       local_anchor_b?: Vector3;
       /**
-       * Local suspension axis on the first body.
+       * Local joint frame on the first body (Box2D v3). Its x-axis defines the translation or suspension axis.
+       */
+      local_frame_a?: b2d.Transform;
+      /**
+       * Local joint frame on the second body (Box2D v3).
+       */
+      local_frame_b?: b2d.Transform;
+      /**
+       * Local suspension axis on the first body (Box2D v2).
        */
       local_axis_a?: Vector3;
       /**
@@ -703,26 +771,26 @@ declare global {
      */
     function get_anchor_b(joint: Opaque<"b2Joint">): Vector3;
     /**
-     * Get weld joint angular damping ratio.
+     * Get weld or motor joint angular damping ratio.
      *
-     * @param joint - weld joint
+     * @param joint - weld or motor joint
      * @returns damping ratio
      */
     function get_angular_damping_ratio(joint: Opaque<"b2Joint">): number;
     /**
-     * Get weld joint angular frequency.
+     * Get weld or motor joint angular frequency.
      *
-     * @param joint - weld joint
+     * @param joint - weld or motor joint
      * @returns frequency in hertz
      */
     function get_angular_hertz(joint: Opaque<"b2Joint">): number;
     /**
-     * Get motor joint angular offset.
+     * Get motor joint angular velocity.
      *
      * @param joint - motor joint
-     * @returns angular offset in radians
+     * @returns angular velocity
      */
-    function get_angular_offset(joint: Opaque<"b2Joint">): number;
+    function get_angular_velocity(joint: Opaque<"b2Joint">): number;
     /**
      * Get the first body connected to a joint.
      *
@@ -745,12 +813,11 @@ declare global {
      */
     function get_collide_connected(joint: Opaque<"b2Joint">): boolean;
     /**
-     * Get motor joint correction factor.
+     * Get the stiffness of an individual joint constraint (Box2D v3).
      *
-     * @param joint - motor joint
-     * @returns correction factor
+     * @param joint - joint
      */
-    function get_correction_factor(joint: Opaque<"b2Joint">): number;
+    function get_constraint_tuning(joint: Opaque<"b2Joint">): LuaMultiReturn<[number, number]>;
     /**
      * Get the current distance joint length.
      *
@@ -857,26 +924,26 @@ declare global {
      */
     function get_limit_state(joint: Opaque<"b2Joint">): b2d.joint.LimitState;
     /**
-     * Get weld joint linear damping ratio.
+     * Get weld or motor joint linear damping ratio.
      *
-     * @param joint - weld joint
+     * @param joint - weld or motor joint
      * @returns damping ratio
      */
     function get_linear_damping_ratio(joint: Opaque<"b2Joint">): number;
     /**
-     * Get weld joint linear frequency.
+     * Get weld or motor joint linear frequency.
      *
-     * @param joint - weld joint
+     * @param joint - weld or motor joint
      * @returns frequency in hertz
      */
     function get_linear_hertz(joint: Opaque<"b2Joint">): number;
     /**
-     * Get motor joint linear offset.
+     * Get motor joint linear velocity.
      *
      * @param joint - motor joint
-     * @returns linear offset in project units
+     * @returns linear velocity
      */
-    function get_linear_offset(joint: Opaque<"b2Joint">): Vector3;
+    function get_linear_velocity(joint: Opaque<"b2Joint">): Vector3;
     /**
      * Get the local anchor on body A.
      *
@@ -898,6 +965,20 @@ declare global {
      * @returns local axis
      */
     function get_local_axis_a(joint: Opaque<"b2Joint">): Vector3;
+    /**
+     * Get the local frame on body A.
+     *
+     * @param joint - joint
+     * @returns Local frame with position (vector3) and angle (radians).
+     */
+    function get_local_frame_a(joint: Opaque<"b2Joint">): b2d.Transform;
+    /**
+     * Get the local frame on body B.
+     *
+     * @param joint - joint
+     * @returns Local frame with position (vector3) and angle (radians).
+     */
+    function get_local_frame_b(joint: Opaque<"b2Joint">): b2d.Transform;
     /**
      * Get the lower joint limit.
      *
@@ -934,12 +1015,40 @@ declare global {
      */
     function get_max_motor_torque(joint: Opaque<"b2Joint">): number;
     /**
+     * Get motor joint max spring force.
+     *
+     * @param joint - motor joint
+     * @returns max spring force
+     */
+    function get_max_spring_force(joint: Opaque<"b2Joint">): number;
+    /**
+     * Get motor joint max spring torque.
+     *
+     * @param joint - motor joint
+     * @returns max spring torque
+     */
+    function get_max_spring_torque(joint: Opaque<"b2Joint">): number;
+    /**
      * Get maximum torque.
      *
      * @param joint - friction joint
      * @returns maximum torque
      */
     function get_max_torque(joint: Opaque<"b2Joint">): number;
+    /**
+     * Get motor joint max velocity force.
+     *
+     * @param joint - motor joint
+     * @returns max velocity force
+     */
+    function get_max_velocity_force(joint: Opaque<"b2Joint">): number;
+    /**
+     * Get maximum torque.
+     *
+     * @param joint - motor joint
+     * @returns maximum torque
+     */
+    function get_max_velocity_torque(joint: Opaque<"b2Joint">): number;
     /**
      * Get the distance joint minimum length.
      *
@@ -1045,7 +1154,7 @@ declare global {
     /**
      * Get spring frequency.
      *
-     * @param joint - distance, mouse, prismatic, revolute, or wheel joint
+     * @param joint - distance, prismatic, revolute, or wheel joint
      * @returns frequency in hertz
      */
     function get_spring_hertz(joint: Opaque<"b2Joint">): number;
@@ -1106,26 +1215,26 @@ declare global {
      */
     function is_valid(joint: Opaque<"b2Joint">): boolean;
     /**
-     * Set weld joint angular damping ratio.
+     * Set weld or motor joint angular damping ratio.
      *
-     * @param joint - weld joint
+     * @param joint - weld or motor joint
      * @param ratio - damping ratio
      */
     function set_angular_damping_ratio(joint: Opaque<"b2Joint">, ratio: number): void;
     /**
-     * Set weld joint angular frequency.
+     * Set weld or motor joint angular frequency.
      *
-     * @param joint - weld joint
+     * @param joint - weld or motor joint
      * @param hertz - frequency in hertz
      */
     function set_angular_hertz(joint: Opaque<"b2Joint">, hertz: number): void;
     /**
-     * Set motor joint angular offset.
+     * Set motor joint angular velocity.
      *
      * @param joint - motor joint
-     * @param offset - angular offset in radians
+     * @param value - angular velocity
      */
-    function set_angular_offset(joint: Opaque<"b2Joint">, offset: number): void;
+    function set_angular_velocity(joint: Opaque<"b2Joint">, value: number): void;
     /**
      * Set whether connected bodies can collide.
      *
@@ -1134,12 +1243,13 @@ declare global {
      */
     function set_collide_connected(joint: Opaque<"b2Joint">, collide: boolean): void;
     /**
-     * Set motor joint correction factor.
+     * Replaces world-wide joint tuning in Box2D 3.2.
      *
-     * @param joint - motor joint
-     * @param factor - correction factor
+     * @param joint - joint
+     * @param hertz - constraint frequency in hertz
+     * @param damping_ratio - constraint damping ratio
      */
-    function set_correction_factor(joint: Opaque<"b2Joint">, factor: number): void;
+    function set_constraint_tuning(joint: Opaque<"b2Joint">, hertz: number, damping_ratio: number): void;
     /**
      * Set spring damping ratio.
      *
@@ -1185,26 +1295,40 @@ declare global {
      */
     function set_limits(joint: Opaque<"b2Joint">, lower: number, upper: number): void;
     /**
-     * Set weld joint linear damping ratio.
+     * Set weld or motor joint linear damping ratio.
      *
-     * @param joint - weld joint
+     * @param joint - weld or motor joint
      * @param ratio - damping ratio
      */
     function set_linear_damping_ratio(joint: Opaque<"b2Joint">, ratio: number): void;
     /**
-     * Set weld joint linear frequency.
+     * Set weld or motor joint linear frequency.
      *
-     * @param joint - weld joint
+     * @param joint - weld or motor joint
      * @param hertz - frequency in hertz
      */
     function set_linear_hertz(joint: Opaque<"b2Joint">, hertz: number): void;
     /**
-     * Set motor joint linear offset.
+     * Set motor joint linear velocity.
      *
      * @param joint - motor joint
-     * @param offset - linear offset in project units
+     * @param value - linear velocity
      */
-    function set_linear_offset(joint: Opaque<"b2Joint">, offset: Vector3): void;
+    function set_linear_velocity(joint: Opaque<"b2Joint">, value: Vector3): void;
+    /**
+     * Set the local frame on body A.
+     *
+     * @param joint - joint
+     * @param frame - Local frame with optional position (vector3) and angle (radians). Omitted fields are preserved.
+     */
+    function set_local_frame_a(joint: Opaque<"b2Joint">, frame: b2d.Transform): void;
+    /**
+     * Set the local frame on body B.
+     *
+     * @param joint - joint
+     * @param frame - Local frame with optional position (vector3) and angle (radians). Omitted fields are preserved.
+     */
+    function set_local_frame_b(joint: Opaque<"b2Joint">, frame: b2d.Transform): void;
     /**
      * Set maximum force.
      *
@@ -1234,12 +1358,40 @@ declare global {
      */
     function set_max_motor_torque(joint: Opaque<"b2Joint">, torque: number): void;
     /**
+     * Set motor joint max spring force.
+     *
+     * @param joint - motor joint
+     * @param value - max spring force
+     */
+    function set_max_spring_force(joint: Opaque<"b2Joint">, value: number): void;
+    /**
+     * Set motor joint max spring torque.
+     *
+     * @param joint - motor joint
+     * @param value - max spring torque
+     */
+    function set_max_spring_torque(joint: Opaque<"b2Joint">, value: number): void;
+    /**
      * Set maximum torque.
      *
      * @param joint - friction joint
      * @param torque - maximum torque
      */
     function set_max_torque(joint: Opaque<"b2Joint">, torque: number): void;
+    /**
+     * Set motor joint max velocity force.
+     *
+     * @param joint - motor joint
+     * @param value - max velocity force
+     */
+    function set_max_velocity_force(joint: Opaque<"b2Joint">, value: number): void;
+    /**
+     * Set maximum torque.
+     *
+     * @param joint - motor joint
+     * @param torque - maximum torque
+     */
+    function set_max_velocity_torque(joint: Opaque<"b2Joint">, torque: number): void;
     /**
      * Set the distance joint minimum length.
      *
@@ -1269,13 +1421,6 @@ declare global {
      */
     function set_ratio(joint: Opaque<"b2Joint">, ratio: number): void;
     /**
-     * Set weld joint reference angle.
-     *
-     * @param joint - weld joint
-     * @param angle - reference angle in radians
-     */
-    function set_reference_angle(joint: Opaque<"b2Joint">, angle: number): void;
-    /**
      * Alias for `b2d.joint.set_damping_ratio`.
      *
      * @param joint - distance, mouse, weld, or wheel joint
@@ -1285,7 +1430,7 @@ declare global {
     /**
      * Set spring frequency.
      *
-     * @param joint - distance, mouse, prismatic, revolute, or wheel joint
+     * @param joint - distance, prismatic, revolute, or wheel joint
      * @param hertz - frequency in hertz
      */
     function set_spring_hertz(joint: Opaque<"b2Joint">, hertz: number): void;

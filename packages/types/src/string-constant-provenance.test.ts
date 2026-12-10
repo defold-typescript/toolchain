@@ -55,6 +55,7 @@ function sourceProblems(text: string, source: StringConstantSource, fqn: string)
 interface Target {
   readonly id: string;
   readonly fixturesDir: string;
+  readonly modules: readonly { readonly namespace: string; readonly fixture: string }[];
 }
 
 // The targets whose engine bindings are vendored on disk.
@@ -62,23 +63,71 @@ const VENDORED = (apiTargets as { targets: readonly Target[] }).targets.filter((
   existsSync(join(PKG, target.fixturesDir, "engine-bindings")),
 );
 
+interface RefDocElement {
+  readonly type?: string;
+  readonly name?: string;
+  readonly members?: readonly { readonly name?: string }[];
+}
+
+// Whether the target's reference for `fqn`'s namespace documents it, as an
+// element or as a member of an `ENUM` element. A release older than the constant
+// never registers it, so its bindings are not asked to.
+function documents(target: Target, fqn: string): boolean {
+  const namespace = fqn.slice(0, fqn.lastIndexOf("."));
+  const module = target.modules.find((candidate) => candidate.namespace === namespace);
+  if (module === undefined) return false;
+  const path = join(PKG, target.fixturesDir, module.fixture);
+  if (!existsSync(path)) return false;
+  const doc = JSON.parse(readFileSync(path, "utf8")) as { elements?: readonly RefDocElement[] };
+  return (doc.elements ?? []).some(
+    (element) =>
+      element.name === fqn ||
+      (element.type === "ENUM" && (element.members ?? []).some((member) => member.name === fqn)),
+  );
+}
+
+// Each `<target> <fqn>` pair the provenance check reads a binding for.
+const CHECKED = VENDORED.flatMap((target) =>
+  [...STRING_CONSTANTS.keys()]
+    .filter((fqn) => documents(target, fqn))
+    .map((fqn) => ({ target, fqn, key: `${target.id} ${fqn}` })),
+);
+
 describe("STRING_CONSTANTS provenance", () => {
   test("the engine bindings are vendored for at least one target", () => {
     expect(VENDORED.length).toBeGreaterThan(0);
   });
 
-  test("every vendored binding still registers each entry as a string", () => {
+  test("every vendored binding still registers each entry it documents as a string", () => {
     const problems: string[] = [];
-    for (const target of VENDORED) {
-      for (const [fqn, source] of STRING_CONSTANTS) {
-        const file = join(PKG, target.fixturesDir, "engine-bindings", source.binding);
-        const text = existsSync(file) ? readFileSync(file, "utf8") : "";
-        for (const problem of sourceProblems(text, source, fqn)) {
-          problems.push(`${target.id} ${fqn}: ${problem}`);
-        }
+    for (const { target, fqn } of CHECKED) {
+      const source = STRING_CONSTANTS.get(fqn) as StringConstantSource;
+      const file = join(PKG, target.fixturesDir, "engine-bindings", source.binding);
+      const text = existsSync(file) ? readFileSync(file, "utf8") : "";
+      for (const problem of sourceProblems(text, source, fqn)) {
+        problems.push(`${target.id} ${fqn}: ${problem}`);
       }
     }
     expect(problems).toEqual([]);
+  });
+
+  test("an entry is checked on exactly the vendored targets whose reference documents it", () => {
+    const keys = CHECKED.map(({ key }) => key);
+    expect(keys).toContain("defold-1.14.2 gui.PROP_ARC_ANGLE");
+    expect(keys).not.toContain("defold-1.14.1 gui.PROP_ARC_ANGLE");
+    const arc = new Set(["gui.PROP_ARC_RADIUS", "gui.PROP_ARC_ANGLE"]);
+    const skipped = [...STRING_CONSTANTS.keys()]
+      .filter((fqn) => !arc.has(fqn))
+      .flatMap((fqn) =>
+        VENDORED.filter((target) => !keys.includes(`${target.id} ${fqn}`)).map(
+          (target) => `${target.id} ${fqn}`,
+        ),
+      );
+    expect(skipped).toEqual([]);
+    const unchecked = [...STRING_CONSTANTS.keys()].filter(
+      (fqn) => !CHECKED.some((pair) => pair.fqn === fqn),
+    );
+    expect(unchecked).toEqual([]);
   });
 
   test("a direct entry holds only while its file stores a string push under the entry's key", () => {

@@ -496,15 +496,15 @@ declare global {
       is_chain_segment: boolean;
     }
     /**
-     * World transform for a Box2D body.
+     * Transform for a Box2D body or local joint frame.
      */
     interface Transform {
       /**
-       * World position of the body origin.
+       * Position of the body origin or local joint anchor.
        */
       position: Vector3;
       /**
-       * World rotation angle in radians.
+       * Rotation angle in radians.
        */
       angle: number;
     }
@@ -612,17 +612,13 @@ declare global {
        */
       solve: number;
       /**
-       * Island merge time.
-       */
-      merge_islands: number;
-      /**
        * Stage preparation time.
        */
-      prepare_stages: number;
+      solver_setup: number;
       /**
        * Constraint solver time.
        */
-      solve_constraints: number;
+      constraints: number;
       /**
        * Constraint preparation time.
        */
@@ -650,7 +646,7 @@ declare global {
       /**
        * Restitution time.
        */
-      apply_restitution: number;
+      restitution: number;
       /**
        * Impulse storage time.
        */

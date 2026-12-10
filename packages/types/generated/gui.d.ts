@@ -27,13 +27,17 @@ declare global {
        */
       text_length: number;
       /**
-       * unscaled lower-left x-coordinate relative to the text node's pivot
+       * local lower-left x-coordinate after arc/curve mapping
        */
       x: number;
       /**
-       * unscaled lower-left y-coordinate relative to the text node's pivot
+       * local lower-left y-coordinate after arc/curve mapping
        */
       y: number;
+      /**
+       * local lower-left z-coordinate after curve mapping; zero for flat text and arcs
+       */
+      z: number;
       /**
        * resolved object width
        */
@@ -83,7 +87,7 @@ declare global {
     type PieBounds = typeof gui.PIEBOUNDS_ELLIPSE | typeof gui.PIEBOUNDS_RECTANGLE;
     type Pivot = typeof gui.PIVOT_CENTER | typeof gui.PIVOT_E | typeof gui.PIVOT_N | typeof gui.PIVOT_NE | typeof gui.PIVOT_NW | typeof gui.PIVOT_S | typeof gui.PIVOT_SE | typeof gui.PIVOT_SW | typeof gui.PIVOT_W;
     type Playback = typeof gui.PLAYBACK_LOOP_BACKWARD | typeof gui.PLAYBACK_LOOP_FORWARD | typeof gui.PLAYBACK_LOOP_PINGPONG | typeof gui.PLAYBACK_ONCE_BACKWARD | typeof gui.PLAYBACK_ONCE_FORWARD | typeof gui.PLAYBACK_ONCE_PINGPONG;
-    type Prop = typeof gui.PROP_COLOR | typeof gui.PROP_EULER | typeof gui.PROP_FILL_ANGLE | typeof gui.PROP_INNER_RADIUS | typeof gui.PROP_LEADING | typeof gui.PROP_OUTLINE | typeof gui.PROP_POSITION | typeof gui.PROP_ROTATION | typeof gui.PROP_SCALE | typeof gui.PROP_SHADOW | typeof gui.PROP_SIZE | typeof gui.PROP_SLICE9 | typeof gui.PROP_TRACKING;
+    type Prop = typeof gui.PROP_COLOR | typeof gui.PROP_EULER | typeof gui.PROP_FILL_ANGLE | typeof gui.PROP_INNER_RADIUS | typeof gui.PROP_LEADING | typeof gui.PROP_OUTLINE | typeof gui.PROP_POSITION | typeof gui.PROP_ROTATION | typeof gui.PROP_SCALE | typeof gui.PROP_SHADOW | typeof gui.PROP_SIZE | typeof gui.PROP_SLICE9 | typeof gui.PROP_TRACKING | typeof gui.PROP_ARC_RADIUS | typeof gui.PROP_ARC_ANGLE;
     type Result = typeof gui.RESULT_DATA_ERROR | typeof gui.RESULT_OUT_OF_RESOURCES | typeof gui.RESULT_TEXTURE_ALREADY_EXISTS;
     type SafeArea = typeof gui.SAFE_AREA_BOTH | typeof gui.SAFE_AREA_LONG | typeof gui.SAFE_AREA_NONE | typeof gui.SAFE_AREA_SHORT;
     type SizeMode = typeof gui.SIZE_MODE_AUTO | typeof gui.SIZE_MODE_MANUAL;
@@ -397,6 +401,14 @@ declare global {
      */
     const PLAYBACK_ONCE_PINGPONG: number & { readonly __brand: "gui.PLAYBACK_ONCE_PINGPONG" };
     /**
+     * circular text sweep property
+     */
+    const PROP_ARC_ANGLE: string & { readonly __brand: "gui.PROP_ARC_ANGLE" };
+    /**
+     * circular text radius property
+     */
+    const PROP_ARC_RADIUS: string & { readonly __brand: "gui.PROP_ARC_RADIUS" };
+    /**
      * color property
      */
     const PROP_COLOR: string & { readonly __brand: "gui.PROP_COLOR" };
@@ -522,6 +534,8 @@ declare global {
      * - `"inner_radius"` (pie)
      * - `"leading"` (text)
      * - `"tracking"` (text)
+     * - `"arc_radius"` (text)
+     * - `"arc_angle"` (text)
      * - `"slice9"` (slice9)
      * @example
      * Start an animation of the position property of a node, then cancel parts of
@@ -817,8 +831,9 @@ declare global {
     function get_layout(): Hash;
     /**
      * Returns the sprites and links found in the text node's current layout.
-     * Each object's `x` and `y` identify its lower-left corner relative to the
-     * text node's pivot, before applying the node's scale and rotation.
+     * Each object's `x`, `y` and `z` identify its lower-left corner relative to the
+     * text node's origin after arc/curve mapping, before applying the node's scale and rotation.
+     * Flat text coordinates remain relative to the node's pivot. Width and height are layout dimensions.
      *
      * @param node - text node to inspect
      * @returns layout objects in source order. **0️⃣ `text_offset` is 0-based; passed to Defold unchanged.**
@@ -1086,6 +1101,9 @@ declare global {
      * Alters the ordering of the two supplied nodes by moving the first node
      * above the second.
      * If the second argument is `nil` the first node is moved to the top.
+     * The moved node adopts the reference node's parent, or becomes a root node
+     * if the reference is `nil`. Moving a node relative to one of its descendants
+     * raises an error and leaves the hierarchy unchanged.
      *
      * @param node - to move
      * @param reference - reference node above which the first node should be moved
@@ -1095,6 +1113,9 @@ declare global {
      * Alters the ordering of the two supplied nodes by moving the first node
      * below the second.
      * If the second argument is `nil` the first node is moved to the bottom.
+     * The moved node adopts the reference node's parent, or becomes a root node
+     * if the reference is `nil`. Moving a node relative to one of its descendants
+     * raises an error and leaves the hierarchy unchanged.
      *
      * @param node - to move
      * @param reference - reference node below which the first node should be moved
@@ -1253,6 +1274,8 @@ declare global {
     /**
      * Tests whether a coordinate is within the bounding box of a
      * node.
+     * Text with an arc or a curve uses its projected glyph-cluster bounds,
+     * including whitespace, instead of the stored rectangular size.
      *
      * @param node - node to be tested for picking
      * @param x - x-coordinate (see on_input )
@@ -1495,6 +1518,22 @@ declare global {
      * @param color - new color
      */
     function set_color(node: Opaque<"node">, color: Vector3 | Vector4): void;
+    /**
+     * Maps all lines of a text node onto the same cubic Bezier chain in local space.
+     * Their baseline offsets follow the curve's up direction. Knots use position,
+     * optional in_handle/out_handle offsets, roll_degrees (default zero), and
+     * positive uniform scale (default one). Only the first knot accepts up: the
+     * initial direction to transport, default {0, 1, 0}. Its length does not set
+     * scale. Vectors accept vector3 or {x, y, z} tables. Handles default to zero.
+     * A curve overrides arc and size; Line Break wraps at its length.
+     * Open endpoints extrapolate their tangents. Pass nil to clear the curve.
+     * Each call copies and bakes the knots; call again when the path changes.
+     *
+     * @param node - text node
+     * @param knots - ordered array of at least two knots, or nil to clear
+     * @param options - optional table with closed (boolean, default false)
+     */
+    function set_curve(node: Opaque<"node">, knots?: ({ position: Vector3 | number[]; in_handle?: Vector3 | number[]; out_handle?: Vector3 | number[]; up?: Vector3 | number[]; roll_degrees?: number; scale?: number })[], options?: { closed?: boolean }): void;
     /**
      * Sets a node to the disabled or enabled state.
      * Disabled nodes are not rendered and animations acting on them are not evaluated.

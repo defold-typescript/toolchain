@@ -14,8 +14,13 @@ import type {
 // The property name a `gui.PROP_*` constant equals: its brand suffix, lowercased.
 type PropName<P> = P extends { readonly __brand: `gui.PROP_${infer S}` } ? Lowercase<S> : never;
 
-// gui.cpp g_Properties: these four have no `.x`..`.w` sub-keys.
-type ScalarName = "inner_radius" | "fill_angle" | "leading" | "tracking";
+// gui.cpp g_Properties registers these without `.x`..`.w` sub-keys. A name is a
+// node property only where the pin's `gui.Prop` declares its constant, so a
+// release without `gui.PROP_ARC_*` declares neither arc name.
+type ScalarName = Extract<
+  PropName<gui.Prop>,
+  "inner_radius" | "fill_angle" | "leading" | "tracking" | "arc_radius" | "arc_angle"
+>;
 
 type VectorName = Exclude<PropName<gui.Prop>, ScalarName>;
 
@@ -111,7 +116,7 @@ declare global {
     /**
      * The GUI node properties and the type each one reads as. A vector
      * property reads as a vmath.vector4 and `rotation` as a vmath.quat; their
-     * `.x`..`.w` sub-keys and the four scalar properties read as a number.
+     * `.x`..`.w` sub-keys and the scalar properties read as a number.
      */
     type NodeProperties = {
       [K in
@@ -150,10 +155,13 @@ declare global {
      * - `"inner_radius"` (pie)
      * - `"leading"` (text)
      * - `"tracking"` (text)
+     * - `"arc_radius"` (text, from Defold 1.14.2)
+     * - `"arc_angle"` (text, from Defold 1.14.2)
      * - `"slice9"` (slice9)
      *
-     * Each property but the four scalars (`fill_angle`, `inner_radius`, `leading`
-     * and `tracking`) also exposes its components as `"<name>.x"` to `"<name>.w"`.
+     * Each property but the scalars (`fill_angle`, `inner_radius`, `leading`,
+     * `tracking`, `arc_radius` and `arc_angle`) also exposes its components as
+     * `"<name>.x"` to `"<name>.w"`.
      * Getting `"rotation"` returns a vmath.quat, another vector property a
      * vmath.vector4, and a component or a scalar property a single number. To get
      * a material constant, pass its name as a hash. A node property also takes
@@ -260,7 +268,7 @@ declare global {
      * degrees, set `"euler"` instead. The rotation and euler properties are
      * linked, so changing one changes the other. Every other vector property
      * takes a vmath.vector4 or a vmath.vector3, and a component such as
-     * `"position.x"` or one of the four scalar properties takes a single number.
+     * `"position.x"` or one of the scalar properties takes a single number.
      * A node property also takes an options table, which the engine ignores.
      *
      * @param node - node to set the property for
