@@ -600,13 +600,125 @@ describe("returns", () => {
   });
 
   test("a helper pushing in both arms of an if never shifts its caller onto a wrong value", () => {
-    const { kinds, manual } = binding("material", "get_constants").returns;
+    expect(binding("material", "get_constants").returns).toEqual({
+      count: 1,
+      kinds: [["table"]],
+    });
+  });
+
+  test("a helper pushing under a branch on every path leaves the position to its reason", () => {
+    const { kinds, manual } = binding("material", "get_vertex_attributes").returns;
     expect(kinds).toEqual([[]]);
-    expect(manual?.[0]?.reason).toContain("PushRenderConstant");
+    expect(manual?.[0]?.reason).toContain("PushVertexAttributeValue");
   });
 
   test("a push inside a call's arguments lands beneath the call's own push", () => {
     expect(binding("b2d.shape", "is_sensor").returns).toEqual({ count: 1, kinds: [["boolean"]] });
+  });
+
+  const sortedKinds = (returns: BindingFunction["returns"]) =>
+    returns.kinds.map((kinds) => [...kinds].sort());
+
+  test("each branch's pushes land in their own return positions", () => {
+    const dir = mkdtempSync(join(tmpdir(), "branch-returns-"));
+    try {
+      writeFileSync(
+        join(dir, "probe_script.cpp"),
+        `static int Probe_IfElse(lua_State* L) {
+          bool changed = luaL_checknumber(L, 1) > 0;
+          int v = 1;
+          lua_pushboolean(L, changed);
+          if (changed) {
+            lua_pushinteger(L, v);
+          } else {
+            lua_pushnil(L);
+          }
+          return 2;
+        }
+        static int Probe_EarlyReturn(lua_State* L) {
+          bool ok = luaL_checknumber(L, 1) > 0;
+          if (!ok) {
+            lua_pushnil(L);
+            lua_pushnil(L);
+            return 2;
+          }
+          lua_pushinteger(L, 1);
+          lua_pushinteger(L, 2);
+          return 2;
+        }
+        static int Probe_Negated(lua_State* L) {
+          bool c = luaL_checknumber(L, 1) > 0;
+          lua_pushboolean(L, c);
+          if (c) {
+            lua_pushnumber(L, 1);
+          }
+          if (!c) {
+            lua_pushnil(L);
+          }
+          return 2;
+        }
+        static const luaL_reg PROBE_FUNCTIONS[] = {
+          {"if_else", Probe_IfElse},
+          {"early_return", Probe_EarlyReturn},
+          {"negated", Probe_Negated},
+          {0, 0}
+        };
+        void ScriptProbeRegister(lua_State* L) {
+          luaL_register(L, "probe", PROBE_FUNCTIONS);
+          lua_pop(L, 1);
+        }`,
+      );
+      const returns = new Map(extractBindings(dir).functions.map((f) => [f.name, f.returns]));
+      expect([...returns.keys()].sort()).toEqual(["early_return", "if_else", "negated"]);
+      for (const name of returns.keys()) {
+        const found = returns.get(name) as BindingFunction["returns"];
+        expect(found.count).toBe(2);
+        expect(found.manual).toBeUndefined();
+      }
+      expect(sortedKinds(returns.get("if_else") as BindingFunction["returns"])).toEqual([
+        ["boolean"],
+        ["nil", "number"],
+      ]);
+      expect(sortedKinds(returns.get("early_return") as BindingFunction["returns"])).toEqual([
+        ["nil", "number"],
+        ["nil", "number"],
+      ]);
+      expect(sortedKinds(returns.get("negated") as BindingFunction["returns"])).toEqual([
+        ["boolean"],
+        ["nil", "number"],
+      ]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("imgui's value-or-nil returns read per branch in the vendored C++", () => {
+    const imgui = extractBindings(
+      join(
+        import.meta.dir,
+        "..",
+        "fixtures",
+        "upstream-extensions",
+        "github.com",
+        "defold",
+        "extension-imgui",
+        "3.1.1",
+        "imgui",
+        "src",
+      ),
+    );
+    const returnsOf = (name: string) => {
+      const found = imgui.functions.filter((f) => f.namespace === "imgui" && f.name === name);
+      expect(found).toHaveLength(1);
+      return sortedKinds((found[0] as BindingFunction).returns);
+    };
+    expect(returnsOf("input_int")).toEqual([["boolean"], ["nil", "number"]]);
+    expect(returnsOf("input_text")).toEqual([["boolean"], ["nil", "string"]]);
+    expect(returnsOf("image_load")).toEqual([
+      ["nil", "number"],
+      ["nil", "number"],
+      ["nil", "number"],
+    ]);
   });
 
   test("a return position is empty exactly when a manual reason explains it", () => {

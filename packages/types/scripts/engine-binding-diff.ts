@@ -41,8 +41,10 @@ export type MismatchRule =
   | "field-undeclared"
   | "return-count"
   // Only the extension binding oracle (`packages/cli/scripts/`) compares
-  // return kinds; `diffFunction` compares return counts alone.
+  // return kinds or whether a return position may be nil; `diffFunction`
+  // compares return counts alone.
   | "return-kind"
+  | "return-nil"
   | "missing-binding"
   | "missing-declaration"
   | "constant-missing-binding"

@@ -1,9 +1,10 @@
 /**
  * Compares, at each vendored imgui ref, the C++ the engine binding extractor
  * reads with the declaration `resolve` emits from that ref's `.script_api`,
- * `SCRIPT_API_CORRECTIONS` applied. A finding is an engine diff mismatch or a
- * `return-kind` one, keyed `<source>:<fqn>:<rule>[:<slot>]` with `<source>` the
- * vendored key, and each carries a verdict in `extension-binding-verdicts.json`.
+ * `SCRIPT_API_CORRECTIONS` applied. A finding is an engine diff mismatch, a
+ * `return-kind` one or a `return-nil` one, keyed `<source>:<fqn>:<rule>[:<slot>]`
+ * with `<source>` the vendored key, and each carries a verdict in
+ * `extension-binding-verdicts.json`.
  * Unlike the engine diff, the oracle judges the return count of every signature,
  * not of any one.
  *
@@ -94,6 +95,33 @@ export function returnKindMismatches(
   return out;
 }
 
+// Each return position where the binding may push nil and the declaration
+// gives it no nil member, or the other way round. A position the extractor
+// leaves untracked, one the declaration leaves any, and one past the declared
+// returns are not compared.
+export function returnNilMismatches(
+  binding: BindingFunction,
+  declared: DeclaredFunction,
+): Mismatch[] {
+  if (binding.returns.count === "dynamic") return [];
+  const out: Mismatch[] = [];
+  binding.returns.kinds.forEach((kinds, i) => {
+    const slot = declared.returnSlots[i];
+    if (kinds.length === 0 || slot === undefined || slot === "any") return;
+    const pushesNil = kinds.includes("nil");
+    const declaresNil = declared.returnNil[i] === true;
+    if (pushesNil === declaresNil) return;
+    out.push({
+      name: declared.name,
+      rule: "return-nil",
+      slot: String(i + 1),
+      extracted: pushesNil ? "nil" : "non-nil",
+      declared: declaresNil ? "nil" : "non-nil",
+    });
+  });
+  return out;
+}
+
 export interface EmittedSurface extends DeclaredSurface {
   readonly namespaces: readonly string[];
 }
@@ -177,7 +205,8 @@ export function returnCountMismatches(
 }
 
 // The engine diff's findings, its `return-count` replaced by the oracle's
-// every-signature rule, plus each bound function's `return-kind` findings.
+// every-signature rule, plus each bound function's `return-kind` and
+// `return-nil` findings.
 export function sourceMismatches(
   bindings: BindingExtraction,
   surface: DeclaredSurface,
@@ -190,6 +219,7 @@ export function sourceMismatches(
     if (!declaration) continue;
     found.push(...returnCountMismatches(fn, declaration));
     found.push(...returnKindMismatches(fn, declaration));
+    found.push(...returnNilMismatches(fn, declaration));
   }
   return found;
 }

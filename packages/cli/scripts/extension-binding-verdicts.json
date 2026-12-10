@@ -5,12 +5,6 @@
     "extracted": "1..1",
     "declared": "0..1"
   },
-  "github.com/defold/extension-imgui@2.14.0:imgui.drag_float:return-kind:1": {
-    "verdict": "accepted",
-    "reason": "extractor misread: the C++ pushes `lua_pushboolean(L, changed);` first, then `lua_pushnumber(L, value);` under `if (changed)` or `lua_pushnil(L);` otherwise, and the extractor reads that branch push into position 1",
-    "extracted": "number",
-    "declared": "boolean"
-  },
   "github.com/defold/extension-imgui@2.14.0:imgui.font_add_ttf_data:arity": {
     "verdict": "accepted",
     "reason": "extractor misread: `LuaToGlyphRanges(L, 5)` reads the slot only through `if (!lua_isnil(L, index))` and `lua_tointeger(L, index)`, which returns 0 (`ExtImGuiGlyphRanges_Default`) for an absent slot without raising, so a call may leave `glyph_ranges` out; the extractor reads the `lua_isnil` guard as taking nil but not absence",
@@ -23,83 +17,11 @@
     "extracted": "3..3",
     "declared": "2..3"
   },
-  "github.com/defold/extension-imgui@2.14.0:imgui.input_double:return-kind:1": {
-    "verdict": "accepted",
-    "reason": "extractor misread: the C++ pushes `lua_pushboolean(L, changed);` first, then `lua_pushnumber(L, value);` under `if (changed)` or `lua_pushnil(L);` otherwise, and the extractor reads that branch push into position 1",
-    "extracted": "number",
-    "declared": "boolean"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.input_float:return-kind:1": {
-    "verdict": "accepted",
-    "reason": "extractor misread: the C++ pushes `lua_pushboolean(L, changed);` first, then `lua_pushnumber(L, value);` under `if (changed)` or `lua_pushnil(L);` otherwise, and the extractor reads that branch push into position 1",
-    "extracted": "number",
-    "declared": "boolean"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.input_float3:return-kind:1": {
-    "verdict": "accepted",
-    "reason": "extractor misread: the C++ pushes `lua_pushboolean(L, changed);` first, then `lua_pushnumber(L, v[0]);` through `lua_pushnumber(L, v[2]);` under `if (changed)` or as many `lua_pushnil(L);` otherwise, and the extractor reads those branch pushes into position 1",
-    "extracted": "number",
-    "declared": "boolean"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.input_float4:return-kind:1": {
-    "verdict": "accepted",
-    "reason": "extractor misread: the C++ pushes `lua_pushboolean(L, changed);` first, then `lua_pushnumber(L, v[0]);` through `lua_pushnumber(L, v[3]);` under `if (changed)` or as many `lua_pushnil(L);` otherwise, and the extractor reads those branch pushes into position 1",
-    "extracted": "number",
-    "declared": "boolean"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.input_int:return-kind:1": {
-    "verdict": "accepted",
-    "reason": "extractor misread: the C++ pushes `lua_pushboolean(L, changed);` first, then `lua_pushinteger(L, value);` under `if (changed)` or `lua_pushnil(L);` otherwise, and the extractor reads that branch push into position 1",
-    "extracted": "number",
-    "declared": "boolean"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.input_int2:return-kind:1": {
-    "verdict": "accepted",
-    "reason": "extractor misread: the C++ pushes `lua_pushboolean(L, changed);` first, then `lua_pushnumber(L, v[0]);` through `lua_pushnumber(L, v[1]);` under `if (changed)` or as many `lua_pushnil(L);` otherwise, and the extractor reads those branch pushes into position 1",
-    "extracted": "number",
-    "declared": "boolean"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.input_int4:return-kind:1": {
-    "verdict": "accepted",
-    "reason": "extractor misread: the C++ pushes `lua_pushboolean(L, changed);` first, then `lua_pushnumber(L, v[0]);` through `lua_pushnumber(L, v[3]);` under `if (changed)` or as many `lua_pushnil(L);` otherwise, and the extractor reads those branch pushes into position 1",
-    "extracted": "number",
-    "declared": "boolean"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.input_text:return-kind:1": {
-    "verdict": "accepted",
-    "reason": "extractor misread: the C++ pushes `lua_pushboolean(L, changed);` first, then `lua_pushstring(L, g_imgui_TextBuffer);` under `if (changed)` or `lua_pushnil(L);` otherwise, and the extractor reads that branch push into position 1",
-    "extracted": "string",
-    "declared": "boolean"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.slider_float:return-kind:1": {
-    "verdict": "accepted",
-    "reason": "extractor misread: the C++ pushes `lua_pushboolean(L, changed);` first, then `lua_pushnumber(L, value);` under `if (changed)` or `lua_pushnil(L);` otherwise, and the extractor reads that branch push into position 1",
-    "extracted": "number",
-    "declared": "boolean"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.slider_float3:return-kind:1": {
-    "verdict": "accepted",
-    "reason": "extractor misread: the C++ pushes `lua_pushboolean(L, changed);` first, then `lua_pushnumber(L, v[0]);` through `lua_pushnumber(L, v[2]);` under `if (changed)` or as many `lua_pushnil(L);` otherwise, and the extractor reads those branch pushes into position 1",
-    "extracted": "number",
-    "declared": "boolean"
-  },
-  "github.com/defold/extension-imgui@2.14.0:imgui.slider_float4:return-kind:1": {
-    "verdict": "accepted",
-    "reason": "extractor misread: the C++ pushes `lua_pushboolean(L, changed);` first, then `lua_pushnumber(L, v[0]);` through `lua_pushnumber(L, v[3]);` under `if (changed)` or as many `lua_pushnil(L);` otherwise, and the extractor reads those branch pushes into position 1",
-    "extracted": "number",
-    "declared": "boolean"
-  },
   "github.com/defold/extension-imgui@3.1.1:imgui.begin_popup_context_item:arity": {
     "verdict": "accepted",
     "reason": "extractor misread: `int stack = lua_gettop(L);` then `if(stack == 1){` reads `const char* id = luaL_checkstring(L, 1);` only for a one-argument call, and the `else` branch runs `bool result = ImGui::BeginPopupContextItem();` for any other count, so a call may leave `id` out; the extractor takes the count the body branches on as the least one",
     "extracted": "1..1",
     "declared": "0..1"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.drag_float:return-kind:1": {
-    "verdict": "accepted",
-    "reason": "extractor misread: the C++ pushes `lua_pushboolean(L, changed);` first, then `lua_pushnumber(L, value);` under `if (changed)` or `lua_pushnil(L);` otherwise, and the extractor reads that branch push into position 1",
-    "extracted": "number",
-    "declared": "boolean"
   },
   "github.com/defold/extension-imgui@3.1.1:imgui.font_add_ttf_data:arity": {
     "verdict": "accepted",
@@ -112,71 +34,5 @@
     "reason": "extractor misread: `LuaToGlyphRanges(L, 3)` reads the slot only through `if (!lua_isnil(L, index))` and `lua_tointeger(L, index)`, which returns 0 (`ExtImGuiGlyphRanges_Default`) for an absent slot without raising, so a call may leave `glyph_ranges` out; the extractor reads the `lua_isnil` guard as taking nil but not absence",
     "extracted": "3..3",
     "declared": "2..3"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.input_double:return-kind:1": {
-    "verdict": "accepted",
-    "reason": "extractor misread: the C++ pushes `lua_pushboolean(L, changed);` first, then `lua_pushnumber(L, value);` under `if (changed)` or `lua_pushnil(L);` otherwise, and the extractor reads that branch push into position 1",
-    "extracted": "number",
-    "declared": "boolean"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.input_float:return-kind:1": {
-    "verdict": "accepted",
-    "reason": "extractor misread: the C++ pushes `lua_pushboolean(L, changed);` first, then `lua_pushnumber(L, value);` under `if (changed)` or `lua_pushnil(L);` otherwise, and the extractor reads that branch push into position 1",
-    "extracted": "number",
-    "declared": "boolean"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.input_float3:return-kind:1": {
-    "verdict": "accepted",
-    "reason": "extractor misread: the C++ pushes `lua_pushboolean(L, changed);` first, then `lua_pushnumber(L, v[0]);` through `lua_pushnumber(L, v[2]);` under `if (changed)` or as many `lua_pushnil(L);` otherwise, and the extractor reads those branch pushes into position 1",
-    "extracted": "number",
-    "declared": "boolean"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.input_float4:return-kind:1": {
-    "verdict": "accepted",
-    "reason": "extractor misread: the C++ pushes `lua_pushboolean(L, changed);` first, then `lua_pushnumber(L, v[0]);` through `lua_pushnumber(L, v[3]);` under `if (changed)` or as many `lua_pushnil(L);` otherwise, and the extractor reads those branch pushes into position 1",
-    "extracted": "number",
-    "declared": "boolean"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.input_int:return-kind:1": {
-    "verdict": "accepted",
-    "reason": "extractor misread: the C++ pushes `lua_pushboolean(L, changed);` first, then `lua_pushinteger(L, value);` under `if (changed)` or `lua_pushnil(L);` otherwise, and the extractor reads that branch push into position 1",
-    "extracted": "number",
-    "declared": "boolean"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.input_int2:return-kind:1": {
-    "verdict": "accepted",
-    "reason": "extractor misread: the C++ pushes `lua_pushboolean(L, changed);` first, then `lua_pushnumber(L, v[0]);` through `lua_pushnumber(L, v[1]);` under `if (changed)` or as many `lua_pushnil(L);` otherwise, and the extractor reads those branch pushes into position 1",
-    "extracted": "number",
-    "declared": "boolean"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.input_int4:return-kind:1": {
-    "verdict": "accepted",
-    "reason": "extractor misread: the C++ pushes `lua_pushboolean(L, changed);` first, then `lua_pushnumber(L, v[0]);` through `lua_pushnumber(L, v[3]);` under `if (changed)` or as many `lua_pushnil(L);` otherwise, and the extractor reads those branch pushes into position 1",
-    "extracted": "number",
-    "declared": "boolean"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.input_text:return-kind:1": {
-    "verdict": "accepted",
-    "reason": "extractor misread: the C++ pushes `lua_pushboolean(L, changed);` first, then `lua_pushstring(L, g_imgui_TextBuffer);` under `if (changed)` or `lua_pushnil(L);` otherwise, and the extractor reads that branch push into position 1",
-    "extracted": "string",
-    "declared": "boolean"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.slider_float:return-kind:1": {
-    "verdict": "accepted",
-    "reason": "extractor misread: the C++ pushes `lua_pushboolean(L, changed);` first, then `lua_pushnumber(L, value);` under `if (changed)` or `lua_pushnil(L);` otherwise, and the extractor reads that branch push into position 1",
-    "extracted": "number",
-    "declared": "boolean"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.slider_float3:return-kind:1": {
-    "verdict": "accepted",
-    "reason": "extractor misread: the C++ pushes `lua_pushboolean(L, changed);` first, then `lua_pushnumber(L, v[0]);` through `lua_pushnumber(L, v[2]);` under `if (changed)` or as many `lua_pushnil(L);` otherwise, and the extractor reads those branch pushes into position 1",
-    "extracted": "number",
-    "declared": "boolean"
-  },
-  "github.com/defold/extension-imgui@3.1.1:imgui.slider_float4:return-kind:1": {
-    "verdict": "accepted",
-    "reason": "extractor misread: the C++ pushes `lua_pushboolean(L, changed);` first, then `lua_pushnumber(L, v[0]);` through `lua_pushnumber(L, v[3]);` under `if (changed)` or as many `lua_pushnil(L);` otherwise, and the extractor reads those branch pushes into position 1",
-    "extracted": "number",
-    "declared": "boolean"
   }
 }

@@ -146,6 +146,9 @@ export interface DeclaredFunction {
   // One per return position: the kinds every signature returning that position
   // gives it, nil removed. A multi-return contributes its fixed elements only.
   readonly returnSlots: DeclaredKinds[];
+  // One per return position: whether some signature's type there has a nil
+  // member, which `returnSlots` leaves out.
+  readonly returnNil: boolean[];
 }
 
 export interface DeclaredSurface {
@@ -596,6 +599,7 @@ function readFunction(
   let maxArgs: number | "variadic" = 0;
   const returnCounts: (number | "variadic")[] = [];
   const returnSlots: (Set<LuaKind> | "any")[] = [];
+  const returnNil: boolean[] = [];
   const counts: { length: number; variadic: boolean }[] = [];
 
   for (const signature of signatures) {
@@ -640,6 +644,7 @@ function readFunction(
       const kinds = mappedKinds(returned, checker, unmapped, `${name} return ${i + 1}`);
       const slot = returnSlots[i] ?? new Set<LuaKind>();
       returnSlots[i] = kinds === "any" || slot === "any" ? "any" : new Set([...slot, ...kinds]);
+      returnNil[i] = returnNil[i] === true || (kinds !== "any" && kinds.includes("nil"));
     });
   }
 
@@ -662,6 +667,7 @@ function readFunction(
     slots: declaredSlots,
     returnCounts: [...new Set(returnCounts)],
     returnSlots: returnSlots.map(withoutNilKinds),
+    returnNil,
   };
 }
 

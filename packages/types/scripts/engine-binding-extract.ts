@@ -612,6 +612,8 @@ interface Call {
 interface Guard {
   readonly condition: Token[];
   readonly positive: boolean;
+  // A `switch` head: it guards every `case` alike, so it picks no branch.
+  readonly switch?: true;
 }
 
 type Event =
@@ -807,7 +809,10 @@ function walkStatement(
     const close = matchClose(tokens, i + 1);
     const head = tokens.slice(i + 2, close);
     scanExpression(head, guards, events, t.text !== "for");
-    const inner = t.text === "switch" ? [...guards, { condition: head, positive: true }] : guards;
+    const inner =
+      t.text === "switch"
+        ? [...guards, { condition: head, positive: true, switch: true as const }]
+        : guards;
     return walkStatement(tokens, close + 1, inner, events);
   }
   if (t.text === "do") {
@@ -1757,7 +1762,95 @@ function unfollowedEffect(helper: CFunction, reason: string): HelperEffect {
 
 type ReturnVisitor = (value: Token[], stack: readonly StackEntry[], unfollowed?: string) => void;
 
-// Replays the pushes and pops of a body in statement order. A helper is walked
+// How a call moves the stack the return walk replays: the values it pops, then
+// the one it pushes, or a helper whose own walk says.
+type StackStep =
+  | { readonly kind: "move"; readonly pops: number; readonly push?: StackEntry }
+  | { readonly kind: "helper"; readonly name: string };
+
+function stackStepOf(call: Call): StackStep | undefined {
+  const name = baseName(call.callee);
+  const first = call.args[0] ?? [];
+  const takesL = first.length === 1 && first[0]?.text === "L";
+  const pushed = PUSH_KINDS.get(name);
+  if (pushed) return { kind: "move", pops: 0, push: { kinds: [pushed] } };
+  if (name === "lua_pushvalue" && takesL) {
+    const copied = (call.args[1] ?? []).map((t) => t.text).join(" ");
+    return { kind: "move", pops: 0, push: { kinds: [], reason: `copy of stack index ${copied}` } };
+  }
+  const keys = READ_POPS.get(name);
+  if (keys !== undefined && takesL) {
+    return { kind: "move", pops: keys, push: { kinds: [], reason: `value read by ${name}` } };
+  }
+  const pops =
+    name === "lua_pop"
+      ? (intLiteral(call.args[1] ?? []) ?? 0)
+      : name === "lua_setfield" && intLiteral(call.args[1] ?? []) === -1
+        ? 0
+        : (POPS.get(name) ?? 0);
+  if (pops > 0) return { kind: "move", pops };
+  if (!takesL || STACK_MODELED.has(name)) return undefined;
+  return { kind: "helper", name };
+}
+
+// The branch a guard picks, keyed by its condition's text: `!c` and
+// `!lua_isnil(L, 1)` pick the branches of `c` and `lua_isnil(L, 1)` that fail.
+interface Branch {
+  readonly key: string;
+  readonly holds: boolean;
+}
+
+function branchOf(guard: Guard): Branch {
+  const tokens = guard.condition;
+  const operand = tokens.slice(1);
+  if (tokens[0]?.text === "!" && (isIdentifier(operand) || isWholeCall(operand))) {
+    return { key: tokensText(operand), holds: !guard.positive };
+  }
+  return { key: tokensText(tokens), holds: guard.positive };
+}
+
+function tokensText(tokens: readonly Token[]): string {
+  return tokens.map((t) => t.text).join(" ");
+}
+
+function isIdentifier(tokens: readonly Token[]): boolean {
+  return tokens.length === 1 && tokens[0]?.kind === "ident" && !KEYWORDS.has(tokens[0].text);
+}
+
+function isWholeCall(tokens: readonly Token[]): boolean {
+  let start = 0;
+  while (tokens[start]?.kind === "ident" && tokens[start + 1]?.text === "::") start += 2;
+  return (
+    tokens[start]?.kind === "ident" &&
+    tokens[start + 1]?.text === "(" &&
+    matchClose(tokens, start + 1) === tokens.length - 1
+  );
+}
+
+function branchGuards(event: Event): readonly Guard[] {
+  return event.type === "return" ? event.guards : event.call.guards;
+}
+
+// One walk of a binding's own body: the branch each guard key takes on it, and
+// what its helpers leave, which no branch of the binding changes.
+interface PathWalk {
+  readonly events: readonly Event[];
+  readonly path: ReadonlyMap<string, boolean> | undefined;
+  readonly effects: Map<CFunction, HelperEffect>;
+  readonly onReturn: ReturnVisitor;
+}
+
+function onPath(event: Event, path: ReadonlyMap<string, boolean>): boolean {
+  return branchGuards(event).every((guard) => {
+    if (guard.switch) return true;
+    const { key, holds } = branchOf(guard);
+    const taken = path.get(key);
+    return taken === undefined || taken === holds;
+  });
+}
+
+// Replays the pushes and pops of a body in statement order, or, for a binding
+// walked along one path, only the statements that path runs. A helper is walked
 // on a fresh stack and what it leaves is pushed onto its caller's, unless its
 // stack changes depend on a branch or reach into the caller's values.
 function walkStack(
@@ -1765,7 +1858,7 @@ function walkStack(
   index: Index,
   depth: number,
   visiting: ReadonlySet<CFunction>,
-  onReturn?: ReturnVisitor,
+  walk?: PathWalk,
 ): HelperEffect {
   const stack: StackEntry[] = [];
   let underflow = false;
@@ -1785,55 +1878,34 @@ function walkStack(
       stack.pop();
     }
   };
-  for (const event of eventsOf(fn)) {
+  for (const event of walk?.events ?? eventsOf(fn)) {
+    if (walk?.path && !onPath(event, walk.path)) continue;
     if (event.type === "return") {
-      onReturn?.(event.value, stack, unfollowed);
+      walk?.onReturn(event.value, stack, unfollowed);
       continue;
     }
     const { call } = event;
-    const name = baseName(call.callee);
-    const first = call.args[0] ?? [];
-    const takesL = first.length === 1 && first[0]?.text === "L";
-    const pushed = PUSH_KINDS.get(name);
-    if (pushed) {
+    const step = stackStepOf(call);
+    if (step === undefined) continue;
+    if (step.kind === "move") {
       changes(call);
-      stack.push({ kinds: [pushed] });
+      pop(step.pops);
+      if (step.push) stack.push(step.push);
       continue;
     }
-    if (name === "lua_pushvalue" && takesL) {
-      changes(call);
-      const copied = (call.args[1] ?? []).map((t) => t.text).join(" ");
-      stack.push({ kinds: [], reason: `copy of stack index ${copied}` });
-      continue;
-    }
-    const keys = READ_POPS.get(name);
-    if (keys !== undefined && takesL) {
-      changes(call);
-      pop(keys);
-      stack.push({ kinds: [], reason: `value read by ${name}` });
-      continue;
-    }
-    const pops =
-      name === "lua_pop"
-        ? (intLiteral(call.args[1] ?? []) ?? 0)
-        : name === "lua_setfield" && intLiteral(call.args[1] ?? []) === -1
-          ? 0
-          : (POPS.get(name) ?? 0);
-    if (pops > 0) {
-      changes(call);
-      pop(pops);
-      continue;
-    }
-    if (!takesL || STACK_MODELED.has(name)) continue;
-    const helper = index.functionsNamed(name, fn.file).find((f) => f.takesLuaState);
+    const helper = index.functionsNamed(step.name, fn.file).find((f) => f.takesLuaState);
     if (!helper || visiting.has(helper)) {
-      unfollowed = name;
+      unfollowed = step.name;
       continue;
     }
-    const effect =
-      depth + 1 > MAX_HELPER_DEPTH
-        ? unfollowedEffect(helper, `helper ${name} nested too deep`)
-        : walkStack(helper, index, depth + 1, new Set([...visiting, helper]));
+    let effect = walk?.effects.get(helper);
+    if (effect === undefined) {
+      effect =
+        depth + 1 > MAX_HELPER_DEPTH
+          ? unfollowedEffect(helper, `helper ${step.name} nested too deep`)
+          : walkStack(helper, index, depth + 1, new Set([...visiting, helper]));
+      walk?.effects.set(helper, effect);
+    }
     if (effect.consumes > 0 || effect.left.length > 0) changes(call);
     pop(effect.consumes);
     stack.push(...effect.left);
@@ -1848,14 +1920,41 @@ function walkStack(
   return { consumes: 0, left: stack };
 }
 
+// Past this many branch keys a binding is walked once with every branch
+// replayed, as `2 ** keys` walks would cost more than the positions are worth.
+const MAX_BRANCH_KEYS = 8;
+
+function isErrorReturn(value: Token[]): boolean {
+  const head = value[0]?.kind === "ident" ? guardedCall({ tokens: value, positive: true }) : null;
+  return head !== null && ERROR_CALLS.has(head.name);
+}
+
+// The keys of the branches that decide what a binding's stack holds at a
+// return: the guards of its returns and of its calls that move the stack.
+function branchKeysOf(events: readonly Event[]): string[] {
+  const keys = new Set<string>();
+  for (const event of events) {
+    if (event.type === "return" ? isErrorReturn(event.value) : !stackStepOf(event.call)) continue;
+    for (const guard of branchGuards(event)) if (!guard.switch) keys.add(branchOf(guard).key);
+  }
+  return [...keys];
+}
+
+function branchPaths(keys: readonly string[]): (ReadonlyMap<string, boolean> | undefined)[] {
+  if (keys.length === 0 || keys.length > MAX_BRANCH_KEYS) return [undefined];
+  return Array.from(
+    { length: 2 ** keys.length },
+    (_, bits) => new Map(keys.map((key, i) => [key, (bits & (1 << i)) !== 0])),
+  );
+}
+
 function analyzeReturns(fn: CFunction, index: Index): BindingReturns {
   const counts: number[] = [];
   const positions: LuaKind[][] = [];
   const reasons: (string | undefined)[] = [];
   let dynamic = false;
-  walkStack(fn, index, 0, new Set([fn]), (value, stack, unfollowed) => {
-    const head = value[0]?.kind === "ident" ? guardedCall({ tokens: value, positive: true }) : null;
-    if (head && ERROR_CALLS.has(head.name)) return;
+  const onReturn: ReturnVisitor = (value, stack, unfollowed) => {
+    if (isErrorReturn(value)) return;
     const literal = intLiteral(value);
     if (literal === undefined) {
       dynamic = true;
@@ -1881,7 +1980,12 @@ function analyzeReturns(fn: CFunction, index: Index): BindingReturns {
         reasons[i] ??= entry?.reason ?? short ?? stack[barrier]?.reason;
       }
     }
-  });
+  };
+  const events = eventsOf(fn);
+  const effects = new Map<CFunction, HelperEffect>();
+  for (const path of branchPaths(branchKeysOf(events))) {
+    walkStack(fn, index, 0, new Set([fn]), { events, path, effects, onReturn });
+  }
   const count =
     dynamic || counts.length === 0
       ? counts.length === 0 && !dynamic
