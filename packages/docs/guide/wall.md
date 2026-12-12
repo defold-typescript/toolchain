@@ -130,7 +130,7 @@ bunx @defold-typescript/cli wall
 You get a checkbox of every eligible source directory — including the ancestors
 that hold no sources of their own — pre-checked to the directories already
 walled. Checking an unwalled directory walls it; unchecking a walled directory
-removes its wall. A directory already governed by an ancestor's wall is labelled
+removes its wall. A directory already governed by an ancestor's wall is labeled
 `[inherited from <dir>]` rather than pre-checked, since checking it would declare
 a redundant second wall. Mixed-kind directories appear disabled, with their
 competing kinds shown as the reason. The final selection **is** the desired wall

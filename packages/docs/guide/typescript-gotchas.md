@@ -25,7 +25,7 @@ The one-line version of every trap on this page. Skim it once; jump to the full 
 - [`null`/`undefined`/`== null` all become `nil`](#null-undefined-and--null-all-collapse-to-nil) — the three TS forms collapse to one Lua check; you cannot tell them apart at runtime.
 - [`===` and `==` are the same Lua](#-and--compile-to-the-same-lua--strictness-is-a-convention-not-a-runtime-guard) — both lower to a non-coercing Lua `==`; `==` is not JS loose equality here, and the real equality footgun is `if (cell)`.
 - [`as` is not a runtime check](#as-is-a-compile-time-assertion-not-a-runtime-check) — a cast erases to nothing; the value is unverified at runtime.
-- [Component properties are catalogued per namespace](#component-properties-are-catalogued-per-namespace) — read property types off `label.Properties["color"]`, not off the namespace object.
+- [Component properties are cataloged per namespace](#component-properties-are-cataloged-per-namespace) — read property types off `label.Properties["color"]`, not off the namespace object.
 - [Texture format constants can be `undefined`](#texture-format-constants-can-be-undefined) — the engine registers most formats only when the driver supports them; check the constant before a `render.render_target` or `resource.create_texture` table uses it.
 - [Box2D query types follow the backend your project builds](#box2d-query-types-follow-the-backend-your-project-builds) — on Defold 1.13.2 and later, `b2d.world.cast_ray` and the other world queries type their shapes and hits for the backend your app manifest links on every platform, and otherwise accept only the shapes both backends build and read only the hit fields both write.
 - [`async`/`await` work but there is no event loop](#asyncawait-work-but-there-is-no-event-loop) — a `Promise` only advances when something resolves it synchronously; the importable `@defold-typescript/types/timers` polyfills bridge Defold's `timer.delay` so `await wait(s)` resumes on a later frame.
@@ -207,7 +207,7 @@ function asNode(x: unknown): unknown {
 
 **Why.** `typeof x === "object"` transpiles to `type(x) == "table"`. Defold engine values — `gui.node`, `texture`, `buffer`, `b2World`, … — are Lua `userdata`, not tables, so `type(handle)` returns `"userdata"` and the branch is skipped. The value form is no better: `typeof x` transpiles to `__TS__TypeOf(x)`, which returns the string `"userdata"` for these handles — a value TypeScript's `typeof` union (`"object"`, `"function"`, `"number"`, …) does not even contain, so you cannot write a matching comparison. `typeof x === "number"/"string"/"boolean"/"function"` *do* inline to a reliable `type(x) == "…"`, and those work as written; it is only objects-vs-userdata that breaks.
 
-**Typed alternative.** Do not reach for `typeof` to recognise an engine handle. The handles are already nominally typed (`Opaque<"node">` and friends — see [Engine handles are opaque](#engine-handles-are-opaque--you-cannot-fabricate-or-cast-across-kinds)), so thread the typed value through instead of re-checking it. When you genuinely hold an `unknown` from a wildcard slot, narrow it with the engine predicate that fits (a `nil` check, a field probe) rather than `typeof`.
+**Typed alternative.** Do not reach for `typeof` to recognize an engine handle. The handles are already nominally typed (`Opaque<"node">` and friends — see [Engine handles are opaque](#engine-handles-are-opaque--you-cannot-fabricate-or-cast-across-kinds)), so thread the typed value through instead of re-checking it. When you genuinely hold an `unknown` from a wildcard slot, narrow it with the engine predicate that fits (a `nil` check, a field probe) rather than `typeof`.
 
 The one runtime narrowing the engine *does* support for vmath userdata is the `types.is_*` family, emitted as user-defined type guards:
 
@@ -348,7 +348,7 @@ if (parent !== undefined) {
 
 Does that mean you can always pass `null` where an API declares `arg?: string | Hash`? No — there the expectation is `undefined`.
 
-The collapse is about absence you *test* and absence the engine *returns*. It does not run backwards. An optional parameter is declared `T | undefined`, and `null` is not a member of that union, so passing it is a compile error — even though both spellings would have arrived in Lua as the same `nil`.
+The collapse is about absence you *test* and absence the engine *returns*. It does not run backward. An optional parameter is declared `T | undefined`, and `null` is not a member of that union, so passing it is a compile error — even though both spellings would have arrived in Lua as the same `nil`.
 
 **`arg?: T` means omit it or pass `undefined`.** The URL builder is the case the [API reference](/api/msg) itself documents: leaving the socket out addresses the current game world.
 
@@ -459,7 +459,7 @@ function first(values: unknown): number {
 
 **How we pin this in the type tests.** `packages/transpiler/src/narrowing-transpile.test.ts` snapshots `const n = x as number` and asserts the committed Lua is `local n = x` with no inserted check. If a cast ever started emitting a guard, the snapshot would change and the gate would fail.
 
-## Component properties are catalogued per namespace
+## Component properties are cataloged per namespace
 
 **Symptom.** Defold component properties — the values you address at runtime through `go.get`/`go.set`/`go.animate` with a string id (`"color"`, `"position"`, `"size"`, …) — do not appear as members on the namespace object. There is no `label.color` you can read directly.
 
@@ -690,7 +690,7 @@ These are not ambient globals: each script is an isolated Lua chunk with no shar
 
 **Caveats.** The polyfills are timer-backed, not a drop-in `setTimeout`. Four differences bite:
 
-- **Context-bound lifetime.** A `timer.delay` timer is owned by the script that created it and is auto-cancelled when that game object is deleted. A `wait` straddling the deletion of its own object never resolves.
+- **Context-bound lifetime.** A `timer.delay` timer is owned by the script that created it and is auto-canceled when that game object is deleted. A `wait` straddling the deletion of its own object never resolves.
 - **One-frame minimum resolution.** Even `setTimeout(cb, 0)` / `wait(0)` fires on the *next* frame, never the same one — the scheduler is frame-driven, so sub-frame delays round up to one frame.
 - **No microtask queue.** `Promise.resolve().then(...)` still runs synchronously on the current call stack; there is no microtask drain. Only a *timer-backed* promise crosses a frame boundary.
 - **Leaked suspended coroutines.** A promise that nobody ever resolves leaves its `async` function suspended forever as a parked Lua coroutine — no error, no warning, no timeout.
