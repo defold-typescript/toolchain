@@ -125,7 +125,7 @@ them. The upstream files the library reads are copied from that commit's archive
   replaced from the same path in the archive.
 
 `fork/`, `usage/`, `library.json` and `recipe.json` are never written, so run
-[`library check`](#what-library-check-runs) afterwards to see whether a fork still fits.
+[`library check`](#what-library-check-runs) afterward to see whether a fork still fits.
 
 Each library reads as one of these:
 

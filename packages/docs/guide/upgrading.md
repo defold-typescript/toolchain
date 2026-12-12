@@ -19,7 +19,7 @@ npm registry first, then branches on how it compares to the CLI that is running:
 
 - **The running CLI is behind** — it hands off to the newer one, which re-scaffolds
   the project in place. An older binary must never re-scaffold from its own
-  templates: it would exit successfully while moving the project *backwards*.
+  templates: it would exit successfully while moving the project *backward*.
 - **The running CLI is already the latest** — it re-scaffolds in place directly, with
   no hand-off.
 

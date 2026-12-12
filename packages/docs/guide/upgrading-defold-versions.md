@@ -119,7 +119,7 @@ Each release below opens with a `<!-- release: <version> -->` marker and one
 `## Defold <version>` heading, with that release's notes nested under it. The
 release-readiness gate reads every marked section covering the hop from the
 previous stable release up to the one being shipped, so each release keeps its
-own "what changed" notes under its own version — a change is never relabelled
+own "what changed" notes under its own version — a change is never relabeled
 forward onto a later release. A note filed under the release you are upgrading
 *from* is not migration coverage. Add a section per release rather than a new
 page.
@@ -919,7 +919,7 @@ the base animation. `animation` is read-only.
 #### model.destroy_animation_layer
 
 `model.destroy_animation_layer` invalidates a layer handle. Animations already
-playing on the layer continue until cancelled; any later use of the handle
+playing on the layer continue until canceled; any later use of the handle
 raises an error.
 
 #### window.get_display_density

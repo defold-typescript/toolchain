@@ -659,7 +659,7 @@ cheat-sheet depth and links down.
 | Absence                | `nil`                    | `undefined` — write it, never `null` (both lower to `nil`; see [passing absence](./typescript-gotchas.md#passing-absence-write-undefined-never-null))                                                                                                   |
 | Index base             | 1-based: `t[1]`          | 0-based: `arr[0]`                                                                                                                                                     |
 
-Two things to internalise before the rest of the page:
+Two things to internalize before the rest of the page:
 
 - **Equality has no loose/strict split here.** `==` / `!=` and `===` / `!==`
   compile to the *same* non-coercing Lua `==` / `~=`, so JavaScript's
@@ -854,7 +854,7 @@ src/util.ts   →   src/util.lua
 
 Defold resolves a resource by the extension after its last dot, so a `.ts.script` file is a valid `.script` component the engine loads directly — the `.ts` in the name only marks its TypeScript origin. `src/util.lua` is a plain Lua module whose path matches the `require("src.util")` emitted for `import "./util"`. Run `bunx @defold-typescript/cli build` once or `bunx @defold-typescript/cli watch` to keep outputs current.
 
-Lua scripts attach behaviour by defining bare global callbacks (`function
+Lua scripts attach behavior by defining bare global callbacks (`function
 init(self)`, `function on_input(self, action_id, action)`). In TypeScript you
 type those through `defineScript` instead, which gives `self` and the message and
 input payloads real types. See [script lifecycle](./script-lifecycle.md) for the
@@ -985,7 +985,7 @@ The one-line version of every trap on this page. Skim it once; jump to the full 
 - [`null`/`undefined`/`== null` all become `nil`](#null-undefined-and--null-all-collapse-to-nil) — the three TS forms collapse to one Lua check; you cannot tell them apart at runtime.
 - [`===` and `==` are the same Lua](#-and--compile-to-the-same-lua--strictness-is-a-convention-not-a-runtime-guard) — both lower to a non-coercing Lua `==`; `==` is not JS loose equality here, and the real equality footgun is `if (cell)`.
 - [`as` is not a runtime check](#as-is-a-compile-time-assertion-not-a-runtime-check) — a cast erases to nothing; the value is unverified at runtime.
-- [Component properties are catalogued per namespace](#component-properties-are-catalogued-per-namespace) — read property types off `label.Properties["color"]`, not off the namespace object.
+- [Component properties are cataloged per namespace](#component-properties-are-cataloged-per-namespace) — read property types off `label.Properties["color"]`, not off the namespace object.
 - [Texture format constants can be `undefined`](#texture-format-constants-can-be-undefined) — the engine registers most formats only when the driver supports them; check the constant before a `render.render_target` or `resource.create_texture` table uses it.
 - [Box2D query types follow the backend your project builds](#box2d-query-types-follow-the-backend-your-project-builds) — on Defold 1.13.2 and later, `b2d.world.cast_ray` and the other world queries type their shapes and hits for the backend your app manifest links on every platform, and otherwise accept only the shapes both backends build and read only the hit fields both write.
 - [`async`/`await` work but there is no event loop](#asyncawait-work-but-there-is-no-event-loop) — a `Promise` only advances when something resolves it synchronously; the importable `@defold-typescript/types/timers` polyfills bridge Defold's `timer.delay` so `await wait(s)` resumes on a later frame.
@@ -1167,7 +1167,7 @@ function asNode(x: unknown): unknown {
 
 **Why.** `typeof x === "object"` transpiles to `type(x) == "table"`. Defold engine values — `gui.node`, `texture`, `buffer`, `b2World`, … — are Lua `userdata`, not tables, so `type(handle)` returns `"userdata"` and the branch is skipped. The value form is no better: `typeof x` transpiles to `__TS__TypeOf(x)`, which returns the string `"userdata"` for these handles — a value TypeScript's `typeof` union (`"object"`, `"function"`, `"number"`, …) does not even contain, so you cannot write a matching comparison. `typeof x === "number"/"string"/"boolean"/"function"` *do* inline to a reliable `type(x) == "…"`, and those work as written; it is only objects-vs-userdata that breaks.
 
-**Typed alternative.** Do not reach for `typeof` to recognise an engine handle. The handles are already nominally typed (`Opaque<"node">` and friends — see [Engine handles are opaque](#engine-handles-are-opaque--you-cannot-fabricate-or-cast-across-kinds)), so thread the typed value through instead of re-checking it. When you genuinely hold an `unknown` from a wildcard slot, narrow it with the engine predicate that fits (a `nil` check, a field probe) rather than `typeof`.
+**Typed alternative.** Do not reach for `typeof` to recognize an engine handle. The handles are already nominally typed (`Opaque<"node">` and friends — see [Engine handles are opaque](#engine-handles-are-opaque--you-cannot-fabricate-or-cast-across-kinds)), so thread the typed value through instead of re-checking it. When you genuinely hold an `unknown` from a wildcard slot, narrow it with the engine predicate that fits (a `nil` check, a field probe) rather than `typeof`.
 
 The one runtime narrowing the engine *does* support for vmath userdata is the `types.is_*` family, emitted as user-defined type guards:
 
@@ -1308,7 +1308,7 @@ if (parent !== undefined) {
 
 Does that mean you can always pass `null` where an API declares `arg?: string | Hash`? No — there the expectation is `undefined`.
 
-The collapse is about absence you *test* and absence the engine *returns*. It does not run backwards. An optional parameter is declared `T | undefined`, and `null` is not a member of that union, so passing it is a compile error — even though both spellings would have arrived in Lua as the same `nil`.
+The collapse is about absence you *test* and absence the engine *returns*. It does not run backward. An optional parameter is declared `T | undefined`, and `null` is not a member of that union, so passing it is a compile error — even though both spellings would have arrived in Lua as the same `nil`.
 
 **`arg?: T` means omit it or pass `undefined`.** The URL builder is the case the [API reference](/api/msg) itself documents: leaving the socket out addresses the current game world.
 
@@ -1419,7 +1419,7 @@ function first(values: unknown): number {
 
 **How we pin this in the type tests.** `packages/transpiler/src/narrowing-transpile.test.ts` snapshots `const n = x as number` and asserts the committed Lua is `local n = x` with no inserted check. If a cast ever started emitting a guard, the snapshot would change and the gate would fail.
 
-#### Component properties are catalogued per namespace
+#### Component properties are cataloged per namespace
 
 **Symptom.** Defold component properties — the values you address at runtime through `go.get`/`go.set`/`go.animate` with a string id (`"color"`, `"position"`, `"size"`, …) — do not appear as members on the namespace object. There is no `label.color` you can read directly.
 
@@ -1650,7 +1650,7 @@ These are not ambient globals: each script is an isolated Lua chunk with no shar
 
 **Caveats.** The polyfills are timer-backed, not a drop-in `setTimeout`. Four differences bite:
 
-- **Context-bound lifetime.** A `timer.delay` timer is owned by the script that created it and is auto-cancelled when that game object is deleted. A `wait` straddling the deletion of its own object never resolves.
+- **Context-bound lifetime.** A `timer.delay` timer is owned by the script that created it and is auto-canceled when that game object is deleted. A `wait` straddling the deletion of its own object never resolves.
 - **One-frame minimum resolution.** Even `setTimeout(cb, 0)` / `wait(0)` fires on the *next* frame, never the same one — the scheduler is frame-driven, so sub-frame delays round up to one frame.
 - **No microtask queue.** `Promise.resolve().then(...)` still runs synchronously on the current call stack; there is no microtask drain. Only a *timer-backed* promise crosses a frame boundary.
 - **Leaked suspended coroutines.** A promise that nobody ever resolves leaves its `async` function suspended forever as a parked Lua coroutine — no error, no warning, no timeout.
@@ -1839,7 +1839,7 @@ For Defold engine features and third-party Defold libraries, do not look on npm 
 
 ### Data structures: what's built in
 
-TypeScript ships a richer set of containers than Lua's single `table`, and the toolchain lowers each one to code Defold's Lua 5.1 VM runs. Most of them lower to a plain Lua table; the ones with behaviour (`Map`, `Set`, `class`, spread) lean on runtime helpers that TypeScriptToLua emits into `lualib_bundle`. That bundle is pure Lua 5.1 the CLI writes to its [runtime folder](./build.md#the-runtime-folder), pay-for-use: a container that needs a helper pulls it in, the rest cost nothing. Every container below runs unchanged on Defold's VM (LuaJIT on native and desktop, a 5.1 VM on HTML5).
+TypeScript ships a richer set of containers than Lua's single `table`, and the toolchain lowers each one to code Defold's Lua 5.1 VM runs. Most of them lower to a plain Lua table; the ones with behavior (`Map`, `Set`, `class`, spread) lean on runtime helpers that TypeScriptToLua emits into `lualib_bundle`. That bundle is pure Lua 5.1 the CLI writes to its [runtime folder](./build.md#the-runtime-folder), pay-for-use: a container that needs a helper pulls it in, the rest cost nothing. Every container below runs unchanged on Defold's VM (LuaJIT on native and desktop, a 5.1 VM on HTML5).
 
 This page is the full availability map. For the Lua-to-TypeScript container translation at cheat-sheet depth — which `table` shape becomes which TypeScript type — see [TypeScript vs Lua](./typescript-vs-lua.md#tables-vs-objects-arrays-and-maps).
 
@@ -3928,7 +3928,7 @@ m.state("/playing").on("SKIP").to("/menu");
 
 - **`await signal.wait(seconds)` pauses for that long in engine time.** It waits on `timer.delay`, not on `update(dt)`, so it keeps counting while a machine's updates are paused.
 - **Leaving the state cancels a pending `signal.wait`,** so the code after it never runs: `SKIP` stops the sequence at its current `wait`. An event the sequence returns after the state is left is ignored.
-- **Only `signal.wait` is cancelled.** Any other promise you `await` can still resolve after the state is left, and the code after it then runs. Check `signal.aborted`, which turns `true` once the state is left, and return before doing work that belongs to the state, as [A group inside a sequence](#a-group-inside-a-sequence) does.
+- **Only `signal.wait` is canceled.** Any other promise you `await` can still resolve after the state is left, and the code after it then runs. Check `signal.aborted`, which turns `true` once the state is left, and return before doing work that belongs to the state, as [A group inside a sequence](#a-group-inside-a-sequence) does.
 - **An error thrown inside the sequence** leaves the machine where it is and is raised again from a fresh timer callback, so it shows in the engine console.
 
 ##### Watchdog
@@ -7318,7 +7318,7 @@ starter itself, `["src/main.ts"]`, seeds one normally.
   byte-identical and produces a warning naming the path and checksum mismatch. To
   upgrade a project, reach for [`upgrade`](./upgrading.md) rather than driving this
   flag by hand — it resolves the latest CLI first, so an older binary cannot
-  re-scaffold the project backwards.
+  re-scaffold the project backward.
 - `--suppress-install-reminder` — silence the `Next: run <pm> install` line when
   you install through your own tooling.
 - `--json` — emit the result envelope. See
@@ -7475,7 +7475,7 @@ npm registry first, then branches on how it compares to the CLI that is running:
 
 - **The running CLI is behind** — it hands off to the newer one, which re-scaffolds
   the project in place. An older binary must never re-scaffold from its own
-  templates: it would exit successfully while moving the project *backwards*.
+  templates: it would exit successfully while moving the project *backward*.
 - **The running CLI is already the latest** — it re-scaffolds in place directly, with
   no hand-off.
 
@@ -9084,7 +9084,7 @@ bunx @defold-typescript/cli wall
 You get a checkbox of every eligible source directory — including the ancestors
 that hold no sources of their own — pre-checked to the directories already
 walled. Checking an unwalled directory walls it; unchecking a walled directory
-removes its wall. A directory already governed by an ancestor's wall is labelled
+removes its wall. A directory already governed by an ancestor's wall is labeled
 `[inherited from <dir>]` rather than pre-checked, since checking it would declare
 a redundant second wall. Mixed-kind directories appear disabled, with their
 competing kinds shown as the reason. The final selection **is** the desired wall
@@ -10529,7 +10529,7 @@ them. The upstream files the library reads are copied from that commit's archive
   replaced from the same path in the archive.
 
 `fork/`, `usage/`, `library.json` and `recipe.json` are never written, so run
-[`library check`](#what-library-check-runs) afterwards to see whether a fork still fits.
+[`library check`](#what-library-check-runs) afterward to see whether a fork still fits.
 
 Each library reads as one of these:
 
@@ -10891,7 +10891,7 @@ Put the caret inside a `hash("…")` that is compared against your handler's `ac
 
 This is the only completion kind whose slot is not an argument of a Defold API function: `hash` is a prefixless global you call for component ids, message ids and property names alike, so the comparison is what says this particular one names an action. Both operand orders work, as do `===`, `!==`, `==` and `!=`, and so does the object-method form `defineScript({ on_input(self, action_id, action) { … } })`. The compared operand must resolve to a *parameter* named `action_id` — a local variable of the same name is not your handler's action and offers nothing.
 
-A `hash("…")` carrying no such comparison offers no action ids, and that includes the hoisted `const JUMP = hash("jump")` form: there is nothing at that call to scope by. To get the suggestions, type the id in the inline compared form — `action_id === hash("")` — and hoist it afterwards if you prefer; `action_id === JUMP` stays the recommended runtime shape either way.
+A `hash("…")` carrying no such comparison offers no action ids, and that includes the hoisted `const JUMP = hash("jump")` form: there is nothing at that call to scope by. To get the suggestions, type the id in the inline compared form — `action_id === hash("")` — and hoist it afterward if you prefer; `action_id === JUMP` stays the recommended runtime shape either way.
 
 The slot is Defold's own ambient `hash`. A `hash` your project declares or imports itself is never offered action ids, the same way a local variable named `action_id` is not your handler's action.
 
@@ -12503,7 +12503,7 @@ export default defineScript({
 
 To check the table against the spawned script's declared properties, name its
 shape in the curried form; an undeclared name or a wrongly typed value is then a
-type error ([Check the properties a factory spawns with](./typescript-gotchas.md#component-properties-are-catalogued-per-namespace)):
+type error ([Check the properties a factory spawns with](./typescript-gotchas.md#component-properties-are-cataloged-per-namespace)):
 
 ```ts
 const enemy = factory.create<EnemyProps>()("#enemyfactory", undefined, undefined, { health: 100 });
@@ -13200,7 +13200,7 @@ announces the shadowing when it overrides a live pin, as
 
 #### The default stays current
 
-If you do nothing, you get the current surface — the same behaviour as before
+If you do nothing, you get the current surface — the same behavior as before
 targeting existed:
 
 ```jsonc
@@ -13802,7 +13802,7 @@ npm registry first, then branches on how it compares to the CLI that is running:
 
 - **The running CLI is behind** — it hands off to the newer one, which re-scaffolds
   the project in place. An older binary must never re-scaffold from its own
-  templates: it would exit successfully while moving the project *backwards*.
+  templates: it would exit successfully while moving the project *backward*.
 - **The running CLI is already the latest** — it re-scaffolds in place directly, with
   no hand-off.
 
@@ -13982,7 +13982,7 @@ Each release below opens with a `<!-- release: <version> -->` marker and one
 `## Defold <version>` heading, with that release's notes nested under it. The
 release-readiness gate reads every marked section covering the hop from the
 previous stable release up to the one being shipped, so each release keeps its
-own "what changed" notes under its own version — a change is never relabelled
+own "what changed" notes under its own version — a change is never relabeled
 forward onto a later release. A note filed under the release you are upgrading
 *from* is not migration coverage. Add a section per release rather than a new
 page.
@@ -14782,7 +14782,7 @@ the base animation. `animation` is read-only.
 ###### model.destroy_animation_layer
 
 `model.destroy_animation_layer` invalidates a layer handle. Animations already
-playing on the layer continue until cancelled; any later use of the handle
+playing on the layer continue until canceled; any later use of the handle
 raises an error.
 
 ###### window.get_display_density
@@ -15513,7 +15513,7 @@ tooling and configuration, not a rewrite.
   `@defold-typescript` ships it as the ambient `@defold-typescript/types`.
 - **Same Defold surface.** Both type sets are generated from the same Defold
   reference docs, so symbol coverage is at parity by construction. The
-  documentation-quality differences are catalogued separately in
+  documentation-quality differences are cataloged separately in
   [API docs vs. ts-defold-types](./api-docs-vs-ts-defold.md).
 
 #### Package and tooling map

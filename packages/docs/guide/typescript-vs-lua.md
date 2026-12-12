@@ -29,7 +29,7 @@ cheat-sheet depth and links down.
 | Absence                | `nil`                    | `undefined` — write it, never `null` (both lower to `nil`; see [passing absence](./typescript-gotchas.md#passing-absence-write-undefined-never-null))                                                                                                   |
 | Index base             | 1-based: `t[1]`          | 0-based: `arr[0]`                                                                                                                                                     |
 
-Two things to internalise before the rest of the page:
+Two things to internalize before the rest of the page:
 
 - **Equality has no loose/strict split here.** `==` / `!=` and `===` / `!==`
   compile to the *same* non-coercing Lua `==` / `~=`, so JavaScript's
@@ -184,7 +184,7 @@ src/util.ts   →   src/util.lua
 
 Defold resolves a resource by the extension after its last dot, so a `.ts.script` file is a valid `.script` component the engine loads directly — the `.ts` in the name only marks its TypeScript origin. `src/util.lua` is a plain Lua module whose path matches the `require("src.util")` emitted for `import "./util"`. Run `bunx @defold-typescript/cli build` once or `bunx @defold-typescript/cli watch` to keep outputs current.
 
-Lua scripts attach behaviour by defining bare global callbacks (`function
+Lua scripts attach behavior by defining bare global callbacks (`function
 init(self)`, `function on_input(self, action_id, action)`). In TypeScript you
 type those through `defineScript` instead, which gives `self` and the message and
 input payloads real types. See [script lifecycle](./script-lifecycle.md) for the

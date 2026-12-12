@@ -581,7 +581,7 @@ m.state("/playing").on("SKIP").to("/menu");
 
 - **`await signal.wait(seconds)` pauses for that long in engine time.** It waits on `timer.delay`, not on `update(dt)`, so it keeps counting while a machine's updates are paused.
 - **Leaving the state cancels a pending `signal.wait`,** so the code after it never runs: `SKIP` stops the sequence at its current `wait`. An event the sequence returns after the state is left is ignored.
-- **Only `signal.wait` is cancelled.** Any other promise you `await` can still resolve after the state is left, and the code after it then runs. Check `signal.aborted`, which turns `true` once the state is left, and return before doing work that belongs to the state, as [A group inside a sequence](#a-group-inside-a-sequence) does.
+- **Only `signal.wait` is canceled.** Any other promise you `await` can still resolve after the state is left, and the code after it then runs. Check `signal.aborted`, which turns `true` once the state is left, and return before doing work that belongs to the state, as [A group inside a sequence](#a-group-inside-a-sequence) does.
 - **An error thrown inside the sequence** leaves the machine where it is and is raised again from a fresh timer callback, so it shows in the engine console.
 
 ### Watchdog

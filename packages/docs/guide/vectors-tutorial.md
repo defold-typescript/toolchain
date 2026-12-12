@@ -170,7 +170,7 @@ go.set_position(newPosition);
 
 Two arrows laid tip to tail make one longer trip. Adding them one after the other lands you in the same place as adding their sum.
 
-#### Going backwards: subtraction
+#### Going backward: subtraction
 
 If adding walks along the arrow, subtracting walks back: `newPosition.sub(movement)` gives (100, 100, 0) again. Remember `sub`. In [Lesson 10](#10-following-the-player) it becomes one of the handiest tools in a game.
 
@@ -1045,7 +1045,7 @@ if (parent !== undefined) {
 }
 ```
 
-- `vmath.conj(parentWorld)` is the parent's turn, backwards. `.mul(wanted)` then adds the turn we want. Defold adds the parent's turn back when it draws the child, so the child lands on exactly `wanted` in the world.
+- `vmath.conj(parentWorld)` is the parent's turn, backward. `.mul(wanted)` then adds the turn we want. Defold adds the parent's turn back when it draws the child, so the child lands on exactly `wanted` in the world.
 - With rotations, the order of `mul` matters: undo the parent first, then apply the turn you want.
 
 #### Changing parents without a jump
@@ -1104,7 +1104,7 @@ velocity = velocity.mul(keep);
 - Multiplying by a number below one makes an arrow shorter without turning it, just as [Lesson 4](#4-direction-speed-and-velocity) showed.
 - `FRICTION * dt` is this frame's share of slowing down: the same “per second times `dt`” rule as always. With friction 0.4 at 60 FPS, `keep` is about 0.993, so the ship keeps 99.3% of its velocity each frame. That's a slow glide.
 - A bigger friction number stops the ship sooner.
-- `Math.max(0, ...)` makes sure a huge `dt` can never flip the velocity backwards.
+- `Math.max(0, ...)` makes sure a huge `dt` can never flip the velocity backward.
 
 **Try it**
 

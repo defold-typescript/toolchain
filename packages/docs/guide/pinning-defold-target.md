@@ -57,7 +57,7 @@ announces the shadowing when it overrides a live pin, as
 
 ## The default stays current
 
-If you do nothing, you get the current surface — the same behaviour as before
+If you do nothing, you get the current surface — the same behavior as before
 targeting existed:
 
 ```jsonc

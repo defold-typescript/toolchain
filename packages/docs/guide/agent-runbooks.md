@@ -1362,7 +1362,7 @@ export default defineScript({
 
 To check the table against the spawned script's declared properties, name its
 shape in the curried form; an undeclared name or a wrongly typed value is then a
-type error ([Check the properties a factory spawns with](./typescript-gotchas.md#component-properties-are-catalogued-per-namespace)):
+type error ([Check the properties a factory spawns with](./typescript-gotchas.md#component-properties-are-cataloged-per-namespace)):
 
 ```ts
 const enemy = factory.create<EnemyProps>()("#enemyfactory", undefined, undefined, { health: 100 });

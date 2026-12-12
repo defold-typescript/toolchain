@@ -164,7 +164,7 @@ starter itself, `["src/main.ts"]`, seeds one normally.
   byte-identical and produces a warning naming the path and checksum mismatch. To
   upgrade a project, reach for [`upgrade`](./upgrading.md) rather than driving this
   flag by hand — it resolves the latest CLI first, so an older binary cannot
-  re-scaffold the project backwards.
+  re-scaffold the project backward.
 - `--suppress-install-reminder` — silence the `Next: run <pm> install` line when
   you install through your own tooling.
 - `--json` — emit the result envelope. See

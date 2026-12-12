@@ -29,7 +29,7 @@ tooling and configuration, not a rewrite.
   `@defold-typescript` ships it as the ambient `@defold-typescript/types`.
 - **Same Defold surface.** Both type sets are generated from the same Defold
   reference docs, so symbol coverage is at parity by construction. The
-  documentation-quality differences are catalogued separately in
+  documentation-quality differences are cataloged separately in
   [API docs vs. ts-defold-types](./api-docs-vs-ts-defold.md).
 
 ## Package and tooling map
