@@ -19,10 +19,14 @@ index, served at `/<series>`, and articles named `NN-<slug>.md` (two digits from
 gaps), served at `/<series>/<slug>`. Listing the series slug in a `GUIDE_GROUPS` group
 (`app/lib/guide-groups.ts`) shows the index in the sidebar with its articles nested under
 it in number order; the pager, search index and `llms.txt` files follow the same order.
-A new article needs no list edit. Inside an article, link siblings as `./NN-<slug>.md`,
-other guide pages as `../<page>.md`, and images as `../img/...`. A gap or repeat in the
-numbers, a repeated slug, a missing `README.md`, a `<series>.md` beside the folder, or any
-other file or folder in the series fails the build naming the file.
+A new article needs no list edit. List a series in the Overview
+(`packages/docs/guide/README.md`) by its index, `./<series>/README.md`, under its group's
+heading; the generated root `README.md` points that link at `/<series>`. Inside an article,
+link siblings as `./NN-<slug>.md`, other guide pages as `../<page>.md`, and images as
+`../img/...`; an image under `img/` loads from `<deploy base>img/...` on every guide page.
+A gap or repeat in the numbers, a repeated slug, a missing `README.md`, a `<series>.md`
+beside the folder, or any other file or folder in the series fails the build naming the
+file.
 
 ## Develop
 
@@ -57,7 +61,9 @@ Set `DOCS_BASE` to serve from a subpath (`DOCS_BASE=/toolchain/`); it feeds Waku
 - `src/pages/_root.tsx` — the HTML shell: theme tokens, `critical.css`, the Fumadocs provider.
 - `src/pages/_layout.tsx` — the Fumadocs docs layout around every page.
 - `src/pages/index.tsx`, `src/pages/[slug].tsx` — the guide `README.md` and every other guide
-  page, a series index included; `src/pages/[slug]/[article].tsx` — a series article.
+  page, a series index included; `src/pages/[slug]/[article].tsx` — a series article. The two
+  guide routes' static paths come from `app/lib/guide-routes.ts`, which their `getConfig`
+  re-exports.
 - `src/pages/get-started.tsx`, `src/pages/guides.tsx`, `src/pages/api/index.tsx` — section landing pages.
 - `src/pages/api/[namespace].tsx` — a canonical namespace page, a version's index, or the
   `/api/combined` redirect; `src/pages/api/[version]/[namespace].tsx` — a namespace at one

@@ -1,5 +1,5 @@
 import { readdirSync } from "node:fs";
-import { join } from "node:path";
+import { join, posix } from "node:path";
 
 /** The guide's shared image folder: never a series, and holds no pages. */
 export const GUIDE_IMG_DIR = "img";
@@ -113,4 +113,19 @@ export function guideRoute(file: string): string | undefined {
   if (name === SERIES_INDEX) return `/${series}`;
   const article = parseArticleName(name);
   return article ? `/${series}/${article.slug}` : undefined;
+}
+
+/**
+ * The guide-relative path (`img/<name>`) an image `src` names when it resolves,
+ * from the folder of the page at `guidePath`, into the guide's shared `img/`
+ * folder; any `#` hint is ignored. `undefined` for a `src` with a scheme, a
+ * root-absolute or fragment-only one, and one that lands outside `img/`.
+ */
+export function guideImagePath(guidePath: string, src: string): string | undefined {
+  const hash = src.indexOf("#");
+  const path = hash === -1 ? src : src.slice(0, hash);
+  if (path === "" || path.startsWith("/") || /^[a-z][a-z0-9+.-]*:/i.test(path)) return undefined;
+  const resolved = posix.normalize(posix.join(posix.dirname(guidePath), path));
+  const prefix = `${GUIDE_IMG_DIR}/`;
+  return resolved.startsWith(prefix) && resolved.length > prefix.length ? resolved : undefined;
 }

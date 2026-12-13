@@ -1,10 +1,12 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { parseTokenBlock } from "@defold-typescript/docs-render/design-tokens";
 import { processDocsMarkdown } from "@defold-typescript/docs-render/docs-markdown";
+import { imageMaxWidthStyle } from "@defold-typescript/docs-render/image-style";
 import { engineIndexBaseTable } from "@defold-typescript/types";
+import type { Element, Nodes as HastNodes } from "hast";
 import { toHtml } from "hast-util-to-html";
 import { CHANGELOG_TAG_DATES } from "../generated/changelog-dates";
 import { applyChangelogTagDates } from "./changelog-dates";
@@ -87,12 +89,12 @@ describe("renderGuidePage", () => {
 const SERIES_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect data-fixture="series-figure"/></svg>';
 
-function seriesGuide(article: string): string {
+function seriesGuide(article: string, flatPage = "# A\n"): string {
   const dir = mkdtempSync(join(tmpdir(), "content-series-"));
   seriesDirs.push(dir);
   const files: Record<string, string> = {
     "README.md": "# Home\n",
-    "a.md": "# A\n",
+    "a.md": flatPage,
     "outside.svg": SERIES_SVG,
     "img/x.svg": SERIES_SVG,
     "s/README.md": "# Series\n",
@@ -117,6 +119,66 @@ async function renderArticle(article: string): Promise<string> {
   if (!page) throw new Error("no fixture article");
   return toHtml((await renderGuidePage(dir, page)).hast);
 }
+
+// Each `img` element in a rendered page, in document order.
+function images(node: HastNodes): Element[] {
+  const own = node.type === "element" && node.tagName === "img" ? [node] : [];
+  return "children" in node ? [...own, ...node.children.flatMap(images)] : own;
+}
+
+// A render with the deploy base set the way Vite's `define` sets it for the
+// build, cleared afterwards so no other test sees it.
+async function underBase<T>(docsBase: string, run: () => Promise<T>): Promise<T> {
+  const scope = globalThis as { __DOCS_BASE__?: string };
+  scope.__DOCS_BASE__ = docsBase;
+  try {
+    return await run();
+  } finally {
+    delete scope.__DOCS_BASE__;
+  }
+}
+
+async function renderedImages(
+  dir: string,
+  route: string,
+): Promise<{ src: string; style: unknown }[]> {
+  const page = listGuidePages(dir).find((p) => p.route === route);
+  if (!page) throw new Error(`no fixture page at ${route}`);
+  const { hast } = await underBase("/toolchain/", () => renderGuidePage(dir, page));
+  return images(hast).map((img) => ({
+    src: String(img.properties.src),
+    style: img.properties.style,
+  }));
+}
+
+describe("renderGuidePage images under a deploy base", () => {
+  test("a series article's shared image loads from the base on its trailing-slash URL", async () => {
+    const dir = seriesGuide("# First\n\n![Board](../img/x.svg#max-width=300)\n");
+    const [image, ...rest] = await renderedImages(dir, "/s/first");
+    expect(rest).toEqual([]);
+    const { pathname } = new URL(image?.src ?? "", "https://docs.test/toolchain/s/first/");
+    expect(pathname).toBe("/toolchain/img/x.svg");
+    expect(existsSync(join(dir, pathname.slice("/toolchain/".length)))).toBe(true);
+    expect(image?.style).toBe(imageMaxWidthStyle("300px"));
+  });
+
+  test("a flat page's shared image loads from the base on its trailing-slash URL", async () => {
+    const dir = seriesGuide("# First\n", "# A\n\n![Board](img/x.svg)\n");
+    const [image, ...rest] = await renderedImages(dir, "/a");
+    expect(rest).toEqual([]);
+    expect(new URL(image?.src ?? "", "https://docs.test/toolchain/a/").pathname).toBe(
+      "/toolchain/img/x.svg",
+    );
+  });
+
+  test("an external, root-absolute, escaping or non-img/ image keeps its src as written", async () => {
+    const written = ["https://example.com/a.png", "/abs.png", "../../x.svg", "../outside.svg"];
+    const dir = seriesGuide(
+      `# First\n\n${written.map((src) => `![Board](${src})`).join("\n\n")}\n`,
+    );
+    expect((await renderedImages(dir, "/s/first")).map((image) => image.src)).toEqual(written);
+  });
+});
 
 describe("renderGuidePage on a series article", () => {
   test("inlines an SVG figure from the shared img/ folder above the series", async () => {

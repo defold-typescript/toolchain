@@ -18,6 +18,8 @@ import type {
   RootContent,
   Text,
 } from "mdast";
+import { withBase } from "./base";
+import { guideImagePath } from "./guide-files";
 import {
   ALERT_LABELS,
   ALERT_MARKER,
@@ -204,20 +206,33 @@ export function remarkCodeMeta() {
 
 /**
  * An image's `#max-width=…` hint becomes its style and leaves its `src`. With
+ * the page's `guidePath`, an image that resolves into the guide's shared `img/`
+ * takes the root-absolute URL under the deploy base, so it loads on the
+ * trailing-slash URL a static host serves the page at; any other `src`, and
+ * every `src` on a page with no guide path, stays as written. With
  * `readInlineSvg`, a paragraph holding only an `![caption](….svg#inline)` image
  * becomes the `SvgFigure` carrying that file's markup, captioned by the alt
  * text; a file the resolver has no markup for is an error. Without a resolver
- * the image stays an `img`.
+ * the image stays an `img`. The figure is built while its parent is visited,
+ * before the walk reaches the image, so the resolver sees the authored `src`.
  */
 export function remarkGuideImages(
-  options: { readInlineSvg?: ((src: string) => string | undefined) | undefined } = {},
+  options: {
+    readInlineSvg?: ((src: string) => string | undefined) | undefined;
+    guidePath?: string | undefined;
+  } = {},
 ) {
-  const { readInlineSvg } = options;
+  const { readInlineSvg, guidePath } = options;
   return (tree: Root): void =>
     eachNode(tree, (node) => {
       if (node.type === "image") {
         const params = imageParamsFromSrc(node.url);
-        node.url = params.src;
+        const shared = guidePath === undefined ? undefined : guideImagePath(guidePath, params.src);
+        const hash = params.src.indexOf("#");
+        node.url =
+          shared === undefined
+            ? params.src
+            : `${withBase(`/${shared}`)}${hash === -1 ? "" : params.src.slice(hash)}`;
         if (params.maxWidth) setHProperties(node, { style: imageMaxWidthStyle(params.maxWidth) });
         return;
       }

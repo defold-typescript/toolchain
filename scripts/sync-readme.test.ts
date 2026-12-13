@@ -5,6 +5,7 @@ import {
   generateRootReadme,
   ROOT_README,
   readSupportedVersions,
+  SITE_BASE,
   SOURCE_README,
   supportedVersionsLine,
   withSupportedVersions,
@@ -44,6 +45,28 @@ describe("sync-readme", () => {
     expect(generateRootReadme(source)).toBe(
       `<!-- Generated from packages/docs/guide/README.md by \`bun run readme:sync\`. Do not edit directly. -->\n\n# defold-typescript\n\n<p align="center">\n  <img src="packages/docs/guide/logo-ver-classic.png" alt="defold-typescript logo" width="128" height="128">\n</p>\n\n- [Guide](https://defold-typescript.github.io/toolchain/getting-started)\n- [Anchor](https://defold-typescript.github.io/toolchain/agent-runbooks#add-a-script)\n- [API](https://defold-typescript.github.io/toolchain/api)\n- [Lua](https://defold-typescript.github.io/toolchain/api/base)\n- [map](https://defold-typescript.github.io/toolchain/llms.txt)\n- [corpus](https://defold-typescript.github.io/toolchain/llms-full.txt)\n`,
     );
+  });
+
+  test("points a series index and its articles at their published routes", () => {
+    const source = [
+      "- [Series](./s/README.md)",
+      "- [First](./s/01-first.md#x)",
+      "- [Guide](./getting-started.md)",
+      "- [Anchor](./agent-runbooks.md#add-a-script)",
+      "- [Home](./README.md#top)",
+      "- [Stray](./s/notes.md)",
+      "",
+    ].join("\n");
+
+    expect(generateRootReadme(source).split("\n").slice(2)).toEqual([
+      `- [Series](${SITE_BASE}/s)`,
+      `- [First](${SITE_BASE}/s/first#x)`,
+      `- [Guide](${SITE_BASE}/getting-started)`,
+      `- [Anchor](${SITE_BASE}/agent-runbooks#add-a-script)`,
+      `- [Home](${SITE_BASE}/#top)`,
+      "- [Stray](./s/notes.md)",
+      "",
+    ]);
   });
 
   test("every path the root README names resolves from the repository root", () => {

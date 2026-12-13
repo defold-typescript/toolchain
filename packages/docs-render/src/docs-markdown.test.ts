@@ -262,6 +262,16 @@ describe("processDocsMarkdown guide syntax", () => {
     expect(img?.properties.style).toBe(imageMaxWidthStyle("200px"));
   });
 
+  test("a shared image keeps the fragment its hints leave, and a page with no guide path keeps its src", async () => {
+    const src = "../img/x.svg#max-width=200&view";
+    const shared = await guide(`![x](${src})`, { guidePath: "s/01-first.md" });
+    expect(byTag(shared.hast, "img").map((img) => img.properties.src)).toEqual(["/img/x.svg#view"]);
+    const plain = await guide(`![x](${src})`);
+    expect(byTag(plain.hast, "img").map((img) => img.properties.src)).toEqual([
+      "../img/x.svg#view",
+    ]);
+  });
+
   test("a known [icon:X] marker becomes a platform badge; others and code stay literal", async () => {
     const { hast } = await guide(
       "Runs on [icon:android] only\n\nSee [icon:nope] and `[icon:android]`.",

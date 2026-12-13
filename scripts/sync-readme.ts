@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { guideRoute } from "../packages/docs-render/src/guide-files";
 
 export const SOURCE_README = "packages/docs/guide/README.md";
 export const ROOT_README = "README.md";
@@ -23,10 +24,15 @@ function stripFrontmatter(markdown: string): string {
 
 function rewriteGuideLinksForSite(markdown: string): string {
   return markdown
-    .replace(/\]\(\.\/([^\s)#]+)\.md(#[^)]+)?\)/g, (_match, slug, anchor = "") => {
-      // `./getting-started.md` and `./agent-runbooks.md#anchor` map to the guide's
-      // clean site route (`.md` dropped), preserving any fragment.
-      return `](${SITE_BASE}/${slug}${anchor})`;
+    .replace(/\]\(\.\/([^\s)#]+\.md)(#[^)]+)?\)/g, (match, path: string, anchor = "") => {
+      // A guide link maps to the route the site serves that file at:
+      // `./getting-started.md` to `/getting-started`, a series index
+      // `./<series>/README.md` to `/<series>` and an article
+      // `./<series>/NN-<slug>.md` to `/<series>/<slug>`, preserving any fragment.
+      // A path that is no guide page stays as written.
+      const route = guideRoute(path);
+      if (route === undefined) return match;
+      return `](${SITE_BASE}${route}${anchor})`;
     })
     .replace(/\]\(\/api(\/[^)]*)?\)/g, (_match, path = "") => {
       return `](${SITE_BASE}/api${path})`;

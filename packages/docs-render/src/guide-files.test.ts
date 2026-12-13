@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { guideFiles, guideRoute } from "./guide-files";
+import { guideFiles, guideImagePath, guideRoute } from "./guide-files";
 
 const dirs: string[] = [];
 
@@ -111,6 +111,34 @@ describe("guideRoute", () => {
       "img/README.md",
     ]) {
       expect(guideRoute(path)).toBeUndefined();
+    }
+  });
+});
+
+describe("guideImagePath", () => {
+  test("resolves a relative src from the page's folder into the guide's img/", () => {
+    expect(guideImagePath("a.md", "img/x.svg")).toBe("img/x.svg");
+    expect(guideImagePath("a.md", "./img/v/x.png#max-width=300")).toBe("img/v/x.png");
+    expect(guideImagePath("s/01-first.md", "../img/x.svg")).toBe("img/x.svg");
+    expect(guideImagePath("s/README.md", "../img/../img/x.svg#inline")).toBe("img/x.svg");
+  });
+
+  test("a src that is not relative, or lands outside img/, has no guide image path", () => {
+    for (const [page, src] of [
+      ["a.md", "https://example.com/img/x.png"],
+      ["a.md", "data:image/png;base64,AA"],
+      ["a.md", "/img/x.svg"],
+      ["a.md", "//cdn.test/img/x.svg"],
+      ["a.md", "#img/x.svg"],
+      ["a.md", "logo.png"],
+      ["a.md", "img/"],
+      ["a.md", "img/../outside.svg"],
+      ["s/01-first.md", "img/x.svg"],
+      ["s/01-first.md", "../outside.svg"],
+      ["s/01-first.md", "../../img/x.svg"],
+      ["s/01-first.md", "../img/../outside.svg"],
+    ] as const) {
+      expect(guideImagePath(page, src)).toBeUndefined();
     }
   });
 });

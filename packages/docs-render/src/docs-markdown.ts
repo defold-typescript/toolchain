@@ -116,7 +116,7 @@ function docsChain(opts: DocsMarkdownOptions, page: PluggableList = []): Pluggab
     remarkGuideMore,
     remarkCodeTabs,
     remarkCodeMeta,
-    [remarkGuideImages, { readInlineSvg: opts.readInlineSvg }],
+    [remarkGuideImages, { readInlineSvg: opts.readInlineSvg, guidePath: opts.guidePath }],
     remarkPlatformBadges,
     [remarkSymbolCodeLinks, opts.symbolCodeLinks],
     remarkTableBalance,

@@ -10,13 +10,15 @@
 // `import.meta.env.BASE_URL`, which the server bundle leaves empty. Outside Vite
 // (the Bun test runner) the token is undefined, so `typeof` keeps it safe and
 // the base resolves to `/`: every `withBase` call is then an identity on an
-// already root-absolute path.
+// already root-absolute path. `withBase` reads the token on every call rather
+// than once at module load, so a test can set it on `globalThis` around a render
+// the way the build defines it; `define` replaces the token inside the function
+// just the same.
 //
 // A script that runs outside Vite but still emits site URLs (the `llms.txt`
 // builder) never sees the token, so it reads the base itself and calls
 // `joinBase` with it.
 declare const __DOCS_BASE__: string;
-const DOCS_BASE = typeof __DOCS_BASE__ !== "undefined" ? __DOCS_BASE__ : "/";
 
 export const LIBRARY_DOCS_URL = "https://defold-typescript.github.io/library-data";
 
@@ -32,5 +34,5 @@ export function joinBase(base: string, path: string): string {
 }
 
 export function withBase(path: string): string {
-  return joinBase(DOCS_BASE, path);
+  return joinBase(typeof __DOCS_BASE__ !== "undefined" ? __DOCS_BASE__ : "/", path);
 }
