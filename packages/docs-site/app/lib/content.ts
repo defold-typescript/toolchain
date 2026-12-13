@@ -54,7 +54,9 @@ export function renderGuidePage(dir: string, page: GuidePage): Promise<DocsMarkd
 // Only a relative `.svg` under the guide's own `img/` directory is inlined, so a
 // page cannot splice arbitrary files from elsewhere on disk into its HTML. The
 // `src` resolves from the page's own folder by the rule every guide image
-// follows, so a series article reaches the shared `img/` as `../img/`.
+// follows, so a series article reaches the shared `img/` as `../img/`. A `src`
+// holding a backslash is refused by that rule before the filesystem is touched,
+// since the native `join` below reads `\` as a separator on Windows.
 function readGuideSvg(dir: string, pageFile: string, src: string): string | undefined {
   const path = guideImagePath(pageFile, src);
   if (path === undefined || !path.endsWith(".svg")) return undefined;

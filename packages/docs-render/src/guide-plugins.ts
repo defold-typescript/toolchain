@@ -9,6 +9,7 @@ import type {
 import type {
   Blockquote,
   Code,
+  Definition,
   Html,
   Nodes,
   Paragraph,
@@ -215,6 +216,7 @@ export function remarkCodeMeta() {
  * text; a file the resolver has no markup for is an error. Without a resolver
  * the image stays an `img`. The figure is built while its parent is visited,
  * before the walk reaches the image, so the resolver sees the authored `src`.
+ * An image written by reference resolves exactly as a direct one.
  */
 export function remarkGuideImages(
   options: {
@@ -223,7 +225,8 @@ export function remarkGuideImages(
   } = {},
 ) {
   const { readInlineSvg, guidePath } = options;
-  return (tree: Root): void =>
+  return (tree: Root): void => {
+    resolveImageReferences(tree);
     eachNode(tree, (node) => {
       if (node.type === "image") {
         const params = imageParamsFromSrc(node.url);
@@ -256,6 +259,37 @@ export function remarkGuideImages(
         children[index] = { type: "html", value: figure };
       }
     });
+  };
+}
+
+// Each `![alt][ref]` with a definition becomes the direct image that definition
+// gives it. Definitions are matched the way remark-rehype matches them, by the
+// parser's case-folded `identifier` with the first one winning, and stay in the
+// tree so a link reference sharing the label still resolves.
+function resolveImageReferences(tree: Root): void {
+  const definitions = new Map<string, Definition>();
+  eachNode(tree, (node) => {
+    if (node.type === "definition" && !definitions.has(node.identifier)) {
+      definitions.set(node.identifier, node);
+    }
+  });
+  if (definitions.size === 0) return;
+  eachNode(tree, (node) => {
+    if (!("children" in node)) return;
+    const children: RootContent[] = node.children;
+    for (const [index, child] of children.entries()) {
+      if (child.type !== "imageReference") continue;
+      const definition = definitions.get(child.identifier);
+      if (!definition) continue;
+      children[index] = {
+        type: "image",
+        url: definition.url,
+        title: definition.title,
+        alt: child.alt,
+        position: child.position,
+      };
+    }
+  });
 }
 
 function splitPlatformMarkers(text: Text): (Text | Html)[] {

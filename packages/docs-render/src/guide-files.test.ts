@@ -137,6 +137,10 @@ describe("guideImagePath", () => {
       ["s/01-first.md", "../outside.svg"],
       ["s/01-first.md", "../../img/x.svg"],
       ["s/01-first.md", "../img/../outside.svg"],
+      ["a.md", "img/sub\\..\\..\\outside.svg"],
+      ["s/01-first.md", "../img/sub\\..\\..\\outside.svg"],
+      ["a.md", "img\\x.svg"],
+      ["a.md", "img/v\\x.svg"],
     ] as const) {
       expect(guideImagePath(page, src)).toBeUndefined();
     }

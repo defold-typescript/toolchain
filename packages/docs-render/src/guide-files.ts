@@ -119,12 +119,18 @@ export function guideRoute(file: string): string | undefined {
  * The guide-relative path (`img/<name>`) an image `src` names when it resolves,
  * from the folder of the page at `guidePath`, into the guide's shared `img/`
  * folder; any `#` hint is ignored. `undefined` for a `src` with a scheme, a
- * root-absolute or fragment-only one, and one that lands outside `img/`.
+ * root-absolute or fragment-only one, one whose path holds a backslash, and one
+ * that lands outside `img/`.
+ *
+ * The check is POSIX, while `readGuideSvg` opens the result with the native
+ * `join`, and Windows reads `\` as a separator, so a backslash could pass the
+ * check and open a file outside `img/`.
  */
 export function guideImagePath(guidePath: string, src: string): string | undefined {
   const hash = src.indexOf("#");
   const path = hash === -1 ? src : src.slice(0, hash);
   if (path === "" || path.startsWith("/") || /^[a-z][a-z0-9+.-]*:/i.test(path)) return undefined;
+  if (path.includes("\\")) return undefined;
   const resolved = posix.normalize(posix.join(posix.dirname(guidePath), path));
   const prefix = `${GUIDE_IMG_DIR}/`;
   return resolved.startsWith(prefix) && resolved.length > prefix.length ? resolved : undefined;
