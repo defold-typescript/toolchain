@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { guideFiles } from "../docs-render/src/guide-files";
 
 const PKG_DIR = resolve(import.meta.dir);
 const GUIDE = join(PKG_DIR, "guide");
@@ -31,7 +32,7 @@ function resolvesUnderTypes(subpath: string, exported: Set<string>): boolean {
 
 function mentions(): { page: string; subpath: string }[] {
   const out: { page: string; subpath: string }[] = [];
-  for (const page of readdirSync(GUIDE).filter((f) => f.endsWith(".md"))) {
+  for (const page of guideFiles(GUIDE)) {
     const body = readFileSync(join(GUIDE, page), "utf8");
     for (const match of body.matchAll(/@defold-typescript\/types([A-Za-z0-9/_.-]*)/g)) {
       const raw = match[1] ?? "";

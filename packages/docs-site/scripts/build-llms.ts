@@ -15,7 +15,7 @@ import {
 import type { GuidePage } from "../app/lib/guide";
 import { expandGuideDirectives } from "../app/lib/guide-directives";
 import { listGuidePages } from "../app/lib/guide-loader";
-import { buildNav, humanize, type NavLink } from "../app/lib/nav";
+import { buildNav, type NavLink, pageLabel } from "../app/lib/nav";
 import { SRC_ROOT_FOOTNOTE_LINE, stripSrcRootDefinitions } from "../app/lib/src-root-note";
 
 // Anchored on the script's own location, never `process.cwd()`: the regeneration
@@ -35,17 +35,13 @@ const manifest = JSON.parse(readFileSync(join(DOCS_DIR, "package.json"), "utf8")
 const PRODUCT = manifest.name.split("/")[0]?.replace(/^@/, "") ?? manifest.name;
 const SUMMARY = manifest.description;
 
-function navLabel(page: GuidePage): string {
-  return page.tocTitle ?? (page.isIndex ? "Overview" : humanize(page.slug));
-}
-
 // Guide pages in the site's left-nav order, every page exactly once. `buildNav`
 // claims known slugs into their category and appends any stray to the fallback
 // group, so the flattened route list is the full guide set with no duplicates.
 // Guides nest their pages under route-less subgroup headers, so the walk
 // recurses into children to reach every leaf in nav order.
-function navOrderedPages(): GuidePage[] {
-  const pages = listGuidePages(GUIDE_DIR);
+function navOrderedPages(guideDir: string): GuidePage[] {
+  const pages = listGuidePages(guideDir);
   const byRoute = new Map(pages.map((page) => [page.route, page]));
   const ordered: GuidePage[] = [];
   const seen = new Set<string>();
@@ -114,7 +110,7 @@ function packageApiHref(page: ApiPage): string {
 }
 
 function packageGuideHref(page: GuidePage): string {
-  return page.isIndex ? "guide/README.md" : `guide/${page.slug}.md`;
+  return `guide/${page.file}`;
 }
 
 // A single machine-readable line each, joined with blank separators. Deliberately
@@ -203,7 +199,7 @@ function keyDocsForAgents(pages: GuidePage[]): string[] {
   return pages
     .filter((page) => page.agentEntry !== undefined)
     .sort((a, b) => (a.agentEntry as number) - (b.agentEntry as number))
-    .map((page) => `- [${navLabel(page)}](${packageGuideHref(page)})`);
+    .map((page) => `- [${pageLabel(page)}](${packageGuideHref(page)})`);
 }
 
 const SITE_HEADER = [`# ${PRODUCT}`, "", `> ${SUMMARY}`, ""];
@@ -241,9 +237,9 @@ export const PACKAGE_TARGET: LlmsTarget = {
   ],
 };
 
-export function buildLlmsTxt(target: LlmsTarget = SITE_TARGET): string {
-  const pages = navOrderedPages();
-  const guideLinks = pages.map((page) => `- [${navLabel(page)}](${target.guideHref(page)})`);
+export function buildLlmsTxt(target: LlmsTarget = SITE_TARGET, guideDir = GUIDE_DIR): string {
+  const pages = navOrderedPages(guideDir);
+  const guideLinks = pages.map((page) => `- [${pageLabel(page)}](${target.guideHref(page)})`);
   // Engine namespaces are the versioned surface: link the Combined union page
   // (site) or its `llms-full.txt` anchor (package), sourced from the same
   // projection `llms-full` serializes — so a namespace present only in a
@@ -351,8 +347,8 @@ function agentContract(versions: readonly string[]): string[] {
   ];
 }
 
-export function buildLlmsFull(target: LlmsTarget = SITE_TARGET): string {
-  const pages = navOrderedPages();
+export function buildLlmsFull(target: LlmsTarget = SITE_TARGET, guideDir = GUIDE_DIR): string {
+  const pages = navOrderedPages(guideDir);
   const combined = loadCombinedSurface(TYPES_DIR);
   const lines: string[] = [
     ...target.header(pages),
@@ -368,7 +364,7 @@ export function buildLlmsFull(target: LlmsTarget = SITE_TARGET): string {
   for (const page of pages) {
     if (!page.includeInLlmsFull) continue;
     const body = expandGuideDirectives(
-      parseFrontmatter(readFileSync(join(GUIDE_DIR, page.file), "utf8")).body,
+      parseFrontmatter(readFileSync(join(guideDir, page.file), "utf8")).body,
     ).trimEnd();
     lines.push(stripSrcRootDefinitions(stripGuideChrome(body)), "");
   }

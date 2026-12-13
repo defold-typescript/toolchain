@@ -1,7 +1,7 @@
 import { isExternalUrl, LIBRARY_DOCS_URL } from "@defold-typescript/docs-render/base";
 import { GET_STARTED_SLUGS } from "./get-started";
 import type { GuidePage } from "./guide";
-import { GUIDE_GROUPS } from "./guide-groups";
+import { GUIDE_GROUPS, type GuideGroup } from "./guide-groups";
 
 export interface NavLink {
   label: string;
@@ -100,9 +100,31 @@ function toNavGroup(label: string, children: NavLink[], subtitle: string): NavLi
   return { label, labelHtml: renderNavLabel(label), children, subtitle };
 }
 
-function linkFor(page: GuidePage): NavLink {
-  const base = page.tocTitle ?? (page.isIndex ? "Overview" : humanize(page.slug));
-  return toNavLink(base, page.route);
+/** A guide page's sidebar label: its `toc-title`, else its humanized slug, an article's without its series. */
+export function pageLabel(page: GuidePage): string {
+  if (page.tocTitle) return page.tocTitle;
+  if (page.isIndex) return "Overview";
+  return humanize(page.slug.slice(page.slug.lastIndexOf("/") + 1));
+}
+
+// A series article is never placed on its own: it is a child of its series
+// index's link, in number order, wherever that index is placed.
+function seriesArticles(pages: GuidePage[]): Map<string, GuidePage[]> {
+  const bySeries = new Map<string, GuidePage[]>();
+  for (const page of pages) {
+    if (page.series === undefined || page.position === undefined) continue;
+    const articles = bySeries.get(page.series) ?? [];
+    articles.push(page);
+    bySeries.set(page.series, articles);
+  }
+  for (const articles of bySeries.values()) {
+    articles.sort((a, b) => (a.position as number) - (b.position as number));
+  }
+  return bySeries;
+}
+
+function isArticle(page: GuidePage): boolean {
+  return page.position !== undefined;
 }
 
 export function buildNav(
@@ -113,13 +135,22 @@ export function buildNav(
     luaStdlib: [],
     engine: [],
   },
+  groups: readonly GuideGroup[] = GUIDE_GROUPS,
 ): NavCategory[] {
-  const bySlug = new Map(pages.map((page) => [page.slug, page]));
+  const placeable = pages.filter((page) => !isArticle(page));
+  const bySlug = new Map(placeable.map((page) => [page.slug, page]));
+  const articles = seriesArticles(pages);
+  const linkFor = (page: GuidePage): NavLink => {
+    const link = toNavLink(pageLabel(page), page.route);
+    const children =
+      page.series === undefined || isArticle(page) ? undefined : articles.get(page.series);
+    return children ? { ...link, children: children.map(linkFor) } : link;
+  };
   const claimed = new Set<string>();
 
   const categories: NavCategory[] = CATEGORY_MAP.map((spec) => {
     if (spec.id === "guides") {
-      const links = GUIDE_GROUPS.map((group) => {
+      const links = groups.map((group) => {
         const children: NavLink[] = [];
         for (const slug of group.slugs) {
           const page = bySlug.get(slug);
@@ -153,7 +184,7 @@ export function buildNav(
 
   const fallback = categories.find((category) => category.id === FALLBACK_CATEGORY_ID);
   if (fallback) {
-    for (const page of pages) {
+    for (const page of placeable) {
       if (claimed.has(page.slug)) continue;
       fallback.links.push(linkFor(page));
     }

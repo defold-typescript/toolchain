@@ -1,3 +1,4 @@
+import { posix } from "node:path";
 import { transformerMetaHighlight } from "@shikijs/transformers";
 import {
   rehypeCode,
@@ -23,6 +24,7 @@ import {
   rehypeUpstreamMarkers,
   remarkSafeLinks,
 } from "./api-plugins";
+import { guideRoute } from "./guide-files";
 import {
   rehypeGuideComponents,
   remarkCodeMeta,
@@ -53,6 +55,13 @@ export interface DocsMarkdown extends RenderedPage {
 export interface DocsMarkdownOptions {
   /** The route a relative `.md` link's slug sits under. */
   routePrefix: string;
+  /**
+   * The page's path inside the guide (`a.md`, `<series>/01-<slug>.md`). Given,
+   * a relative `.md` link resolves from the page's folder to the route
+   * `guideRoute` serves that file at; absent, a link names a sibling by its
+   * file name alone.
+   */
+  guidePath?: string | undefined;
   /** The SVG markup an `![caption](….svg#inline)` figure inlines, by its `src`. */
   readInlineSvg?: ((src: string) => string | undefined) | undefined;
   /** Symbol key -> root-absolute `/api` route an inline code span naming it links to. */
@@ -61,21 +70,30 @@ export interface DocsMarkdownOptions {
 
 // A relative `.md` link (`./other.md#anchor`) names a sibling page, which the
 // site serves at `<routePrefix>/<name>`, and `README.md` names the site root.
+// With the page's guide path, the link instead resolves from the page's folder,
+// so a series article reaches its siblings, its index and the pages above it; a
+// path that is no guide page is left as written.
 // The route stays root-absolute without the deploy base: the link component that
 // renders it adds the base itself.
-function guideHref(url: string, routePrefix: string): string {
+function guideHref(url: string, routePrefix: string, guidePath: string | undefined): string {
   if (/^[a-z][a-z0-9+.-]*:/i.test(url) || url.startsWith("/") || url.startsWith("#")) return url;
   const hash = url.indexOf("#");
   const path = hash === -1 ? url : url.slice(0, hash);
   if (!path.endsWith(".md")) return url;
+  const fragment = hash === -1 ? "" : url.slice(hash);
+  if (guidePath !== undefined) {
+    const route = guideRoute(posix.join(posix.dirname(guidePath), path));
+    if (route === undefined) return url;
+    return `${route === "/" ? "/" : `${routePrefix}${route}`}${fragment}`;
+  }
   const name = path.replace(/.*\//, "").replace(/\.md$/, "");
-  return `${name === "README" ? "/" : `${routePrefix}/${name}`}${hash === -1 ? "" : url.slice(hash)}`;
+  return `${name === "README" ? "/" : `${routePrefix}/${name}`}${fragment}`;
 }
 
-function remarkGuideLinks(routePrefix: string) {
+function remarkGuideLinks(options: { routePrefix: string; guidePath?: string | undefined }) {
   const walk = (node: MdastNodes): void => {
     if (node.type === "link" || node.type === "definition") {
-      node.url = guideHref(node.url, routePrefix);
+      node.url = guideHref(node.url, options.routePrefix, options.guidePath);
     }
     if ("children" in node) for (const child of node.children) walk(child);
   };
@@ -91,7 +109,7 @@ function docsChain(opts: DocsMarkdownOptions, page: PluggableList = []): Pluggab
   return [
     remarkGfm,
     remarkSafeLinks,
-    [remarkGuideLinks, opts.routePrefix],
+    [remarkGuideLinks, { routePrefix: opts.routePrefix, guidePath: opts.guidePath }],
     [remarkHeading, { customId: false }],
     [remarkStructure, { types: STRUCTURE_TYPES }],
     remarkGuideAlerts,

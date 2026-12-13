@@ -2,6 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { guideFiles } from "@defold-typescript/docs-render/guide-files";
 import { findDanglingReferences } from "./reference-audit";
 
 const REPO_ROOT = join(import.meta.dir, "../../../..");
@@ -104,9 +105,8 @@ describe("findDanglingReferences — backtick repo paths", () => {
 });
 
 describe("corpus guard", () => {
-  test("no guide file carries a dangling internal reference", async () => {
-    const { Glob } = await import("bun");
-    const files = await Array.fromAsync(new Glob("*.md").scan({ cwd: GUIDE_DIR, absolute: true }));
+  test("no guide file carries a dangling internal reference", () => {
+    const files = guideFiles(GUIDE_DIR).map((file) => join(GUIDE_DIR, file));
     const danglers = files.flatMap((file) =>
       findDanglingReferences(readFileSync(file, "utf8"), dirname(file), REPO_ROOT).map((d) => ({
         ...d,

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { guideFiles } from "@defold-typescript/docs-render/guide-files";
 
 const GUIDE_DIR = join(import.meta.dir, "../../../../packages/docs/guide");
 const EXAMPLES_DIR = join(import.meta.dir, "../../../../docs/examples");
@@ -90,7 +91,7 @@ function checkParity(guideDir: string, examplesDir: string): ParityReport {
   const violations: Violation[] = [];
   const checked: { page: string; root: string; file: string; marker: string }[] = [];
 
-  for (const page of readdirSync(guideDir).filter((f) => f.endsWith(".md"))) {
+  for (const page of guideFiles(guideDir)) {
     const fences = tsFences(readFileSync(join(guideDir, page), "utf8"));
     if (!fences.some((f) => SRC_TITLE.test(f.info))) continue;
 

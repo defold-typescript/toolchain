@@ -6,10 +6,16 @@ import { deriveGuideMeta, listGuidePages } from "./guide-loader";
 const GUIDE_DIR = join(import.meta.dir, "../../../../packages/docs/guide");
 
 describe("listGuidePages", () => {
-  test("returns one entry per docs/guide/*.md", () => {
-    const pages = listGuidePages(GUIDE_DIR);
-    const mdFiles = readdirSync(GUIDE_DIR).filter((f) => f.endsWith(".md"));
-    expect(pages.length).toBe(mdFiles.length);
+  // A plain recursive read, not the series rules: any `.md` the loader skips,
+  // at any depth outside the shared `img/`, is a page no reader can reach.
+  test("returns a page for every .md under docs/guide outside img/", () => {
+    const pages = new Set(listGuidePages(GUIDE_DIR).map((page) => page.file));
+    const mdFiles = readdirSync(GUIDE_DIR, { recursive: true, encoding: "utf8" })
+      .map((file) => file.replaceAll("\\", "/"))
+      .filter((file) => file.endsWith(".md") && !file.startsWith("img/"));
+    expect(mdFiles.length).toBeGreaterThan(0);
+    expect(mdFiles.filter((file) => !pages.has(file))).toEqual([]);
+    expect(pages.size).toBe(mdFiles.length);
   });
 
   test("derives a route slug from the filename", () => {

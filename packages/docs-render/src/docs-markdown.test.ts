@@ -356,6 +356,53 @@ describe("processDocsMarkdown guide syntax", () => {
     const { hast } = await guide("[r](README.md) [s](./README.md#a)");
     expect(byTag(hast, "a").map((link) => link.properties.href)).toEqual(["/", "/#a"]);
   });
+
+  test("from a series article, links resolve from the article's folder", async () => {
+    const { hast } = await guide(
+      [
+        "[next](./02-second.md#x)",
+        "[bare](02-second.md)",
+        "[index](./README.md)",
+        "[page](../a.md)",
+        "[home](../README.md#h)",
+        "[other](../t/01-intro.md)",
+        "[here](#local)",
+      ].join(" "),
+      { guidePath: "s/01-first.md" },
+    );
+    expect(byTag(hast, "a").map((link) => link.properties.href)).toEqual([
+      "/s/second#x",
+      "/s/second",
+      "/s",
+      "/a",
+      "/#h",
+      "/t/intro",
+      "#local",
+    ]);
+  });
+
+  test("from a top-level page, links into a series reach its index and articles", async () => {
+    const { hast } = await guide(
+      "[a](./s/01-first.md#y) [b](s/README.md) [c](./other.md) [d](./README.md)",
+      { guidePath: "a.md" },
+    );
+    expect(byTag(hast, "a").map((link) => link.properties.href)).toEqual([
+      "/s/first#y",
+      "/s",
+      "/other",
+      "/",
+    ]);
+  });
+
+  test("a .md link that names no guide page is left as written", async () => {
+    const { hast } = await guide("[out](../../packages/cli/README.md) [stray](./notes.md)", {
+      guidePath: "s/01-first.md",
+    });
+    expect(byTag(hast, "a").map((link) => link.properties.href)).toEqual([
+      "../../packages/cli/README.md",
+      "./notes.md",
+    ]);
+  });
 });
 
 describe("pageToc", () => {

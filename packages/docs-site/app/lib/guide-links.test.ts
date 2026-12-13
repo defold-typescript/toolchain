@@ -1,9 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, posix } from "node:path";
 import { processDocsMarkdown } from "@defold-typescript/docs-render/docs-markdown";
 import { parseFrontmatter } from "@defold-typescript/docs-render/frontmatter";
+import { guideFiles } from "@defold-typescript/docs-render/guide-files";
 import { buildSymbolIndex } from "@defold-typescript/docs-render/symbol-index";
 import {
   apiVersionAxis,
@@ -91,8 +92,9 @@ export function emittedApiAnchors(typesDir: string): Set<string> {
 // Waku routes by file, so the top level of `src/pages` is the static route table: each file
 // is the page at its own name, `index` is `/`, a leading `_` is a layout rather
 // than a page, and a bracketed name is a catch-all whose paths come from the
-// enumerator it hands `ssgParams` — for `[slug].tsx` that is `listGuidePages`,
-// read here rather than recomputed. `libraries/[owner]/[repo].tsx` paths are the
+// enumerator it hands `ssgParams` — for `[slug].tsx` and the series articles'
+// `[slug]/[article].tsx` that is `listGuidePages`, read here rather than
+// recomputed. `libraries/[owner]/[repo].tsx` paths are the
 // given `catchAllRoutes`: the pages that route's own `ssgParams` emits, read
 // through `ssgRoutePaths` so the set is what the static build writes. `api.tsx`
 // lands in this set too, but no `/api…` target is ever looked up in it: those
@@ -175,7 +177,7 @@ async function checkCorpus(
   render: Renderer = bareRenderer,
   routes?: RouteSets,
 ): Promise<CorpusReport> {
-  const pages = readdirSync(dir).filter((f) => f.endsWith(".md"));
+  const pages = guideFiles(dir);
   const anchors = new Map<string, Set<string>>();
   for (const page of pages) anchors.set(page, await pageAnchors(dir, page, render));
 
@@ -214,11 +216,14 @@ async function checkCorpus(
         }
         continue;
       }
+      // A relative target resolves from the linking page's own folder, as the
+      // reader's browser and the site's link rewrite both resolve it, so a
+      // series article's `../img/` and `./NN-<slug>.md` land where they point.
       const hash = target.indexOf("#");
       const path = hash === -1 ? target : target.slice(0, hash);
       const fragment = hash === -1 ? "" : target.slice(hash + 1);
-      const targetPage = path === "" ? page : path.replace(/^\.\//, "");
-      if (path !== "" && !existsSync(join(dir, path))) {
+      const targetPage = path === "" ? page : posix.join(posix.dirname(page), path);
+      if (path !== "" && !existsSync(join(dir, targetPage))) {
         broken.push({ page, target, reason: "missing file" });
         continue;
       }
@@ -444,6 +449,19 @@ describe("docs/guide link and anchor resolution", () => {
     expect(withoutRoutes.inspected.some((i) => i.target.startsWith("/"))).toBe(false);
   });
 
+  test("a series page's links and images resolve from the page's own folder", async () => {
+    const { broken, inspected } = await checkCorpus(join(FIXTURES, "guide-links-series"));
+    expect(broken.map((b) => `${b.page} ${b.target} ${b.reason}`).sort()).toEqual([
+      "s/01-first.md ../img/absent.svg missing file",
+      "s/01-first.md ./02-second.md#absent unknown anchor",
+    ]);
+    const targets = inspected.map((i) => `${i.page} ${i.target}`);
+    expect(targets).toContain("s/01-first.md ../img/present.svg");
+    expect(targets).toContain("s/01-first.md ../top.md#top");
+    expect(targets).toContain("s/02-second.md 01-first.md#first-article");
+    expect(targets).toContain("top.md ./s/01-first.md#first-article");
+  });
+
   test("the same walk over a sound corpus reports nothing", async () => {
     const { broken, inspected } = await checkCorpus(join(FIXTURES, "guide-links-sound"));
     expect(broken).toEqual([]);
@@ -509,6 +527,7 @@ describe("toolchain docs URLs in CLI source", () => {
     const urls = cliToolchainUrls(CLI_SRC_DIR);
     expect(urls.length).toBeGreaterThan(0);
     const render = siteRenderer(GUIDE_DIR);
+    const fileByRoute = new Map(listGuidePages(GUIDE_DIR).map((page) => [page.route, page.file]));
     const broken: string[] = [];
     for (const { file, url, route, anchor } of urls) {
       if (!STATIC_ROUTES.has(route)) {
@@ -516,10 +535,9 @@ describe("toolchain docs URLs in CLI source", () => {
         continue;
       }
       if (anchor === undefined) continue;
-      const page = route === "/" ? "README.md" : `${route.slice(1)}.md`;
-      const anchors = existsSync(join(GUIDE_DIR, page))
-        ? await pageAnchors(GUIDE_DIR, page, render)
-        : new Set<string>();
+      const page = fileByRoute.get(route);
+      const anchors =
+        page === undefined ? new Set<string>() : await pageAnchors(GUIDE_DIR, page, render);
       if (!anchors.has(anchor)) broken.push(`${file}: ${url} (unknown anchor)`);
     }
     expect(broken).toEqual([]);

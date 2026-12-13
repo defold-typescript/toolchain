@@ -29,6 +29,7 @@ pre-commit:
     llms-txt:
       glob:
         - "packages/docs/guide/*.md"
+        - "packages/docs/guide/*/*.md"
         - "packages/docs/package.json"
         - "packages/types/*"
       run: |

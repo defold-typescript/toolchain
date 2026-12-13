@@ -1,6 +1,7 @@
-import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { afterAll, describe, expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { parseTokenBlock } from "@defold-typescript/docs-render/design-tokens";
 import { processDocsMarkdown } from "@defold-typescript/docs-render/docs-markdown";
 import { engineIndexBaseTable } from "@defold-typescript/types";
@@ -80,6 +81,66 @@ describe("renderGuidePage", () => {
     expect(table).toStartWith("<table");
     expect(html).toContain(table);
     expect(html).not.toContain("engine-index-base-table");
+  });
+});
+
+const SERIES_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect data-fixture="series-figure"/></svg>';
+
+function seriesGuide(article: string): string {
+  const dir = mkdtempSync(join(tmpdir(), "content-series-"));
+  seriesDirs.push(dir);
+  const files: Record<string, string> = {
+    "README.md": "# Home\n",
+    "a.md": "# A\n",
+    "outside.svg": SERIES_SVG,
+    "img/x.svg": SERIES_SVG,
+    "s/README.md": "# Series\n",
+    "s/01-first.md": article,
+    "s/02-second.md": "# Second\n",
+  };
+  for (const [file, body] of Object.entries(files)) {
+    mkdirSync(dirname(join(dir, file)), { recursive: true });
+    writeFileSync(join(dir, file), body);
+  }
+  return dir;
+}
+
+const seriesDirs: string[] = [];
+afterAll(() => {
+  for (const dir of seriesDirs) rmSync(dir, { recursive: true, force: true });
+});
+
+async function renderArticle(article: string): Promise<string> {
+  const dir = seriesGuide(article);
+  const page = listGuidePages(dir).find((p) => p.route === "/s/first");
+  if (!page) throw new Error("no fixture article");
+  return toHtml((await renderGuidePage(dir, page)).hast);
+}
+
+describe("renderGuidePage on a series article", () => {
+  test("inlines an SVG figure from the shared img/ folder above the series", async () => {
+    const html = await renderArticle("# First\n\n![Figure](../img/x.svg#inline)\n");
+    expect(html).toContain('data-fixture="series-figure"');
+  });
+
+  test("never inlines an SVG outside img/, however the path reaches it", async () => {
+    for (const src of ["../outside.svg", "../../x.svg", "./x.svg", "../img/../outside.svg"]) {
+      await expect(renderArticle(`# First\n\n![Figure](${src}#inline)\n`)).rejects.toThrow(
+        "no SVG markup",
+      );
+    }
+  });
+
+  test("resolves the article's links from its own folder", async () => {
+    const html = await renderArticle(
+      "# First\n\n[n](./02-second.md#second) [i](./README.md) [a](../a.md)\n",
+    );
+    expect([...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1])).toEqual([
+      "/s/second#second",
+      "/s",
+      "/a",
+    ]);
   });
 });
 

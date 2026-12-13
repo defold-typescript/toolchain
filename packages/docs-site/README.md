@@ -1,7 +1,7 @@
 # @defold-typescript/docs-site
 
-Private documentation site for defold-typescript. It renders every `packages/docs/guide/*.md`
-page and the API reference to static HTML with [Waku](https://waku.gg) and
+Private documentation site for defold-typescript. It renders every page under
+`packages/docs/guide/` and the API reference to static HTML with [Waku](https://waku.gg) and
 [Fumadocs](https://fumadocs.dev), and deploys to GitHub Pages.
 
 This package is `private` and is never part of the coordinated npm release.
@@ -11,6 +11,18 @@ sections, a Libraries link to the [library docs site](https://defold-typescript.
 the right-side table of contents, the dark/light switch and the search dialog. Page bodies
 still come from the shared renderer in `packages/docs-render`, so Shiki highlighting,
 symbol links and the API page markup are unchanged.
+
+## Guide series
+
+A folder under `packages/docs/guide/` other than `img/` is a guide series: a `README.md`
+index, served at `/<series>`, and articles named `NN-<slug>.md` (two digits from `01`, no
+gaps), served at `/<series>/<slug>`. Listing the series slug in a `GUIDE_GROUPS` group
+(`app/lib/guide-groups.ts`) shows the index in the sidebar with its articles nested under
+it in number order; the pager, search index and `llms.txt` files follow the same order.
+A new article needs no list edit. Inside an article, link siblings as `./NN-<slug>.md`,
+other guide pages as `../<page>.md`, and images as `../img/...`. A gap or repeat in the
+numbers, a repeated slug, a missing `README.md`, a `<series>.md` beside the folder, or any
+other file or folder in the series fails the build naming the file.
 
 ## Develop
 
@@ -44,7 +56,8 @@ Set `DOCS_BASE` to serve from a subpath (`DOCS_BASE=/toolchain/`); it feeds Waku
   TypeScript-source `docs-render` package.
 - `src/pages/_root.tsx` — the HTML shell: theme tokens, `critical.css`, the Fumadocs provider.
 - `src/pages/_layout.tsx` — the Fumadocs docs layout around every page.
-- `src/pages/index.tsx`, `src/pages/[slug].tsx` — the guide `README.md` and every other guide page.
+- `src/pages/index.tsx`, `src/pages/[slug].tsx` — the guide `README.md` and every other guide
+  page, a series index included; `src/pages/[slug]/[article].tsx` — a series article.
 - `src/pages/get-started.tsx`, `src/pages/guides.tsx`, `src/pages/api/index.tsx` — section landing pages.
 - `src/pages/api/[namespace].tsx` — a canonical namespace page, a version's index, or the
   `/api/combined` redirect; `src/pages/api/[version]/[namespace].tsx` — a namespace at one

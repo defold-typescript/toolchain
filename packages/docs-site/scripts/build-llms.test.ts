@@ -1,6 +1,15 @@
-import { describe, expect, test } from "bun:test";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { afterAll, describe, expect, test } from "bun:test";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { LIBRARY_DOCS_URL, withBase } from "@defold-typescript/docs-render/base";
 import {
   compactAvailability,
@@ -461,6 +470,51 @@ describe("llms.txt coverage", () => {
   test("the API section is non-empty", () => {
     const apiLinks = section(buildLlmsTxt(SITE_TARGET), "## API").match(LINK) ?? [];
     expect(apiLinks.length).toBeGreaterThan(0);
+  });
+});
+
+// A guide whose series articles sort one way by slug and another by number, so
+// a build that orders them by anything but their number reads them out of order.
+const SERIES_GUIDE = (() => {
+  const dir = mkdtempSync(join(tmpdir(), "llms-series-"));
+  const files: Record<string, string> = {
+    "README.md": "# Home\n\nThe fixture guide.\n",
+    "resolve.md": "# Resolve\n\n## Library data\n",
+    "s/README.md": "# The series\n\nSeries index body.\n",
+    "s/01-zeta.md": "# Zeta article\n\nZeta body.\n",
+    "s/02-alpha.md": "# Alpha article\n\nAlpha body.\n",
+  };
+  for (const [file, body] of Object.entries(files)) {
+    mkdirSync(dirname(join(dir, file)), { recursive: true });
+    writeFileSync(join(dir, file), body);
+  }
+  return dir;
+})();
+afterAll(() => rmSync(SERIES_GUIDE, { recursive: true, force: true }));
+
+describe("a guide series in the llms files", () => {
+  test("llms.txt lists the series index, then its articles by number", () => {
+    const links = section(buildLlmsTxt(SITE_TARGET, SERIES_GUIDE), "## Guide").match(LINK) ?? [];
+    const series = links.filter((link) => link.includes("(/s"));
+    expect(series).toEqual(["- [S](/s)", "- [Zeta](/s/zeta)", "- [Alpha](/s/alpha)"]);
+  });
+
+  test("the package llms.txt links each series page by its file under guide/", () => {
+    const links = section(buildLlmsTxt(PACKAGE_TARGET, SERIES_GUIDE), "## Guide").match(LINK) ?? [];
+    expect(links.filter((link) => link.includes("(guide/s/"))).toEqual([
+      "- [S](guide/s/README.md)",
+      "- [Zeta](guide/s/01-zeta.md)",
+      "- [Alpha](guide/s/02-alpha.md)",
+    ]);
+  });
+
+  test("llms-full.txt inlines the series index, then its articles by number", () => {
+    const corpus = guideCorpus(buildLlmsFull(SITE_TARGET, SERIES_GUIDE));
+    const order = ["### The series", "### Zeta article", "### Alpha article"].map((heading) =>
+      corpus.indexOf(heading),
+    );
+    expect(order.every((at) => at !== -1)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
   });
 });
 
