@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { guideFiles } from "@defold-typescript/docs-render/guide-files";
 import {
   SRC_ROOT_FOOTNOTE_ID,
   SRC_ROOT_FOOTNOTE_LINE,
@@ -13,9 +14,10 @@ const REFERENCE = `[^${SRC_ROOT_FOOTNOTE_ID}]`;
 const DEFINITION_PREFIX = `${REFERENCE}: `;
 
 function guidePages(): { file: string; body: string }[] {
-  return readdirSync(GUIDE_DIR)
-    .filter((file) => file.endsWith(".md"))
-    .map((file) => ({ file, body: readFileSync(join(GUIDE_DIR, file), "utf8") }));
+  return guideFiles(GUIDE_DIR).map((file) => ({
+    file,
+    body: readFileSync(join(GUIDE_DIR, file), "utf8"),
+  }));
 }
 
 // A definition line is the note itself; a reference is the superscript marker in

@@ -1,9 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { LIBRARY_DOCS_URL } from "@defold-typescript/docs-render/base";
+import { SERIES_GROUPS, SERIES_PAGES } from "./__fixtures__/guide-series";
 import type { GuidePage } from "./guide";
 import { listGuidePages } from "./guide-loader";
-import { activeCategoryId, buildNav, type NavLink } from "./nav";
+import { activeCategoryId, buildNav, type NavCategory, type NavLink } from "./nav";
 
 const GUIDE_DIR = join(import.meta.dir, "../../../../packages/docs/guide");
 
@@ -336,6 +337,36 @@ describe("buildNav", () => {
     const hit = guides?.links.find((l) => l.route === "/brand-new-topic");
     expect(hit).toBeDefined();
     expect(hit?.label).toBe("Brand New Topic");
+  });
+});
+
+const NO_REFERENCE = { globals: [], globalTypes: [], luaStdlib: [], engine: [] };
+
+function tutorials(nav: NavCategory[]): NavLink | undefined {
+  return nav.find((c) => c.id === "guides")?.links.find((l) => l.label === "Tutorials");
+}
+
+describe("guide series in the nav", () => {
+  test("a series in a group is its index link with its articles nested in number order", () => {
+    const group = tutorials(buildNav(SERIES_PAGES, NO_REFERENCE, SERIES_GROUPS));
+    expect(group?.children?.map((link) => link.route)).toEqual(["/s", "/after"]);
+    const series = group?.children?.[0];
+    expect(series?.label).toBe("S");
+    expect(series?.children?.map((link) => link.route)).toEqual(["/s/first", "/s/second"]);
+  });
+
+  test("an article is labeled by its toc-title, else by its slug without the series", () => {
+    const series = tutorials(buildNav(SERIES_PAGES, NO_REFERENCE, SERIES_GROUPS))?.children?.[0];
+    expect(series?.children?.map((link) => link.label)).toEqual(["Opening move", "Second"]);
+    expect(series?.children?.[0]?.labelHtml).toBe("Opening <code>move</code>");
+  });
+
+  test("a series no group lists joins the fallback category whole, its articles never alone", () => {
+    const nav = buildNav(SERIES_PAGES, NO_REFERENCE, []);
+    const guides = nav.find((c) => c.id === "guides");
+    expect(guides?.links.map((link) => link.route).sort()).toEqual(["/after", "/s"]);
+    const series = guides?.links.find((link) => link.route === "/s");
+    expect(series?.children?.map((link) => link.route)).toEqual(["/s/first", "/s/second"]);
   });
 });
 

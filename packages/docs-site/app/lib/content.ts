@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
-import { isAbsolute, join, relative, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import {
   type DocsMarkdown,
   processDocsMarkdown,
@@ -44,17 +44,20 @@ export function renderGuidePage(dir: string, page: GuidePage): Promise<DocsMarkd
   }
   return processDocsMarkdown(body, {
     routePrefix: "",
-    readInlineSvg: (src) => readGuideSvg(dir, src),
+    guidePath: page.file,
+    readInlineSvg: (src) => readGuideSvg(dir, page.file, src),
     symbolCodeLinks: guideSymbolRoutes(dir),
   });
 }
 
 // Only a relative `.svg` under the guide's own `img/` directory is inlined, so a
-// page cannot splice arbitrary files from elsewhere on disk into its HTML.
-function readGuideSvg(dir: string, src: string): string | undefined {
+// page cannot splice arbitrary files from elsewhere on disk into its HTML. The
+// `src` resolves from the page's own folder, so a series article reaches the
+// shared `img/` as `../img/`.
+function readGuideSvg(dir: string, pageFile: string, src: string): string | undefined {
   if (!src.endsWith(".svg") || isAbsolute(src) || /^[a-z][a-z0-9+.-]*:/i.test(src))
     return undefined;
-  const path = resolve(dir, src);
+  const path = resolve(dir, dirname(pageFile), src);
   const fromImg = relative(resolve(dir, "img"), path);
   if (fromImg.startsWith("..") || isAbsolute(fromImg) || !existsSync(path)) return undefined;
   return readFileSync(path, "utf8");

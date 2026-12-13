@@ -6,6 +6,8 @@ import type { PathsForPages, GetConfigResponse, SearchCodecsForPages } from 'wak
 // prettier-ignore
 import type { getConfig as File_Slug_getConfig } from './pages/[slug]';
 // prettier-ignore
+import type { getConfig as File_SlugArticle_getConfig } from './pages/[slug]/[article]';
+// prettier-ignore
 import type { getConfig as File_ApiNamespace_getConfig } from './pages/api/[namespace]';
 // prettier-ignore
 import type { getConfig as File_ApiVersionNamespace_getConfig } from './pages/api/[version]/[namespace]';
@@ -27,6 +29,7 @@ import type { getConfig as File_Layout_getConfig } from './pages/_layout';
 // prettier-ignore
 type Page =
 | ({ path: '/[slug]' } & GetConfigResponse<typeof File_Slug_getConfig>)
+| ({ path: '/[slug]/[article]' } & GetConfigResponse<typeof File_SlugArticle_getConfig>)
 | ({ path: '/api/[namespace]' } & GetConfigResponse<typeof File_ApiNamespace_getConfig>)
 | ({ path: '/api/[version]/[namespace]' } & GetConfigResponse<typeof File_ApiVersionNamespace_getConfig>)
 | ({ path: '/api/combined/[namespace]' } & GetConfigResponse<typeof File_ApiCombinedNamespace_getConfig>)

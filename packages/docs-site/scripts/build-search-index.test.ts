@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { ApiPageOptions } from "@defold-typescript/docs-render/api-page-render";
 import type { ApiPage } from "@defold-typescript/docs-render/api-surface";
@@ -42,6 +42,29 @@ import {
 
 const TYPES_DIR = join(import.meta.dir, "..", "..", "types");
 const GUIDE_DIR = join(import.meta.dir, "..", "..", "docs", "guide");
+
+describe("searchIndexOutputs over a guide series", () => {
+  const guideDir = mkdtempSync(join(tmpdir(), "search-series-"));
+  afterAll(() => rmSync(guideDir, { recursive: true, force: true }));
+
+  test("the shared index holds the series index and every article at its route", async () => {
+    const files: Record<string, string> = {
+      "README.md": "# Home\n\nHome body.\n",
+      "s/README.md": "# Series\n\nSeries body.\n",
+      "s/01-first.md": "# First\n\nFirst body.\n\n## Detail\n\nDetail body.\n",
+      "s/02-second.md": "# Second\n\nSecond body.\n",
+    };
+    for (const [file, body] of Object.entries(files)) {
+      mkdirSync(dirname(join(guideDir, file)), { recursive: true });
+      writeFileSync(join(guideDir, file), body);
+    }
+    const outputs = await searchIndexOutputs({ guideDir });
+    const shared = outputs.find((output) => output.file === "search-index.json");
+    const routes = new Set(shared?.records.map((record) => record.route.split("#")[0]));
+    for (const route of ["/", "/s", "/s/first", "/s/second"]) expect(routes.has(route)).toBe(true);
+    expect(shared?.records.some((record) => record.route === "/s/first#detail")).toBe(true);
+  });
+});
 
 describe("searchIndexOutputs", () => {
   let outputs: SearchIndexOutput[] = [];

@@ -18,9 +18,14 @@ const FACTORIES = [...Object.keys(lifecycle), ...Object.keys(editor)]
 // at `Command`, the editor-command factory's suffix).
 const GUIDE_FACTORY_RE = /\bdefine\w*(?:Script|Command)\b/g;
 
+// Recursive, so a guide series' articles are read too. This package cannot
+// import the docs site's guide lister (it sits outside this package's rootDir,
+// and that package depends on this one), and a plain walk misses no page.
 function guidePages(): { page: string; body: string }[] {
-  return readdirSync(GUIDE)
-    .filter((f) => f.endsWith(".md"))
+  return readdirSync(GUIDE, { recursive: true, encoding: "utf8" })
+    .map((page) => page.replaceAll("\\", "/"))
+    .filter((page) => page.endsWith(".md") && !page.startsWith("img/"))
+    .sort()
     .map((page) => ({ page, body: readFileSync(join(GUIDE, page), "utf8") }));
 }
 

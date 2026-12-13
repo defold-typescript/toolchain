@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import type { NavCategory, NavLink } from "./nav";
+import { SERIES_GROUPS, SERIES_PAGES } from "./__fixtures__/guide-series";
+import { buildNav, type NavCategory, type NavLink } from "./nav";
 import { buildPager } from "./pager";
 
 function link(label: string, route: string): NavLink {
@@ -144,5 +145,24 @@ describe("buildPager", () => {
       topicLabel: "Guides",
       crossesTopic: true,
     });
+  });
+});
+
+describe("buildPager over a guide series", () => {
+  const seriesNav = buildNav(
+    SERIES_PAGES,
+    { globals: [], globalTypes: [], luaStdlib: [], engine: [] },
+    SERIES_GROUPS,
+  );
+
+  test("walks the series index, then its articles in number order, then the next group member", () => {
+    expect(buildPager(seriesNav, "/s").next?.route).toBe("/s/first");
+    const first = buildPager(seriesNav, "/s/first");
+    expect(first.prev?.route).toBe("/s");
+    expect(first.next?.route).toBe("/s/second");
+    const second = buildPager(seriesNav, "/s/second");
+    expect(second.prev?.route).toBe("/s/first");
+    expect(second.next?.route).toBe("/after");
+    expect(buildPager(seriesNav, "/after").prev?.route).toBe("/s/second");
   });
 });

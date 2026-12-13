@@ -6,18 +6,17 @@
  * alike, or the gate compiles a project the page does not show.
  */
 import { expect, test } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { processDocsMarkdown } from "@defold-typescript/docs-render/docs-markdown";
+import { guideFiles } from "@defold-typescript/docs-render/guide-files";
 import { toHtml } from "hast-util-to-html";
 import { isStepFence, stepLines, type TsFence, tsFences } from "../../../cli/src/guide-steps";
 
 const GUIDE_DIR = join(import.meta.dir, "../../../docs/guide");
 
 /** Every guide page that holds a step fence, by file name, with its step fences. */
-const STEP_PAGES: [page: string, fences: TsFence[]][] = readdirSync(GUIDE_DIR)
-  .filter((name) => name.endsWith(".md"))
-  .sort()
+const STEP_PAGES: [page: string, fences: TsFence[]][] = guideFiles(GUIDE_DIR)
   .map((page): [string, TsFence[]] => [
     page,
     tsFences(readFileSync(join(GUIDE_DIR, page), "utf8")).filter((fence) =>

@@ -13,19 +13,24 @@ import type { Folder, Item, Node, Root } from "fumadocs-core/page-tree";
 import type { TOCItemType } from "fumadocs-core/toc";
 import { createElement, Fragment } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { SERIES_GROUPS, SERIES_PAGES } from "../../app/lib/__fixtures__/guide-series";
 import { versionNamespaceAtom } from "../../app/lib/api-content";
 import { apiRouteSet, apiStaticPaths } from "../../app/lib/api-routes";
 import { CANONICAL_SURFACE } from "../../app/lib/api-surface-pref";
 import { listGuidePages } from "../../app/lib/guide-loader";
-import type { NavCategory, NavLink } from "../../app/lib/nav";
+import { buildNav, type NavCategory, type NavLink } from "../../app/lib/nav";
 import {
   apiCanonicalHref,
   apiSurfaceConfig,
+  articleStaticPaths,
+  guidePage as findGuidePage,
   guideOutline,
+  guideStaticPaths,
   landingFooterItems,
   linkTabs,
   navCategories,
   outline,
+  pageTree,
   surfaceTrees,
 } from "./site";
 
@@ -305,5 +310,54 @@ describe("apiCanonicalHref", () => {
       const href = apiCanonicalHref(route, TYPES_DIR);
       if (href !== null) expect(routes.has(href)).toBe(true);
     }
+  });
+});
+
+describe("guide series routes", () => {
+  test("the single-segment route builds every page but the site index and the articles", () => {
+    expect(guideStaticPaths(SERIES_PAGES).sort()).toEqual(["after", "s"]);
+  });
+
+  test("the article route builds every article under its series", () => {
+    const paths = articleStaticPaths(SERIES_PAGES);
+    expect([...paths].sort((a, b) => a.article.localeCompare(b.article))).toEqual([
+      { slug: "s", article: "first" },
+      { slug: "s", article: "second" },
+    ]);
+  });
+
+  test("both route lists over the real guide cover every page but the site index once", () => {
+    const pages = listGuidePages(GUIDE_DIR);
+    const routes = [
+      ...guideStaticPaths(pages).map((slug) => `/${slug}`),
+      ...articleStaticPaths(pages).map(({ slug, article }) => `/${slug}/${article}`),
+    ];
+    expect(routes.sort()).toEqual(
+      pages
+        .filter((page) => !page.isIndex)
+        .map((page) => page.route)
+        .sort(),
+    );
+  });
+
+  test("an article is found by its series and slug, never by its slug alone", () => {
+    expect(findGuidePage("s/first", SERIES_PAGES)?.file).toBe("s/01-first.md");
+    expect(findGuidePage("s", SERIES_PAGES)?.file).toBe("s/README.md");
+    expect(findGuidePage("first", SERIES_PAGES)).toBeUndefined();
+  });
+
+  test("the sidebar shows a series as a folder that opens on its index and holds its articles", () => {
+    const nav = buildNav(
+      SERIES_PAGES,
+      { globals: [], globalTypes: [], luaStdlib: [], engine: [] },
+      SERIES_GROUPS,
+    );
+    const folders = (nodes: Node[]): Folder[] =>
+      nodes.flatMap((node) => (node.type === "folder" ? [node, ...folders(node.children)] : []));
+    const series = folders(pageTree(nav).children).find((folder) => folder.index?.url === "/s");
+    expect(series?.children.map((node) => (node.type === "page" ? node.url : node.type))).toEqual([
+      "/s/first",
+      "/s/second",
+    ]);
   });
 });

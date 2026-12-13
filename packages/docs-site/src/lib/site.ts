@@ -45,8 +45,27 @@ export function apiPages(typesDir: string = TYPES_DIR) {
   return canonicalApiPages(typesDir);
 }
 
-export function guidePage(slug: string): GuidePage | undefined {
-  return guidePages().find((page) => !page.isIndex && page.slug === slug);
+/** The guide page at `slug`: `<name>`, a series index `<series>`, or an article `<series>/<slug>`. */
+export function guidePage(slug: string, pages: GuidePage[] = guidePages()): GuidePage | undefined {
+  return pages.find((page) => !page.isIndex && page.slug === slug);
+}
+
+/** The `[slug]` route's static paths: every guide page but the site index and the series articles. */
+export function guideStaticPaths(pages: GuidePage[] = guidePages()): string[] {
+  return pages
+    .filter((page) => !page.isIndex && page.position === undefined)
+    .map((page) => page.slug);
+}
+
+/** The `[slug]/[article]` route's static paths: every series article, under its series. */
+export function articleStaticPaths(
+  pages: GuidePage[] = guidePages(),
+): { slug: string; article: string }[] {
+  return pages.flatMap((page) =>
+    page.series !== undefined && page.position !== undefined
+      ? [{ slug: page.series, article: page.slug.slice(page.series.length + 1) }]
+      : [],
+  );
 }
 
 export function indexPage(): GuidePage | undefined {
