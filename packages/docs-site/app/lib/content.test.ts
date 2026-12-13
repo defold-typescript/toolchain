@@ -178,6 +178,47 @@ describe("renderGuidePage images under a deploy base", () => {
     );
     expect((await renderedImages(dir, "/s/first")).map((image) => image.src)).toEqual(written);
   });
+
+  test("a reference-style shared image loads from the base like a direct one, first definition winning", async () => {
+    const dir = seriesGuide(
+      [
+        "# First",
+        "",
+        "![Full][Board] ![Collapsed][] ![Shortcut]",
+        "",
+        "[board]: ../img/x.svg#max-width=300",
+        "[collapsed]: ../img/x.svg",
+        "[shortcut]: ../img/x.svg",
+        "[BOARD]: ../outside.svg",
+        "",
+      ].join("\n"),
+    );
+    const rendered = await renderedImages(dir, "/s/first");
+    expect(
+      rendered.map((image) => new URL(image.src, "https://docs.test/toolchain/s/first/").pathname),
+    ).toEqual(["/toolchain/img/x.svg", "/toolchain/img/x.svg", "/toolchain/img/x.svg"]);
+    expect(existsSync(join(dir, "img/x.svg"))).toBe(true);
+    expect(rendered.map((image) => image.style)).toEqual([
+      imageMaxWidthStyle("300px"),
+      undefined,
+      undefined,
+    ]);
+  });
+
+  test("a reference-style external, root-absolute, escaping or non-img/ image keeps its src as written", async () => {
+    const written = ["https://example.com/a.png", "/abs.png", "../../x.svg", "../outside.svg"];
+    const dir = seriesGuide(
+      [
+        "# First",
+        "",
+        written.map((_, index) => `![Board][r${index}]`).join("\n\n"),
+        "",
+        ...written.map((src, index) => `[r${index}]: ${src}`),
+        "",
+      ].join("\n"),
+    );
+    expect((await renderedImages(dir, "/s/first")).map((image) => image.src)).toEqual(written);
+  });
 });
 
 describe("renderGuidePage on a series article", () => {
@@ -187,11 +228,25 @@ describe("renderGuidePage on a series article", () => {
   });
 
   test("never inlines an SVG outside img/, however the path reaches it", async () => {
-    for (const src of ["../outside.svg", "../../x.svg", "./x.svg", "../img/../outside.svg"]) {
+    for (const src of [
+      "../outside.svg",
+      "../../x.svg",
+      "./x.svg",
+      "../img/../outside.svg",
+      String.raw`../img/sub\\..\\..\\outside.svg`,
+    ]) {
       await expect(renderArticle(`# First\n\n![Figure](${src}#inline)\n`)).rejects.toThrow(
         "no SVG markup",
       );
     }
+  });
+
+  test("inlines a reference-style SVG figure, and only from the shared img/ folder", async () => {
+    const html = await renderArticle("# First\n\n![Figure][fig]\n\n[fig]: ../img/x.svg#inline\n");
+    expect(html).toContain('data-fixture="series-figure"');
+    await expect(
+      renderArticle("# First\n\n![Figure][fig]\n\n[fig]: ../outside.svg#inline\n"),
+    ).rejects.toThrow("no SVG markup");
   });
 
   test("resolves the article's links from its own folder", async () => {

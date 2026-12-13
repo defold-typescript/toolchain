@@ -23,7 +23,9 @@ A new article needs no list edit. List a series in the Overview
 (`packages/docs/guide/README.md`) by its index, `./<series>/README.md`, under its group's
 heading; the generated root `README.md` points that link at `/<series>`. Inside an article,
 link siblings as `./NN-<slug>.md`, other guide pages as `../<page>.md`, and images as
-`../img/...`; an image under `img/` loads from `<deploy base>img/...` on every guide page.
+`../img/...`; an image under `img/`, written directly or by reference, loads from
+`<deploy base>img/...` on every guide page. Write image paths with forward slashes: a
+`src` holding a backslash is never treated as a guide image.
 A gap or repeat in the numbers, a repeated slug, a missing `README.md`, a `<series>.md`
 beside the folder, or any other file or folder in the series fails the build naming the
 file.
