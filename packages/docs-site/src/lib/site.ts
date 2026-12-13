@@ -50,24 +50,6 @@ export function guidePage(slug: string, pages: GuidePage[] = guidePages()): Guid
   return pages.find((page) => !page.isIndex && page.slug === slug);
 }
 
-/** The `[slug]` route's static paths: every guide page but the site index and the series articles. */
-export function guideStaticPaths(pages: GuidePage[] = guidePages()): string[] {
-  return pages
-    .filter((page) => !page.isIndex && page.position === undefined)
-    .map((page) => page.slug);
-}
-
-/** The `[slug]/[article]` route's static paths: every series article, under its series. */
-export function articleStaticPaths(
-  pages: GuidePage[] = guidePages(),
-): { slug: string; article: string }[] {
-  return pages.flatMap((page) =>
-    page.series !== undefined && page.position !== undefined
-      ? [{ slug: page.series, article: page.slug.slice(page.series.length + 1) }]
-      : [],
-  );
-}
-
 export function indexPage(): GuidePage | undefined {
   return guidePages().find((page) => page.isIndex);
 }

@@ -1,10 +1,11 @@
 import { existsSync, readFileSync } from "node:fs";
-import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { join } from "node:path";
 import {
   type DocsMarkdown,
   processDocsMarkdown,
 } from "@defold-typescript/docs-render/docs-markdown";
 import { parseFrontmatter } from "@defold-typescript/docs-render/frontmatter";
+import { guideImagePath } from "@defold-typescript/docs-render/guide-files";
 import { CHANGELOG_TAG_DATES } from "../generated/changelog-dates";
 import { applyChangelogTagDates } from "./changelog-dates";
 import type { GuidePage } from "./guide";
@@ -52,15 +53,13 @@ export function renderGuidePage(dir: string, page: GuidePage): Promise<DocsMarkd
 
 // Only a relative `.svg` under the guide's own `img/` directory is inlined, so a
 // page cannot splice arbitrary files from elsewhere on disk into its HTML. The
-// `src` resolves from the page's own folder, so a series article reaches the
-// shared `img/` as `../img/`.
+// `src` resolves from the page's own folder by the rule every guide image
+// follows, so a series article reaches the shared `img/` as `../img/`.
 function readGuideSvg(dir: string, pageFile: string, src: string): string | undefined {
-  if (!src.endsWith(".svg") || isAbsolute(src) || /^[a-z][a-z0-9+.-]*:/i.test(src))
-    return undefined;
-  const path = resolve(dir, dirname(pageFile), src);
-  const fromImg = relative(resolve(dir, "img"), path);
-  if (fromImg.startsWith("..") || isAbsolute(fromImg) || !existsSync(path)) return undefined;
-  return readFileSync(path, "utf8");
+  const path = guideImagePath(pageFile, src);
+  if (path === undefined || !path.endsWith(".svg")) return undefined;
+  const file = join(dir, path);
+  return existsSync(file) ? readFileSync(file, "utf8") : undefined;
 }
 
 export function renderGuide(page: GuidePage): Promise<DocsMarkdown> {

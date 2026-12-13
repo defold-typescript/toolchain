@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { guideRoute } from "@defold-typescript/docs-render/guide-files";
+import { SERIES_GROUPS } from "./__fixtures__/guide-series";
 import { GUIDE_GROUPS, groupGuidePages } from "./guide-groups";
 import { listGuidePages } from "./guide-loader";
 
@@ -73,30 +75,76 @@ describe("groupGuidePages", () => {
   });
 });
 
-describe("Overview page Guides section", () => {
-  // The Overview (docs/guide/README.md) is authored markdown, so its Guides
-  // subheadings can drift from GUIDE_GROUPS. This pins them: the `## Guides`
-  // section's `###` headings must equal the group labels, in order.
-  const readme = readFileSync(join(GUIDE_DIR, "README.md"), "utf8");
-  const guidesSection = readme.split(/^## Guides$/m)[1]?.split(/^## /m)[0] ?? "";
+// Each `###` subsection of an Overview's `## Guides` section, with the slug of
+// the guide page each `- [label](./<path>)` line opens with, read through the
+// route rule the loader and the link rewrite share: `./after.md#top` is
+// `after`, a series index `./s/README.md` is `s`. A line opening with any other
+// link, or none, lists no page; a `./` target that is no guide page fails
+// naming its line.
+function overviewGroups(readme: string): { label: string; slugs: string[] }[] {
+  const section = readme.split(/^## Guides$/m)[1]?.split(/^## /m)[0] ?? "";
+  return section
+    .split(/^### /m)
+    .slice(1)
+    .map((block) => {
+      const [heading = "", ...lines] = block.split("\n");
+      const slugs = lines.flatMap((line) => {
+        const target = /^- \[[^\]]+\]\(\.\/([^)\s#]+)(?:#[^)\s]*)?\)/.exec(line)?.[1];
+        if (target === undefined) return [];
+        const route = guideRoute(target);
+        if (route === undefined || route === "/") {
+          throw new Error(`Overview line links no guide page: ${line}`);
+        }
+        return [route.slice(1)];
+      });
+      return { label: heading.trim(), slugs };
+    });
+}
 
-  test("its ### subheadings mirror the GUIDE_GROUPS labels, in order", () => {
-    const subheadings = [...guidesSection.matchAll(/^### (.+)$/gm)].map((m) => (m[1] ?? "").trim());
-    expect(subheadings).toEqual(GUIDE_GROUPS.map((g) => g.label));
+const labelsAndSlugs = (groups: { label: string; slugs: string[] }[]) =>
+  groups.map(({ label, slugs }) => ({ label, slugs }));
+
+describe("the Overview reader", () => {
+  const overview = (lines: string[]) =>
+    ["# Home", "", "## Guides", "", "### Tutorials", "", ...lines, "", "## After", ""].join("\n");
+
+  test("reads a series index link as its series slug, beside a page link", () => {
+    const groups = overviewGroups(
+      overview(["- [S](./s/README.md) — index", "- [After](./after.md#top)"]),
+    );
+    expect(groups).toEqual([{ label: "Tutorials", slugs: ["s", "after"] }]);
+    expect(groups).toEqual(labelsAndSlugs(SERIES_GROUPS));
   });
 
-  // Stronger than headings alone: each subsection must list exactly its group's
-  // pages, in slug order, so a page can't be filed under the wrong category (or
-  // dropped) without failing here. We read the first `](./<slug>.md)` link on
-  // each `- ` list line — later links in a description are ignored.
+  test("an Overview that omits the series does not match the groups", () => {
+    const groups = overviewGroups(overview(["- [After](./after.md#top)"]));
+    expect(groups).toEqual([{ label: "Tutorials", slugs: ["after"] }]);
+    expect(groups).not.toEqual(labelsAndSlugs(SERIES_GROUPS));
+  });
+
+  test("skips a line opening with no guide link, and fails on a guide link to no page", () => {
+    expect(overviewGroups(overview(["- See [x](https://example.com).", "Prose."]))).toEqual([
+      { label: "Tutorials", slugs: [] },
+    ]);
+    expect(() => overviewGroups(overview(["- [N](./s/notes.md)"]))).toThrow(
+      "Overview line links no guide page: - [N](./s/notes.md)",
+    );
+  });
+});
+
+describe("Overview page Guides section", () => {
+  // The Overview (docs/guide/README.md) is authored markdown, so its Guides
+  // subsections can drift from GUIDE_GROUPS. This pins them: the `## Guides`
+  // section's `###` headings equal the group labels in order, and each lists
+  // exactly its group's pages, series indexes included, so a page can't be
+  // filed under the wrong category (or dropped) without failing here.
+  const groups = overviewGroups(readFileSync(join(GUIDE_DIR, "README.md"), "utf8"));
+
+  test("its ### subheadings mirror the GUIDE_GROUPS labels, in order", () => {
+    expect(groups.map((group) => group.label)).toEqual(GUIDE_GROUPS.map((g) => g.label));
+  });
+
   test("each ### subsection lists exactly its group's pages, in order", () => {
-    const blocks = guidesSection.split(/^### .+$/m).slice(1);
-    expect(blocks.length).toBe(GUIDE_GROUPS.length);
-    GUIDE_GROUPS.forEach((group, i) => {
-      const slugs = [
-        ...(blocks[i] ?? "").matchAll(/^- \[[^\]]+\]\(\.\/([a-z0-9-]+)\.md[)#]/gm),
-      ].map((m) => m[1]);
-      expect(slugs).toEqual(group.slugs);
-    });
+    expect(groups).toEqual(labelsAndSlugs(GUIDE_GROUPS));
   });
 });

@@ -17,6 +17,7 @@ import { toHtml } from "hast-util-to-html";
 import { apiRouteSet } from "./api-routes";
 import { renderGuidePage } from "./content";
 import { listGuidePages } from "./guide-loader";
+import { articleRouteConfig, guideRouteConfig } from "./guide-routes";
 
 const GUIDE_DIR = join(import.meta.dir, "../../../../packages/docs/guide");
 const FIXTURES = join(import.meta.dir, "__fixtures__");
@@ -91,19 +92,12 @@ export function emittedApiAnchors(typesDir: string): Set<string> {
 
 // Waku routes by file, so the top level of `src/pages` is the static route table: each file
 // is the page at its own name, `index` is `/`, a leading `_` is a layout rather
-// than a page, and a bracketed name is a catch-all whose paths come from the
-// enumerator it hands `ssgParams` — for `[slug].tsx` and the series articles'
-// `[slug]/[article].tsx` that is `listGuidePages`, read here rather than
-// recomputed. `libraries/[owner]/[repo].tsx` paths are the
-// given `catchAllRoutes`: the pages that route's own `ssgParams` emits, read
-// through `ssgRoutePaths` so the set is what the static build writes. `api.tsx`
-// lands in this set too, but no `/api…` target is ever looked up in it: those
-// dispatch to `apiRouteSet`.
-export function staticRoutes(
-  routesDir: string,
-  guideDir: string,
-  catchAllRoutes: Iterable<string> = [],
-): Set<string> {
+// than a page, and a bracketed name takes its paths from its `getConfig`. The
+// guide's two, `[slug].tsx` and `[slug]/[article].tsx`, re-export the configs in
+// `guide-routes.ts`, so the guide routes here are the paths those configs build,
+// and a link to a page no route builds reds. `api.tsx` lands in this set too,
+// but no `/api…` target is ever looked up in it: those dispatch to `apiRouteSet`.
+export function staticRoutes(routesDir: string, guideDir: string): Set<string> {
   const routes = new Set<string>();
   for (const file of readdirSync(routesDir)) {
     if (!file.endsWith(".tsx")) continue;
@@ -111,8 +105,11 @@ export function staticRoutes(
     if (name.startsWith("_") || name.includes("[")) continue;
     routes.add(name === "index" ? "/" : `/${name}`);
   }
-  for (const page of listGuidePages(guideDir)) routes.add(page.route);
-  for (const route of catchAllRoutes) routes.add(route);
+  const pages = listGuidePages(guideDir);
+  for (const slug of guideRouteConfig(pages).staticPaths) routes.add(`/${slug}`);
+  for (const segments of articleRouteConfig(pages).staticPaths) {
+    routes.add(`/${segments.join("/")}`);
+  }
   return routes;
 }
 
@@ -360,6 +357,15 @@ describe("docs/guide link and anchor resolution", () => {
       rmSync(routesDir, { recursive: true, force: true });
       rmSync(guideDir, { recursive: true, force: true });
     }
+  });
+
+  test("the static route set takes the guide routes from the route configs", () => {
+    const routes = staticRoutes(REAL_ROUTES_DIR, join(FIXTURES, "guide-links-series"));
+    for (const route of ["/top", "/s", "/s/first", "/s/second"]) {
+      expect(routes.has(route)).toBe(true);
+    }
+    expect(routes.has("/s/01-first")).toBe(false);
+    expect(routes.has("/first")).toBe(false);
   });
 
   test("the guard actually inspected links across more than one page", async () => {

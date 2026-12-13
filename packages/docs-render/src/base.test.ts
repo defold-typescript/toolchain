@@ -19,28 +19,34 @@ describe("withBase at the domain root", () => {
   });
 });
 
-// The base is read once at module load, so a subpath needs a fresh module
-// instance evaluated while the build-time token is defined.
-async function withBaseUnder(docsBase: string): Promise<typeof withBase> {
+// The base is read on every call, so setting the build-time token around a call
+// is how Vite's `define` reaches it under a subpath.
+function underBase<T>(docsBase: string, run: () => T): T {
   const scope = globalThis as { __DOCS_BASE__?: string };
   scope.__DOCS_BASE__ = docsBase;
   try {
-    const specifier = `./base?docs-base=${docsBase}`;
-    return ((await import(specifier)) as { withBase: typeof withBase }).withBase;
+    return run();
   } finally {
     delete scope.__DOCS_BASE__;
   }
 }
 
 describe("withBase under a subpath", () => {
-  test("prefixes a root-absolute route", async () => {
-    const underSubpath = await withBaseUnder("/toolchain/");
-    expect(underSubpath("/x")).toBe("/toolchain/x");
+  test("prefixes a root-absolute route", () => {
+    expect(underBase("/toolchain/", () => withBase("/x"))).toBe("/toolchain/x");
   });
 
-  test("leaves an absolute URL unchanged", async () => {
-    const underSubpath = await withBaseUnder("/toolchain/");
-    expect(underSubpath("https://example.com/x")).toBe("https://example.com/x");
-    expect(underSubpath("http://example.com/x")).toBe("http://example.com/x");
+  test("leaves an absolute URL unchanged", () => {
+    expect(underBase("/toolchain/", () => withBase("https://example.com/x"))).toBe(
+      "https://example.com/x",
+    );
+    expect(underBase("/toolchain/", () => withBase("http://example.com/x"))).toBe(
+      "http://example.com/x",
+    );
+  });
+
+  test("returns to the domain root once the token is gone", () => {
+    underBase("/toolchain/", () => withBase("/x"));
+    expect(withBase("/x")).toBe("/x");
   });
 });
