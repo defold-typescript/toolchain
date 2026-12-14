@@ -28,7 +28,7 @@ The plugin reports the same two address findings a [`build`](./build.md) does, o
 
 An address whose `#fragment` names a component no `.go` or `.collection` in your project declares is flagged where you wrote it. Where the object the address names is provable, the message names that object and the components it really declares (`the game object "/hero" declares no component with the id "nobody"`); otherwise it says no scene in the project declares that id at all.
 
-An address naming another **world** is flagged the same way. Only `msg.post`, `msg.url` and `go.exists` cross a collection proxy, so `go.get_position("mylevel:/enemy")` written from a script outside `mylevel` can never resolve; the message names the socket the address claimed and the world your script actually runs in. See [which world an address resolves in](./scene-types.md#which-world-an-address-resolves-in).
+An address naming another **world** is flagged the same way. Calls such as `msg.post`, `msg.url` and `go.exists` cross a collection proxy, but `go.get_position` resolves its address in its own script's world, so `go.get_position("mylevel:/enemy")` written from a script outside `mylevel` can never resolve; the message names the socket the address claimed and the world your script actually runs in. See [which world an address resolves in](./scene-types.md#which-world-an-address-resolves-in).
 
 Both stay silent rather than guess, and the two boundaries are separate:
 

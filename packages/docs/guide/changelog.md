@@ -14,7 +14,7 @@ What changed in each published `defold-typescript` toolchain release.
 > Summary:
 >
 > - **[Actual Defold Reference](./actual-defold-reference/README.md)**: engine facts proven in TypeScript and Lua tabs, on messaging, collections, 3D transforms, cameras, models and materials, and collection proxy lifecycles.
-> - **Cross-world `go.exists`** draws no false [world warning](./scene-types.md#which-world-an-address-resolves-in) from `build`, `watch` or the editor.
+> - **Cross-world addresses**: `go.exists` draws no false [world warning](./scene-types.md#which-world-an-address-resolves-in), and the warning lists the calls that cross a collection proxy as examples.
 
 ### Improved
 
@@ -28,7 +28,7 @@ What changed in each published `defold-typescript` toolchain release.
 
 ### Fixed
 
-- `build`, `watch` and the editor plugin no longer warn that a `go.exists` address naming another collection's world cannot resolve; the engine looks the object up in that world, and the warning on other calls now names `go.exists` among the calls that cross a collection proxy.
+- `build`, `watch` and the editor plugin no longer warn that a `go.exists` address naming another collection's world cannot resolve, since the engine looks the object up in that world. The warning on other calls names `msg.post`, `msg.url` and `go.exists` as examples of calls that cross a collection proxy, where it named `msg.post` and `msg.url` as the only ones.
 
 ## v0.76.0
 
