@@ -147,7 +147,7 @@
     "fqn": "go.exists",
     "parameter": "url",
     "class": "game-object",
-    "socketScope": "same-world",
+    "socketScope": "cross-world",
     "source": "generated",
     "evidence": "url of the game object to check"
   },

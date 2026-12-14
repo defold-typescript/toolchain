@@ -10551,14 +10551,14 @@ re-checks the whole project on the spot — no rebuild needed, so a component yo
 remove is reported on that save.
 
 A full build also warns when an address names another **world**. Only
-`msg.post` and `msg.url` cross a collection proxy; every `go.*` call that
-resolves an instance or component handle stays in the world its own script runs
-in, so `go.get_position("mylevel:/enemy")` written from a script outside
-`mylevel` can never resolve. A socket counts however the rest of the address is
+`msg.post`, `msg.url` and `go.exists` cross a collection proxy; every other
+`go.*` call that resolves an instance or component handle stays in the world its
+own script runs in, so `go.get_position("mylevel:/enemy")` written from a script
+outside `mylevel` can never resolve. A socket counts however the rest of the address is
 written — `mylevel:enemy`, `mylevel:` and `mylevel:#body` are checked just like
 `mylevel:/enemy`. The warning names the socket the address claimed and the world
 the script actually runs in. It warns and moves on like the scans above, and
-stays silent wherever it cannot be sure: on the two cross-world slots, on an
+stays silent wherever it cannot be sure: on the three cross-world slots, on an
 address that names no socket at all — a bare `/path`, a relative `id` or
 `sub/id`, a lone `#fragment` — and on any script whose world the scene walk
 could not resolve. [`watch`](./watch.md) reports it on every rebuild and on
@@ -12313,7 +12313,9 @@ A world-qualified address only works where the engine crosses worlds for you.
 `mylevel:/enemy`; every `go.*` call that resolves an instance or component
 handle — `go.get_position`, `go.set_parent`, `go.animate`, `go.get`/`go.set` —
 resolves inside the world its own script runs in, so a socket-qualified literal
-there names an object it can never reach. [`build`](./build.md) and
+there names an object it can never reach. `go.exists` is the exception: the
+engine looks its URL up in the world the socket names, so `build` and `watch`
+accept `go.exists("mylevel:/enemy")` there. [`build`](./build.md) and
 [`watch`](./watch.md) report exactly that case: an address naming a foreign
 socket at a slot that stays in the caller's world, with the socket it named and
 the world the script actually runs in.
@@ -12325,7 +12327,7 @@ grammar is `[socket:][path][#fragment]` with both halves optional, so
 is a bare path, because the leading `/` closes the address's head first.
 
 The boundary is drawn on the side of silence. Nothing is reported for a
-`msg.post`/`msg.url` slot, for an address that names no socket at all — a bare
+`msg.post`, `msg.url` or `go.exists` slot, for an address that names no socket at all — a bare
 `/path`, a relative `id` or `sub/id`, a lone `#fragment`, each of which
 continues the caller's world by construction — for a socket that matches a world
 the script runs in, or for a script whose world could not be resolved at all — a
@@ -13024,7 +13026,7 @@ The plugin reports the same two address findings a [`build`](./build.md) does, o
 
 An address whose `#fragment` names a component no `.go` or `.collection` in your project declares is flagged where you wrote it. Where the object the address names is provable, the message names that object and the components it really declares (`the game object "/hero" declares no component with the id "nobody"`); otherwise it says no scene in the project declares that id at all.
 
-An address naming another **world** is flagged the same way. Only `msg.post` and `msg.url` cross a collection proxy, so `go.get_position("mylevel:/enemy")` written from a script outside `mylevel` can never resolve; the message names the socket the address claimed and the world your script actually runs in. See [which world an address resolves in](./scene-types.md#which-world-an-address-resolves-in).
+An address naming another **world** is flagged the same way. Only `msg.post`, `msg.url` and `go.exists` cross a collection proxy, so `go.get_position("mylevel:/enemy")` written from a script outside `mylevel` can never resolve; the message names the socket the address claimed and the world your script actually runs in. See [which world an address resolves in](./scene-types.md#which-world-an-address-resolves-in).
 
 Both stay silent rather than guess, and the two boundaries are separate:
 
@@ -13868,7 +13870,8 @@ never fixes any of them for you:
   component no `.go`/`.collection` declares, repeated as structured entries in
   `unreachableAddresses`. Either declare the component or fix the address.
 - **Cross-world addresses** — an address naming a proxy world at a slot that
-  resolves in the caller's own world (every handle-resolving `go.*` call),
+  resolves in the caller's own world (every handle-resolving `go.*` call but
+  `go.exists`),
   repeated as structured entries in `crossWorldAddresses`. Either address it
   through `msg.post`/`msg.url` or drop the socket.
 - **Missing fragments** — an address literal naming no `#fragment` at a slot

@@ -2,6 +2,11 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { bindingEvidenceFor } from "../scripts/binding-pin";
+import {
+  type BindingFunction,
+  readBindingsForTarget,
+  vendoredFunctionTokens,
+} from "../scripts/engine-binding-extract";
 import { loadApiTargets, loadTargetModules } from "../scripts/regen";
 import { parseDefoldApiDoc } from "../src/api-doc";
 import { COMPONENT_SLOT_KEYS, correctedParamTypeTokens } from "../src/emit-dts";
@@ -321,14 +326,52 @@ describe("url-parameters.json generated entries", () => {
   });
 
   test("every address-class entry records a socket scope", () => {
-    // Presence only. That a slot's recorded scope matches what the engine does
-    // is a prose judgment argued in the PRD; nothing here verifies runtime
-    // behaviour.
+    // Presence only. The next test checks each `same-world` judgment against
+    // the vendored binding source; what the engine does at runtime is still
+    // a prose judgment argued in the PRD, and nothing here verifies it.
     expect(
       table
         .filter((entry) => ADDRESS_CLASSES.has(entry.class) && entry.socketScope === undefined)
         .map((entry) => `${entry.fqn}#${entry.parameter}`),
     ).toEqual([]);
+  });
+
+  test("no same-world slot's binding looks a collection up by socket", () => {
+    // `GetCollectionByHash` is how a binding finds the world a URL's socket
+    // names. A `same-world` slot whose binding calls it reaches that world, so
+    // the cross-world check would warn about correct code.
+    const SOCKET_LOOKUP = "GetCollectionByHash";
+    const vendoringTargets = loadApiTargets().filter(
+      (candidate) => (candidate.source ?? null) === null,
+    );
+    const contradicted: string[] = [];
+    const lookingUp: string[] = [];
+    let checked = 0;
+    for (const vendoring of vendoringTargets) {
+      const bindingsByFqn = new Map<string, BindingFunction[]>();
+      for (const fn of readBindingsForTarget(vendoring.id).functions) {
+        const fqn = `${fn.namespace}.${fn.name}`;
+        bindingsByFqn.set(fqn, [...(bindingsByFqn.get(fqn) ?? []), fn]);
+      }
+      for (const entry of table.filter((candidate) => candidate.socketScope !== undefined)) {
+        const bindings = bindingsByFqn.get(entry.fqn) ?? [];
+        if (entry.socketScope === "same-world") checked += bindings.length;
+        const looksUp = bindings.some((fn) =>
+          vendoredFunctionTokens(vendoring.id, fn.file, fn.cFunction)?.includes(SOCKET_LOOKUP),
+        );
+        if (!looksUp) continue;
+        const key = `${vendoring.id}:${entry.fqn}#${entry.parameter}`;
+        lookingUp.push(key);
+        if (entry.socketScope === "same-world") contradicted.push(key);
+      }
+    }
+    // Against a pass over nothing: the probe must read bindings at all, and
+    // must find the lookup somewhere, or a tokenizer change that splits the
+    // name would leave every judgment unchecked.
+    expect(vendoringTargets.length).toBeGreaterThan(0);
+    expect(checked).toBeGreaterThan(0);
+    expect(lookingUp.length).toBeGreaterThan(0);
+    expect(contradicted).toEqual([]);
   });
 
   test("no other class records a socket scope", () => {

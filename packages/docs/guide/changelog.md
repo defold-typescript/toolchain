@@ -13,7 +13,8 @@ What changed in each published `defold-typescript` toolchain release.
 
 > Summary:
 >
-> - **[Actual Defold Reference](./actual-defold-reference/README.md)**: engine facts proven in TypeScript and Lua tabs, on messaging, what goes where in a collection, transforms in 3D, cameras and their zoom, and models and materials.
+> - **[Actual Defold Reference](./actual-defold-reference/README.md)**: engine facts proven in TypeScript and Lua tabs, on messaging, collections, 3D transforms, cameras, and models and materials.
+> - **Cross-world `go.exists`** draws no false [world warning](./scene-types.md#which-world-an-address-resolves-in) from `build`, `watch` or the editor.
 
 ### Improved
 
@@ -23,6 +24,10 @@ What changed in each published `defold-typescript` toolchain release.
   - **[Transforms in 3D](./actual-defold-reference/03-transforms-in-3d.md)**: a scaled parent moves its children apart, and `go.get_world_position` misses a move made in the same frame until `go.update_world_transform`.
   - **[Cameras](./actual-defold-reference/04-cameras.md)**: a camera that follows in `update` lags a frame, orthographic zoom counts window points while `window.get_size` counts pixels, `camera.ORTHO_MODE_AUTO_FIT` and `camera.ORTHO_MODE_AUTO_COVER` zoom the view by the ratio the window's shape picks, and `camera.get_view` reads a camera in another collection.
   - **[Models and materials](./actual-defold-reference/05-models-and-materials.md)**: the builtin model material's `light` constant is a point in the world, tint alpha darkens a model instead of fading it, `go.animate` drives a model's `tint`, and setting `euler` turns about x, then z, then y.
+
+### Fixed
+
+- `build`, `watch` and the editor plugin no longer warn that a `go.exists` address naming another collection's world cannot resolve; the engine looks the object up in that world, and the warning on other calls now names `go.exists` among the calls that cross a collection proxy.
 
 ## v0.76.0
 

@@ -525,7 +525,8 @@ never fixes any of them for you:
   component no `.go`/`.collection` declares, repeated as structured entries in
   `unreachableAddresses`. Either declare the component or fix the address.
 - **Cross-world addresses** — an address naming a proxy world at a slot that
-  resolves in the caller's own world (every handle-resolving `go.*` call),
+  resolves in the caller's own world (every handle-resolving `go.*` call but
+  `go.exists`),
   repeated as structured entries in `crossWorldAddresses`. Either address it
   through `msg.post`/`msg.url` or drop the socket.
 - **Missing fragments** — an address literal naming no `#fragment` at a slot

@@ -217,14 +217,14 @@ re-checks the whole project on the spot — no rebuild needed, so a component yo
 remove is reported on that save.
 
 A full build also warns when an address names another **world**. Only
-`msg.post` and `msg.url` cross a collection proxy; every `go.*` call that
-resolves an instance or component handle stays in the world its own script runs
-in, so `go.get_position("mylevel:/enemy")` written from a script outside
-`mylevel` can never resolve. A socket counts however the rest of the address is
+`msg.post`, `msg.url` and `go.exists` cross a collection proxy; every other
+`go.*` call that resolves an instance or component handle stays in the world its
+own script runs in, so `go.get_position("mylevel:/enemy")` written from a script
+outside `mylevel` can never resolve. A socket counts however the rest of the address is
 written — `mylevel:enemy`, `mylevel:` and `mylevel:#body` are checked just like
 `mylevel:/enemy`. The warning names the socket the address claimed and the world
 the script actually runs in. It warns and moves on like the scans above, and
-stays silent wherever it cannot be sure: on the two cross-world slots, on an
+stays silent wherever it cannot be sure: on the three cross-world slots, on an
 address that names no socket at all — a bare `/path`, a relative `id` or
 `sub/id`, a lone `#fragment` — and on any script whose world the scene walk
 could not resolve. [`watch`](./watch.md) reports it on every rebuild and on

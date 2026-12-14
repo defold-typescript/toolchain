@@ -34,6 +34,22 @@ export function slotRejectsForeignSocket(entry: UrlParameterEntry): boolean {
   return entry.socketScope === "same-world";
 }
 
+// The closing clause naming the calls that do cross a proxy, read off the table
+// so the list cannot fall behind a slot reclassified as `cross-world`.
+function crossingCallsClause(table: UrlParameterTable): string {
+  const calls = [
+    ...new Set(
+      table.filter((entry) => entry.socketScope === "cross-world").map((entry) => entry.fqn),
+    ),
+  ]
+    .sort()
+    .map((fqn) => `\`${fqn}\``);
+  const last = calls.at(-1);
+  if (last === undefined) return "";
+  if (calls.length === 1) return ` — only ${last} crosses a collection proxy`;
+  return ` — only ${calls.slice(0, -1).join(", ")} and ${last} cross a collection proxy`;
+}
+
 // How a caller's own world reads in a message. The bootstrap world has no
 // socket, and naming it by its absence would produce `the world ""`.
 function worldPhrase(sockets: readonly (string | undefined)[]): string {
@@ -67,6 +83,7 @@ export function checkCrossWorldAddresses(input: {
 
   const checker = program.getTypeChecker();
   const canonical = canonicalHashSymbols(checker, program);
+  const crossingClause = crossingCallsClause(table);
   const findings: CrossWorldAddressFinding[] = [];
   const targets = sourceFiles ?? program.getSourceFiles();
 
@@ -95,7 +112,7 @@ export function checkCrossWorldAddresses(input: {
               message:
                 `this address names the world "${socket}", but \`${entry.fqn}\` resolves it in ` +
                 `the world the script runs in (${worldPhrase(worlds)}), so it cannot resolve at ` +
-                `runtime — only \`msg.post\` and \`msg.url\` cross a collection proxy`,
+                `runtime${crossingClause}`,
             });
           }
         }
