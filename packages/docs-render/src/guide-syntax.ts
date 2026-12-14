@@ -6,7 +6,9 @@ import { Badge, TooltipTrigger } from "./ui";
 
 // Image src fragments carry render hints the site strips before emitting the
 // URL: `max-width=420` caps the rendered width and a valueless `inline` asks for
-// the SVG markup itself rather than an `<img>` (see `remarkGuideImages`).
+// the SVG markup itself rather than an `<img>` (see `remarkGuideImages`). A key
+// or value that is not valid percent-encoding is read as written, so
+// `max-width=50%` and `max-width=50%25` both cap at half the column.
 export function imageParamsFromSrc(src: string): {
   src: string;
   maxWidth?: string;
@@ -21,8 +23,8 @@ export function imageParamsFromSrc(src: string): {
   let inline = false;
   for (const param of params) {
     const [rawKey, rawValue = ""] = param.split("=");
-    const key = decodeURIComponent(rawKey ?? "");
-    const value = decodeURIComponent(rawValue);
+    const key = decodeImageParam(rawKey ?? "");
+    const value = decodeImageParam(rawValue);
     if (key === "max-width" || key === "maxWidth" || key === "mw") {
       const normalized = /^\d+(?:\.\d+)?$/.test(value) ? `${value}px` : value;
       if (/^\d+(?:\.\d+)?(?:px|rem|em|ch|%|vw)$/.test(normalized)) maxWidth = normalized;
@@ -38,6 +40,15 @@ export function imageParamsFromSrc(src: string): {
     ...(maxWidth ? { maxWidth } : {}),
     ...(inline ? { inline: true as const } : {}),
   };
+}
+
+function decodeImageParam(text: string): string {
+  try {
+    return decodeURIComponent(text);
+  } catch (error) {
+    if (error instanceof URIError) return text;
+    throw error;
+  }
 }
 
 // A fence info string carries the language in its first token; Shiki reads only
