@@ -1,0 +1,6 @@
+name: "main"
+instances {
+  id: "main"
+  prototype: "/proofs/messaging/dot-and-hash/main.go"
+}
+scale_along_z: 0

@@ -230,6 +230,7 @@ describe("buildNav", () => {
       "/vectors-tutorial",
       "/state-machines-tutorial",
       "/entity-systems-tutorial",
+      "/actual-defold-reference",
     ]);
     expect(byLabel("TypeScript")?.children?.map((c) => c.route)).toEqual([
       "/typescript-vs-lua",

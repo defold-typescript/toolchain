@@ -1,0 +1,15 @@
+-- Ends a proof run: after `frames` updates it prints the marker the harness
+-- stops reading at, then quits the engine.
+go.property("frames", 10)
+
+function init(self)
+	self.count = 0
+end
+
+function update(self, dt)
+	self.count = self.count + 1
+	if self.count == self.frames then
+		print("PROOF_DONE")
+		sys.exit(0)
+	end
+end

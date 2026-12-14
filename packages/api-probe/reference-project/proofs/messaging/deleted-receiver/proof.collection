@@ -1,0 +1,10 @@
+name: "main"
+instances {
+  id: "deleter"
+  prototype: "/proofs/messaging/deleted-receiver/deleter.go"
+}
+instances {
+  id: "target"
+  prototype: "/proofs/messaging/deleted-receiver/target.go"
+}
+scale_along_z: 0
