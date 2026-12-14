@@ -236,7 +236,7 @@ describe("processDocsMarkdown guide syntax", () => {
     ]);
   });
 
-  test("an image-only paragraph marked #inline becomes the inlined SVG figure", async () => {
+  test("an image-only paragraph marked #inline becomes the inlined SVG figure, its resolver given the src without hints", async () => {
     const readInlineSvg = (src: string) =>
       src === "img/a.svg" ? '<svg viewBox="0 0 1 1"><circle r="1"/></svg>' : undefined;
     const { hast } = await guide("![Cap](img/a.svg#inline)", { readInlineSvg });
@@ -245,6 +245,12 @@ describe("processDocsMarkdown guide syntax", () => {
     expect(byTag(figure, "circle")).toHaveLength(1);
     expect(byTag(figure, "figcaption").map(textOf)).toEqual(["Cap"]);
     expect(byTag(hast, "img")).toEqual([]);
+
+    const sized = (await guide("![Cap](img/a.svg#inline&max-width=50%)", { readInlineSvg })).hast;
+    const sizedFigures = byTag(sized, "figure");
+    expect(sizedFigures).toHaveLength(1);
+    expect(byTag(sizedFigures[0], "circle")).toHaveLength(1);
+    expect(sizedFigures[0]?.properties.style).toBe(imageMaxWidthStyle("50%"));
 
     await expect(
       guide("![Cap](img/a.svg#inline)", { readInlineSvg: () => undefined }),
