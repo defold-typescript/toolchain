@@ -205,6 +205,28 @@ describe("renderGuidePage images under a deploy base", () => {
     ]);
   });
 
+  test("a percentage width hint sizes a direct or reference-style shared image and keeps its other fragment parameters", async () => {
+    const dir = seriesGuide(
+      [
+        "# First",
+        "",
+        "![Direct](../img/x.svg#max-width=50%&zoom=2) ![Raw][raw] ![Encoded][encoded]",
+        "",
+        "[raw]: ../img/x.svg#zoom=2&max-width=50%",
+        "[encoded]: ../img/x.svg#max-width=50%25&zoom=2",
+        "",
+      ].join("\n"),
+    );
+    const rendered = await renderedImages(dir, "/s/first");
+    expect(rendered).toHaveLength(3);
+    for (const image of rendered) {
+      const url = new URL(image.src, "https://docs.test/toolchain/s/first/");
+      expect(url.pathname).toBe("/toolchain/img/x.svg");
+      expect(url.hash).toBe("#zoom=2");
+      expect(image.style).toBe(imageMaxWidthStyle("50%"));
+    }
+  });
+
   test("a reference-style external, root-absolute, escaping or non-img/ image keeps its src as written", async () => {
     const written = ["https://example.com/a.png", "/abs.png", "../../x.svg", "../outside.svg"];
     const dir = seriesGuide(
@@ -246,6 +268,17 @@ describe("renderGuidePage on a series article", () => {
     expect(html).toContain('data-fixture="series-figure"');
     await expect(
       renderArticle("# First\n\n![Figure][fig]\n\n[fig]: ../outside.svg#inline\n"),
+    ).rejects.toThrow("no SVG markup");
+  });
+
+  test("a percentage width sizes a reference-style inline figure, and only from the shared img/ folder", async () => {
+    const html = await renderArticle(
+      "# First\n\n![Figure][fig]\n\n[fig]: ../img/x.svg#inline&max-width=50%\n",
+    );
+    expect(html).toContain('data-fixture="series-figure"');
+    expect(html).toContain(`style="${imageMaxWidthStyle("50%")}"`);
+    await expect(
+      renderArticle("# First\n\n![Figure][fig]\n\n[fig]: ../outside.svg#inline&max-width=50%\n"),
     ).rejects.toThrow("no SVG markup");
   });
 
