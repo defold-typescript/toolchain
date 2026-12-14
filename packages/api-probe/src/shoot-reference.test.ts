@@ -1,8 +1,10 @@
-import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { afterAll, describe, expect, test } from "bun:test";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { REFERENCE_PROJECT_DIR } from "./reference-proofs";
-import { contentCrop, displaySize, largestWindow } from "./shoot-reference";
+import { REFERENCE_PROJECT_DIR, type RuntimeProof, referenceProofs } from "./reference-proofs";
+import type { ProofRun } from "./run-reference";
+import { contentCrop, displaySize, keepShot, largestWindow } from "./shoot-reference";
 
 describe("largestWindow", () => {
   test("picks the window with the largest area", () => {
@@ -49,5 +51,83 @@ describe("contentCrop", () => {
 
   test("throws when the capture is shorter than the drawing", () => {
     expect(() => contentCrop(1920, 1000, { width: 960, height: 540 })).toThrow(/1920x1000/);
+  });
+});
+
+describe("keepShot", () => {
+  const FENCE = "```";
+  const proof = referenceProofs(
+    "shots",
+    [
+      "# Shots",
+      "<!-- proof: shots/held shot=held.png -->",
+      `${FENCE}ts title="a.ts"\nprint("held");\n${FENCE}`,
+      `${FENCE}lua original\nprint("held")\n${FENCE}`,
+      `${FENCE}text output\nDEBUG:SCRIPT: held\n${FENCE}`,
+      "",
+    ].join("\n\n"),
+  )[0] as RuntimeProof;
+
+  const dirs: string[] = [];
+  afterAll(() => {
+    for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
+  });
+
+  function files(): { readonly staged: string; readonly dest: string } {
+    const dir = mkdtempSync(join(tmpdir(), "defold-reference-keep-"));
+    dirs.push(dir);
+    const staged = join(dir, "staged.png");
+    const dest = join(dir, "held.png");
+    writeFileSync(staged, "new bytes");
+    writeFileSync(dest, "old bytes");
+    return { staged, dest };
+  }
+
+  function proofRun(change: Partial<ProofRun>): ProofRun {
+    return {
+      proof,
+      variant: "ts",
+      lines: ["DEBUG:SCRIPT: held"],
+      done: true,
+      exitCode: 0,
+      log: "the engine log",
+      ...change,
+    };
+  }
+
+  test("reads the proof the run checks", () => {
+    expect([proof.id, proof.shot, proof.output]).toEqual([
+      "shots/held",
+      "held.png",
+      ["DEBUG:SCRIPT: held"],
+    ]);
+  });
+
+  test("keeps the capture of a run that held its proof and exited 0", () => {
+    const { staged, dest } = files();
+    expect(keepShot(proofRun({}), staged, dest)).toBe(dest);
+    expect(readFileSync(dest, "utf8")).toBe("new bytes");
+  });
+
+  test("refuses the capture of a run that printed its fence but exited 1", () => {
+    const { staged, dest } = files();
+    expect(() => keepShot(proofRun({ exitCode: 1 }), staged, dest)).toThrow(
+      /shots\/held[^\n]*exit 1[^\n]*\n[\s\S]*the engine log/,
+    );
+    expect(readFileSync(dest, "utf8")).toBe("old bytes");
+  });
+
+  test("refuses the capture of a run that never logged PROOF_DONE", () => {
+    const { staged, dest } = files();
+    expect(() => keepShot(proofRun({ done: false }), staged, dest)).toThrow(/shots\/held/);
+    expect(readFileSync(dest, "utf8")).toBe("old bytes");
+  });
+
+  test("refuses the capture of a run that printed other lines", () => {
+    const { staged, dest } = files();
+    expect(() =>
+      keepShot(proofRun({ lines: ["DEBUG:SCRIPT: held", "DEBUG:SCRIPT: extra"] }), staged, dest),
+    ).toThrow(/shots\/held/);
+    expect(readFileSync(dest, "utf8")).toBe("old bytes");
   });
 });

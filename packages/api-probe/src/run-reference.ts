@@ -92,6 +92,20 @@ export interface ProofRun {
   readonly log: string;
 }
 
+/**
+ * Whether an engine run held its runtime proof: the runner logged `PROOF_DONE`,
+ * the engine exited 0, and the counted lines are exactly the proof's output
+ * fence. A run killed or crashed after the marker exits nonzero and fails.
+ */
+export function runtimeProofHolds(run: ProofRun): boolean {
+  return (
+    run.done &&
+    run.exitCode === 0 &&
+    run.lines.length === run.proof.output.length &&
+    run.lines.every((line, index) => line === run.proof.output[index])
+  );
+}
+
 export interface RunReferenceOptions {
   readonly timeoutMs?: number;
   /** Called with each run as it finishes. */
