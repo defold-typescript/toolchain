@@ -3,7 +3,7 @@ toc-title: Cameras
 ---
 # Cameras
 
-A camera builds its view at a fixed point in the frame, measures zoom in window points, and is found by URL from any collection. Each entry below was run in the engine in both languages, and the figure is a capture of the engine window.
+A camera builds its view in its collection's late update, measures zoom in window points, and is found by URL from any collection. Each entry below was run in the engine in both languages, and the figure is a capture of the engine window.
 
 ### Property animations step between `update` and `late_update`
 
@@ -78,7 +78,7 @@ DEBUG:SCRIPT: frame 5 late_update: x moved since update: true
 
 **Read an animated value in `late_update` to get this frame's value.** Script components update at priority 200 and property animations at 250 ([`gamesys.cpp`](https://github.com/defold/defold/blob/1.14.2/engine/gamesys/src/gamesys/gamesys.cpp#L250-L252)), so every `update` runs first.
 
-### A camera's view still holds last frame's position during `update` and `late_update`
+### A camera's view still holds last frame's position during its own collection's `update` and `late_update`
 
 **Looks right:** once a script moves a camera object, `camera.get_view` returns the view from the new position.
 
@@ -147,7 +147,7 @@ DEBUG:SCRIPT: frame 5 update: the view's x is 4.0
 DEBUG:SCRIPT: frame 5 late_update: the view's x is 4.0
 ```
 
-**Within a frame, `camera.get_view` returns the view the previous frame built.** The camera rebuilds it in its own late update, registered at priority 500 ([`gamesys.cpp`](https://github.com/defold/defold/blob/1.14.2/engine/gamesys/src/gamesys/gamesys.cpp#L265-L268)), after every script's `late_update`.
+**A script that reads an already-running camera in its own collection during `update` or `late_update` gets the view that camera built the previous frame.** The camera rebuilds it in its own late update, registered at priority 500 ([`gamesys.cpp`](https://github.com/defold/defold/blob/1.14.2/engine/gamesys/src/gamesys/gamesys.cpp#L265-L268)), after every script's `late_update` in that collection.
 
 ### A camera that follows in `update` lags its target by one frame
 
@@ -223,11 +223,11 @@ DEBUG:SCRIPT: frame 5: cam_l is at the target's last late_update x: true
 
 **Looks right:** at zoom 1 an orthographic camera shows as many world units as `window.get_size` returns, or as `display.width` asks for.
 
-**Actually:** it shows one unit per point of the window as it is now. On a display with scale 2, the 800 by 600 window showed 800 by 600 units while `window.get_size` returned 1600 by 1200.
+**Actually:** it shows one unit per point of the window as it is now. On the macOS display with scale 2 this proof ran on, the 800 by 600 window showed 800 by 600 units while `window.get_size` returned 1600 by 1200.
 
 <!-- proof: cameras/zoom-units frames=30 high-dpi -->
 
-`camera` holds an orthographic camera in `ORTHO_MODE_FIXED` at zoom 1, in a project whose `display.width` and `display.height` are 960 and 540. The engine runs with `display.high_dpi = 1`, and `2 / m00` of an orthographic projection is the width it shows.
+`camera` holds an orthographic camera in `ORTHO_MODE_FIXED` at zoom 1, in a project whose `display.width` and `display.height` are 960 and 540. The engine runs with `display.high_dpi = 1`, a window point is `window.get_size` divided by `window.get_display_scale`, and `2 / m00` of an orthographic projection is the width it shows.
 
 ```ts title="reader.ts"
 import { defineScript } from "@defold-typescript/types";
@@ -240,14 +240,17 @@ export default defineScript({
   update(self) {
     self.frame += 1;
     if (self.frame !== 10) return;
-    const projection = camera.get_projection("#camera");
-    const visibleWidth = 2 / projection.m00;
-    const visibleHeight = 2 / projection.m11;
     const [width, height] = window.get_size();
     const scale = window.get_display_scale();
-    print(string.format("visible width / window width in points: %.3f", visibleWidth / (width / scale)));
-    print(string.format("visible height / window height in points: %.3f", visibleHeight / (height / scale)));
-    print(string.format("visible width / display.width: %.3f", visibleWidth / sys.get_config_int("display.width")));
+    const pointsWidth = width / scale;
+    const pointsHeight = height / scale;
+    const differs =
+      math.abs(pointsWidth - sys.get_config_int("display.width")) > 1 &&
+      math.abs(pointsHeight - sys.get_config_int("display.height")) > 1;
+    print(`the window in points differs from display.width and display.height: ${differs}`);
+    const projection = camera.get_projection("#camera");
+    print(string.format("visible width / window width in points: %.3f", 2 / projection.m00 / pointsWidth));
+    print(string.format("visible height / window height in points: %.3f", 2 / projection.m11 / pointsHeight));
   },
 });
 ```
@@ -263,42 +266,65 @@ function update(self, dt)
 	if self.frame ~= 10 then
 		return
 	end
-	local projection = camera.get_projection("#camera")
-	local visible_width = 2 / projection.m00
-	local visible_height = 2 / projection.m11
 	local width, height = window.get_size()
 	local scale = window.get_display_scale()
-	print(string.format("visible width / window width in points: %.3f", visible_width / (width / scale)))
-	print(string.format("visible height / window height in points: %.3f", visible_height / (height / scale)))
-	print(string.format("visible width / display.width: %.3f", visible_width / sys.get_config_int("display.width")))
+	local points_width = width / scale
+	local points_height = height / scale
+	local differs = math.abs(points_width - sys.get_config_int("display.width")) > 1
+		and math.abs(points_height - sys.get_config_int("display.height")) > 1
+	print("the window in points differs from display.width and display.height: " .. tostring(differs))
+	local projection = camera.get_projection("#camera")
+	print(string.format("visible width / window width in points: %.3f", 2 / projection.m00 / points_width))
+	print(string.format("visible height / window height in points: %.3f", 2 / projection.m11 / points_height))
 end
 ```
 
 ```text output
+DEBUG:SCRIPT: the window in points differs from display.width and display.height: true
 DEBUG:SCRIPT: visible width / window width in points: 1.000
 DEBUG:SCRIPT: visible height / window height in points: 1.000
-DEBUG:SCRIPT: visible width / display.width: 0.833
 ```
 
-**Divide `window.get_size` by `window.get_display_scale` before comparing it with world units.** `window.set_size` takes points, so the window here is 800 points wide on any display.
+**Divide `window.get_size` by `window.get_display_scale` before comparing it with world units.** On macOS `window.set_size` takes points, so this window was 800 points wide.
 
 ### `ORTHO_MODE_AUTO_FIT` zooms by the smaller window-to-design ratio, `ORTHO_MODE_AUTO_COVER` by the larger
 
 **Looks right:** an auto zoom scales the view by one fixed rule, such as the window's width over `display.width`.
 
-**Actually:** it takes both ratios, the window's width in points over `display.width` and its height over `display.height`. For 800 by 600 against 960 by 540 they are 0.833 and 1.111: `fit` zoomed by 0.833 and `cover` by 1.111.
+**Actually:** it takes both ratios, the window's width in points over `display.width` and its height over `display.height`, and the window's shape picks which one each mode follows. In a window narrower than the 960 by 540 design, `fit` followed the width ratio and `cover` the height ratio; in a wider one they swapped.
 
-<!-- proof: cameras/auto-zoom frames=30 high-dpi -->
+<!-- proof: cameras/auto-zoom frames=40 high-dpi -->
 
-`fit` and `cover` are orthographic cameras at zoom 1 in the same 960 by 540 project, and the window is resized to 800 by 600 points.
+`fit` and `cover` are orthographic cameras at zoom 1 in the same 960 by 540 project. The window is resized to 800 by 600, then to 800 by 300.
 
 ```ts title="sizer.ts"
 import { defineScript } from "@defold-typescript/types";
 
-function whichRatio(zoom: number, a: number, b: number): string {
-  if (math.abs(zoom - math.min(a, b)) < 1e-4) return "the smaller";
-  if (math.abs(zoom - math.max(a, b)) < 1e-4) return "the larger";
-  return "neither";
+function shape(xRatio: number, yRatio: number): string {
+  if (xRatio < yRatio - 1e-3) return "narrower than";
+  if (xRatio > yRatio + 1e-3) return "wider than";
+  return "the same shape as";
+}
+
+function axis(zoom: number, xRatio: number, yRatio: number): string {
+  const followsWidth = math.abs(zoom - xRatio) < 1e-4;
+  const followsHeight = math.abs(zoom - yRatio) < 1e-4;
+  if (followsWidth && followsHeight) return "both ratios";
+  if (followsWidth) return "the width ratio";
+  if (followsHeight) return "the height ratio";
+  return "neither ratio";
+}
+
+function report(label: string): void {
+  const [width, height] = window.get_size();
+  const scale = window.get_display_scale();
+  const xRatio = width / scale / sys.get_config_int("display.width");
+  const yRatio = height / scale / sys.get_config_int("display.height");
+  print(`${label}: ${shape(xRatio, yRatio)} the design`);
+  for (const id of ["fit", "cover"]) {
+    const zoom = camera.get_orthographic_auto_zoom(`${id}#camera`);
+    print(`${label}: ${id} zoom follows ${axis(zoom, xRatio, yRatio)}`);
+  }
 }
 
 export default defineScript({
@@ -310,29 +336,52 @@ export default defineScript({
   },
   update(self) {
     self.frame += 1;
-    if (self.frame !== 10) return;
-    const [width, height] = window.get_size();
-    const scale = window.get_display_scale();
-    const xRatio = width / scale / sys.get_config_int("display.width");
-    const yRatio = height / scale / sys.get_config_int("display.height");
-    print(`the window's aspect differs from the design's: ${math.abs(xRatio - yRatio) > 1e-4}`);
-    for (const id of ["fit", "cover"]) {
-      const zoom = camera.get_orthographic_auto_zoom(`${id}#camera`);
-      print(`${id} zoom is ${whichRatio(zoom, xRatio, yRatio)} window-to-design ratio`);
+    if (self.frame === 10) {
+      report("first window");
+      window.set_size(800, 300);
+    } else if (self.frame === 20) {
+      report("second window");
     }
   },
 });
 ```
 
 ```lua original
-local function which_ratio(zoom, a, b)
-	if math.abs(zoom - math.min(a, b)) < 1e-4 then
-		return "the smaller"
+local function shape(x_ratio, y_ratio)
+	if x_ratio < y_ratio - 1e-3 then
+		return "narrower than"
 	end
-	if math.abs(zoom - math.max(a, b)) < 1e-4 then
-		return "the larger"
+	if x_ratio > y_ratio + 1e-3 then
+		return "wider than"
 	end
-	return "neither"
+	return "the same shape as"
+end
+
+local function axis(zoom, x_ratio, y_ratio)
+	local follows_width = math.abs(zoom - x_ratio) < 1e-4
+	local follows_height = math.abs(zoom - y_ratio) < 1e-4
+	if follows_width and follows_height then
+		return "both ratios"
+	end
+	if follows_width then
+		return "the width ratio"
+	end
+	if follows_height then
+		return "the height ratio"
+	end
+	return "neither ratio"
+end
+
+local function report(label)
+	local width, height = window.get_size()
+	local scale = window.get_display_scale()
+	local x_ratio = width / scale / sys.get_config_int("display.width")
+	local y_ratio = height / scale / sys.get_config_int("display.height")
+	print(label .. ": " .. shape(x_ratio, y_ratio) .. " the design")
+	for _, id in ipairs({ "fit", "cover" }) do
+		local zoom = camera.get_orthographic_auto_zoom(id .. "#camera")
+		print(label .. ": " .. id .. " zoom follows " .. axis(zoom, x_ratio, y_ratio))
+	end
 end
 
 function init(self)
@@ -344,25 +393,22 @@ end
 
 function update(self, dt)
 	self.frame = self.frame + 1
-	if self.frame ~= 10 then
-		return
-	end
-	local width, height = window.get_size()
-	local scale = window.get_display_scale()
-	local x_ratio = width / scale / sys.get_config_int("display.width")
-	local y_ratio = height / scale / sys.get_config_int("display.height")
-	print("the window's aspect differs from the design's: " .. tostring(math.abs(x_ratio - y_ratio) > 1e-4))
-	for _, id in ipairs({ "fit", "cover" }) do
-		local zoom = camera.get_orthographic_auto_zoom(id .. "#camera")
-		print(id .. " zoom is " .. which_ratio(zoom, x_ratio, y_ratio) .. " window-to-design ratio")
+	if self.frame == 10 then
+		report("first window")
+		window.set_size(800, 300)
+	elseif self.frame == 20 then
+		report("second window")
 	end
 end
 ```
 
 ```text output
-DEBUG:SCRIPT: the window's aspect differs from the design's: true
-DEBUG:SCRIPT: fit zoom is the smaller window-to-design ratio
-DEBUG:SCRIPT: cover zoom is the larger window-to-design ratio
+DEBUG:SCRIPT: first window: narrower than the design
+DEBUG:SCRIPT: first window: fit zoom follows the width ratio
+DEBUG:SCRIPT: first window: cover zoom follows the height ratio
+DEBUG:SCRIPT: second window: wider than the design
+DEBUG:SCRIPT: second window: fit zoom follows the height ratio
+DEBUG:SCRIPT: second window: cover zoom follows the width ratio
 ```
 
 **Use `ORTHO_MODE_AUTO_FIT` when the whole design area must stay on screen, and `ORTHO_MODE_AUTO_COVER` when no border may show.** The smaller ratio scales the design area to fit inside the window, the larger to cover it.
