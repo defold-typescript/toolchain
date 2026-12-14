@@ -205,15 +205,15 @@ describe("renderGuidePage images under a deploy base", () => {
     ]);
   });
 
-  test("a percentage width hint sizes a direct or reference-style shared image and keeps its other fragment parameters", async () => {
+  test("a percentage width hint sizes a direct or reference-style shared image and keeps its other fragment parameters as written", async () => {
     const dir = seriesGuide(
       [
         "# First",
         "",
-        "![Direct](../img/x.svg#max-width=50%&zoom=2) ![Raw][raw] ![Encoded][encoded]",
+        "![Direct](../img/x.svg#max-width=50%&zoom=2&label=a%26b) ![Raw][raw] ![Encoded][encoded]",
         "",
-        "[raw]: ../img/x.svg#zoom=2&max-width=50%",
-        "[encoded]: ../img/x.svg#max-width=50%25&zoom=2",
+        "[raw]: ../img/x.svg#zoom=2&label=a%26b&max-width=50%",
+        "[encoded]: ../img/x.svg#max-width=50%25&zoom=2&label=a%26b",
         "",
       ].join("\n"),
     );
@@ -222,7 +222,7 @@ describe("renderGuidePage images under a deploy base", () => {
     for (const image of rendered) {
       const url = new URL(image.src, "https://docs.test/toolchain/s/first/");
       expect(url.pathname).toBe("/toolchain/img/x.svg");
-      expect(url.hash).toBe("#zoom=2");
+      expect(url.hash).toBe("#zoom=2&label=a%26b");
       expect(image.style).toBe(imageMaxWidthStyle("50%"));
     }
   });
