@@ -9,12 +9,14 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
-import { defaultDefoldIo, runBobCommand } from "../../cli/src/bob-command";
+import { type BobCommandResult, defaultDefoldIo, runBobCommand } from "../../cli/src/bob-command";
 import { runBuild } from "../../cli/src/build";
 import { targetPlatform } from "../../cli/src/debug-launcher";
 import { launchEngine } from "../../cli/src/engine-launch";
 import type { ApiTarget } from "../../types/scripts/regen";
 import {
+  type BuildProof,
+  buildProofFiles,
   PROOF_COLLECTION,
   PROOF_VARIANTS,
   type ProofVariant,
@@ -22,6 +24,7 @@ import {
   proofIndexFiles,
   REFERENCE_PROJECT_DIR,
   type ReferenceProof,
+  type RuntimeProof,
   readScaffold,
   variantFiles,
 } from "./reference-proofs";
@@ -52,8 +55,27 @@ export function parseProofLog(output: readonly string[]): ProofLog {
   return { lines, done: false };
 }
 
+/**
+ * Whether bob's build failed the way a build proof's output fence shows: the
+ * build failed, and each non-blank fence line is part of one line bob printed.
+ * A part, so the fence can leave out a path bob prints that differs between
+ * machines. A fence with no such line holds nothing, since every failure would
+ * pass it.
+ */
+export function buildProofHolds(
+  bob: Pick<BobCommandResult, "ok" | "output">,
+  expected: readonly string[],
+): boolean {
+  const wanted = expected.filter((line) => line.trim() !== "");
+  if (bob.ok || wanted.length === 0) return false;
+  const printed = (bob.output ?? "")
+    .split("\n")
+    .map((line) => (line.endsWith("\r") ? line.slice(0, -1) : line));
+  return wanted.every((line) => printed.some((entry) => entry.includes(line)));
+}
+
 export interface ProofRun {
-  readonly proof: ReferenceProof;
+  readonly proof: RuntimeProof;
   readonly variant: ProofVariant;
   readonly lines: readonly string[];
   readonly done: boolean;
@@ -68,19 +90,15 @@ export interface RunReferenceOptions {
   readonly progress?: (run: ProofRun) => void;
 }
 
-function writeProject(variant: ProofVariant, proofs: readonly ReferenceProof[]): string {
-  const cwd = mkdtempSync(join(tmpdir(), `defold-reference-${variant}-`));
-  // Only the proofs being run are written, so a stray scaffold folder cannot break the build.
+// A temp copy of the reference project with no scaffold in it, then `fileSets`.
+// Only the proofs a build is for are written, so a stray scaffold folder, or a
+// build proof's scaffold that must fail, cannot break it.
+function writeProject(label: string, fileSets: readonly ReadonlyMap<string, string>[]): string {
+  const cwd = mkdtempSync(join(tmpdir(), `defold-reference-${label}-`));
   cpSync(REFERENCE_PROJECT_DIR, cwd, {
     recursive: true,
     filter: (source) => relative(REFERENCE_PROJECT_DIR, source).split(/[\\/]/)[0] !== "proofs",
   });
-  const fileSets = [
-    proofIndexFiles(proofs),
-    ...proofs.map((proof) =>
-      variantFiles(proof, variant, readScaffold(REFERENCE_PROJECT_DIR, proof)),
-    ),
-  ];
   for (const files of fileSets) {
     for (const [rel, text] of files) {
       const file = join(cwd, rel);
@@ -89,6 +107,15 @@ function writeProject(variant: ProofVariant, proofs: readonly ReferenceProof[]):
     }
   }
   return cwd;
+}
+
+function writeVariantProject(variant: ProofVariant, proofs: readonly RuntimeProof[]): string {
+  return writeProject(variant, [
+    proofIndexFiles(proofs),
+    ...proofs.map((proof) =>
+      variantFiles(proof, variant, readScaffold(REFERENCE_PROJECT_DIR, proof)),
+    ),
+  ]);
 }
 
 /**
@@ -112,11 +139,12 @@ function readLogLines(logDir: string): string[] | undefined {
 }
 
 /**
- * Builds every proof twice, the TypeScript panes through `build` and bob and
- * the Lua panes through bob alone, with the bob and stock engine of `target`'s
- * pinned commit, then boots the engine once per proof and variant into that
- * proof's collection. A run that never logs `PROOF_DONE` comes back with
- * `done: false` rather than throwing, so every other run stays readable.
+ * Builds every runtime proof twice, the TypeScript panes through `build` and
+ * bob and the Lua panes through bob alone, with the bob and stock engine of
+ * `target`'s pinned commit, then boots the engine once per proof and variant
+ * into that proof's collection. Build proofs are left to `runBuildProofs`. A
+ * run that never logs `PROOF_DONE` comes back with `done: false` rather than
+ * throwing, so every other run stays readable.
  *
  * Each launch is a separate engine process run to its exit, one at a time. A
  * stock engine started while another one holds the default service port 8001,
@@ -131,7 +159,10 @@ export async function runReferenceProofs(
   const timeoutMs = opts.timeoutMs ?? 30_000;
   const head = engineHead(target);
   const io = defaultDefoldIo();
-  const dirs = new Map(PROOF_VARIANTS.map((variant) => [variant, writeProject(variant, proofs)]));
+  const runtime = proofs.filter((proof): proof is RuntimeProof => proof.expect === "run");
+  const dirs = new Map(
+    PROOF_VARIANTS.map((variant) => [variant, writeVariantProject(variant, runtime)]),
+  );
 
   const tsDir = dirs.get("ts") as string;
   runBuild({ cwd: tsDir, defoldVersion: head.version });
@@ -146,7 +177,7 @@ export async function runReferenceProofs(
 
   const enginePath = await stockEngine(head);
   const runs: ProofRun[] = [];
-  for (const proof of proofs) {
+  for (const proof of runtime) {
     for (const [variant, cwd] of dirs) {
       const output: string[] = [];
       const logDir = mkdtempSync(join(tmpdir(), "defold-reference-log-"));
@@ -177,6 +208,62 @@ export async function runReferenceProofs(
       runs.push(run);
       opts.progress?.(run);
     }
+  }
+  return runs;
+}
+
+export interface BuildProofRun {
+  readonly proof: BuildProof;
+  readonly bob: BobCommandResult;
+  /** Whether bob failed the way the proof's output fence shows. */
+  readonly holds: boolean;
+}
+
+export interface RunBuildProofsOptions {
+  /** Called with each build as it finishes. */
+  readonly progress?: (run: BuildProofRun) => void;
+}
+
+/**
+ * Builds each build proof's scaffold alone with the bob of `target`'s pinned
+ * commit, in a copy of the reference project that holds no other scaffold.
+ * A control build of the same project without any scaffold runs first and
+ * must pass, so a failure can come only from the scaffold; it throws when the
+ * control fails, since no build proof could then hold. Runtime proofs are left
+ * to `runReferenceProofs`.
+ */
+export async function runBuildProofs(
+  target: ApiTarget,
+  proofs: readonly ReferenceProof[],
+  opts: RunBuildProofsOptions = {},
+): Promise<BuildProofRun[]> {
+  const builds = proofs.filter((proof): proof is BuildProof => proof.expect === "build-error");
+  if (builds.length === 0) return [];
+  const head = engineHead(target);
+  const io = defaultDefoldIo();
+  const bob = (cwd: string) => runBobCommand({ cwd, subcommand: "build", capture: true, head, io });
+
+  const controlDir = writeProject("build-control", [proofIndexFiles([])]);
+  const control = await bob(controlDir);
+  if (!control.ok) {
+    throw new Error(
+      `reference: the build-proof project with no scaffold does not build for ${head.version} in ${controlDir}, so no build proof can hold\n${control.output ?? ""}`,
+    );
+  }
+
+  const runs: BuildProofRun[] = [];
+  for (const proof of builds) {
+    const cwd = writeProject(`build-${proof.name}`, [
+      buildProofFiles(proof, readScaffold(REFERENCE_PROJECT_DIR, proof)),
+    ]);
+    const result = await bob(cwd);
+    const run: BuildProofRun = {
+      proof,
+      bob: result,
+      holds: buildProofHolds(result, proof.output),
+    };
+    runs.push(run);
+    opts.progress?.(run);
   }
   return runs;
 }

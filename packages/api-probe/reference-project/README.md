@@ -44,9 +44,25 @@ DEBUG:SCRIPT: ...
 - Exactly one `text output` fence ends the proof. It holds the lines the engine logs on the `DEBUG`, `WARNING` and `ERROR` levels from the `SCRIPT`, `GAMEOBJECT` and `GAMESYS` channels, prefixes kept, in the order they were logged.
 - A proof prints nothing that depends on the machine: no absolute paths, display scale, OS-granted window size, or wall-clock time. Keep its output to frames well before the last one.
 
+### Build proofs
+
+A claim about what a file may contain has no runtime output, so bob proves it instead of the engine:
+
+````md
+<!-- proof: <article>/<name> expect=build-error -->
+
+```text output
+ERROR: proofs/<article>/<name>/<file>:0: ...
+```
+````
+
+- The marker takes `expect=build-error` and no other key. No script pane follows it: describe the scaffold in the entry's prose.
+- The output fence holds at least one line. Each line must be part of one line bob prints, so a fence may leave out the part of a line that would differ between machines.
+- The harness first builds the project with no scaffold, which must pass. It then builds a copy holding only this proof's scaffold, reached from the bootstrap collection through `proof.collection`, and the proof holds when that build fails with every fence line in bob's output.
+
 ## Scaffold layout
 
-Each proof has a folder `proofs/<article>/<name>/` holding `proof.collection` and any `.go` files it needs. Script components reference `/proofs/<article>/<name>/<script>.ts.script`, one for each pane of the proof and nothing else. Each pane's script component sits in a file `proof.collection` reaches: the collection itself, an instance's prototype, a sub-collection, or a factory's prototype. The offline check refuses a pane only an unreached file references. Name the collection `main`, so the URLs the engine logs read like a typical project.
+Each proof has a folder `proofs/<article>/<name>/` holding `proof.collection` and any `.go` files it needs. A build proof's folder references no `.ts.script`, since the proof shows no pane. Script components reference `/proofs/<article>/<name>/<script>.ts.script`, one for each pane of the proof and nothing else. Each pane's script component sits in a file `proof.collection` reaches: the collection itself, an instance's prototype, a sub-collection, or a factory's prototype. The offline check refuses a pane only an unreached file references. Name the collection `main`, so the URLs the engine logs read like a typical project.
 
 The harness writes the panes, appends a `proof_runner` instance (the id is reserved) that ends the run after the proof's frames, and generates `proof_runner/index.collection`, the bootstrap collection whose collection proxies put every proof in the bob build. It then boots the engine into each `proof.collection` in turn.
 
@@ -57,6 +73,6 @@ An article takes the next free `NN` when its step is planned; numbers are never 
 ## Commands
 
 - `bun test packages/api-probe/src/reference-proofs.test.ts` checks, without an engine, that every proof parses, every scaffold runs exactly its proof's scripts, every `ts` fence type-checks and transpiles, and every Lua pane compiles in Lua 5.1.
-- `bun run --cwd packages/api-probe test:probe:reference` runs every proof in the engine in both languages. It needs Java, a display, and network access to the Defold archive. `PROBE_TARGET=defold-<version>` selects another target.
+- `bun run --cwd packages/api-probe test:probe:reference` runs every runtime proof in the engine in both languages and builds every build proof with bob. It needs Java, a display, and network access to the Defold archive. `PROBE_TARGET=defold-<version>` selects another target.
 
 A red engine run means the claim is wrong for the engine: rewrite the entry's prose and output together, never the output alone.

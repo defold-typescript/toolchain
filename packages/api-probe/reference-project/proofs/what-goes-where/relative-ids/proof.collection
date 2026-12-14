@@ -1,0 +1,10 @@
+name: "main"
+collection_instances {
+  id: "a"
+  collection: "/proofs/what-goes-where/relative-ids/pair.collection"
+}
+collection_instances {
+  id: "b"
+  collection: "/proofs/what-goes-where/relative-ids/pair.collection"
+}
+scale_along_z: 0

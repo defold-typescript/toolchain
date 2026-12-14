@@ -10,6 +10,7 @@ import {
   writeFenceProject,
 } from "../../cli/src/guide-fence-gate";
 import {
+  buildProofFiles,
   PROOF_VARIANTS,
   pageFences,
   proofDir,
@@ -17,6 +18,7 @@ import {
   REFERENCE_PROJECT_DIR,
   REFERENCE_SERIES,
   type ReferenceProof,
+  type RuntimeProof,
   readScaffold,
   referenceProofs,
   scaffoldIds,
@@ -63,9 +65,9 @@ function throwsAtLine(text: string, needle: string, article = "messaging"): void
   );
 }
 
-function proofWith(text: string): ReferenceProof {
+function proofWith(text: string): RuntimeProof {
   const [proof] = referenceProofs("messaging", text);
-  if (proof === undefined) throw new Error("no proof");
+  if (proof?.expect !== "run") throw new Error("no runtime proof");
   return proof;
 }
 
@@ -77,6 +79,7 @@ describe("referenceProofs", () => {
         article: "messaging",
         name: "queue",
         line: lineOf(TWO_PAIRS, "<!-- proof"),
+        expect: "run",
         frames: 10,
         scripts: [
           { name: "sender", line: lineOf(TWO_PAIRS, "```ts"), ts: SENDER_TS, lua: SENDER_LUA },
@@ -104,7 +107,13 @@ describe("referenceProofs", () => {
       fence(" text output", ""),
     );
     const proofs = referenceProofs("messaging", text);
-    expect(proofs.map((proof) => [proof.id, proof.frames, proof.output])).toEqual([
+    expect(
+      proofs.map((proof) => [
+        proof.id,
+        proof.expect === "run" ? proof.frames : undefined,
+        proof.output,
+      ]),
+    ).toEqual([
       ["messaging/first", 10, ["DEBUG:SCRIPT: a"]],
       ["messaging/second-one", 3, []],
     ]);
@@ -254,6 +263,113 @@ describe("referenceProofs", () => {
   });
 });
 
+const BUILD_MARKER = "<!-- proof: what-goes-where/go-holds-no-objects expect=build-error -->";
+const BUILD_OUTPUT = "ERROR: holder.go:0: unknown fields\n1:1:\tPrototypeDesc.instances";
+const BUILD_PAGE = page(
+  "# What goes where",
+  BUILD_MARKER,
+  fence(" text output", BUILD_OUTPUT),
+  "Closing prose.",
+);
+
+function buildThrowsAtLine(text: string, needle: string, message: RegExp): void {
+  expect(() => referenceProofs("what-goes-where", text)).toThrow(
+    new RegExp(`line ${lineOf(text, needle)}\\b[^\\n]*${message.source}`),
+  );
+}
+
+describe("referenceProofs build proofs", () => {
+  test("an expect=build-error marker and its output fence read as a build proof with no scripts", () => {
+    expect(referenceProofs("what-goes-where", BUILD_PAGE)).toEqual([
+      {
+        id: "what-goes-where/go-holds-no-objects",
+        article: "what-goes-where",
+        name: "go-holds-no-objects",
+        line: lineOf(BUILD_PAGE, "<!-- proof"),
+        expect: "build-error",
+        scripts: [],
+        output: ["ERROR: holder.go:0: unknown fields", "1:1:\tPrototypeDesc.instances"],
+      },
+    ]);
+  });
+
+  test("a build proof and a runtime proof on one page each keep their kind", () => {
+    const text = page(
+      BUILD_MARKER,
+      fence(" text output", BUILD_OUTPUT),
+      "<!-- proof: what-goes-where/ids frames=3 -->",
+      fence(' ts title="a.ts"', "a();"),
+      fence(" lua original", "a()"),
+      fence(" text output", "DEBUG:SCRIPT: a"),
+    );
+    expect(
+      referenceProofs("what-goes-where", text).map((proof) => [proof.id, proof.expect]),
+    ).toEqual([
+      ["what-goes-where/go-holds-no-objects", "build-error"],
+      ["what-goes-where/ids", "run"],
+    ]);
+  });
+
+  test("a build proof with a ts and lua pair throws at the ts fence", () => {
+    const text = page(
+      BUILD_MARKER,
+      fence(' ts title="a.ts"', "a();"),
+      fence(" lua original", "a()"),
+      fence(" text output", BUILD_OUTPUT),
+    );
+    buildThrowsAtLine(text, "```ts", /build proof/);
+  });
+
+  for (const option of ["frames=3", "shot=holder.png"]) {
+    for (const marker of [
+      `what-goes-where/go-holds-no-objects expect=build-error ${option}`,
+      `what-goes-where/go-holds-no-objects ${option} expect=build-error`,
+    ]) {
+      test(`a build proof marker reading "${marker}" throws naming the build proof`, () => {
+        const text = BUILD_PAGE.replace(
+          "what-goes-where/go-holds-no-objects expect=build-error",
+          marker,
+        );
+        buildThrowsAtLine(text, "<!-- proof", /build proof[^\n]*takes no/);
+      });
+    }
+  }
+
+  for (const marker of [
+    "what-goes-where/go-holds-no-objects expect=run",
+    "what-goes-where/go-holds-no-objects expect=",
+    "what-goes-where/go-holds-no-objects expect",
+    "what-goes-where/go-holds-no-objects expect=build-error expect=build-error",
+  ]) {
+    test(`a marker reading "${marker}" throws naming its line`, () => {
+      const text = BUILD_PAGE.replace(
+        "what-goes-where/go-holds-no-objects expect=build-error",
+        marker,
+      );
+      buildThrowsAtLine(text, "<!-- proof", /expect/);
+    });
+  }
+
+  for (const [label, body] of [
+    ["an empty", ""],
+    ["a blank-lines-only", " \n\t\n"],
+  ]) {
+    test(`a build proof with ${label} output fence throws, since any failure would pass it`, () => {
+      const text = page(BUILD_MARKER, fence(" text output", body as string));
+      buildThrowsAtLine(text, "<!-- proof", /build proof[^\n]*output/);
+    });
+  }
+
+  test("a build proof with no output fence throws at its marker", () => {
+    buildThrowsAtLine(page(BUILD_MARKER, "Prose only."), "<!-- proof", /output/);
+  });
+
+  test("a runtime proof with no script still throws", () => {
+    const text = page("<!-- proof: what-goes-where/ids -->", fence(" text output", "x"));
+    buildThrowsAtLine(text, "<!-- proof", /no script/);
+  });
+});
+
 const COLLECTION = `name: "queue"
 instances {
   id: "sender"
@@ -276,6 +392,44 @@ const SCAFFOLD: ReadonlyMap<string, string> = new Map([
   ["proofs/messaging/queue/proof.collection", COLLECTION],
   ["proofs/messaging/queue/sender.go", SENDER_GO],
 ]);
+
+const BUILD_DIR = "proofs/what-goes-where/go-holds-no-objects";
+
+const BUILD_SCAFFOLD: ReadonlyMap<string, string> = new Map([
+  [
+    `${BUILD_DIR}/proof.collection`,
+    `name: "main"
+instances {
+  id: "holder"
+  prototype: "/${BUILD_DIR}/holder.go"
+}
+scale_along_z: 0
+`,
+  ],
+  [
+    `${BUILD_DIR}/holder.go`,
+    `instances {
+  id: "child"
+  prototype: "/${BUILD_DIR}/child.go"
+}
+`,
+  ],
+  [
+    `${BUILD_DIR}/child.go`,
+    `components {
+  id: "child"
+  component: "/${BUILD_DIR}/child.script"
+}
+`,
+  ],
+  [`${BUILD_DIR}/child.script`, 'print("child")\n'],
+]);
+
+function buildProof(): ReferenceProof {
+  const [proof] = referenceProofs("what-goes-where", BUILD_PAGE);
+  if (proof === undefined) throw new Error("no build proof");
+  return proof;
+}
 
 function runnerInstance(frames: number): string {
   return `instances {
@@ -335,6 +489,13 @@ describe("variantFiles", () => {
     scaffold.delete("proofs/messaging/queue/proof.collection");
     expect(() => variantFiles(proof, "ts", scaffold)).toThrow(/proof\.collection/);
   });
+
+  for (const variant of PROOF_VARIANTS) {
+    test(`a build proof throws in the ${variant} variant, since it has no panes to run`, () => {
+      const build = buildProof();
+      expect(() => variantFiles(build, variant, BUILD_SCAFFOLD)).toThrow(/build proof/);
+    });
+  }
 
   test("a scaffold that never references one of the proof's scripts throws", () => {
     const scaffold = new Map(SCAFFOLD);
@@ -436,6 +597,59 @@ scale_along_z: 0
   });
 });
 
+describe("buildProofFiles", () => {
+  test("writes the scaffold as it is and an index whose one proxy reaches proof.collection", () => {
+    const build = buildProof();
+    expect(buildProofFiles(build, BUILD_SCAFFOLD)).toEqual(
+      new Map([...BUILD_SCAFFOLD, ...proofIndexFiles([build])]),
+    );
+    expect(proofIndexFiles([build]).get("proof_runner/index.go")).toContain(
+      `/${BUILD_DIR}/proof.collection`,
+    );
+  });
+
+  test("a runtime proof throws", () => {
+    const proof = proofWith(TWO_PAIRS);
+    expect(() => buildProofFiles(proof, SCAFFOLD)).toThrow(/not a build proof/);
+  });
+
+  test("a scaffold with no proof.collection throws", () => {
+    const scaffold = new Map(BUILD_SCAFFOLD);
+    scaffold.delete(`${BUILD_DIR}/proof.collection`);
+    expect(() => buildProofFiles(buildProof(), scaffold)).toThrow(/proof\.collection/);
+  });
+
+  test("a scaffold file outside the proof's folder throws", () => {
+    const scaffold = new Map(BUILD_SCAFFOLD);
+    scaffold.set("proofs/what-goes-where/other/thing.go", "");
+    expect(() => buildProofFiles(buildProof(), scaffold)).toThrow(/other\/thing\.go/);
+  });
+
+  test("a scaffold that references a TypeScript script throws, since a build proof shows no pane", () => {
+    const scaffold = new Map(BUILD_SCAFFOLD);
+    scaffold.set(
+      `${BUILD_DIR}/child.go`,
+      (BUILD_SCAFFOLD.get(`${BUILD_DIR}/child.go`) as string).replace(
+        "child.script",
+        "child.ts.script",
+      ),
+    );
+    expect(() => buildProofFiles(buildProof(), scaffold)).toThrow(/child\.ts\.script/);
+  });
+
+  test("a scaffold that uses the reserved runner id throws", () => {
+    const scaffold = new Map(BUILD_SCAFFOLD);
+    scaffold.set(
+      `${BUILD_DIR}/proof.collection`,
+      (BUILD_SCAFFOLD.get(`${BUILD_DIR}/proof.collection`) as string).replace(
+        'id: "holder"',
+        'id: "proof_runner"',
+      ),
+    );
+    expect(() => buildProofFiles(buildProof(), scaffold)).toThrow(/proof_runner/);
+  });
+});
+
 describe("proofIndexFiles", () => {
   test("gives the bootstrap collection one collection proxy per proof, so bob builds each one", () => {
     const text = page(
@@ -508,12 +722,22 @@ describe("the Actual Defold Reference series", () => {
     expect(articles.flatMap((article) => article.proofs.map((proof) => proof.id))).toEqual(ids);
   });
 
-  test("gives every proof a scaffold that runs exactly its scripts", () => {
+  test("gives every runtime proof a scaffold that runs exactly its scripts", () => {
     for (const proof of proofs) {
+      if (proof.expect !== "run") continue;
       const scaffold = readScaffold(REFERENCE_PROJECT_DIR, proof);
       for (const variant of PROOF_VARIANTS) {
         expect(() => variantFiles(proof, variant, scaffold)).not.toThrow();
       }
+    }
+  });
+
+  test("gives every build proof a scaffold that builds alone and runs no pane", () => {
+    for (const proof of proofs) {
+      if (proof.expect !== "build-error") continue;
+      expect(() =>
+        buildProofFiles(proof, readScaffold(REFERENCE_PROJECT_DIR, proof)),
+      ).not.toThrow();
     }
   });
 

@@ -1,0 +1,15 @@
+name: "main"
+instances {
+  id: "spawner"
+  prototype: "/proofs/what-goes-where/parents/spawner.go"
+}
+embedded_instances {
+  id: "parent"
+  children: "child"
+  data: ""
+}
+embedded_instances {
+  id: "child"
+  data: ""
+}
+scale_along_z: 0

@@ -1,0 +1,10 @@
+name: "pair"
+instances {
+  id: "probe"
+  prototype: "/proofs/what-goes-where/relative-ids/probe.go"
+}
+embedded_instances {
+  id: "cube"
+  data: ""
+}
+scale_along_z: 0

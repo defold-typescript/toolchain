@@ -1,0 +1,6 @@
+name: "main"
+instances {
+  id: "spawner"
+  prototype: "/proofs/what-goes-where/spawned-ids/spawner.go"
+}
+scale_along_z: 0

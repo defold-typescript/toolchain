@@ -1,0 +1,3 @@
+function init(self)
+	print("logic init")
+end

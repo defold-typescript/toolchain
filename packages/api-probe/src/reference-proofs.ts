@@ -1,10 +1,12 @@
 /**
- * The proofs of the Actual Defold Reference guide series. A proof is a
+ * The proofs of the Actual Defold Reference guide series. A runtime proof is a
  * `<!-- proof: <article>/<name>[ frames=<n>] -->` marker line, then one or more
  * script pairs (a `ts title="<script>.ts"` fence and the `lua original` fence
  * right after it), then one `text output` fence holding the console lines the
  * engine prints. Its scaffold, under `reference-project/proofs/<article>/<name>/`,
- * holds the `proof.collection` the scripts run in.
+ * holds the `proof.collection` the scripts run in. A build proof is a
+ * `<!-- proof: <article>/<name> expect=build-error -->` marker line and one
+ * `text output` fence holding lines bob prints when the scaffold fails to build.
  * `packages/api-probe/reference-project/README.md` is the contributor recipe.
  */
 import { readdirSync, readFileSync } from "node:fs";
@@ -39,19 +41,35 @@ export interface ReferenceScript {
   readonly lua: string;
 }
 
-export interface ReferenceProof {
+interface ProofBase {
   /** `<article>/<name>`. */
   readonly id: string;
   readonly article: string;
   readonly name: string;
   /** The 1-based page line of the marker. */
   readonly line: number;
+}
+
+/** A proof whose scripts run in the engine and must print its output fence. */
+export interface RuntimeProof extends ProofBase {
+  readonly expect: "run";
   /** How many frames the runner lets pass before it ends the run. */
   readonly frames: number;
   readonly scripts: readonly ReferenceScript[];
   /** The output fence's lines, as the engine must print them. */
   readonly output: readonly string[];
 }
+
+/** A proof whose scaffold bob must refuse to build. */
+export interface BuildProof extends ProofBase {
+  readonly expect: "build-error";
+  readonly scripts: readonly [];
+  /** The output fence's lines, each part of a line bob prints as it fails. */
+  readonly output: readonly string[];
+}
+
+export type ReferenceProof = RuntimeProof | BuildProof;
+export type ProofExpect = ReferenceProof["expect"];
 
 type Token =
   | { readonly kind: "marker"; readonly text: string; readonly line: number }
@@ -129,9 +147,12 @@ interface Draft {
   readonly article: string;
   readonly name: string;
   readonly line: number;
+  readonly expect: ProofExpect;
   readonly frames: number;
   readonly scripts: ReferenceScript[];
 }
+
+const BUILD_ERROR = "build-error";
 
 /**
  * Every proof on the page of the series article whose route slug is `article`,
@@ -146,7 +167,10 @@ export function referenceProofs(article: string, page: string): ReferenceProof[]
   const parseMarker = (text: string, line: number): Draft => {
     const match = MARKER_RE.exec(text);
     if (!match) {
-      return fail(line, `proof marker must read "<!-- proof: <article>/<name>[ frames=<n>] -->"`);
+      return fail(
+        line,
+        `proof marker must read "<!-- proof: <article>/<name>[ frames=<n>] -->" or "<!-- proof: <article>/<name> expect=build-error -->"`,
+      );
     }
     const id = match[1] as string;
     const slash = id.indexOf("/");
@@ -157,19 +181,35 @@ export function referenceProofs(article: string, page: string): ReferenceProof[]
       fail(line, `proof ${id} names article ${markerArticle}, but it sits in ${article}`);
     }
     if (!NAME_RE.test(name)) fail(line, `proof name ${name} is not kebab-case`);
-    let frames: number | undefined;
+    const options = new Map<string, string | undefined>();
     for (const option of infoWords(match[2] as string)) {
       const eq = option.indexOf("=");
       const key = eq === -1 ? option : option.slice(0, eq);
-      const value = eq === -1 ? undefined : option.slice(eq + 1);
+      if (options.has(key)) fail(line, `proof ${id} repeats ${key}`);
+      options.set(key, eq === -1 ? undefined : option.slice(eq + 1));
+    }
+    let expect: ProofExpect = "run";
+    if (options.has("expect")) {
+      if (options.get("expect") !== BUILD_ERROR) {
+        fail(line, `proof ${id} expect must be ${BUILD_ERROR}, the only kind a marker names`);
+      }
+      expect = "build-error";
+      for (const key of options.keys()) {
+        if (key !== "expect") {
+          fail(line, `build proof ${id} takes no ${key}: bob builds it and nothing runs it`);
+        }
+      }
+    }
+    let frames = DEFAULT_FRAMES;
+    for (const [key, value] of options) {
+      if (key === "expect") continue;
       if (key !== "frames") fail(line, `proof ${id} has an unknown key ${key}`);
-      if (frames !== undefined) fail(line, `proof ${id} repeats frames`);
       if (value === undefined || !FRAMES_RE.test(value) || Number(value) > MAX_FRAMES) {
         fail(line, `proof ${id} frames must be an integer from 1 to ${MAX_FRAMES}`);
       }
       frames = Number(value);
     }
-    return { article, name, line, frames: frames ?? DEFAULT_FRAMES, scripts: [] };
+    return { article, name, line, expect, frames, scripts: [] };
   };
 
   const proofs: ReferenceProof[] = [];
@@ -208,6 +248,12 @@ export function referenceProofs(article: string, page: string): ReferenceProof[]
       continue;
     }
     if (current === undefined || token.kind === "prose") continue;
+    if (isTsFence(token.info) && current.expect === "build-error") {
+      fail(
+        token.line,
+        `build proof ${current.article}/${current.name} shows a script pane, but nothing runs it`,
+      );
+    }
     if (isTsFence(token.info)) {
       const title = fenceTitle(token.info);
       if (title === undefined) fail(token.line, `ts fence in a proof has no title="<script>.ts"`);
@@ -231,18 +277,25 @@ export function referenceProofs(article: string, page: string): ReferenceProof[]
         `fence "${token.info}" is neither a script pane nor the "text output" fence`,
       );
     }
-    if (current.scripts.length === 0) {
-      fail(current.line, `proof ${current.article}/${current.name} has no script`);
-    }
-    proofs.push({
+    const base = {
       id: `${current.article}/${current.name}`,
       article: current.article,
       name: current.name,
       line: current.line,
-      frames: current.frames,
-      scripts: current.scripts,
       output: token.body === "" ? [] : token.body.split("\n"),
-    });
+    };
+    if (current.expect === "build-error") {
+      if (base.output.every((outputLine) => outputLine.trim() === "")) {
+        fail(
+          current.line,
+          `build proof ${base.id} has an empty output fence, so any bob failure would pass it`,
+        );
+      }
+      proofs.push({ ...base, expect: "build-error", scripts: [] });
+    } else {
+      if (current.scripts.length === 0) fail(current.line, `proof ${base.id} has no script`);
+      proofs.push({ ...base, expect: "run", frames: current.frames, scripts: current.scripts });
+    }
     current = undefined;
   }
   if (pending !== undefined) {
@@ -313,6 +366,9 @@ export function variantFiles(
   variant: ProofVariant,
   scaffold: ReadonlyMap<string, string>,
 ): Map<string, string> {
+  if (proof.expect !== "run") {
+    throw new Error(`proof ${proof.id}: a build proof has no panes for the engine to run`);
+  }
   const dir = proofDir(proof);
   const collectionRel = `${dir}/${PROOF_COLLECTION}`;
   const fail = (message: string): never => {
@@ -355,6 +411,40 @@ export function variantFiles(
     files.set(rel, `${variant === "ts" ? script.ts : script.lua}\n`);
   }
   return files;
+}
+
+/**
+ * The files a build proof adds to a copy of the reference project: its
+ * scaffold as written, and a bootstrap index whose one collection proxy reaches
+ * its `proof.collection`, since bob builds only what the bootstrap collection
+ * reaches. A build proof shows no pane, so its scaffold references no
+ * TypeScript script.
+ */
+export function buildProofFiles(
+  proof: ReferenceProof,
+  scaffold: ReadonlyMap<string, string>,
+): Map<string, string> {
+  if (proof.expect !== "build-error") {
+    throw new Error(`proof ${proof.id}: not a build proof, so the engine runs it`);
+  }
+  const dir = proofDir(proof);
+  const fail = (message: string): never => {
+    throw new Error(`build proof ${proof.id}: ${message}`);
+  };
+  if (!scaffold.has(`${dir}/${PROOF_COLLECTION}`)) {
+    fail(`its scaffold has no ${dir}/${PROOF_COLLECTION}`);
+  }
+  for (const [rel, text] of scaffold) {
+    if (!rel.startsWith(`${dir}/`)) fail(`scaffold file ${rel} is outside ${dir}/`);
+    if (RESERVED_ID_RE.test(text)) {
+      fail(`scaffold file ${rel} uses the reserved id ${PROOF_RUNNER_ID}`);
+    }
+    const ref = text.match(TS_SCRIPT_REF_RE)?.[0];
+    if (ref !== undefined) {
+      fail(`scaffold file ${rel} references ${ref}, but a build proof shows no pane`);
+    }
+  }
+  return new Map([...scaffold, ...proofIndexFiles([proof])]);
 }
 
 /** The bootstrap collection `game.project` names, written beside the runner. */

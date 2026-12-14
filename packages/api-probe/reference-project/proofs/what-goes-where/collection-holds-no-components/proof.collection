@@ -1,0 +1,6 @@
+name: "main"
+components {
+  id: "logic"
+  component: "/proofs/what-goes-where/collection-holds-no-components/logic.script"
+}
+scale_along_z: 0

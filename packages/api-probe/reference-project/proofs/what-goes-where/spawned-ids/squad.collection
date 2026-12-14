@@ -1,0 +1,10 @@
+name: "squad"
+embedded_instances {
+  id: "leader"
+  data: ""
+}
+embedded_instances {
+  id: "member"
+  data: ""
+}
+scale_along_z: 0

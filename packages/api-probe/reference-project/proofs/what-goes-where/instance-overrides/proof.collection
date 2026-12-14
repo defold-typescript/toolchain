@@ -1,0 +1,27 @@
+name: "main"
+instances {
+  id: "box"
+  prototype: "/proofs/what-goes-where/instance-overrides/box.go"
+  component_properties {
+    id: "box"
+    properties {
+      id: "speed"
+      value: "5.0"
+      type: PROPERTY_TYPE_NUMBER
+    }
+  }
+  component_properties {
+    id: "model"
+    properties {
+      id: "material"
+      value: "/builtins/materials/model_lit.material"
+      type: PROPERTY_TYPE_HASH
+    }
+    properties {
+      id: "create_go_bones"
+      value: "true"
+      type: PROPERTY_TYPE_BOOLEAN
+    }
+  }
+}
+scale_along_z: 0

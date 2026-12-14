@@ -1,0 +1,6 @@
+name: "main"
+collection_instances {
+  id: "level"
+  collection: "/proofs/what-goes-where/collection-is-a-prefix/level.collection"
+}
+scale_along_z: 0

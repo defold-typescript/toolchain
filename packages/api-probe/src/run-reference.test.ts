@@ -1,5 +1,75 @@
 import { describe, expect, test } from "bun:test";
-import { parseProofLog } from "./run-reference";
+import type { BobCommandResult } from "../../cli/src/bob-command";
+import { buildProofHolds, parseProofLog } from "./run-reference";
+
+function bobResult(exitCode: number, output: string | undefined): BobCommandResult {
+  return {
+    ok: exitCode === 0,
+    subcommand: "build",
+    exitCode,
+    argv: ["java", "-jar", "bob.jar", "build"],
+    defoldVersion: "1.14.2",
+    defoldChannel: null,
+    defoldSha: "6e41e89fcfe6b560631b4387edbe3740c398f73c",
+    ...(output !== undefined ? { output } : {}),
+  };
+}
+
+const BOB_FAILURE = [
+  " 87% Building",
+  "ERROR: proofs/what-goes-where/go-holds-no-objects/holder.go:0: 'com.dynamo.bob.CompileExceptionError: 1:1: Input contains unknown fields and/or extensions:",
+  "1:1:\tdmGameObjectDDF.PrototypeDesc.instances'",
+  "",
+  "2026-12-13 23:12:13 SEVERE  1:1: Input contains unknown fields and/or extensions:",
+].join("\n");
+
+const EXPECTED = [
+  "ERROR: proofs/what-goes-where/go-holds-no-objects/holder.go:0: 'com.dynamo.bob.CompileExceptionError: 1:1: Input contains unknown fields and/or extensions:",
+  "1:1:\tdmGameObjectDDF.PrototypeDesc.instances'",
+];
+
+describe("buildProofHolds", () => {
+  test("holds when bob failed and every expected line is part of an output line", () => {
+    expect(buildProofHolds(bobResult(1, BOB_FAILURE), EXPECTED)).toBe(true);
+  });
+
+  test("holds when an expected line leaves out the part of a bob line that names a temp path", () => {
+    const output = BOB_FAILURE.replace("ERROR: proofs/", "ERROR: /tmp/defold-build-x1/proofs/");
+    expect(
+      buildProofHolds(
+        bobResult(1, output),
+        EXPECTED.map((line) => line.slice(7)),
+      ),
+    ).toBe(true);
+  });
+
+  test("holds when bob's lines end in a carriage return", () => {
+    expect(buildProofHolds(bobResult(1, BOB_FAILURE.replaceAll("\n", "\r\n")), EXPECTED)).toBe(
+      true,
+    );
+  });
+
+  test("does not hold when bob succeeded, even with the expected lines in its output", () => {
+    expect(buildProofHolds(bobResult(0, BOB_FAILURE), EXPECTED)).toBe(false);
+  });
+
+  test("does not hold when bob failed but one expected line is in no output line", () => {
+    const other = BOB_FAILURE.replace("PrototypeDesc.instances", "CollectionDesc.components");
+    expect(buildProofHolds(bobResult(1, other), EXPECTED)).toBe(false);
+  });
+
+  test("does not hold when an expected line spans two output lines", () => {
+    expect(buildProofHolds(bobResult(1, BOB_FAILURE), [EXPECTED.join("\n")])).toBe(false);
+  });
+
+  test("does not hold when bob failed with no captured output", () => {
+    expect(buildProofHolds(bobResult(1, undefined), EXPECTED)).toBe(false);
+  });
+
+  test("does not hold with no expected line, so no failure can pass for the one shown", () => {
+    expect(buildProofHolds(bobResult(1, BOB_FAILURE), [])).toBe(false);
+  });
+});
 
 const STARTUP = [
   "INFO:DLIB: Log server started on port 50123",

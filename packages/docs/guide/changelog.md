@@ -13,11 +13,11 @@ What changed in each published `defold-typescript` toolchain release.
 
 > Summary:
 >
-> - **[Actual Defold Reference](./actual-defold-reference/README.md)**: engine facts proven in TypeScript and Lua tabs.
+> - **[Actual Defold Reference](./actual-defold-reference/README.md)**: engine facts proven in TypeScript and Lua tabs, on messaging and what goes where.
 
 ### Improved
 
-- **The [Actual Defold Reference](./actual-defold-reference/README.md) guide series** corrects beliefs about the Defold engine that sound right and are not, each entry showing its script as a TypeScript tab and a Lua tab that the toolchain's pinned engine runs to print the console lines the entry shows. Its first article, [Messaging](./actual-defold-reference/01-messaging.md), shows that `msg.post` returns before the message arrives, that a reply can arrive in the same frame, that `"."` reaches every component of the object, that a payload is copied both ways, and what a receiver deleted that frame, a missing receiver and a post from `init` each get.
+- **The [Actual Defold Reference](./actual-defold-reference/README.md) guide series** corrects beliefs about the Defold engine that sound right and are not, each proven in the toolchain's pinned engine by a script in TypeScript and Lua tabs printing the lines shown, or by the error bob prints for a file it refuses. [Messaging](./actual-defold-reference/01-messaging.md) shows that `msg.post` returns before the message arrives and that a payload is copied both ways, and [What goes where](./actual-defold-reference/02-what-goes-where.md) shows that a `.go` file holds no game object, that a game object placed in a collection takes overrides of its script properties but not of its model's fields, and that `go.set_parent` applies after it returns.
 
 ## v0.76.0
 
