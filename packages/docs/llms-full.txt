@@ -1919,7 +1919,7 @@ DEBUG:SCRIPT: visible height / window height in points: 1.000
 
 <!-- proof: cameras/auto-zoom frames=40 high-dpi -->
 
-`fit` and `cover` are orthographic cameras at zoom 1 in the same 960 by 540 project. The window is resized to 800 by 600, then to 800 by 300.
+`fit` and `cover` are orthographic cameras at zoom 1 in the same 960 by 540 project, and the window is resized to 800 by 600, then to 800 by 300. Each camera's zoom is the window's width in points over the width `2 / m00` its projection shows.
 
 ```ts title="sizer.ts"
 import { defineScript } from "@defold-typescript/types";
@@ -1942,11 +1942,13 @@ function axis(zoom: number, xRatio: number, yRatio: number): string {
 function report(label: string): void {
   const [width, height] = window.get_size();
   const scale = window.get_display_scale();
-  const xRatio = width / scale / sys.get_config_int("display.width");
+  const pointsWidth = width / scale;
+  const xRatio = pointsWidth / sys.get_config_int("display.width");
   const yRatio = height / scale / sys.get_config_int("display.height");
   print(`${label}: ${shape(xRatio, yRatio)} the design`);
   for (const id of ["fit", "cover"]) {
-    const zoom = camera.get_orthographic_auto_zoom(`${id}#camera`);
+    const projection = camera.get_projection(`${id}#camera`);
+    const zoom = pointsWidth / (2 / projection.m00);
     print(`${label}: ${id} zoom follows ${axis(zoom, xRatio, yRatio)}`);
   }
 }
@@ -1999,11 +2001,13 @@ end
 local function report(label)
 	local width, height = window.get_size()
 	local scale = window.get_display_scale()
-	local x_ratio = width / scale / sys.get_config_int("display.width")
+	local points_width = width / scale
+	local x_ratio = points_width / sys.get_config_int("display.width")
 	local y_ratio = height / scale / sys.get_config_int("display.height")
 	print(label .. ": " .. shape(x_ratio, y_ratio) .. " the design")
 	for _, id in ipairs({ "fit", "cover" }) do
-		local zoom = camera.get_orthographic_auto_zoom(id .. "#camera")
+		local projection = camera.get_projection(id .. "#camera")
+		local zoom = points_width / (2 / projection.m00)
 		print(label .. ": " .. id .. " zoom follows " .. axis(zoom, x_ratio, y_ratio))
 	end
 end
