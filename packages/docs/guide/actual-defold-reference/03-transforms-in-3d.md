@@ -205,7 +205,7 @@ DEBUG:SCRIPT: kept after: position vmath.vector3(-1, -1, 0), world position vmat
 
 **Looks right:** right after `go.set_position` moves a parent, `go.get_world_position` on its child returns the moved position.
 
-**Actually:** it still returns (1, 0, 0), the position before the move. `go.update_world_transform` on the child brings it up to date at once; otherwise the next frame does.
+**Actually:** it still returns (1, 0, 0), the position before the move. `go.update_world_transform` on the child brings it up to date at once.
 
 <!-- proof: transforms-in-3d/same-frame -->
 

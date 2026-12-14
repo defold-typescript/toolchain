@@ -35,7 +35,6 @@ export const MAX_FRAMES = 600;
 
 const NAME_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const SHOT_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*\.png$/;
-const IMAGE_RE = /!\[[^\]]*\]\(\s*([^)\s]+)/g;
 const SCRIPT_TITLE_RE = /^([a-z0-9_]+)\.ts$/;
 const MARKER_START_RE = /^<!--\s*proof\b/;
 const MARKER_RE = /^<!-- proof: (\S+)((?: \S+)*) -->$/;
@@ -127,25 +126,6 @@ function tokenize(text: string): Token[] {
     );
   }
   return tokens;
-}
-
-export interface PageImage {
-  /** The image's `src` as written, any `#` hint kept. */
-  readonly src: string;
-  /** The 1-based page line it sits on. */
-  readonly line: number;
-}
-
-/** Every inline `![alt](src)` image of `page` outside a fence, in page order. */
-export function pageImages(page: string): PageImage[] {
-  return tokenize(page).flatMap((token) =>
-    token.kind === "prose"
-      ? [...token.text.matchAll(IMAGE_RE)].map((match) => ({
-          src: match[1] as string,
-          line: token.line,
-        }))
-      : [],
-  );
 }
 
 export interface PageFence {

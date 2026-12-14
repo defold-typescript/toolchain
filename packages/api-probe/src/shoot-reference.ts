@@ -7,7 +7,7 @@
  * `screencapture`, crops the title bar off, scales the capture to 960 pixels
  * wide with `sips`, and resumes it. Each capture lands at
  * `REFERENCE_IMG_DIR/<shot>`, and a run whose console lines differ from the
- * proof's output fence writes nothing.
+ * proof's output fence, or whose engine exits nonzero, writes nothing.
  */
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
@@ -22,7 +22,14 @@ import {
   seriesProofs,
 } from "./reference-proofs";
 import { engineHead, stockEngine } from "./run-probe";
-import { buildVariant, launchProof, type ProofSpawn, SHOT_LINE } from "./run-reference";
+import {
+  buildVariant,
+  launchProof,
+  type ProofRun,
+  type ProofSpawn,
+  runtimeProofHolds,
+  SHOT_LINE,
+} from "./run-reference";
 import { probeTarget } from "./witness";
 
 const GUIDE_DIR = resolve(import.meta.dir, "..", "..", "docs", "guide");
@@ -263,8 +270,8 @@ function shotSpawn(dest: string, display: DisplaySize): ProofSpawn {
 /**
  * Captures every shot proof of the series in the engine of `target`, writing
  * `REFERENCE_IMG_DIR/<shot>` for each; returns the files written. Throws on
- * any platform but macOS, and on the first proof whose run fails or prints
- * lines other than its output fence.
+ * any platform but macOS, and on the first proof whose run fails, exits
+ * nonzero, or prints lines other than its output fence.
  */
 export async function shootReference(target: ApiTarget, guideDir = GUIDE_DIR): Promise<string[]> {
   if (process.platform !== "darwin") {
@@ -288,16 +295,28 @@ export async function shootReference(target: ApiTarget, guideDir = GUIDE_DIR): P
     const run = await launchProof(enginePath, cwd, proof, "ts", {
       spawn: shotSpawn(staged, display),
     });
-    if (!run.done || JSON.stringify(run.lines) !== JSON.stringify(proof.output)) {
-      throw new Error(
-        `shoot:reference: ${proof.id} did not print its output fence, so its capture is not kept\n${run.log}`,
-      );
-    }
-    const dest = join(REFERENCE_IMG_DIR, proof.shot);
-    copyFileSync(staged, dest);
-    written.push(dest);
+    written.push(keepShot(run, staged, join(REFERENCE_IMG_DIR, proof.shot)));
   }
   return written;
+}
+
+/**
+ * Copies the capture staged during `run` to `dest` and returns `dest`, only
+ * when the run held its proof (`runtimeProofHolds`); otherwise throws with the
+ * run's exit code and log, and `dest` keeps whatever it held.
+ */
+export function keepShot(run: ProofRun, staged: string, dest: string): string {
+  if (!runtimeProofHolds(run)) {
+    const printed =
+      JSON.stringify(run.lines) === JSON.stringify(run.proof.output)
+        ? "printed its output fence"
+        : "did not print its output fence";
+    throw new Error(
+      `shoot:reference: ${run.proof.id} did not hold its proof (exit ${run.exitCode}, PROOF_DONE ${run.done ? "logged" : "not logged"}, ${printed}), so its capture is not kept\n${run.log}`,
+    );
+  }
+  copyFileSync(staged, dest);
+  return dest;
 }
 
 if (import.meta.main) {

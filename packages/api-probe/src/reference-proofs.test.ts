@@ -1,13 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { guideFiles, parseArticleName } from "@defold-typescript/docs-render/guide-files";
@@ -22,10 +14,8 @@ import {
   buildProofFiles,
   PROOF_VARIANTS,
   pageFences,
-  pageImages,
   proofDir,
   proofIndexFiles,
-  REFERENCE_IMG_DIR,
   REFERENCE_PROJECT_DIR,
   REFERENCE_SERIES,
   type ReferenceProof,
@@ -383,23 +373,6 @@ describe("seriesProofs", () => {
         `02-second\\.md: line ${lineOf(second, "<!-- proof")}\\b[^\\n]*same\\.png[^\\n]*01-first\\.md[^\\n]*line ${lineOf(first, "<!-- proof")}\\b`,
       ),
     );
-  });
-});
-
-describe("pageImages", () => {
-  test("reads each image's source and page line, outside fences only", () => {
-    const text = page(
-      "# Title",
-      "![Figure 1. A cube.](../img/actual-defold-reference/cube.png)",
-      fence(" md", "![not an image](../img/actual-defold-reference/fenced.png)"),
-      "Text with ![inline](a.png#max-width=300) and ![two](b.svg#inline) images.",
-      "[a link](../img/actual-defold-reference/link.png) is not an image.",
-    );
-    expect(pageImages(text)).toEqual([
-      { src: "../img/actual-defold-reference/cube.png", line: lineOf(text, "![Figure 1") },
-      { src: "a.png#max-width=300", line: lineOf(text, "Text with") },
-      { src: "b.svg#inline", line: lineOf(text, "Text with") },
-    ]);
   });
 });
 
@@ -911,39 +884,6 @@ describe("the Actual Defold Reference series", () => {
 
   test("keeps no scaffold folder without a proof", () => {
     expect(scaffoldIds(REFERENCE_PROJECT_DIR)).toEqual(proofs.map((proof) => proof.id).sort());
-  });
-
-  test("shows each article's shots in that article, and no capture a proof does not take", () => {
-    const prefix = `../img/${REFERENCE_SERIES}/`;
-    const declared: Record<string, string[]> = {};
-    const shown: Record<string, string[]> = {};
-    for (const article of articles) {
-      declared[article.file] = article.proofs
-        .flatMap((proof) =>
-          proof.expect === "run" && proof.shot !== undefined ? [proof.shot] : [],
-        )
-        .sort();
-      const linked = pageImages(article.text)
-        .map((image) => image.src.split("#")[0] as string)
-        .filter((src) => src.startsWith(prefix) && src.endsWith(".png"))
-        .map((src) => src.slice(prefix.length));
-      shown[article.file] = [...new Set(linked)].sort();
-    }
-    expect(shown).toEqual(declared);
-  });
-
-  test("keeps a capture on disk for every shot, and no other capture", () => {
-    const linkedDir = join(GUIDE_DIR, REFERENCE_SERIES, `../img/${REFERENCE_SERIES}`);
-    expect(REFERENCE_IMG_DIR).toBe(linkedDir);
-    const shots = proofs
-      .flatMap((proof) => (proof.expect === "run" && proof.shot !== undefined ? [proof.shot] : []))
-      .sort();
-    const captures = existsSync(linkedDir)
-      ? readdirSync(linkedDir)
-          .filter((name) => name.endsWith(".png"))
-          .sort()
-      : [];
-    expect(captures).toEqual(shots);
   });
 
   describe("every ts fence", () => {

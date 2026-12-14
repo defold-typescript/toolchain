@@ -66,8 +66,8 @@ A claim that reads better as a picture shows a capture of the real engine window
 
 - Add ` shot=<name>.png` to a runtime proof's marker, with `<name>` kebab-case and unused by any other proof in the series. Embed the capture in the same entry as `![Figure N. ...](../img/actual-defold-reference/<name>.png)`.
 - The runner logs `PROOF_SHOT` once the proof's frames have passed, then holds the scene for 30 more frames before it ends the run. The harness leaves that line out of the output, so the fence does not show it.
-- `bun run --cwd packages/api-probe shoot:reference` captures every shot (macOS only). It runs each shot proof's TypeScript build, pauses the engine at `PROOF_SHOT`, captures its window with `screencapture`, and writes the PNG at 960 pixels wide to `packages/docs/guide/img/actual-defold-reference/`. It needs the Screen Recording permission for the terminal and an unlocked screen, and it keeps no capture from a run that did not print the proof's output fence.
-- Review every PNG by eye before committing it; captures are never compared pixel by pixel. `bun test` fails when a shot's PNG is missing, when an article does not show each of its shots, and on a PNG no shot takes.
+- `bun run --cwd packages/api-probe shoot:reference` captures every shot (macOS only). It runs each shot proof's TypeScript build, pauses the engine at `PROOF_SHOT`, captures its window with `screencapture`, and writes the PNG at 960 pixels wide to `packages/docs/guide/img/actual-defold-reference/`. It needs the Screen Recording permission for the terminal and an unlocked screen, and it keeps no capture from a run that exited nonzero or did not print the proof's output fence.
+- Review every PNG by eye before committing it; captures are never compared pixel by pixel. `bun test` fails when a shot's PNG is missing, on a PNG no shot takes, and when an article does not show each of its shots or shows a capture none of its proofs takes. An article shows a shot only as the docs site renders it, so an image inside an HTML comment or a fence does not count.
 
 ## Scaffold layout
 
@@ -84,7 +84,8 @@ An article takes the next free `NN` when its step is planned; numbers are never 
 ## Commands
 
 - `bun test packages/api-probe/src/reference-proofs.test.ts` checks, without an engine, that every proof parses, every scaffold runs exactly its proof's scripts, every `ts` fence type-checks and transpiles, and every Lua pane compiles in Lua 5.1.
-- `bun run --cwd packages/api-probe test:probe:reference` runs every runtime proof in the engine in both languages and builds every build proof with bob. It needs Java, a display, and network access to the Defold archive. `PROBE_TARGET=defold-<version>` selects another target.
+- `bun test packages/api-probe/src/reference-shots.test.ts` checks every shot against the articles as the docs site renders them and against the PNGs on disk (see Shots).
+- `bun run --cwd packages/api-probe test:probe:reference` runs every runtime proof in the engine in both languages, each run exiting 0 with exactly its output fence, and builds every build proof with bob. It needs Java, a display, and network access to the Defold archive. `PROBE_TARGET=defold-<version>` selects another target.
 - `bun run --cwd packages/api-probe shoot:reference` writes the PNG of every shot proof (macOS only; see Shots). It takes `PROBE_TARGET` the same way.
 
 A red engine run means the claim is wrong for the engine: rewrite the entry's prose and output together, never the output alone.

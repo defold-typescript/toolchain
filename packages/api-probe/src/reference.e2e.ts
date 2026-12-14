@@ -7,6 +7,7 @@ import {
   type ProofRun,
   runBuildProofs,
   runReferenceProofs,
+  runtimeProofHolds,
 } from "./run-reference";
 import { probeTarget } from "./witness";
 
@@ -49,13 +50,14 @@ describe(`Actual Defold Reference proofs in the Defold ${engineHead(target).vers
       continue;
     }
     for (const variant of PROOF_VARIANTS) {
-      test(`${proof.id} with the ${variant === "ts" ? "TypeScript" : "Lua"} panes prints its output fence`, () => {
+      test(`${proof.id} with the ${variant === "ts" ? "TypeScript" : "Lua"} panes prints its output fence and exits 0`, () => {
         const run = runs.find((entry) => entry.proof.id === proof.id && entry.variant === variant);
         if (run === undefined) throw new Error(`${proof.id} (${variant}) did not run`);
-        if (!run.done || JSON.stringify(run.lines) !== JSON.stringify(proof.output)) {
+        if (!runtimeProofHolds(run)) {
           console.log(`--- ${proof.id} (${variant}), exit ${run.exitCode}\n${run.log}`);
         }
         expect(run.done).toBe(true);
+        expect(run.exitCode).toBe(0);
         expect(run.lines).toEqual(proof.output);
       });
     }
