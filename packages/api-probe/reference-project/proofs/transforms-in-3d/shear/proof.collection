@@ -1,0 +1,53 @@
+name: "main"
+collection_instances {
+  id: "stage"
+  collection: "/shared/stage.collection"
+}
+instances {
+  id: "reader"
+  prototype: "/proofs/transforms-in-3d/shear/reader.go"
+}
+instances {
+  id: "even"
+  prototype: "/shared/cube.go"
+  children: "even_child"
+  position {
+    x: -3.0
+  }
+}
+instances {
+  id: "even_child"
+  prototype: "/shared/cube.go"
+  position {
+    y: 1.5
+  }
+  rotation {
+    z: 0.38268343
+    w: 0.9238795
+  }
+}
+instances {
+  id: "wide"
+  prototype: "/shared/cube.go"
+  children: "wide_child"
+  position {
+    x: 3.0
+  }
+  scale3 {
+    x: 2.0
+    y: 1.0
+    z: 1.0
+  }
+}
+instances {
+  id: "wide_child"
+  prototype: "/shared/cube.go"
+  position {
+    y: 1.5
+  }
+  rotation {
+    z: 0.38268343
+    w: 0.9238795
+  }
+}
+scale_along_z: 0

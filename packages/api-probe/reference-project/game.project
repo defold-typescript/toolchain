@@ -11,3 +11,8 @@ game_binding = /builtins/input/all.input_bindingc
 width = 960
 height = 540
 high_dpi = 0
+
+[render]
+clear_color_red = 0.12
+clear_color_green = 0.12
+clear_color_blue = 0.12

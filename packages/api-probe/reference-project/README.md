@@ -39,7 +39,7 @@ DEBUG:SCRIPT: ...
 ```
 ````
 
-- The marker sits on its own line. `<article>` is the article's slug (`messaging` in `01-messaging.md`), `<name>` is kebab-case, and an optional ` frames=<n>` (1 to 600, default 10) sets how many frames the run lasts.
+- The marker sits on its own line. `<article>` is the article's slug (`messaging` in `01-messaging.md`), `<name>` is kebab-case, an optional ` frames=<n>` (1 to 600, default 10) sets how many frames the run lasts, and an optional ` shot=<name>.png` takes a capture of the engine window (see Shots below).
 - One or more pairs follow: a `ts title="<script>.ts"` fence (`<script>` in snake_case) and a `lua original` fence directly after it, with only blank lines between, so the docs site shows them as two tabs. Prose may sit between pairs.
 - Exactly one `text output` fence ends the proof. It holds the lines the engine logs on the `DEBUG`, `WARNING` and `ERROR` levels from the `SCRIPT`, `GAMEOBJECT` and `GAMESYS` channels, prefixes kept, in the order they were logged.
 - A proof prints nothing that depends on the machine: no absolute paths, display scale, OS-granted window size, or wall-clock time. Keep its output to frames well before the last one.
@@ -60,9 +60,20 @@ ERROR: proofs/<article>/<name>/<file>:0: ...
 - The output fence holds at least one line. Each line must be part of one line bob prints, so a fence may leave out the part of a line that would differ between machines.
 - The harness first builds the project with no scaffold, which must pass. It then builds a copy holding only this proof's scaffold, reached from the bootstrap collection through `proof.collection`, and the proof holds when that build fails with every fence line in bob's output.
 
+### Shots
+
+A claim that reads better as a picture shows a capture of the real engine window:
+
+- Add ` shot=<name>.png` to a runtime proof's marker, with `<name>` kebab-case and unused by any other proof in the series. Embed the capture in the same entry as `![Figure N. ...](../img/actual-defold-reference/<name>.png)`.
+- The runner logs `PROOF_SHOT` once the proof's frames have passed, then holds the scene for 30 more frames before it ends the run. The harness leaves that line out of the output, so the fence does not show it.
+- `bun run --cwd packages/api-probe shoot:reference` captures every shot (macOS only). It runs each shot proof's TypeScript build, pauses the engine at `PROOF_SHOT`, captures its window with `screencapture`, and writes the PNG at 960 pixels wide to `packages/docs/guide/img/actual-defold-reference/`. It needs the Screen Recording permission for the terminal and an unlocked screen, and it keeps no capture from a run that did not print the proof's output fence.
+- Review every PNG by eye before committing it; captures are never compared pixel by pixel. `bun test` fails when a shot's PNG is missing, when an article does not show each of its shots, and on a PNG no shot takes.
+
 ## Scaffold layout
 
 Each proof has a folder `proofs/<article>/<name>/` holding `proof.collection` and any `.go` files it needs. A build proof's folder references no `.ts.script`, since the proof shows no pane. Script components reference `/proofs/<article>/<name>/<script>.ts.script`, one for each pane of the proof and nothing else. Each pane's script component sits in a file `proof.collection` reaches: the collection itself, an instance's prototype, a sub-collection, or a factory's prototype. The offline check refuses a pane only an unreached file references. Name the collection `main`, so the URLs the engine logs read like a typical project.
+
+A 3D scene reuses two shared files, neither of which prints anything. `shared/stage.collection`, added as a collection instance, holds a perspective camera at (0, 3, 10) looking at the origin, which the default render script draws through. `shared/cube.go`, used as a prototype, is the builtin unit cube with a white texture and `shared/cube.material`, the builtin model material with its light moved to (30, 80, 55) so every cube is lit from the same side.
 
 The harness writes the panes, appends a `proof_runner` instance (the id is reserved) that ends the run after the proof's frames, and generates `proof_runner/index.collection`, the bootstrap collection whose collection proxies put every proof in the bob build. It then boots the engine into each `proof.collection` in turn.
 
@@ -74,5 +85,6 @@ An article takes the next free `NN` when its step is planned; numbers are never 
 
 - `bun test packages/api-probe/src/reference-proofs.test.ts` checks, without an engine, that every proof parses, every scaffold runs exactly its proof's scripts, every `ts` fence type-checks and transpiles, and every Lua pane compiles in Lua 5.1.
 - `bun run --cwd packages/api-probe test:probe:reference` runs every runtime proof in the engine in both languages and builds every build proof with bob. It needs Java, a display, and network access to the Defold archive. `PROBE_TARGET=defold-<version>` selects another target.
+- `bun run --cwd packages/api-probe shoot:reference` writes the PNG of every shot proof (macOS only; see Shots). It takes `PROBE_TARGET` the same way.
 
 A red engine run means the claim is wrong for the engine: rewrite the entry's prose and output together, never the output alone.

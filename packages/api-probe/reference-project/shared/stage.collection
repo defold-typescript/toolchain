@@ -1,0 +1,14 @@
+name: "stage"
+embedded_instances {
+  id: "camera"
+  data: "embedded_components {\n  id: \"camera\"\n  type: \"camera\"\n  data: \"aspect_ratio: 1.0\\nfov: 0.7854\\nnear_z: 0.1\\nfar_z: 100.0\\nauto_aspect_ratio: 1\\n\"\n}\n"
+  position {
+    y: 3.0
+    z: 10.0
+  }
+  rotation {
+    x: -0.14521
+    w: 0.98940
+  }
+}
+scale_along_z: 0

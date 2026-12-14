@@ -110,6 +110,20 @@ describe("parseProofLog", () => {
     });
   });
 
+  test("drops the runner's shot marker and keeps counting after it", () => {
+    const log = [
+      ...STARTUP,
+      "DEBUG:SCRIPT: before",
+      "DEBUG:SCRIPT: PROOF_SHOT\r",
+      "DEBUG:SCRIPT: during the hold",
+      "DEBUG:SCRIPT: PROOF_DONE",
+    ];
+    expect(parseProofLog(log)).toEqual({
+      lines: ["DEBUG:SCRIPT: before", "DEBUG:SCRIPT: during the hold"],
+      done: true,
+    });
+  });
+
   test("a carriage return before the line end is not part of the line", () => {
     expect(parseProofLog(["DEBUG:SCRIPT: one\r", "DEBUG:SCRIPT: PROOF_DONE\r"])).toEqual({
       lines: ["DEBUG:SCRIPT: one"],

@@ -1,5 +1,14 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { readFileSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { guideFiles, parseArticleName } from "@defold-typescript/docs-render/guide-files";
 import { lauxlib, lua } from "lua-wasm-bindings/dist/lua.51";
@@ -13,8 +22,10 @@ import {
   buildProofFiles,
   PROOF_VARIANTS,
   pageFences,
+  pageImages,
   proofDir,
   proofIndexFiles,
+  REFERENCE_IMG_DIR,
   REFERENCE_PROJECT_DIR,
   REFERENCE_SERIES,
   type ReferenceProof,
@@ -142,6 +153,60 @@ describe("referenceProofs", () => {
     });
   }
 
+  test("reads a shot", () => {
+    const text = TWO_PAIRS.replace("messaging/queue", "messaging/queue shot=parent-scale.png");
+    expect(proofWith(text).shot).toBe("parent-scale.png");
+  });
+
+  test("reads a shot and a frames override in either order", () => {
+    for (const options of ["frames=30 shot=a-2.png", "shot=a-2.png frames=30"]) {
+      const proof = proofWith(TWO_PAIRS.replace("messaging/queue", `messaging/queue ${options}`));
+      expect([proof.frames, proof.shot]).toEqual([30, "a-2.png"]);
+    }
+  });
+
+  test("a proof with no shot has no shot property", () => {
+    expect(proofWith(TWO_PAIRS)).not.toHaveProperty("shot");
+  });
+
+  for (const option of [
+    "shot=Parent.png",
+    "shot=parent.jpg",
+    "shot=parent_scale.png",
+    "shot=parent-.png",
+    "shot=.png",
+    "shot=img/parent.png",
+    "shot=parent.png.png",
+    "shot=",
+    "shot",
+    "shot=a.png shot=b.png",
+  ]) {
+    test(`a marker reading "${option}" throws naming its line and the shot`, () => {
+      const text = TWO_PAIRS.replace("messaging/queue", `messaging/queue ${option}`);
+      expect(() => referenceProofs("messaging", text)).toThrow(
+        new RegExp(`line ${lineOf(text, "<!-- proof")}\\b[^\\n]*shot`),
+      );
+    });
+  }
+
+  test("two proofs on one page naming one shot throw, naming both lines", () => {
+    const text = page(
+      "<!-- proof: messaging/first shot=same.png -->",
+      fence(' ts title="a.ts"', "a();"),
+      fence(" lua original", "a()"),
+      fence(" text output", ""),
+      "<!-- proof: messaging/second shot=same.png -->",
+      fence(' ts title="b.ts"', "b();"),
+      fence(" lua original", "b()"),
+      fence(" text output", ""),
+    );
+    const first = lineOf(text, "messaging/first");
+    const second = lineOf(text, "messaging/second");
+    expect(() => referenceProofs("messaging", text)).toThrow(
+      new RegExp(`line ${second}\\b[^\\n]*same\\.png[^\\n]*line ${first}\\b`),
+    );
+  });
+
   test("a marker missing its colon still reads as a marker and throws", () => {
     throwsAtLine(TWO_PAIRS.replace("proof: ", "proof "), "<!-- proof");
   });
@@ -260,6 +325,81 @@ describe("referenceProofs", () => {
   test("a marker inside a code fence is not a marker", () => {
     const text = page(fence(" md", "<!-- proof: other/thing -->"));
     expect(referenceProofs("messaging", text)).toEqual([]);
+  });
+});
+
+describe("seriesProofs", () => {
+  const guideDirs: string[] = [];
+  afterAll(() => {
+    for (const dir of guideDirs) rmSync(dir, { recursive: true, force: true });
+  });
+
+  function writeGuide(articles: Record<string, string>): string {
+    const dir = mkdtempSync(join(tmpdir(), "defold-reference-guide-"));
+    guideDirs.push(dir);
+    mkdirSync(join(dir, REFERENCE_SERIES));
+    writeFileSync(join(dir, REFERENCE_SERIES, "README.md"), "# Series\n");
+    for (const [name, text] of Object.entries(articles)) {
+      writeFileSync(join(dir, REFERENCE_SERIES, name), text);
+    }
+    return dir;
+  }
+
+  function shotProofPage(id: string, shot: string): string {
+    return page(
+      "# Article",
+      "Opening prose.",
+      `<!-- proof: ${id} shot=${shot} -->`,
+      fence(' ts title="a.ts"', "a();"),
+      fence(" lua original", "a()"),
+      fence(" text output", ""),
+    );
+  }
+
+  test("reads every article's proofs in reading order, shots included", () => {
+    const dir = writeGuide({
+      "01-first.md": shotProofPage("first/one", "one.png"),
+      "02-second.md": shotProofPage("second/two", "two.png"),
+    });
+    expect(
+      seriesProofs(dir).map((proof) => [proof.id, proof.expect === "run" ? proof.shot : null]),
+    ).toEqual([
+      ["first/one", "one.png"],
+      ["second/two", "two.png"],
+    ]);
+  });
+
+  test("two proofs in different articles naming one shot throw, naming each page line", () => {
+    const first = shotProofPage("first/one", "same.png");
+    const second = page(
+      "# Second",
+      "More prose.",
+      "And more.",
+      shotProofPage("second/two", "same.png"),
+    );
+    const dir = writeGuide({ "01-first.md": first, "02-second.md": second });
+    expect(() => seriesProofs(dir)).toThrow(
+      new RegExp(
+        `02-second\\.md: line ${lineOf(second, "<!-- proof")}\\b[^\\n]*same\\.png[^\\n]*01-first\\.md[^\\n]*line ${lineOf(first, "<!-- proof")}\\b`,
+      ),
+    );
+  });
+});
+
+describe("pageImages", () => {
+  test("reads each image's source and page line, outside fences only", () => {
+    const text = page(
+      "# Title",
+      "![Figure 1. A cube.](../img/actual-defold-reference/cube.png)",
+      fence(" md", "![not an image](../img/actual-defold-reference/fenced.png)"),
+      "Text with ![inline](a.png#max-width=300) and ![two](b.svg#inline) images.",
+      "[a link](../img/actual-defold-reference/link.png) is not an image.",
+    );
+    expect(pageImages(text)).toEqual([
+      { src: "../img/actual-defold-reference/cube.png", line: lineOf(text, "![Figure 1") },
+      { src: "a.png#max-width=300", line: lineOf(text, "Text with") },
+      { src: "b.svg#inline", line: lineOf(text, "Text with") },
+    ]);
   });
 });
 
@@ -431,7 +571,15 @@ function buildProof(): ReferenceProof {
   return proof;
 }
 
-function runnerInstance(frames: number): string {
+function runnerInstance(frames: number, shot = false): string {
+  const shotOverride = shot
+    ? `    properties {
+      id: "shot"
+      value: "1"
+      type: PROPERTY_TYPE_NUMBER
+    }
+`
+    : "";
   return `instances {
   id: "proof_runner"
   prototype: "/proof_runner/runner.go"
@@ -442,7 +590,7 @@ function runnerInstance(frames: number): string {
       value: "${frames}"
       type: PROPERTY_TYPE_NUMBER
     }
-  }
+${shotOverride}  }
 }
 `;
 }
@@ -489,6 +637,26 @@ describe("variantFiles", () => {
     scaffold.delete("proofs/messaging/queue/proof.collection");
     expect(() => variantFiles(proof, "ts", scaffold)).toThrow(/proof\.collection/);
   });
+
+  for (const variant of PROOF_VARIANTS) {
+    test(`a shot proof's runner instance overrides shot to 1 in the ${variant} variant`, () => {
+      const shotProof = proofWith(
+        TWO_PAIRS.replace("messaging/queue", "messaging/queue frames=7 shot=queue.png"),
+      );
+      const collection = variantFiles(shotProof, variant, SCAFFOLD).get(
+        "proofs/messaging/queue/proof.collection",
+      );
+      expect(collection?.endsWith(runnerInstance(7, true))).toBe(true);
+    });
+
+    test(`a proof with no shot gets no shot override in the ${variant} variant`, () => {
+      const collection = variantFiles(proof, variant, SCAFFOLD).get(
+        "proofs/messaging/queue/proof.collection",
+      );
+      expect(collection?.endsWith(runnerInstance(7))).toBe(true);
+      expect(collection).not.toContain('id: "shot"');
+    });
+  }
 
   for (const variant of PROOF_VARIANTS) {
     test(`a build proof throws in the ${variant} variant, since it has no panes to run`, () => {
@@ -743,6 +911,39 @@ describe("the Actual Defold Reference series", () => {
 
   test("keeps no scaffold folder without a proof", () => {
     expect(scaffoldIds(REFERENCE_PROJECT_DIR)).toEqual(proofs.map((proof) => proof.id).sort());
+  });
+
+  test("shows each article's shots in that article, and no capture a proof does not take", () => {
+    const prefix = `../img/${REFERENCE_SERIES}/`;
+    const declared: Record<string, string[]> = {};
+    const shown: Record<string, string[]> = {};
+    for (const article of articles) {
+      declared[article.file] = article.proofs
+        .flatMap((proof) =>
+          proof.expect === "run" && proof.shot !== undefined ? [proof.shot] : [],
+        )
+        .sort();
+      const linked = pageImages(article.text)
+        .map((image) => image.src.split("#")[0] as string)
+        .filter((src) => src.startsWith(prefix) && src.endsWith(".png"))
+        .map((src) => src.slice(prefix.length));
+      shown[article.file] = [...new Set(linked)].sort();
+    }
+    expect(shown).toEqual(declared);
+  });
+
+  test("keeps a capture on disk for every shot, and no other capture", () => {
+    const linkedDir = join(GUIDE_DIR, REFERENCE_SERIES, `../img/${REFERENCE_SERIES}`);
+    expect(REFERENCE_IMG_DIR).toBe(linkedDir);
+    const shots = proofs
+      .flatMap((proof) => (proof.expect === "run" && proof.shot !== undefined ? [proof.shot] : []))
+      .sort();
+    const captures = existsSync(linkedDir)
+      ? readdirSync(linkedDir)
+          .filter((name) => name.endsWith(".png"))
+          .sort()
+      : [];
+    expect(captures).toEqual(shots);
   });
 
   describe("every ts fence", () => {
