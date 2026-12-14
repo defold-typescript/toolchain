@@ -1,0 +1,6 @@
+name: "level"
+instances {
+  id: "target"
+  prototype: "/proofs/worlds-and-lifecycle/world-reach/target.go"
+}
+scale_along_z: 0

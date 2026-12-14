@@ -1,0 +1,6 @@
+name: "main"
+instances {
+  id: "main"
+  prototype: "/proofs/worlds-and-lifecycle/world-reach/main.go"
+}
+scale_along_z: 0

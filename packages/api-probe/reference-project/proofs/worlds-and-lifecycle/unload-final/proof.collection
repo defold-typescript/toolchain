@@ -1,0 +1,6 @@
+name: "main"
+instances {
+  id: "main"
+  prototype: "/proofs/worlds-and-lifecycle/unload-final/main.go"
+}
+scale_along_z: 0
