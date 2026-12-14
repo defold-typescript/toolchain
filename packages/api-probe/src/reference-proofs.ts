@@ -1,10 +1,12 @@
 /**
  * The proofs of the Actual Defold Reference guide series. A runtime proof is a
- * `<!-- proof: <article>/<name>[ frames=<n>] -->` marker line, then one or more
- * script pairs (a `ts title="<script>.ts"` fence and the `lua original` fence
- * right after it), then one `text output` fence holding the console lines the
- * engine prints. Its scaffold, under `reference-project/proofs/<article>/<name>/`,
- * holds the `proof.collection` the scripts run in. A build proof is a
+ * `<!-- proof: <article>/<name>[ frames=<n>][ shot=<name>.png] -->` marker line,
+ * then one or more script pairs (a `ts title="<script>.ts"` fence and the
+ * `lua original` fence right after it), then one `text output` fence holding the
+ * console lines the engine prints. Its scaffold, under
+ * `reference-project/proofs/<article>/<name>/`, holds the `proof.collection` the
+ * scripts run in. A shot names the capture of the engine window that
+ * `shoot:reference` takes when the proof's frames have passed. A build proof is a
  * `<!-- proof: <article>/<name> expect=build-error -->` marker line and one
  * `text output` fence holding lines bob prints when the scaffold fails to build.
  * `packages/api-probe/reference-project/README.md` is the contributor recipe.
@@ -16,12 +18,24 @@ import { fenceTitle } from "../../cli/src/guide-steps";
 
 export const REFERENCE_SERIES = "actual-defold-reference";
 export const REFERENCE_PROJECT_DIR = resolve(import.meta.dir, "..", "reference-project");
+/** The guide's image folder for the series, where each shot's capture lives. */
+export const REFERENCE_IMG_DIR = resolve(
+  import.meta.dir,
+  "..",
+  "..",
+  "docs",
+  "guide",
+  "img",
+  REFERENCE_SERIES,
+);
 export const PROOF_RUNNER_ID = "proof_runner";
 export const PROOF_COLLECTION = "proof.collection";
 export const DEFAULT_FRAMES = 10;
 export const MAX_FRAMES = 600;
 
 const NAME_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const SHOT_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*\.png$/;
+const IMAGE_RE = /!\[[^\]]*\]\(\s*([^)\s]+)/g;
 const SCRIPT_TITLE_RE = /^([a-z0-9_]+)\.ts$/;
 const MARKER_START_RE = /^<!--\s*proof\b/;
 const MARKER_RE = /^<!-- proof: (\S+)((?: \S+)*) -->$/;
@@ -55,6 +69,11 @@ export interface RuntimeProof extends ProofBase {
   readonly expect: "run";
   /** How many frames the runner lets pass before it ends the run. */
   readonly frames: number;
+  /**
+   * The file name of the capture `shoot:reference` takes of the engine window
+   * once the proof's frames have passed, under `REFERENCE_IMG_DIR`.
+   */
+  readonly shot?: string;
   readonly scripts: readonly ReferenceScript[];
   /** The output fence's lines, as the engine must print them. */
   readonly output: readonly string[];
@@ -73,7 +92,7 @@ export type ProofExpect = ReferenceProof["expect"];
 
 type Token =
   | { readonly kind: "marker"; readonly text: string; readonly line: number }
-  | { readonly kind: "prose"; readonly line: number }
+  | { readonly kind: "prose"; readonly text: string; readonly line: number }
   | { readonly kind: "fence"; readonly info: string; readonly body: string; readonly line: number };
 
 // The page's top-level blocks that matter to a proof: marker lines, fences, and
@@ -104,10 +123,29 @@ function tokenize(text: string): Token[] {
     tokens.push(
       MARKER_START_RE.test(trimmed)
         ? { kind: "marker", text: trimmed, line: i + 1 }
-        : { kind: "prose", line: i + 1 },
+        : { kind: "prose", text: line, line: i + 1 },
     );
   }
   return tokens;
+}
+
+export interface PageImage {
+  /** The image's `src` as written, any `#` hint kept. */
+  readonly src: string;
+  /** The 1-based page line it sits on. */
+  readonly line: number;
+}
+
+/** Every inline `![alt](src)` image of `page` outside a fence, in page order. */
+export function pageImages(page: string): PageImage[] {
+  return tokenize(page).flatMap((token) =>
+    token.kind === "prose"
+      ? [...token.text.matchAll(IMAGE_RE)].map((match) => ({
+          src: match[1] as string,
+          line: token.line,
+        }))
+      : [],
+  );
 }
 
 export interface PageFence {
@@ -149,6 +187,7 @@ interface Draft {
   readonly line: number;
   readonly expect: ProofExpect;
   readonly frames: number;
+  readonly shot: string | undefined;
   readonly scripts: ReferenceScript[];
 }
 
@@ -169,7 +208,7 @@ export function referenceProofs(article: string, page: string): ReferenceProof[]
     if (!match) {
       return fail(
         line,
-        `proof marker must read "<!-- proof: <article>/<name>[ frames=<n>] -->" or "<!-- proof: <article>/<name> expect=build-error -->"`,
+        `proof marker must read "<!-- proof: <article>/<name>[ frames=<n>][ shot=<name>.png] -->" or "<!-- proof: <article>/<name> expect=build-error -->"`,
       );
     }
     const id = match[1] as string;
@@ -201,19 +240,28 @@ export function referenceProofs(article: string, page: string): ReferenceProof[]
       }
     }
     let frames = DEFAULT_FRAMES;
+    let shot: string | undefined;
     for (const [key, value] of options) {
       if (key === "expect") continue;
+      if (key === "shot") {
+        if (value === undefined || !SHOT_RE.test(value)) {
+          fail(line, `proof ${id} shot must name a kebab-case <name>.png file`);
+        }
+        shot = value;
+        continue;
+      }
       if (key !== "frames") fail(line, `proof ${id} has an unknown key ${key}`);
       if (value === undefined || !FRAMES_RE.test(value) || Number(value) > MAX_FRAMES) {
         fail(line, `proof ${id} frames must be an integer from 1 to ${MAX_FRAMES}`);
       }
       frames = Number(value);
     }
-    return { article, name, line, expect, frames, scripts: [] };
+    return { article, name, line, expect, frames, shot, scripts: [] };
   };
 
   const proofs: ReferenceProof[] = [];
   const seen = new Map<string, number>();
+  const shots = new Map<string, number>();
   let current: Draft | undefined;
   let pending: { readonly name: string; readonly ts: string; readonly line: number } | undefined;
 
@@ -245,6 +293,16 @@ export function referenceProofs(article: string, page: string): ReferenceProof[]
         fail(token.line, `proof ${id} repeats the proof at line ${earlier}`);
       }
       seen.set(id, token.line);
+      if (current.shot !== undefined) {
+        const shotLine = shots.get(current.shot);
+        if (shotLine !== undefined) {
+          fail(
+            token.line,
+            `proof ${id} names shot ${current.shot}, already named by the proof at line ${shotLine}`,
+          );
+        }
+        shots.set(current.shot, token.line);
+      }
       continue;
     }
     if (current === undefined || token.kind === "prose") continue;
@@ -294,7 +352,13 @@ export function referenceProofs(article: string, page: string): ReferenceProof[]
       proofs.push({ ...base, expect: "build-error", scripts: [] });
     } else {
       if (current.scripts.length === 0) fail(current.line, `proof ${base.id} has no script`);
-      proofs.push({ ...base, expect: "run", frames: current.frames, scripts: current.scripts });
+      proofs.push({
+        ...base,
+        expect: "run",
+        frames: current.frames,
+        ...(current.shot !== undefined ? { shot: current.shot } : {}),
+        scripts: current.scripts,
+      });
     }
     current = undefined;
   }
@@ -315,18 +379,25 @@ export function proofDir(proof: Pick<ReferenceProof, "article" | "name">): strin
 export type ProofVariant = "ts" | "lua";
 export const PROOF_VARIANTS: readonly ProofVariant[] = ["ts", "lua"];
 
-function runnerInstance(frames: number): string {
+function runnerProperty(id: string, value: number): string {
+  return `    properties {
+      id: "${id}"
+      value: "${value}"
+      type: PROPERTY_TYPE_NUMBER
+    }
+`;
+}
+
+// A shot proof's runner signals the capture at its last frame, then holds the
+// scene before it ends the run.
+function runnerInstance(proof: RuntimeProof): string {
+  const shot = proof.shot === undefined ? "" : runnerProperty("shot", 1);
   return `instances {
   id: "${PROOF_RUNNER_ID}"
   prototype: "/proof_runner/runner.go"
   component_properties {
     id: "runner"
-    properties {
-      id: "frames"
-      value: "${frames}"
-      type: PROPERTY_TYPE_NUMBER
-    }
-  }
+${runnerProperty("frames", proof.frames)}${shot}  }
 }
 `;
 }
@@ -357,7 +428,8 @@ function reachedFiles(collectionRel: string, scaffold: ReadonlyMap<string, strin
  * pane as `<script>.ts`, for `build` to compile to the `<script>.ts.script` the
  * scaffold references; the `lua` variant writes each Lua pane as
  * `<script>.script` and points the scaffold's references there. Both append the
- * runner instance, which ends the run after the proof's frames. Every pane must
+ * runner instance, which ends the run after the proof's frames; a shot proof's
+ * runner first prints `PROOF_SHOT` and holds the scene for the capture. Every pane must
  * be referenced from a scaffold file `proof.collection` reaches, and no
  * scaffold file may reference a script the proof does not show.
  */
@@ -403,7 +475,7 @@ export function variantFiles(
       variant === "ts"
         ? text
         : text.replace(TS_SCRIPT_REF_RE, (ref) => `${ref.slice(0, -".ts.script".length)}.script`);
-    files.set(rel, rel === collectionRel ? `${pointed}${runnerInstance(proof.frames)}` : pointed);
+    files.set(rel, rel === collectionRel ? `${pointed}${runnerInstance(proof)}` : pointed);
   }
   for (const script of proof.scripts) {
     const rel = `${dir}/${script.name}${variant === "ts" ? ".ts" : ".script"}`;
@@ -513,10 +585,12 @@ export function scaffoldIds(projectDir: string): string[] {
 /**
  * Every proof of the series' articles under the guide at `guideDir`, in
  * reading order. Each article's proofs carry its route slug as their article;
- * the series index holds none.
+ * the series index holds none. Two proofs naming one shot throw, even in
+ * different articles, since both captures would land in one file.
  */
 export function seriesProofs(guideDir: string): ReferenceProof[] {
   const proofs: ReferenceProof[] = [];
+  const shots = new Map<string, { readonly file: string; readonly proof: ReferenceProof }>();
   for (const file of guideFiles(guideDir)) {
     if (!file.startsWith(`${REFERENCE_SERIES}/`)) continue;
     const text = readFileSync(join(guideDir, file), "utf8");
@@ -528,7 +602,18 @@ export function seriesProofs(guideDir: string): ReferenceProof[] {
       }
       continue;
     }
-    proofs.push(...referenceProofs(article.slug, text));
+    for (const proof of referenceProofs(article.slug, text)) {
+      if (proof.expect === "run" && proof.shot !== undefined) {
+        const earlier = shots.get(proof.shot);
+        if (earlier !== undefined) {
+          throw new Error(
+            `${file}: line ${proof.line}: proof ${proof.id} names shot ${proof.shot}, already named by proof ${earlier.proof.id} at ${earlier.file} line ${earlier.proof.line}`,
+          );
+        }
+        shots.set(proof.shot, { file, proof });
+      }
+      proofs.push(proof);
+    }
   }
   return proofs;
 }

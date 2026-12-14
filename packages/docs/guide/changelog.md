@@ -13,11 +13,11 @@ What changed in each published `defold-typescript` toolchain release.
 
 > Summary:
 >
-> - **[Actual Defold Reference](./actual-defold-reference/README.md)**: engine facts proven in TypeScript and Lua tabs, on messaging and what goes where.
+> - **[Actual Defold Reference](./actual-defold-reference/README.md)**: engine facts proven in TypeScript and Lua tabs, on messaging, what goes where, and transforms in 3D.
 
 ### Improved
 
-- **The [Actual Defold Reference](./actual-defold-reference/README.md) guide series** corrects beliefs about the Defold engine that sound right and are not, each proven in the toolchain's pinned engine by a script in TypeScript and Lua tabs printing the lines shown, or by the error bob prints for a file it refuses. [Messaging](./actual-defold-reference/01-messaging.md) shows that `msg.post` returns before the message arrives and that a payload is copied both ways, and [What goes where](./actual-defold-reference/02-what-goes-where.md) shows that a `.go` file holds no game object, that a game object placed in a collection takes overrides of its script properties but not of its model's fields, and that `go.set_parent` applies after it returns.
+- **The [Actual Defold Reference](./actual-defold-reference/README.md) guide series** corrects beliefs about the Defold engine that sound right and are not, each proven in the toolchain's pinned engine by a script in TypeScript and Lua tabs printing the lines shown, by the error bob prints for a file it refuses, or by a capture of the engine window. Its articles cover [Messaging](./actual-defold-reference/01-messaging.md) (`msg.post` returns before the message arrives), [What goes where](./actual-defold-reference/02-what-goes-where.md) (a `.go` file holds no game object, and `go.set_parent` applies after it returns) and [Transforms in 3D](./actual-defold-reference/03-transforms-in-3d.md) (a scaled parent moves its children apart, and `go.get_world_position` misses a move made in the same frame until `go.update_world_transform`).
 
 ## v0.76.0
 

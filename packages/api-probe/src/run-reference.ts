@@ -9,10 +9,15 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
-import { type BobCommandResult, defaultDefoldIo, runBobCommand } from "../../cli/src/bob-command";
+import {
+  type BobCommandResult,
+  type DefoldIo,
+  defaultDefoldIo,
+  runBobCommand,
+} from "../../cli/src/bob-command";
 import { runBuild } from "../../cli/src/build";
 import { targetPlatform } from "../../cli/src/debug-launcher";
-import { launchEngine } from "../../cli/src/engine-launch";
+import { type EngineProcess, launchEngine } from "../../cli/src/engine-launch";
 import type { ApiTarget } from "../../types/scripts/regen";
 import {
   type BuildProof,
@@ -28,10 +33,12 @@ import {
   readScaffold,
   variantFiles,
 } from "./reference-proofs";
-import { captureSpawn, engineHead, stockEngine } from "./run-probe";
+import { captureSpawn, type EngineHead, engineHead, stockEngine } from "./run-probe";
 
 const COUNTED_LINE_RE = /^(DEBUG|WARNING|ERROR):(SCRIPT|GAMEOBJECT|GAMESYS): /;
 const DONE_LINE = "DEBUG:SCRIPT: PROOF_DONE";
+/** The line a shot proof's runner logs when the scene is ready for its capture. */
+export const SHOT_LINE = "DEBUG:SCRIPT: PROOF_SHOT";
 
 export interface ProofLog {
   /** The counted console lines before the runner's marker, in print order. */
@@ -43,13 +50,14 @@ export interface ProofLog {
 /**
  * The log lines a proof's output fence holds: the script, game object and
  * component-system lines on the debug, warning and error levels, up to the
- * runner's `PROOF_DONE` line.
+ * runner's `PROOF_DONE` line, leaving out its `PROOF_SHOT` line.
  */
 export function parseProofLog(output: readonly string[]): ProofLog {
   const lines: string[] = [];
   for (const raw of output) {
     const line = raw.endsWith("\r") ? raw.slice(0, -1) : raw;
     if (line === DONE_LINE) return { lines, done: true };
+    if (line === SHOT_LINE) continue;
     if (COUNTED_LINE_RE.test(line)) lines.push(line);
   }
   return { lines, done: false };
@@ -139,6 +147,90 @@ function readLogLines(logDir: string): string[] | undefined {
 }
 
 /**
+ * Writes a copy of the reference project holding `proofs` in `variant` and
+ * builds it with the bob of `head`, the TypeScript panes through `build` first,
+ * returning the copy's folder. Throws when bob fails.
+ */
+export async function buildVariant(
+  head: EngineHead,
+  variant: ProofVariant,
+  proofs: readonly RuntimeProof[],
+  io: DefoldIo = defaultDefoldIo(),
+): Promise<string> {
+  const cwd = writeVariantProject(variant, proofs);
+  if (variant === "ts") runBuild({ cwd, defoldVersion: head.version });
+  const bob = await runBobCommand({ cwd, subcommand: "build", capture: true, head, io });
+  if (!bob.ok) {
+    throw new Error(
+      `reference: bob build of the ${variant} proofs for ${head.version} failed in ${cwd}\n${bob.output ?? ""}`,
+    );
+  }
+  return cwd;
+}
+
+/** What starts the engine of one proof launch, given its command line. */
+export type ProofSpawn = (
+  argv: string[],
+  launch: {
+    readonly cwd: string;
+    /** The folder the engine writes its `log.txt` to. */
+    readonly logDir: string;
+    /** Collects the console lines the engine prints, for a failure report. */
+    readonly output: string[];
+    readonly timeoutMs: number;
+  },
+) => EngineProcess;
+
+const defaultProofSpawn: ProofSpawn = (argv, launch) =>
+  captureSpawn(launch.cwd, launch.output, launch.timeoutMs)(argv);
+
+export interface LaunchProofOptions {
+  readonly timeoutMs?: number;
+  /** Starts the engine; by default a child whose console output is kept. */
+  readonly spawn?: ProofSpawn;
+}
+
+/**
+ * Boots the engine at `enginePath` into `proof`'s collection in the project
+ * `cwd`, which `buildVariant` built for `variant`, and reads its log once it
+ * exits. A run that never logs `PROOF_DONE` comes back with `done: false`.
+ */
+export async function launchProof(
+  enginePath: string,
+  cwd: string,
+  proof: RuntimeProof,
+  variant: ProofVariant,
+  opts: LaunchProofOptions = {},
+): Promise<ProofRun> {
+  const timeoutMs = opts.timeoutMs ?? 30_000;
+  const spawn = opts.spawn ?? defaultProofSpawn;
+  const output: string[] = [];
+  const logDir = mkdtempSync(join(tmpdir(), "defold-reference-log-"));
+  const exitCode = await launchEngine(
+    {
+      enginePath,
+      projectcPath: join(cwd, "build", "default", "game.projectc"),
+      target: targetPlatform(process.platform, process.arch),
+      warnings: [],
+    },
+    {
+      platform: process.platform,
+      spawn: (argv) => spawn(argv, { cwd, logDir, output, timeoutMs }),
+      chmod: (path, mode) => chmodSync(path, mode),
+      extraArgs: proofLaunchArgs(proof, logDir),
+    },
+  );
+  const logged = readLogLines(logDir);
+  return {
+    proof,
+    variant,
+    ...parseProofLog(logged ?? []),
+    exitCode,
+    log: [...(logged ?? ["(the engine wrote no log file)"]), "--- console", ...output].join("\n"),
+  };
+}
+
+/**
  * Builds every runtime proof twice, the TypeScript panes through `build` and
  * bob and the Lua panes through bob alone, with the bob and stock engine of
  * `target`'s pinned commit, then boots the engine once per proof and variant
@@ -156,55 +248,21 @@ export async function runReferenceProofs(
   proofs: readonly ReferenceProof[],
   opts: RunReferenceOptions = {},
 ): Promise<ProofRun[]> {
-  const timeoutMs = opts.timeoutMs ?? 30_000;
   const head = engineHead(target);
   const io = defaultDefoldIo();
   const runtime = proofs.filter((proof): proof is RuntimeProof => proof.expect === "run");
-  const dirs = new Map(
-    PROOF_VARIANTS.map((variant) => [variant, writeVariantProject(variant, runtime)]),
-  );
-
-  const tsDir = dirs.get("ts") as string;
-  runBuild({ cwd: tsDir, defoldVersion: head.version });
-  for (const [variant, cwd] of dirs) {
-    const bob = await runBobCommand({ cwd, subcommand: "build", capture: true, head, io });
-    if (!bob.ok) {
-      throw new Error(
-        `reference: bob build of the ${variant} proofs for ${head.version} failed in ${cwd}\n${bob.output ?? ""}`,
-      );
-    }
+  const dirs = new Map<ProofVariant, string>();
+  for (const variant of PROOF_VARIANTS) {
+    dirs.set(variant, await buildVariant(head, variant, runtime, io));
   }
 
   const enginePath = await stockEngine(head);
   const runs: ProofRun[] = [];
   for (const proof of runtime) {
     for (const [variant, cwd] of dirs) {
-      const output: string[] = [];
-      const logDir = mkdtempSync(join(tmpdir(), "defold-reference-log-"));
-      const exitCode = await launchEngine(
-        {
-          enginePath,
-          projectcPath: join(cwd, "build", "default", "game.projectc"),
-          target: targetPlatform(process.platform, process.arch),
-          warnings: [],
-        },
-        {
-          platform: process.platform,
-          spawn: captureSpawn(cwd, output, timeoutMs),
-          chmod: (path, mode) => chmodSync(path, mode),
-          extraArgs: proofLaunchArgs(proof, logDir),
-        },
-      );
-      const logged = readLogLines(logDir);
-      const run: ProofRun = {
-        proof,
-        variant,
-        ...parseProofLog(logged ?? []),
-        exitCode,
-        log: [...(logged ?? ["(the engine wrote no log file)"]), "--- console", ...output].join(
-          "\n",
-        ),
-      };
+      const run = await launchProof(enginePath, cwd, proof, variant, {
+        ...(opts.timeoutMs !== undefined ? { timeoutMs: opts.timeoutMs } : {}),
+      });
       runs.push(run);
       opts.progress?.(run);
     }

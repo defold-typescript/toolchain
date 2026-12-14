@@ -40,7 +40,7 @@ export interface RunProbeOptions {
   readonly progress?: (line: string) => void;
 }
 
-interface EngineHead {
+export interface EngineHead {
   readonly version: string;
   readonly channel: null;
   readonly sha: string;

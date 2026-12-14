@@ -1,0 +1,32 @@
+name: "main"
+instances {
+  id: "reader"
+  prototype: "/proofs/transforms-in-3d/keep-world-transform/reader.go"
+}
+embedded_instances {
+  id: "parent"
+  data: ""
+  position {
+    y: 2.0
+  }
+  scale3 {
+    x: 2.0
+    y: 2.0
+    z: 2.0
+  }
+}
+embedded_instances {
+  id: "plain"
+  data: ""
+  position {
+    x: 2.0
+  }
+}
+embedded_instances {
+  id: "kept"
+  data: ""
+  position {
+    x: -2.0
+  }
+}
+scale_along_z: 0
