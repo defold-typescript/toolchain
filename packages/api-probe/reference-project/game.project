@@ -1,0 +1,13 @@
+[project]
+title = actual-defold-reference
+
+[bootstrap]
+main_collection = /proof_runner/index.collectionc
+
+[input]
+game_binding = /builtins/input/all.input_bindingc
+
+[display]
+width = 960
+height = 540
+high_dpi = 0

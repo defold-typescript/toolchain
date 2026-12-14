@@ -1,0 +1,10 @@
+name: "main"
+instances {
+  id: "a"
+  prototype: "/proofs/messaging/post-from-init/a.go"
+}
+instances {
+  id: "b"
+  prototype: "/proofs/messaging/post-from-init/b.go"
+}
+scale_along_z: 0

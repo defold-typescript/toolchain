@@ -1,0 +1,62 @@
+# Actual Defold Reference: adding an article
+
+The [Actual Defold Reference](../../docs/guide/actual-defold-reference/README.md) is a guide series of corrections to beliefs about the Defold engine. Every claim in it is proven by this project: each proof runs in the stock engine of the default target, once with the TypeScript panes built by `build` and once with the Lua panes as written, and both runs must print the article's output fence.
+
+## Evidence rule
+
+A lead is a belief worth testing: a friction-log entry, a Defold manual page, a forum answer, or our own reading of engine source. A lead decides what to test, never what to write.
+
+- Write each entry's heading, **Actually:** line and output fence from what the passing proof printed.
+- A lead the engine contradicts is written as what the engine showed.
+- A lead no proof here can establish stays out of the series. It stays under its article goal's **Leads**, with one line naming the capability a proof would need.
+- A source link may follow a proven claim to explain why it holds.
+
+## Article shape
+
+An article is `packages/docs/guide/actual-defold-reference/NN-<slug>.md`, one topic, with `toc-title` frontmatter and one `###` entry per correction. Its heading states the behavior the proof showed. An entry reads, in order:
+
+1. A **Looks right:** line and an **Actually:** line.
+2. The proof marker, then the script panes, then the output fence (below).
+3. At most two sentences of rule, the first in bold.
+
+Keep paragraphs to two sentences, use a 3D scene wherever one is needed (2D basics are out of scope), and write US spelling with no em dashes or emoji. The TypeScript and Lua panes are each idiomatic and print identical lines. Catch an expected raise with `pcall` and print its outcome, never a Lua error trace: its path and line differ between the panes.
+
+## Proof grammar
+
+````md
+<!-- proof: <article>/<name> -->
+
+```ts title="<script>.ts"
+...
+```
+
+```lua original
+...
+```
+
+```text output
+DEBUG:SCRIPT: ...
+```
+````
+
+- The marker sits on its own line. `<article>` is the article's slug (`messaging` in `01-messaging.md`), `<name>` is kebab-case, and an optional ` frames=<n>` (1 to 600, default 10) sets how many frames the run lasts.
+- One or more pairs follow: a `ts title="<script>.ts"` fence (`<script>` in snake_case) and a `lua original` fence directly after it, with only blank lines between, so the docs site shows them as two tabs. Prose may sit between pairs.
+- Exactly one `text output` fence ends the proof. It holds the lines the engine logs on the `DEBUG`, `WARNING` and `ERROR` levels from the `SCRIPT`, `GAMEOBJECT` and `GAMESYS` channels, prefixes kept, in the order they were logged.
+- A proof prints nothing that depends on the machine: no absolute paths, display scale, OS-granted window size, or wall-clock time. Keep its output to frames well before the last one.
+
+## Scaffold layout
+
+Each proof has a folder `proofs/<article>/<name>/` holding `proof.collection` and any `.go` files it needs. Script components reference `/proofs/<article>/<name>/<script>.ts.script`, one for each pane of the proof and nothing else. Name the collection `main`, so the URLs the engine logs read like a typical project.
+
+The harness writes the panes, appends a `proof_runner` instance (the id is reserved) that ends the run after the proof's frames, and generates `proof_runner/index.collection`, the bootstrap collection whose collection proxies put every proof in the bob build. It then boots the engine into each `proof.collection` in turn.
+
+## Numbering
+
+An article takes the next free `NN` when its step is planned; numbers are never reserved ahead. The docs site serves `NN-<slug>.md` at `/actual-defold-reference/<slug>`, so a renumbered article keeps its route.
+
+## Commands
+
+- `bun test packages/api-probe/src/reference-proofs.test.ts` checks, without an engine, that every proof parses, every scaffold runs exactly its proof's scripts, every `ts` fence type-checks and transpiles, and every Lua pane compiles in Lua 5.1.
+- `bun run --cwd packages/api-probe test:probe:reference` runs every proof in the engine in both languages. It needs Java, a display, and network access to the Defold archive. `PROBE_TARGET=defold-<version>` selects another target.
+
+A red engine run means the claim is wrong for the engine: rewrite the entry's prose and output together, never the output alone.

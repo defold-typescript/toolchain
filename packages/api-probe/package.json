@@ -13,12 +13,17 @@
     "test:probe:bob-library": "bun test ./src/bob-library-probe.e2e.ts",
     "test:probe:ecs": "bun test ./src/ecs-smoke.e2e.ts",
     "bench:hsm": "bun test ./src/hsm-bench.e2e.ts",
-    "bench:ecs": "bun test ./src/ecs-bench.e2e.ts"
+    "bench:ecs": "bun test ./src/ecs-bench.e2e.ts",
+    "test:probe:reference": "bun test ./src/reference.e2e.ts"
   },
   "dependencies": {
     "@defold-typescript/cli": "workspace:*",
+    "@defold-typescript/docs-render": "workspace:*",
     "@defold-typescript/ecs": "workspace:*",
     "@defold-typescript/transpiler": "workspace:*",
     "@defold-typescript/types": "workspace:*"
+  },
+  "devDependencies": {
+    "lua-wasm-bindings": "0.5.3"
   }
 }

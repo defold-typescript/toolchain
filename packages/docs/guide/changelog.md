@@ -9,6 +9,16 @@ What changed in each published `defold-typescript` toolchain release.
 > [!TIP]
 > [Upgrading the toolchain](./upgrade.md) and upgrading your [pinned Defold target](./pinning-defold-target.md) are independent moves.
 
+## v0.77.0
+
+> Summary:
+>
+> - **[Actual Defold Reference](./actual-defold-reference/README.md)**: engine facts proven in both languages.
+
+### Improved
+
+- **The [Actual Defold Reference](./actual-defold-reference/README.md) guide series** corrects beliefs about the Defold engine that sound right and are not. Every entry is a script that the toolchain's pinned engine runs in both TypeScript and Lua, printing the console lines the entry shows, and its first article, [Messaging](./actual-defold-reference/01-messaging.md), shows that `msg.post` returns before the message arrives, that `"."` reaches every component of the object, that a payload is copied both ways, and what a receiver deleted that frame, a missing receiver and a post from `init` each get.
+
 ## v0.76.0
 
 > Summary:

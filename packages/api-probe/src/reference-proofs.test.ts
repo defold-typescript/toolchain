@@ -1,0 +1,519 @@
+import { afterAll, describe, expect, test } from "bun:test";
+import { readFileSync, rmSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { guideFiles, parseArticleName } from "@defold-typescript/docs-render/guide-files";
+import { lauxlib, lua } from "lua-wasm-bindings/dist/lua.51";
+import {
+  type Fence,
+  failingFences,
+  transpileErrors,
+  writeFenceProject,
+} from "../../cli/src/guide-fence-gate";
+import {
+  PROOF_VARIANTS,
+  pageFences,
+  proofDir,
+  proofIndexFiles,
+  REFERENCE_PROJECT_DIR,
+  REFERENCE_SERIES,
+  type ReferenceProof,
+  readScaffold,
+  referenceProofs,
+  scaffoldIds,
+  seriesProofs,
+  variantFiles,
+} from "./reference-proofs";
+
+const FENCE = "```";
+
+function fence(info: string, body: string): string {
+  return `${FENCE}${info.trimStart()}\n${body}\n${FENCE}`;
+}
+
+function page(...blocks: string[]): string {
+  return `${blocks.join("\n\n")}\n`;
+}
+
+const SENDER_TS = 'msg.post("#", "ping");';
+const SENDER_LUA = 'msg.post("#", "ping")';
+const RECEIVER_TS = 'print("got");';
+const RECEIVER_LUA = 'print("got")';
+
+const TWO_PAIRS = page(
+  "# Messaging",
+  "<!-- proof: messaging/queue -->",
+  fence(' ts title="sender.ts"', SENDER_TS),
+  fence(" lua original", SENDER_LUA),
+  "The receiver prints what arrives.",
+  fence(' ts title="receiver.ts"', RECEIVER_TS),
+  fence(" lua original", RECEIVER_LUA),
+  fence(" text output", "DEBUG:SCRIPT: ping\nDEBUG:SCRIPT:\tgot it"),
+  "Closing prose.",
+);
+
+function lineOf(text: string, needle: string): number {
+  const index = text.indexOf(needle);
+  if (index === -1) throw new Error(`no ${needle}`);
+  return text.slice(0, index).split("\n").length;
+}
+
+function throwsAtLine(text: string, needle: string, article = "messaging"): void {
+  expect(() => referenceProofs(article, text)).toThrow(
+    new RegExp(`line ${lineOf(text, needle)}\\b`),
+  );
+}
+
+function proofWith(text: string): ReferenceProof {
+  const [proof] = referenceProofs("messaging", text);
+  if (proof === undefined) throw new Error("no proof");
+  return proof;
+}
+
+describe("referenceProofs", () => {
+  test("reads a proof's scripts, default frame count and output lines as the page shows them", () => {
+    expect(referenceProofs("messaging", TWO_PAIRS)).toEqual([
+      {
+        id: "messaging/queue",
+        article: "messaging",
+        name: "queue",
+        line: lineOf(TWO_PAIRS, "<!-- proof"),
+        frames: 10,
+        scripts: [
+          { name: "sender", line: lineOf(TWO_PAIRS, "```ts"), ts: SENDER_TS, lua: SENDER_LUA },
+          {
+            name: "receiver",
+            line: lineOf(TWO_PAIRS, '```ts title="receiver.ts"'),
+            ts: RECEIVER_TS,
+            lua: RECEIVER_LUA,
+          },
+        ],
+        output: ["DEBUG:SCRIPT: ping", "DEBUG:SCRIPT:\tgot it"],
+      },
+    ]);
+  });
+
+  test("reads every proof of a page in page order", () => {
+    const text = page(
+      "<!-- proof: messaging/first -->",
+      fence(' ts title="a.ts"', "a();"),
+      fence(" lua original", "a()"),
+      fence(" text output", "DEBUG:SCRIPT: a"),
+      "<!-- proof: messaging/second-one frames=3 -->",
+      fence(' ts title="b_2.ts"', "b();"),
+      fence(" lua original", "b()"),
+      fence(" text output", ""),
+    );
+    const proofs = referenceProofs("messaging", text);
+    expect(proofs.map((proof) => [proof.id, proof.frames, proof.output])).toEqual([
+      ["messaging/first", 10, ["DEBUG:SCRIPT: a"]],
+      ["messaging/second-one", 3, []],
+    ]);
+  });
+
+  test("reads a frames override", () => {
+    const text = TWO_PAIRS.replace("messaging/queue", "messaging/queue frames=30");
+    expect(proofWith(text).frames).toBe(30);
+  });
+
+  for (const marker of [
+    "messaging/queue frames=0",
+    "messaging/queue frames=x",
+    "messaging/queue frames=601",
+    "messaging/queue frames=1.5",
+    "messaging/queue frames=3 frames=4",
+    "messaging/queue foo=1",
+    "messaging/queue frames",
+    "messaging/Queue",
+    "messaging/queue_",
+    "messaging",
+    "other/queue",
+  ]) {
+    test(`a marker reading "${marker}" throws naming its line`, () => {
+      throwsAtLine(TWO_PAIRS.replace("messaging/queue", marker), "<!-- proof");
+    });
+  }
+
+  test("a marker missing its colon still reads as a marker and throws", () => {
+    throwsAtLine(TWO_PAIRS.replace("proof: ", "proof "), "<!-- proof");
+  });
+
+  test("a ts fence with no lua original directly after it throws", () => {
+    const text = page(
+      "<!-- proof: messaging/queue -->",
+      fence(' ts title="sender.ts"', SENDER_TS),
+      "Prose between the panes.",
+      fence(" lua original", SENDER_LUA),
+      fence(" text output", "DEBUG:SCRIPT: ping"),
+    );
+    throwsAtLine(text, "```ts");
+  });
+
+  test("a ts fence that ends the page throws", () => {
+    const text = page("<!-- proof: messaging/queue -->", fence(' ts title="sender.ts"', SENDER_TS));
+    throwsAtLine(text, "```ts");
+  });
+
+  test("a lua original fence with no ts fence before it throws", () => {
+    const text = page(
+      "<!-- proof: messaging/queue -->",
+      fence(" lua original", SENDER_LUA),
+      fence(" text output", "DEBUG:SCRIPT: ping"),
+    );
+    throwsAtLine(text, "```lua");
+  });
+
+  test("an untitled ts fence in a proof throws", () => {
+    throwsAtLine(TWO_PAIRS.replace('```ts title="sender.ts"', "```ts"), "```ts\n");
+  });
+
+  for (const title of ["sender.js", "Sender.ts", "dir/sender.ts", "send-er.ts", ".ts"]) {
+    test(`a ts title "${title}" throws`, () => {
+      throwsAtLine(TWO_PAIRS.replace('"sender.ts"', `"${title}"`), `"${title}"`);
+    });
+  }
+
+  test("a script named twice in one proof throws naming the second fence", () => {
+    const text = TWO_PAIRS.replace('"receiver.ts"', '"sender.ts"');
+    expect(() => referenceProofs("messaging", text)).toThrow(
+      new RegExp(`line ${lineOf(text, "The receiver") + 2}\\b`),
+    );
+  });
+
+  test("a proof with no output fence before the next marker throws at its marker", () => {
+    const text = page(
+      "<!-- proof: messaging/first -->",
+      fence(' ts title="a.ts"', "a();"),
+      fence(" lua original", "a()"),
+      "<!-- proof: messaging/second -->",
+      fence(' ts title="b.ts"', "b();"),
+      fence(" lua original", "b()"),
+      fence(" text output", ""),
+    );
+    throwsAtLine(text, "<!-- proof: messaging/first");
+  });
+
+  test("a proof with no output fence before the end of the page throws at its marker", () => {
+    const text = page(
+      "<!-- proof: messaging/queue -->",
+      fence(' ts title="a.ts"', "a();"),
+      fence(" lua original", "a()"),
+    );
+    throwsAtLine(text, "<!-- proof");
+  });
+
+  test("a proof with no script throws", () => {
+    const text = page("<!-- proof: messaging/queue -->", fence(" text output", "x"));
+    throwsAtLine(text, "<!-- proof");
+  });
+
+  test("a fence of another kind inside a proof throws", () => {
+    const text = page(
+      "<!-- proof: messaging/queue -->",
+      fence(' ts title="a.ts"', "a();"),
+      fence(" lua original", "a()"),
+      fence(" lua", "b()"),
+      fence(" text output", ""),
+    );
+    throwsAtLine(text, "```lua\n");
+  });
+
+  test("a repeated proof id throws naming the second marker", () => {
+    const block = [
+      "<!-- proof: messaging/queue -->",
+      fence(' ts title="a.ts"', "a();"),
+      fence(" lua original", "a()"),
+      fence(" text output", ""),
+    ];
+    const text = page(...block, "Again.", ...block);
+    expect(() => referenceProofs("messaging", text)).toThrow(
+      new RegExp(`line ${lineOf(text, "Again.") + 2}\\b`),
+    );
+  });
+
+  test("ts and lua original fences outside any proof are not proofs", () => {
+    const text = page(
+      fence(" ts", "untitled();"),
+      fence(" lua original", "untitled()"),
+      fence(' ts title="free.ts"', "free();"),
+      fence(" text output", "loose"),
+      "<!-- proof: messaging/queue -->",
+      fence(' ts title="a.ts"', "a();"),
+      fence(" lua original", "a()"),
+      fence(" text output", ""),
+      fence(" ts", "after();"),
+      fence(" lua original", "after()"),
+    );
+    expect(referenceProofs("messaging", text).map((proof) => proof.id)).toEqual([
+      "messaging/queue",
+    ]);
+  });
+
+  test("a marker inside a code fence is not a marker", () => {
+    const text = page(fence(" md", "<!-- proof: other/thing -->"));
+    expect(referenceProofs("messaging", text)).toEqual([]);
+  });
+});
+
+const COLLECTION = `name: "queue"
+instances {
+  id: "sender"
+  prototype: "/proofs/messaging/queue/sender.go"
+}
+embedded_instances {
+  id: "receiver"
+  data: "components {\\n  id: \\"script\\"\\n  component: \\"/proofs/messaging/queue/receiver.ts.script\\"\\n}\\n"
+}
+scale_along_z: 0
+`;
+
+const SENDER_GO = `components {
+  id: "script"
+  component: "/proofs/messaging/queue/sender.ts.script"
+}
+`;
+
+const SCAFFOLD: ReadonlyMap<string, string> = new Map([
+  ["proofs/messaging/queue/proof.collection", COLLECTION],
+  ["proofs/messaging/queue/sender.go", SENDER_GO],
+]);
+
+function runnerInstance(frames: number): string {
+  return `instances {
+  id: "proof_runner"
+  prototype: "/proof_runner/runner.go"
+  component_properties {
+    id: "runner"
+    properties {
+      id: "frames"
+      value: "${frames}"
+      type: PROPERTY_TYPE_NUMBER
+    }
+  }
+}
+`;
+}
+
+describe("variantFiles", () => {
+  const proof = proofWith(TWO_PAIRS.replace("messaging/queue", "messaging/queue frames=7"));
+
+  test("the lua variant writes the Lua panes and points the scaffold at them", () => {
+    const files = variantFiles(proof, "lua", SCAFFOLD);
+    expect([...files.keys()].sort()).toEqual([
+      "proofs/messaging/queue/proof.collection",
+      "proofs/messaging/queue/receiver.script",
+      "proofs/messaging/queue/sender.go",
+      "proofs/messaging/queue/sender.script",
+    ]);
+    expect(files.get("proofs/messaging/queue/sender.script")).toBe(`${SENDER_LUA}\n`);
+    expect(files.get("proofs/messaging/queue/receiver.script")).toBe(`${RECEIVER_LUA}\n`);
+    expect(files.get("proofs/messaging/queue/sender.go")).toBe(
+      SENDER_GO.replace("sender.ts.script", "sender.script"),
+    );
+    expect(files.get("proofs/messaging/queue/proof.collection")).toBe(
+      COLLECTION.replace("receiver.ts.script", "receiver.script") + runnerInstance(7),
+    );
+  });
+
+  test("the ts variant writes the TypeScript panes and leaves the scaffold's references", () => {
+    const files = variantFiles(proof, "ts", SCAFFOLD);
+    expect([...files.keys()].sort()).toEqual([
+      "proofs/messaging/queue/proof.collection",
+      "proofs/messaging/queue/receiver.ts",
+      "proofs/messaging/queue/sender.go",
+      "proofs/messaging/queue/sender.ts",
+    ]);
+    expect(files.get("proofs/messaging/queue/sender.ts")).toBe(`${SENDER_TS}\n`);
+    expect(files.get("proofs/messaging/queue/receiver.ts")).toBe(`${RECEIVER_TS}\n`);
+    expect(files.get("proofs/messaging/queue/sender.go")).toBe(SENDER_GO);
+    expect(files.get("proofs/messaging/queue/proof.collection")).toBe(
+      COLLECTION + runnerInstance(7),
+    );
+  });
+
+  test("a scaffold with no proof.collection throws", () => {
+    const scaffold = new Map(SCAFFOLD);
+    scaffold.delete("proofs/messaging/queue/proof.collection");
+    expect(() => variantFiles(proof, "ts", scaffold)).toThrow(/proof\.collection/);
+  });
+
+  test("a scaffold that never references one of the proof's scripts throws", () => {
+    const scaffold = new Map(SCAFFOLD);
+    scaffold.set("proofs/messaging/queue/sender.go", "");
+    expect(() => variantFiles(proof, "lua", scaffold)).toThrow(/sender/);
+  });
+
+  test("a scaffold that references a script the proof does not show throws", () => {
+    const scaffold = new Map(SCAFFOLD);
+    scaffold.set(
+      "proofs/messaging/queue/extra.go",
+      SENDER_GO.replace("sender.ts.script", "extra.ts.script"),
+    );
+    expect(() => variantFiles(proof, "lua", scaffold)).toThrow(/extra/);
+  });
+
+  test("a scaffold that references another proof's script throws", () => {
+    const scaffold = new Map(SCAFFOLD);
+    scaffold.set(
+      "proofs/messaging/queue/sender.go",
+      SENDER_GO.replace("/queue/sender.ts.script", "/other/sender.ts.script"),
+    );
+    expect(() => variantFiles(proof, "lua", scaffold)).toThrow(/other/);
+  });
+
+  test("a scaffold that uses the reserved runner id throws", () => {
+    const scaffold = new Map(SCAFFOLD);
+    scaffold.set(
+      "proofs/messaging/queue/proof.collection",
+      COLLECTION.replace('id: "sender"', 'id: "proof_runner"'),
+    );
+    expect(() => variantFiles(proof, "ts", scaffold)).toThrow(/proof_runner/);
+  });
+
+  test("a scaffold file outside the proof's folder throws", () => {
+    const scaffold = new Map(SCAFFOLD);
+    scaffold.set("proofs/messaging/other/thing.go", "");
+    expect(() => variantFiles(proof, "ts", scaffold)).toThrow(/other\/thing\.go/);
+  });
+
+  test("a scaffold file in the way of a script pane throws", () => {
+    const scaffold = new Map(SCAFFOLD);
+    scaffold.set("proofs/messaging/queue/sender.script", "");
+    expect(() => variantFiles(proof, "lua", scaffold)).toThrow(/sender\.script/);
+  });
+});
+
+describe("proofIndexFiles", () => {
+  test("gives the bootstrap collection one collection proxy per proof, so bob builds each one", () => {
+    const text = page(
+      "<!-- proof: messaging/first -->",
+      fence('ts title="a.ts"', "a();"),
+      fence("lua original", "a()"),
+      fence("text output", ""),
+      "<!-- proof: messaging/second -->",
+      fence('ts title="b.ts"', "b();"),
+      fence("lua original", "b()"),
+      fence("text output", ""),
+    );
+    const files = proofIndexFiles(referenceProofs("messaging", text));
+    expect(files).toEqual(
+      new Map([
+        [
+          "proof_runner/index.collection",
+          `name: "index"
+instances {
+  id: "index"
+  prototype: "/proof_runner/index.go"
+}
+scale_along_z: 0
+`,
+        ],
+        [
+          "proof_runner/index.go",
+          `embedded_components {
+  id: "proof_1"
+  type: "collectionproxy"
+  data: "collection: \\"/proofs/messaging/first/proof.collection\\"\\n"
+}
+embedded_components {
+  id: "proof_2"
+  type: "collectionproxy"
+  data: "collection: \\"/proofs/messaging/second/proof.collection\\"\\n"
+}
+`,
+        ],
+      ]),
+    );
+  });
+});
+
+const GUIDE_DIR = resolve(import.meta.dir, "..", "..", "docs", "guide");
+const LUA_OK = 0;
+
+interface SeriesArticle {
+  readonly file: string;
+  readonly slug: string;
+  readonly text: string;
+  readonly proofs: readonly ReferenceProof[];
+}
+
+const articles: SeriesArticle[] = guideFiles(GUIDE_DIR).flatMap((file) => {
+  const article = file.startsWith(`${REFERENCE_SERIES}/`)
+    ? parseArticleName(file.slice(REFERENCE_SERIES.length + 1))
+    : undefined;
+  if (article === undefined) return [];
+  const text = readFileSync(join(GUIDE_DIR, file), "utf8");
+  return [{ file, slug: article.slug, text, proofs: referenceProofs(article.slug, text) }];
+});
+const proofs = seriesProofs(GUIDE_DIR);
+
+describe("the Actual Defold Reference series", () => {
+  test("has proofs, each id once across its articles", () => {
+    expect(proofs.length).toBeGreaterThan(0);
+    const ids = proofs.map((proof) => proof.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(articles.flatMap((article) => article.proofs.map((proof) => proof.id))).toEqual(ids);
+  });
+
+  test("gives every proof a scaffold that runs exactly its scripts", () => {
+    for (const proof of proofs) {
+      const scaffold = readScaffold(REFERENCE_PROJECT_DIR, proof);
+      for (const variant of PROOF_VARIANTS) {
+        expect(() => variantFiles(proof, variant, scaffold)).not.toThrow();
+      }
+    }
+  });
+
+  test("keeps no scaffold folder without a proof", () => {
+    expect(scaffoldIds(REFERENCE_PROJECT_DIR)).toEqual(proofs.map((proof) => proof.id).sort());
+  });
+
+  describe("every ts fence", () => {
+    const fences: Fence[] = articles.flatMap((article) => {
+      const proofLines = new Map(
+        article.proofs.flatMap((proof) =>
+          proof.scripts.map((script) => [script.line, `${proofDir(proof)}/${script.name}.ts`]),
+        ),
+      );
+      return pageFences(article.text)
+        .filter((fence) => fence.info.split(/\s+/)[0] === "ts")
+        .map((fence, index) => ({
+          label: `${article.file}:${fence.line}`,
+          rel: proofLines.get(fence.line) ?? `${article.slug}/guide-fence-${index}.ts`,
+          body: fence.body,
+        }));
+    });
+    const project = writeFenceProject(fences, { tmpPrefix: "defold-reference-fences-" });
+    afterAll(() => rmSync(project.root, { recursive: true, force: true }));
+
+    test("type-checks against the shipped declarations", () => {
+      expect(fences.length).toBeGreaterThan(0);
+      expect(failingFences(fences, project)).toEqual({});
+    });
+
+    test("transpiles", () => {
+      expect(transpileErrors(project)).toEqual([]);
+    });
+  });
+
+  test("has Lua panes that compile in Lua 5.1", () => {
+    const failures: string[] = [];
+    let count = 0;
+    for (const article of articles) {
+      for (const fence of pageFences(article.text)) {
+        const [lang, variant] = fence.info.split(/\s+/);
+        if (lang !== "lua" || variant !== "original") continue;
+        count++;
+        const L = lauxlib.luaL_newstate();
+        try {
+          if (lauxlib.luaL_loadstring(L, fence.body) !== LUA_OK) {
+            failures.push(`${article.file}:${fence.line}: ${lua.lua_tostring(L, -1)}`);
+          }
+        } finally {
+          lua.lua_close(L);
+        }
+      }
+    }
+    expect(count).toBeGreaterThan(0);
+    expect(failures).toEqual([]);
+  });
+});

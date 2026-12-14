@@ -18,9 +18,13 @@
       "version": "0.0.0",
       "dependencies": {
         "@defold-typescript/cli": "workspace:*",
+        "@defold-typescript/docs-render": "workspace:*",
         "@defold-typescript/ecs": "workspace:*",
         "@defold-typescript/transpiler": "workspace:*",
         "@defold-typescript/types": "workspace:*",
+      },
+      "devDependencies": {
+        "lua-wasm-bindings": "0.5.3",
       },
     },
     "packages/cli": {

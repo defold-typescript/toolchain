@@ -11,6 +11,9 @@ name: Runtime probe
 # It runs weekly to report drift between releases, and on demand. scripts/release.ts
 # reads this workflow's runs: it tags a release only after a green run on the commit
 # it tags, and dispatches one on the default branch when that commit has none.
+# The same run executes every proof of the Actual Defold Reference guide series
+# (`test:probe:reference`), so a release is tagged only while the series' claims
+# hold in the engine.
 
 on:
   schedule:
@@ -46,3 +49,4 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run build
       - run: bun run --cwd packages/api-probe test:probe
+      - run: bun run --cwd packages/api-probe test:probe:reference
