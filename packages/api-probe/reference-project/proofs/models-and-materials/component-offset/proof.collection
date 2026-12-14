@@ -15,8 +15,8 @@ embedded_instances {
   id: "holder"
   data: "embedded_components {\n  id: \"model\"\n  type: \"model\"\n  data: \"mesh: \\\"/builtins/assets/gltf/cube.gltf\\\"\\nname: \\\"{{NAME}}\\\"\\nmaterials {\\n  name: \\\"default\\\"\\n  material: \\\"/shared/cube.material\\\"\\n  textures {\\n    sampler: \\\"tex0\\\"\\n    texture: \\\"/shared/white.png\\\"\\n  }\\n}\\n\"\n  position {\n    x: 2.0\n  }\n  rotation {\n    z: 0.38268343\n    w: 0.9238795\n  }\n}\n"
   rotation {
-    z: 0.70711
-    w: 0.70711
+    z: 0.5
+    w: 0.8660254
   }
 }
 scale_along_z: 0

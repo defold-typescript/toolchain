@@ -323,7 +323,7 @@ DEBUG:SCRIPT: done: tint 1.00, 0.00, 0.00, 1.00
 
 **Animate a model's `tint` with `go.animate` on the model's URL, as any other property.** `go.get` returns it as the wide property value, so the TypeScript pane narrows it with `types.is_vector4`.
 
-### A material can include `lighting.glsl`, and with no light in the scene it draws black
+### A material lit only by `ambient_light()` and `diffuse_lambert` draws black in a scene with no light resource
 
 **Looks right:** a custom material that calls `ambient_light()` and `diffuse_lambert` from `lighting.glsl` is lit like the builtin one, by its `light` constant.
 
@@ -368,17 +368,17 @@ DEBUG:SCRIPT: lit material: hash: [/proofs/models-and-materials/lighting-include
 
 ![Figure 4. A stage cube (left) and the cube drawn with lit.material (right), black with no light resource in the scene.](../img/actual-defold-reference/lighting-include.png)
 
-**A material that includes `lighting.glsl` takes no light from its `light` constant.** `ambient_light()` and `diffuse_lambert` read the `LightBuffer` uniform ([`lighting.glsl`](https://github.com/defold/defold/blob/1.14.2/engine/engine/content/builtins/materials/lighting.glsl#L34-L39)), which held no light here.
+**`ambient_light()` and `diffuse_lambert` take no light from the `light` constant.** They read only the `LightBuffer` uniform ([`lighting.glsl`](https://github.com/defold/defold/blob/1.14.2/engine/engine/content/builtins/materials/lighting.glsl#L34-L39)), which held no light here, and `lit.fp` lights the color by them alone and never reads `var_light`, the point [`model.vp`](https://github.com/defold/defold/blob/1.14.2/engine/engine/content/builtins/materials/model.vp#L30) builds from `light`.
 
 ### A model's position and rotation in its game object turn with the object
 
 **Looks right:** a model component's position and rotation in its game object apply in world space, or not at all at runtime.
 
-**Actually:** they are an offset under the object's transform. A model placed at (2, 0, 0) and turned 45 degrees, in an object turned 90 degrees about z, is drawn at (0, 2, 0) with a corner up, while `model.get_aabb` reads it as the plain unit cube.
+**Actually:** they are an offset under the object's transform. A model placed at (2, 0, 0) and turned 45 degrees, in an object turned 60 degrees about z, is drawn at (1, 1.73, 0) turned 105 degrees, while `model.get_aabb` reads it as the plain unit cube.
 
 <!-- proof: models-and-materials/component-offset shot=component-offset.png -->
 
-`reference` is a stage cube at the origin. `holder`, also at the origin and turned 90 degrees about z, holds a model whose component position is (2, 0, 0) and whose component rotation is 45 degrees about z.
+`reference` is a stage cube at the origin. `holder`, also at the origin and turned 60 degrees about z, holds a model whose component position is (2, 0, 0) and whose component rotation is 45 degrees about z.
 
 ```ts title="reader.ts"
 import { defineScript } from "@defold-typescript/types";
@@ -428,15 +428,15 @@ end
 DEBUG:SCRIPT: holder aabb: min -0.50, -0.50, -0.50, max 0.50, 0.50, 0.50
 ```
 
-![Figure 5. The stage cube at the origin and, above it, the holder's model: placed at (2, 0, 0) in an object turned 90 degrees, it is drawn at (0, 2, 0) with a corner up.](../img/actual-defold-reference/component-offset.png)
+![Figure 5. The stage cube at the origin and, up and to the right, the holder's model: placed at (2, 0, 0) and turned 45 degrees in an object turned 60 degrees, it is drawn at (1, 1.73, 0) turned 105 degrees, a square 15 degrees off the stage cube's edges; the component's 45-degree turn alone would stand it on a corner.](../img/actual-defold-reference/component-offset.png)
 
 **A component's position and rotation are local to its game object, so the object's transform moves and turns them.** `model.get_aabb` leaves both out.
 
-### Setting `euler` turns about x, then z, then y, and leaves the rotation shorter than 1
+### Setting `euler` turns about x, then z, then y, and can leave the rotation non-unit
 
 **Looks right:** `euler` (30, 40, 50) turns the object about x, y and z in that order, and `go.get_rotation()` then returns the unit quaternion of that turn.
 
-**Actually:** the rotation is the product `y * z * x` of the three axis turns, which turns about x first, then z, then y. It matches only once normalized, since its length is 0.9996.
+**Actually:** the rotation is the product `y * z * x` of the three axis turns, which turns about x first, then z, then y. For (30, 40, 50) that rotation is 0.9996 long, so it matches only once normalized.
 
 <!-- proof: models-and-materials/euler-order -->
 
