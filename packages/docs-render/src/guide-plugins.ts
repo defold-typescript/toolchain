@@ -144,18 +144,19 @@ export function remarkGuideMore() {
 
 const fenceInfo = (code: Code): string => [code.lang, code.meta].filter(Boolean).join(" ");
 
-// The two tab labels when `second` is the variant of `first`. Only badged,
-// untitled fences pair, so every tab has a label and no filename caption is
-// dropped; a variant that names a language pairs only when both fences carry
-// it, so a `builder` fence pairs only with TypeScript on both sides.
+// The two tab labels when `second` is the variant of `first`. Only badged
+// fences pair, so every tab has a label. A titled variant fence never pairs,
+// and a titled first fence pairs only under a `titledFirst` variant: Fumadocs'
+// `CodeBlock` renders the title inside its tab, so that filename caption stays.
+// A variant that names a language pairs only when both fences carry it, so a
+// `builder` fence pairs only with TypeScript on both sides.
 function codeTabLabels(first: Code, second: Code): readonly [string, string] | undefined {
   const firstInfo = fenceInfo(first);
   const secondInfo = fenceInfo(second);
   const variant = fenceVariant(secondInfo);
   if (!variant || fenceVariant(firstInfo)) return undefined;
-  if (codeTitleFromInfo(firstInfo) !== undefined || codeTitleFromInfo(secondInfo) !== undefined) {
-    return undefined;
-  }
+  if (codeTitleFromInfo(secondInfo) !== undefined) return undefined;
+  if (codeTitleFromInfo(firstInfo) !== undefined && !variant.titledFirst) return undefined;
   const firstLanguage = fenceLanguage(firstInfo)?.label;
   const secondLanguage = fenceLanguage(secondInfo)?.label;
   if (firstLanguage === undefined || secondLanguage === undefined) return undefined;

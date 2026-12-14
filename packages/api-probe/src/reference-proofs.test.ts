@@ -380,6 +380,60 @@ describe("variantFiles", () => {
     scaffold.set("proofs/messaging/queue/sender.script", "");
     expect(() => variantFiles(proof, "lua", scaffold)).toThrow(/sender\.script/);
   });
+
+  const SENDER_INSTANCE = `instances {
+  id: "sender"
+  prototype: "/proofs/messaging/queue/sender.go"
+}
+`;
+
+  for (const variant of PROOF_VARIANTS) {
+    test(`a pane referenced only by a file proof.collection never reaches throws in the ${variant} variant`, () => {
+      const collection = COLLECTION.replace(SENDER_INSTANCE, "");
+      expect(collection).not.toContain("sender");
+      const scaffold = new Map(SCAFFOLD);
+      scaffold.set("proofs/messaging/queue/proof.collection", collection);
+      expect(() => variantFiles(proof, variant, scaffold)).toThrow(
+        /reachable[^\n]*\/proofs\/messaging\/queue\/sender\.ts\.script/,
+      );
+    });
+  }
+
+  test("a pane reached through a sub-collection and a factory prototype counts", () => {
+    const collection = COLLECTION.replace(
+      SENDER_INSTANCE,
+      `collection_instances {
+  id: "sub"
+  collection: "/proofs/messaging/queue/sub.collection"
+}
+`,
+    );
+    const spawner = `embedded_components {
+  id: "factory"
+  type: "factory"
+  data: "prototype: \\"/proofs/messaging/queue/sender.go\\"\\n"
+}
+`;
+    const scaffold = new Map([
+      ["proofs/messaging/queue/proof.collection", collection],
+      [
+        "proofs/messaging/queue/sub.collection",
+        `name: "sub"
+instances {
+  id: "spawner"
+  prototype: "/proofs/messaging/queue/spawner.go"
+}
+scale_along_z: 0
+`,
+      ],
+      ["proofs/messaging/queue/spawner.go", spawner],
+      ["proofs/messaging/queue/sender.go", SENDER_GO],
+    ]);
+    const files = variantFiles(proof, "lua", scaffold);
+    expect(files.get("proofs/messaging/queue/sender.go")).toBe(
+      SENDER_GO.replace("sender.ts.script", "sender.script"),
+    );
+  });
 });
 
 describe("proofIndexFiles", () => {

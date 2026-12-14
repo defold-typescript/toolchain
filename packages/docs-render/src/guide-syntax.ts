@@ -70,6 +70,7 @@ export interface FenceVariant {
   key: string;
   labels?: readonly [string, string];
   language?: string;
+  titledFirst?: boolean;
 }
 
 // A `<lang> <marker>` info string marks a fence as the second variant of the
@@ -79,10 +80,12 @@ export interface FenceVariant {
 // each group on its own; `labels` replaces the two tabs' language
 // names, and `language` is the `FENCE_LANGUAGES` label both fences must carry
 // to pair (`builder` requires TypeScript, the only language the builder
-// spelling exists in). Shiki and the badge read only the first token, so the
-// fence still highlights and badges as `<lang>`.
+// spelling exists in). `titledFirst` lets the first fence carry a `title=`,
+// which captions its tab; only `original` sets it, so a titled TypeScript
+// script pairs with its untitled Lua translation. Shiki and the badge read
+// only the first token, so the fence still highlights and badges as `<lang>`.
 export const FENCE_VARIANTS = new Map<string, FenceVariant>([
-  ["original", { key: "typescript-lua" }],
+  ["original", { key: "typescript-lua", titledFirst: true }],
   ["builder", { key: "config-builder", labels: ["Config", "Builder"], language: "TypeScript" }],
 ]);
 

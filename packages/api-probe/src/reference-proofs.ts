@@ -278,13 +278,35 @@ function runnerInstance(frames: number): string {
 `;
 }
 
+const RESOURCE_PATH_RE = /\/[^"\\\s]+/g;
+
+// The scaffold files the engine can load from `collectionRel`: the collection,
+// then every scaffold file whose `/<path>` a reached file spells, bare or inside
+// an escaped embedded string (an instance's prototype, a sub-collection, a
+// factory's prototype).
+function reachedFiles(collectionRel: string, scaffold: ReadonlyMap<string, string>): Set<string> {
+  const reached = new Set([collectionRel]);
+  const pending = [collectionRel];
+  for (let rel = pending.pop(); rel !== undefined; rel = pending.pop()) {
+    for (const [path] of (scaffold.get(rel) ?? "").matchAll(RESOURCE_PATH_RE)) {
+      const target = path.slice(1);
+      if (!scaffold.has(target) || reached.has(target)) continue;
+      reached.add(target);
+      pending.push(target);
+    }
+  }
+  return reached;
+}
+
 /**
  * The files that make `proof` runnable in a copy of the reference project, by
  * forward-slash path under its root. The `ts` variant writes each TypeScript
  * pane as `<script>.ts`, for `build` to compile to the `<script>.ts.script` the
  * scaffold references; the `lua` variant writes each Lua pane as
  * `<script>.script` and points the scaffold's references there. Both append the
- * runner instance, which ends the run after the proof's frames.
+ * runner instance, which ends the run after the proof's frames. Every pane must
+ * be referenced from a scaffold file `proof.collection` reaches, and no
+ * scaffold file may reference a script the proof does not show.
  */
 export function variantFiles(
   proof: ReferenceProof,
@@ -301,6 +323,7 @@ export function variantFiles(
   const scriptRefs = new Map(
     proof.scripts.map((script) => [`/${dir}/${script.name}.ts.script`, 0]),
   );
+  const reached = reachedFiles(collectionRel, scaffold);
   for (const [rel, text] of scaffold) {
     if (!rel.startsWith(`${dir}/`)) fail(`scaffold file ${rel} is outside ${dir}/`);
     if (RESERVED_ID_RE.test(text)) {
@@ -311,11 +334,11 @@ export function variantFiles(
       if (count === undefined) {
         fail(`scaffold file ${rel} references ${ref}, a script the proof does not show`);
       }
-      scriptRefs.set(ref, (count ?? 0) + 1);
+      if (reached.has(rel)) scriptRefs.set(ref, (count ?? 0) + 1);
     }
   }
   for (const [ref, count] of scriptRefs) {
-    if (count === 0) fail(`no scaffold file references ${ref}`);
+    if (count === 0) fail(`no scaffold file reachable from ${PROOF_COLLECTION} references ${ref}`);
   }
 
   const files = new Map<string, string>();
