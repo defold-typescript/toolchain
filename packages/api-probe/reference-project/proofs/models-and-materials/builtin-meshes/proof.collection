@@ -1,0 +1,22 @@
+name: "main"
+instances {
+  id: "reader"
+  prototype: "/proofs/models-and-materials/builtin-meshes/reader.go"
+}
+embedded_instances {
+  id: "cube"
+  data: "embedded_components {\n  id: \"model\"\n  type: \"model\"\n  data: \"mesh: \\\"/builtins/assets/gltf/cube.gltf\\\"\\nname: \\\"{{NAME}}\\\"\\nmaterials {\\n  name: \\\"default\\\"\\n  material: \\\"/shared/cube.material\\\"\\n  textures {\\n    sampler: \\\"tex0\\\"\\n    texture: \\\"/shared/white.png\\\"\\n  }\\n}\\n\"\n}\n"
+}
+embedded_instances {
+  id: "sphere"
+  data: "embedded_components {\n  id: \"model\"\n  type: \"model\"\n  data: \"mesh: \\\"/builtins/assets/gltf/sphere.gltf\\\"\\nname: \\\"{{NAME}}\\\"\\nmaterials {\\n  name: \\\"default\\\"\\n  material: \\\"/shared/cube.material\\\"\\n  textures {\\n    sampler: \\\"tex0\\\"\\n    texture: \\\"/shared/white.png\\\"\\n  }\\n}\\n\"\n}\n"
+}
+embedded_instances {
+  id: "quad"
+  data: "embedded_components {\n  id: \"model\"\n  type: \"model\"\n  data: \"mesh: \\\"/builtins/assets/gltf/quad.gltf\\\"\\nname: \\\"{{NAME}}\\\"\\nmaterials {\\n  name: \\\"default\\\"\\n  material: \\\"/shared/cube.material\\\"\\n  textures {\\n    sampler: \\\"tex0\\\"\\n    texture: \\\"/shared/white.png\\\"\\n  }\\n}\\n\"\n}\n"
+}
+embedded_instances {
+  id: "quad_2x2"
+  data: "embedded_components {\n  id: \"model\"\n  type: \"model\"\n  data: \"mesh: \\\"/builtins/assets/gltf/quad_2x2.gltf\\\"\\nname: \\\"{{NAME}}\\\"\\nmaterials {\\n  name: \\\"default\\\"\\n  material: \\\"/shared/cube.material\\\"\\n  textures {\\n    sampler: \\\"tex0\\\"\\n    texture: \\\"/shared/white.png\\\"\\n  }\\n}\\n\"\n}\n"
+}
+scale_along_z: 0

@@ -1,0 +1,24 @@
+name: "main"
+collection_instances {
+  id: "stage"
+  collection: "/shared/stage.collection"
+}
+instances {
+  id: "reader"
+  prototype: "/proofs/models-and-materials/light-position/reader.go"
+}
+embedded_instances {
+  id: "left"
+  data: "embedded_components {\n  id: \"model\"\n  type: \"model\"\n  data: \"mesh: \\\"/builtins/assets/gltf/cube.gltf\\\"\\nname: \\\"{{NAME}}\\\"\\nmaterials {\\n  name: \\\"default\\\"\\n  material: \\\"/proofs/models-and-materials/light-position/point-light.material\\\"\\n  textures {\\n    sampler: \\\"tex0\\\"\\n    texture: \\\"/shared/white.png\\\"\\n  }\\n}\\n\"\n}\n"
+  position {
+    x: -1.5
+  }
+}
+embedded_instances {
+  id: "right"
+  data: "embedded_components {\n  id: \"model\"\n  type: \"model\"\n  data: \"mesh: \\\"/builtins/assets/gltf/cube.gltf\\\"\\nname: \\\"{{NAME}}\\\"\\nmaterials {\\n  name: \\\"default\\\"\\n  material: \\\"/proofs/models-and-materials/light-position/point-light.material\\\"\\n  textures {\\n    sampler: \\\"tex0\\\"\\n    texture: \\\"/shared/white.png\\\"\\n  }\\n}\\n\"\n}\n"
+  position {
+    x: 1.5
+  }
+}
+scale_along_z: 0

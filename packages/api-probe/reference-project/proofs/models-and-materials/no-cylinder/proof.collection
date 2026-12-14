@@ -1,0 +1,6 @@
+name: "main"
+embedded_instances {
+  id: "cylinder"
+  data: "embedded_components {\n  id: \"model\"\n  type: \"model\"\n  data: \"mesh: \\\"/builtins/assets/gltf/cylinder.gltf\\\"\\nname: \\\"{{NAME}}\\\"\\nmaterials {\\n  name: \\\"default\\\"\\n  material: \\\"/shared/cube.material\\\"\\n  textures {\\n    sampler: \\\"tex0\\\"\\n    texture: \\\"/shared/white.png\\\"\\n  }\\n}\\n\"\n}\n"
+}
+scale_along_z: 0

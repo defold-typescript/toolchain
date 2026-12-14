@@ -1,0 +1,10 @@
+name: "main"
+instances {
+  id: "cube"
+  prototype: "/shared/cube.go"
+}
+instances {
+  id: "animator"
+  prototype: "/proofs/models-and-materials/tint-animate/animator.go"
+}
+scale_along_z: 0

@@ -44,6 +44,7 @@ Only guide pages are inlined into `llms-full.txt`; pages marked `llms-full: fals
 - [What goes where](guide/actual-defold-reference/02-what-goes-where.md)
 - [Transforms in 3D](guide/actual-defold-reference/03-transforms-in-3d.md)
 - [Cameras](guide/actual-defold-reference/04-cameras.md)
+- [Models and materials](guide/actual-defold-reference/05-models-and-materials.md)
 - [TypeScript vs Lua](guide/typescript-vs-lua.md)
 - [TypeScript gotchas](guide/typescript-gotchas.md)
 - [Data structures](guide/data-structures.md)
