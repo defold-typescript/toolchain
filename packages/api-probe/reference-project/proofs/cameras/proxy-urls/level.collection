@@ -1,0 +1,6 @@
+name: "level"
+instances {
+  id: "camera"
+  prototype: "/proofs/cameras/proxy-urls/camera.go"
+}
+scale_along_z: 0

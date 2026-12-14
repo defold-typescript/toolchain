@@ -1,0 +1,14 @@
+name: "main"
+instances {
+  id: "sizer"
+  prototype: "/proofs/cameras/auto-zoom/sizer.go"
+}
+embedded_instances {
+  id: "fit"
+  data: "embedded_components {\n  id: \"camera\"\n  type: \"camera\"\n  data: \"aspect_ratio: 1.0\\nfov: 0.7854\\nnear_z: -1.0\\nfar_z: 1.0\\nauto_aspect_ratio: 1\\northographic_projection: 1\\northographic_zoom: 1.0\\n\"\n}\n"
+}
+embedded_instances {
+  id: "cover"
+  data: "embedded_components {\n  id: \"camera\"\n  type: \"camera\"\n  data: \"aspect_ratio: 1.0\\nfov: 0.7854\\nnear_z: -1.0\\nfar_z: 1.0\\nauto_aspect_ratio: 1\\northographic_projection: 1\\northographic_zoom: 1.0\\n\"\n}\n"
+}
+scale_along_z: 0

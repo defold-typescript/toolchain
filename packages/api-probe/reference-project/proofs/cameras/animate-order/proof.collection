@@ -1,0 +1,10 @@
+name: "main"
+instances {
+  id: "watcher"
+  prototype: "/proofs/cameras/animate-order/watcher.go"
+}
+embedded_instances {
+  id: "target"
+  data: ""
+}
+scale_along_z: 0

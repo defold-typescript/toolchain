@@ -145,13 +145,15 @@ function writeVariantProject(variant: ProofVariant, proofs: readonly RuntimeProo
  * its log to `logDir/log.txt`. The engine prints debug and info lines to a
  * buffered stdout and warnings and errors to stderr, so a captured stream does
  * not keep their order; its log file holds every line in the order it was
- * logged.
+ * logged. A `high-dpi` proof also turns on `display.high_dpi`, which the
+ * project leaves off for every other proof.
  */
 export function proofLaunchArgs(proof: ReferenceProof, logDir: string): string[] {
   return [
     `--config=bootstrap.main_collection=/${proofDir(proof)}/${PROOF_COLLECTION}c`,
     "--config=project.write_log=1",
     `--config=project.log_dir=${logDir}`,
+    ...(proof.expect === "run" && proof.highDpi ? ["--config=display.high_dpi=1"] : []),
   ];
 }
 

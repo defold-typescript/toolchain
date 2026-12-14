@@ -82,6 +82,7 @@ describe("referenceProofs", () => {
         line: lineOf(TWO_PAIRS, "<!-- proof"),
         expect: "run",
         frames: 10,
+        highDpi: false,
         scripts: [
           { name: "sender", line: lineOf(TWO_PAIRS, "```ts"), ts: SENDER_TS, lua: SENDER_LUA },
           {
@@ -178,6 +179,44 @@ describe("referenceProofs", () => {
       );
     });
   }
+
+  test("reads a high-dpi key", () => {
+    const text = TWO_PAIRS.replace("messaging/queue", "messaging/queue high-dpi");
+    expect(proofWith(text).highDpi).toBe(true);
+  });
+
+  test("reads a high-dpi key beside frames and a shot in any order", () => {
+    for (const options of [
+      "frames=30 shot=a-2.png high-dpi",
+      "high-dpi frames=30 shot=a-2.png",
+      "shot=a-2.png high-dpi frames=30",
+    ]) {
+      const proof = proofWith(TWO_PAIRS.replace("messaging/queue", `messaging/queue ${options}`));
+      expect([proof.frames, proof.shot, proof.highDpi]).toEqual([30, "a-2.png", true]);
+    }
+  });
+
+  test("a proof with no high-dpi key is not high-dpi", () => {
+    expect(proofWith(TWO_PAIRS).highDpi).toBe(false);
+  });
+
+  for (const option of ["high-dpi=1", "high-dpi="]) {
+    test(`a marker reading "${option}" throws naming its line, the proof and the key`, () => {
+      const text = TWO_PAIRS.replace("messaging/queue", `messaging/queue ${option}`);
+      expect(() => referenceProofs("messaging", text)).toThrow(
+        new RegExp(
+          `line ${lineOf(text, "<!-- proof")}\\b[^\\n]*messaging/queue high-dpi takes no value`,
+        ),
+      );
+    });
+  }
+
+  test("a repeated high-dpi key throws as a repeat", () => {
+    const text = TWO_PAIRS.replace("messaging/queue", "messaging/queue high-dpi high-dpi");
+    expect(() => referenceProofs("messaging", text)).toThrow(
+      new RegExp(`line ${lineOf(text, "<!-- proof")}\\b[^\\n]*repeats high-dpi`),
+    );
+  });
 
   test("two proofs on one page naming one shot throw, naming both lines", () => {
     const text = page(
@@ -433,7 +472,7 @@ describe("referenceProofs build proofs", () => {
     buildThrowsAtLine(text, "```ts", /build proof/);
   });
 
-  for (const option of ["frames=3", "shot=holder.png"]) {
+  for (const option of ["frames=3", "shot=holder.png", "high-dpi"]) {
     for (const marker of [
       `what-goes-where/go-holds-no-objects expect=build-error ${option}`,
       `what-goes-where/go-holds-no-objects ${option} expect=build-error`,
