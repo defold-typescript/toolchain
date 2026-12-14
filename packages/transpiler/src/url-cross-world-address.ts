@@ -34,8 +34,11 @@ export function slotRejectsForeignSocket(entry: UrlParameterEntry): boolean {
   return entry.socketScope === "same-world";
 }
 
-// The closing clause naming the calls that do cross a proxy, read off the table
-// so the list cannot fall behind a slot reclassified as `cross-world`.
+// The closing clause naming calls known to cross a proxy, read off the table so
+// the examples cannot fall behind a slot reclassified as `cross-world`. They are
+// examples rather than the full set: the table records only the address slots it
+// classifies, and the engine also crosses worlds in calls it does not list, such
+// as `camera.get_view` (the `cameras/proxy-urls` proof in `04-cameras.md`).
 function crossingCallsClause(table: UrlParameterTable): string {
   const calls = [
     ...new Set(
@@ -46,8 +49,8 @@ function crossingCallsClause(table: UrlParameterTable): string {
     .map((fqn) => `\`${fqn}\``);
   const last = calls.at(-1);
   if (last === undefined) return "";
-  if (calls.length === 1) return ` — only ${last} crosses a collection proxy`;
-  return ` — only ${calls.slice(0, -1).join(", ")} and ${last} cross a collection proxy`;
+  if (calls.length === 1) return ` — a call such as ${last} crosses a collection proxy`;
+  return ` — calls such as ${calls.slice(0, -1).join(", ")} and ${last} cross a collection proxy`;
 }
 
 // How a caller's own world reads in a message. The bootstrap world has no

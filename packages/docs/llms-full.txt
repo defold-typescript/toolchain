@@ -10964,16 +10964,17 @@ reported until you fix it or declare the component. Saving a `.go`/`.collection`
 re-checks the whole project on the spot — no rebuild needed, so a component you
 remove is reported on that save.
 
-A full build also warns when an address names another **world**. Only
-`msg.post`, `msg.url` and `go.exists` cross a collection proxy; every other
-`go.*` call that resolves an instance or component handle stays in the world its
-own script runs in, so `go.get_position("mylevel:/enemy")` written from a script
-outside `mylevel` can never resolve. A socket counts however the rest of the address is
+A full build also warns when an address names another **world**. Some calls
+cross a collection proxy (`msg.post`, `msg.url` and `go.exists`, for example),
+but a `go.*` call that resolves an instance or component handle, other than
+`go.exists`, stays in the world its own script runs in, so
+`go.get_position("mylevel:/enemy")` written from a script outside `mylevel` can
+never resolve. A socket counts however the rest of the address is
 written — `mylevel:enemy`, `mylevel:` and `mylevel:#body` are checked just like
 `mylevel:/enemy`. The warning names the socket the address claimed and the world
 the script actually runs in. It warns and moves on like the scans above, and
-stays silent wherever it cannot be sure: on the three cross-world slots, on an
-address that names no socket at all — a bare `/path`, a relative `id` or
+stays silent wherever it cannot be sure: at any call it does not record as
+staying in the caller's world, on an address that names no socket at all — a bare `/path`, a relative `id` or
 `sub/id`, a lone `#fragment` — and on any script whose world the scene walk
 could not resolve. [`watch`](./watch.md) reports it on every rebuild and on
 every `.go`/`.collection` save, exactly as it does the `#fragment` check. See
@@ -13440,7 +13441,7 @@ The plugin reports the same two address findings a [`build`](./build.md) does, o
 
 An address whose `#fragment` names a component no `.go` or `.collection` in your project declares is flagged where you wrote it. Where the object the address names is provable, the message names that object and the components it really declares (`the game object "/hero" declares no component with the id "nobody"`); otherwise it says no scene in the project declares that id at all.
 
-An address naming another **world** is flagged the same way. Only `msg.post`, `msg.url` and `go.exists` cross a collection proxy, so `go.get_position("mylevel:/enemy")` written from a script outside `mylevel` can never resolve; the message names the socket the address claimed and the world your script actually runs in. See [which world an address resolves in](./scene-types.md#which-world-an-address-resolves-in).
+An address naming another **world** is flagged the same way. Calls such as `msg.post`, `msg.url` and `go.exists` cross a collection proxy, but `go.get_position` resolves its address in its own script's world, so `go.get_position("mylevel:/enemy")` written from a script outside `mylevel` can never resolve; the message names the socket the address claimed and the world your script actually runs in. See [which world an address resolves in](./scene-types.md#which-world-an-address-resolves-in).
 
 Both stay silent rather than guess, and the two boundaries are separate:
 
