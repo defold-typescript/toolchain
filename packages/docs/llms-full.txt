@@ -2835,9 +2835,9 @@ DEBUG:SCRIPT: euler reads 30.0, 40.0, 50.0
 
 ### Worlds and lifecycle
 
-A collection proxy's scene starts inside the frame it is enabled, runs `final` however it is unloaded, and answers `go.exists` and `msg.post` from another world but not `go.get` or `go.set_position`. Each entry below was run in the engine in both languages.
+A collection proxy's scene starts inside the frame it is enabled, runs `final` when it is unloaded after `enable`, and answers `go.exists` and `msg.post` from another world but not `go.get` or `go.set_position`. Each entry below was run in the engine in both languages.
 
-##### `enable` runs the scene's `init` at once, and its first `update` a frame later
+##### `enable` posted on `proxy_loaded` runs the scene's `init` at once, and its first `update` a frame later
 
 **Looks right:** `enable` starts the scene on the next frame, so a message posted to it right after `enable` can arrive before its `init`.
 
@@ -2962,9 +2962,9 @@ DEBUG:SCRIPT: main: update, 2 frame(s) after enable
 DEBUG:SCRIPT: main: late_update, 2 frame(s) after enable
 ```
 
-**Post a scene's first message right after `enable`: it arrives after every `init` and before the first `update`.** `enable` calls `dmGameObject::Init` at once and lets the proxy update the scene from its next update on ([`comp_collection_proxy.cpp`](https://github.com/defold/defold/blob/1.14.2/engine/gamesys/src/gamesys/components/comp_collection_proxy.cpp#L707-L720)), and `Init` hands out the scene's queued messages as soon as its objects' `init` has run ([`gameobject.cpp`](https://github.com/defold/defold/blob/1.14.2/engine/gameobject/src/gameobject/gameobject.cpp#L2382-L2384)).
+**Post a scene's first message right after `enable`: it arrives after every `init` and before the first `update`.** `main` handled `proxy_loaded` between its own `update` and `late_update`, and the `enable` it posted called `dmGameObject::Init` at once ([`comp_collection_proxy.cpp`](https://github.com/defold/defold/blob/1.14.2/engine/gamesys/src/gamesys/components/comp_collection_proxy.cpp#L707-L720)). The proxy updates the scene only from its own next update on ([`CompCollectionProxyUpdate`](https://github.com/defold/defold/blob/1.14.2/engine/gamesys/src/gamesys/components/comp_collection_proxy.cpp#L424-L460)), so the first `update` came a frame later. `Init` hands out the scene's queued messages as soon as its objects' `init` has run ([`gameobject.cpp`](https://github.com/defold/defold/blob/1.14.2/engine/gameobject/src/gameobject/gameobject.cpp#L2382-L2384)).
 
-##### `unload` alone still runs the scene's `final`
+##### `unload` alone still runs an enabled scene's `final`
 
 **Looks right:** `unload` frees the scene without running `final`, so `disable` and `final` must be posted first for its cleanup to run.
 
@@ -3098,7 +3098,7 @@ DEBUG:SCRIPT: level: final
 DEBUG:SCRIPT: main: round 2 unloaded
 ```
 
-**Cleanup in `final` runs once per load, with or without the `final` message.** `unload` releases the collection, and deleting it runs `final` on each object whose `init` ran ([`gameobject.cpp`](https://github.com/defold/defold/blob/1.14.2/engine/gameobject/src/gameobject/gameobject.cpp#L997-L1010)).
+**Cleanup in `final` runs when a scene that was enabled is unloaded, with or without the `final` message.** `unload` releases the collection, and deleting it ([`DeleteCollection`](https://github.com/defold/defold/blob/1.14.2/engine/gameobject/src/gameobject/gameobject.cpp#L997-L1010)) runs `final` on each object whose `init` ran and that no `final` message has finalized ([`FinalCollection`](https://github.com/defold/defold/blob/1.14.2/engine/gameobject/src/gameobject/gameobject.cpp#L2447-L2465)).
 
 ##### `go.exists` sees into another world, while `go.set_position`, `go.get` and `go.delete` raise there
 
