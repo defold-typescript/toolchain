@@ -1,0 +1,35 @@
+name: "main"
+collection_instances {
+  id: "stage"
+  collection: "/shared/stage.collection"
+}
+instances {
+  id: "lister"
+  prototype: "/proofs/cameras/default-render/lister.go"
+}
+instances {
+  id: "origin_cube"
+  prototype: "/shared/cube.go"
+}
+instances {
+  id: "right_cube"
+  prototype: "/shared/cube.go"
+  position {
+    x: 2.0
+  }
+}
+embedded_instances {
+  id: "side_camera"
+  data: "embedded_components {\n  id: \"camera\"\n  type: \"camera\"\n  data: \"aspect_ratio: 1.0\\nfov: 0.7854\\nnear_z: 0.1\\nfar_z: 100.0\\nauto_aspect_ratio: 1\\n\"\n}\n"
+  position {
+    x: 10.0
+    y: 3.0
+  }
+  rotation {
+    x: -0.10268
+    y: 0.69961
+    z: 0.10268
+    w: 0.69961
+  }
+}
+scale_along_z: 0

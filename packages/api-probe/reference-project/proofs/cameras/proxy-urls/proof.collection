@@ -1,0 +1,6 @@
+name: "main"
+instances {
+  id: "main"
+  prototype: "/proofs/cameras/proxy-urls/main.go"
+}
+scale_along_z: 0

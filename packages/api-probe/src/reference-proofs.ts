@@ -1,12 +1,13 @@
 /**
  * The proofs of the Actual Defold Reference guide series. A runtime proof is a
- * `<!-- proof: <article>/<name>[ frames=<n>][ shot=<name>.png] -->` marker line,
- * then one or more script pairs (a `ts title="<script>.ts"` fence and the
- * `lua original` fence right after it), then one `text output` fence holding the
- * console lines the engine prints. Its scaffold, under
+ * `<!-- proof: <article>/<name>[ frames=<n>][ shot=<name>.png][ high-dpi] -->`
+ * marker line, then one or more script pairs (a `ts title="<script>.ts"` fence
+ * and the `lua original` fence right after it), then one `text output` fence
+ * holding the console lines the engine prints. Its scaffold, under
  * `reference-project/proofs/<article>/<name>/`, holds the `proof.collection` the
  * scripts run in. A shot names the capture of the engine window that
- * `shoot:reference` takes when the proof's frames have passed. A build proof is a
+ * `shoot:reference` takes when the proof's frames have passed. `high-dpi` boots
+ * the proof's engine with `display.high_dpi = 1`. A build proof is a
  * `<!-- proof: <article>/<name> expect=build-error -->` marker line and one
  * `text output` fence holding lines bob prints when the scaffold fails to build.
  * `packages/api-probe/reference-project/README.md` is the contributor recipe.
@@ -73,6 +74,11 @@ export interface RuntimeProof extends ProofBase {
    * once the proof's frames have passed, under `REFERENCE_IMG_DIR`.
    */
   readonly shot?: string;
+  /**
+   * Whether the engine boots with `display.high_dpi = 1`, so the window has
+   * as many pixels per point as the display scale, instead of the project's 0.
+   */
+  readonly highDpi: boolean;
   readonly scripts: readonly ReferenceScript[];
   /** The output fence's lines, as the engine must print them. */
   readonly output: readonly string[];
@@ -168,10 +174,12 @@ interface Draft {
   readonly expect: ProofExpect;
   readonly frames: number;
   readonly shot: string | undefined;
+  readonly highDpi: boolean;
   readonly scripts: ReferenceScript[];
 }
 
 const BUILD_ERROR = "build-error";
+const HIGH_DPI = "high-dpi";
 
 /**
  * Every proof on the page of the series article whose route slug is `article`,
@@ -188,7 +196,7 @@ export function referenceProofs(article: string, page: string): ReferenceProof[]
     if (!match) {
       return fail(
         line,
-        `proof marker must read "<!-- proof: <article>/<name>[ frames=<n>][ shot=<name>.png] -->" or "<!-- proof: <article>/<name> expect=build-error -->"`,
+        `proof marker must read "<!-- proof: <article>/<name>[ frames=<n>][ shot=<name>.png][ high-dpi] -->" or "<!-- proof: <article>/<name> expect=build-error -->"`,
       );
     }
     const id = match[1] as string;
@@ -221,8 +229,14 @@ export function referenceProofs(article: string, page: string): ReferenceProof[]
     }
     let frames = DEFAULT_FRAMES;
     let shot: string | undefined;
+    let highDpi = false;
     for (const [key, value] of options) {
       if (key === "expect") continue;
+      if (key === HIGH_DPI) {
+        if (value !== undefined) fail(line, `proof ${id} ${HIGH_DPI} takes no value`);
+        highDpi = true;
+        continue;
+      }
       if (key === "shot") {
         if (value === undefined || !SHOT_RE.test(value)) {
           fail(line, `proof ${id} shot must name a kebab-case <name>.png file`);
@@ -236,7 +250,7 @@ export function referenceProofs(article: string, page: string): ReferenceProof[]
       }
       frames = Number(value);
     }
-    return { article, name, line, expect, frames, shot, scripts: [] };
+    return { article, name, line, expect, frames, shot, highDpi, scripts: [] };
   };
 
   const proofs: ReferenceProof[] = [];
@@ -337,6 +351,7 @@ export function referenceProofs(article: string, page: string): ReferenceProof[]
         expect: "run",
         frames: current.frames,
         ...(current.shot !== undefined ? { shot: current.shot } : {}),
+        highDpi: current.highDpi,
         scripts: current.scripts,
       });
     }

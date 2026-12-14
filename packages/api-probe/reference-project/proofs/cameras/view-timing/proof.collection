@@ -1,0 +1,6 @@
+name: "main"
+instances {
+  id: "camera"
+  prototype: "/proofs/cameras/view-timing/camera.go"
+}
+scale_along_z: 0

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { BobCommandResult } from "../../cli/src/bob-command";
-import { buildProofHolds, parseProofLog } from "./run-reference";
+import { referenceProofs } from "./reference-proofs";
+import { buildProofHolds, parseProofLog, proofLaunchArgs } from "./run-reference";
 
 function bobResult(exitCode: number, output: string | undefined): BobCommandResult {
   return {
@@ -136,5 +137,40 @@ describe("parseProofLog", () => {
       lines: [],
       done: false,
     });
+  });
+});
+
+function markedProof(marker: string) {
+  const page = [
+    `<!-- proof: cameras/zoom${marker} -->`,
+    "",
+    '```ts title="zoom.ts"',
+    'print("zoom");',
+    "```",
+    "",
+    "```lua original",
+    'print("zoom")',
+    "```",
+    "",
+    "```text output",
+    "DEBUG:SCRIPT: zoom",
+    "```",
+    "",
+  ].join("\n");
+  const [proof] = referenceProofs("cameras", page);
+  if (proof === undefined) throw new Error("no proof");
+  return proof;
+}
+
+describe("proofLaunchArgs", () => {
+  test("boots a high-dpi proof's engine with display.high_dpi on", () => {
+    expect(proofLaunchArgs(markedProof(" high-dpi"), "/logs")).toContain(
+      "--config=display.high_dpi=1",
+    );
+  });
+
+  test("leaves display.high_dpi to game.project for a proof without the key", () => {
+    const args = proofLaunchArgs(markedProof(""), "/logs");
+    expect(args.filter((arg) => arg.includes("display.high_dpi"))).toEqual([]);
   });
 });

@@ -1,0 +1,6 @@
+name: "main"
+instances {
+  id: "camera"
+  prototype: "/proofs/cameras/zoom-units/camera.go"
+}
+scale_along_z: 0

@@ -40,6 +40,7 @@ DEBUG:SCRIPT: ...
 ````
 
 - The marker sits on its own line. `<article>` is the article's slug (`messaging` in `01-messaging.md`), `<name>` is kebab-case, an optional ` frames=<n>` (1 to 600, default 10) sets how many frames the run lasts, and an optional ` shot=<name>.png` takes a capture of the engine window (see Shots below).
+- An optional ` high-dpi` (no value) boots that proof's engine with `display.high_dpi = 1`, where the project sets 0, asking for a window with as many pixels per point as the display scale. On macOS the pinned engine's window has that many with either value. Print only values that read the same at any display scale.
 - One or more pairs follow: a `ts title="<script>.ts"` fence (`<script>` in snake_case) and a `lua original` fence directly after it, with only blank lines between, so the docs site shows them as two tabs. Prose may sit between pairs.
 - Exactly one `text output` fence ends the proof. It holds the lines the engine logs on the `DEBUG`, `WARNING` and `ERROR` levels from the `SCRIPT`, `GAMEOBJECT` and `GAMESYS` channels, prefixes kept, in the order they were logged.
 - A proof prints nothing that depends on the machine: no absolute paths, display scale, OS-granted window size, or wall-clock time. Keep its output to frames well before the last one.
