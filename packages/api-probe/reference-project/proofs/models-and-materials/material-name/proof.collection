@@ -1,0 +1,17 @@
+name: "main"
+collection_instances {
+  id: "stage"
+  collection: "/shared/stage.collection"
+}
+embedded_instances {
+  id: "cube"
+  data: "components {\n  id: \"reader\"\n  component: \"/proofs/models-and-materials/material-name/reader.ts.script\"\n}\nembedded_components {\n  id: \"model\"\n  type: \"model\"\n  data: \"mesh: \\\"/builtins/assets/gltf/cube.gltf\\\"\\nname: \\\"{{NAME}}\\\"\\nmaterials {\\n  name: \\\"main\\\"\\n  material: \\\"/shared/cube.material\\\"\\n  textures {\\n    sampler: \\\"tex0\\\"\\n    texture: \\\"/shared/white.png\\\"\\n  }\\n}\\n\"\n}\n"
+}
+instances {
+  id: "reference"
+  prototype: "/shared/cube.go"
+  position {
+    x: 2.0
+  }
+}
+scale_along_z: 0
