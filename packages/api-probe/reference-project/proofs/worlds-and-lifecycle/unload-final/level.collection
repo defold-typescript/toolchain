@@ -1,0 +1,6 @@
+name: "level"
+instances {
+  id: "actor"
+  prototype: "/proofs/worlds-and-lifecycle/unload-final/actor.go"
+}
+scale_along_z: 0
