@@ -130,4 +130,14 @@ describe("keepShot", () => {
     ).toThrow(/shots\/held/);
     expect(readFileSync(dest, "utf8")).toBe("old bytes");
   });
+
+  test("refuses the capture of a run that printed as many lines as its fence, one of them different", () => {
+    const { staged, dest } = files();
+    const run = proofRun({ lines: ["DEBUG:SCRIPT: other"] });
+    expect(run.lines).toHaveLength(proof.output.length);
+    expect(() => keepShot(run, staged, dest)).toThrow(
+      /shots\/held[^\n]*exit 0[^\n]*did not print its output fence/,
+    );
+    expect(readFileSync(dest, "utf8")).toBe("old bytes");
+  });
 });

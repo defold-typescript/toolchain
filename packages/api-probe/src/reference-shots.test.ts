@@ -2,6 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { withBase } from "@defold-typescript/docs-render/base";
 import { REFERENCE_IMG_DIR, REFERENCE_SERIES } from "./reference-proofs";
 import { shotFindings } from "./reference-shots";
 
@@ -12,6 +13,7 @@ const FENCE = "```";
 const FIRST = `${REFERENCE_SERIES}/01-first.md`;
 const SECOND = `${REFERENCE_SERIES}/02-second.md`;
 const ONE = "../img/actual-defold-reference/one.png";
+const ROOT_ONE = "/img/actual-defold-reference/one.png";
 
 function fence(info: string, body: string): string {
   return `${FENCE}${info}\n${body}\n${FENCE}`;
@@ -52,6 +54,18 @@ function writeGuide(articles: Record<string, string>, captures: readonly string[
     for (const name of captures) writeFileSync(join(imgDir, name), "not really a png");
   }
   return dir;
+}
+
+// A call with the deploy base set the way Vite's `define` sets it for the
+// build, cleared afterwards so no other test sees it.
+async function underBase<T>(docsBase: string, run: () => Promise<T>): Promise<T> {
+  const scope = globalThis as { __DOCS_BASE__?: string };
+  scope.__DOCS_BASE__ = docsBase;
+  try {
+    return await run();
+  } finally {
+    delete scope.__DOCS_BASE__;
+  }
 }
 
 describe("shotFindings", () => {
@@ -114,6 +128,67 @@ describe("shotFindings", () => {
         ["one.png"],
       );
       expect(await shotFindings(hinted)).toEqual([]);
+    },
+    RENDER_TIMEOUT_MS,
+  );
+
+  test(
+    "a shot linked only by a root-absolute path is not shown, by reference or direct",
+    async () => {
+      const byReference = writeGuide(
+        {
+          "01-first.md": shotPage(
+            "first/one",
+            "one.png",
+            "![Figure 1. One.][one]",
+            `[one]: ${ROOT_ONE}`,
+          ),
+        },
+        ["one.png"],
+      );
+      expect(await shotFindings(byReference)).toEqual([`${FIRST}: does not show shot one.png`]);
+      const direct = writeGuide(
+        { "01-first.md": shotPage("first/one", "one.png", `![Figure 1. One.](${ROOT_ONE})`) },
+        ["one.png"],
+      );
+      expect(await shotFindings(direct)).toEqual([`${FIRST}: does not show shot one.png`]);
+    },
+    RENDER_TIMEOUT_MS,
+  );
+
+  test(
+    "a shot linked by a relative path written by reference holds",
+    async () => {
+      const dir = writeGuide(
+        {
+          "01-first.md": shotPage(
+            "first/one",
+            "one.png",
+            "![Figure 1. One.][one]",
+            `[one]: ${ONE}`,
+          ),
+        },
+        ["one.png"],
+      );
+      expect(await shotFindings(dir)).toEqual([]);
+    },
+    RENDER_TIMEOUT_MS,
+  );
+
+  test(
+    "leaves the deploy base as it found it",
+    async () => {
+      const dir = writeGuide(
+        { "01-first.md": shotPage("first/one", "one.png", `![Figure 1. One.](${ONE})`) },
+        ["one.png"],
+      );
+      expect(await shotFindings(dir)).toEqual([]);
+      expect(withBase("/x")).toBe("/x");
+      const underOuterBase = await underBase("/toolchain/", async () => [
+        await shotFindings(dir),
+        withBase("/x"),
+      ]);
+      expect(underOuterBase).toEqual([[], "/toolchain/x"]);
     },
     RENDER_TIMEOUT_MS,
   );
