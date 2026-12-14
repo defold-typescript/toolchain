@@ -50,6 +50,20 @@ describe("checkCrossWorldAddresses", () => {
   test("the same literal at a cross-world slot is not reported", () => {
     expect(findingsOf('msg.post("mylevel:/enemy", "hello");\n', worlds(undefined))).toEqual([]);
     expect(findingsOf('msg.url("mylevel:/enemy");\n', worlds(undefined))).toEqual([]);
+    expect(findingsOf('go.exists("mylevel:/enemy");\n', worlds(undefined))).toEqual([]);
+  });
+
+  test("the message names every call the table records as crossing worlds", () => {
+    const crossing = [
+      ...new Set(
+        TABLE.filter((entry) => entry.socketScope === "cross-world").map((entry) => entry.fqn),
+      ),
+    ];
+    expect(crossing.length).toBeGreaterThan(0);
+    const [finding] = findingsOf('go.get_position("mylevel:/enemy");\n', worlds(undefined));
+    for (const fqn of crossing) {
+      expect(finding?.message).toContain(`\`${fqn}\``);
+    }
   });
 
   test("a socket matching the caller's own world is not reported", () => {

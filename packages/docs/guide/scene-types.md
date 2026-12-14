@@ -171,7 +171,9 @@ A world-qualified address only works where the engine crosses worlds for you.
 `mylevel:/enemy`; every `go.*` call that resolves an instance or component
 handle — `go.get_position`, `go.set_parent`, `go.animate`, `go.get`/`go.set` —
 resolves inside the world its own script runs in, so a socket-qualified literal
-there names an object it can never reach. [`build`](./build.md) and
+there names an object it can never reach. `go.exists` is the exception: the
+engine looks its URL up in the world the socket names, so `build` and `watch`
+accept `go.exists("mylevel:/enemy")` there. [`build`](./build.md) and
 [`watch`](./watch.md) report exactly that case: an address naming a foreign
 socket at a slot that stays in the caller's world, with the socket it named and
 the world the script actually runs in.
@@ -183,7 +185,7 @@ grammar is `[socket:][path][#fragment]` with both halves optional, so
 is a bare path, because the leading `/` closes the address's head first.
 
 The boundary is drawn on the side of silence. Nothing is reported for a
-`msg.post`/`msg.url` slot, for an address that names no socket at all — a bare
+`msg.post`, `msg.url` or `go.exists` slot, for an address that names no socket at all — a bare
 `/path`, a relative `id` or `sub/id`, a lone `#fragment`, each of which
 continues the caller's world by construction — for a socket that matches a world
 the script runs in, or for a script whose world could not be resolved at all — a
