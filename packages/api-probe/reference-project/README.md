@@ -46,7 +46,7 @@ DEBUG:SCRIPT: ...
 
 ## Scaffold layout
 
-Each proof has a folder `proofs/<article>/<name>/` holding `proof.collection` and any `.go` files it needs. Script components reference `/proofs/<article>/<name>/<script>.ts.script`, one for each pane of the proof and nothing else. Name the collection `main`, so the URLs the engine logs read like a typical project.
+Each proof has a folder `proofs/<article>/<name>/` holding `proof.collection` and any `.go` files it needs. Script components reference `/proofs/<article>/<name>/<script>.ts.script`, one for each pane of the proof and nothing else. Each pane's script component sits in a file `proof.collection` reaches: the collection itself, an instance's prototype, a sub-collection, or a factory's prototype. The offline check refuses a pane only an unreached file references. Name the collection `main`, so the URLs the engine logs read like a typical project.
 
 The harness writes the panes, appends a `proof_runner` instance (the id is reserved) that ends the run after the proof's frames, and generates `proof_runner/index.collection`, the bootstrap collection whose collection proxies put every proof in the bob build. It then boots the engine into each `proof.collection` in turn.
 

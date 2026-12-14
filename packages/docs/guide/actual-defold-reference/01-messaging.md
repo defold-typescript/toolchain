@@ -106,7 +106,7 @@ DEBUG:SCRIPT: first got the message sent to #
 
 **Post to `"#"` to reach only the calling script.** Post to `"."` only when every component of the object should get the message.
 
-### A message posted from `on_message` arrives in the same frame
+### A message posted from `on_message` can arrive in the same frame
 
 **Looks right:** a message posted while handling another one waits for the next frame.
 
@@ -159,7 +159,7 @@ DEBUG:SCRIPT: hop 2 arrived in frame 1
 DEBUG:SCRIPT: hop 3 arrived in frame 1
 ```
 
-**A reply to a message lands in the same frame, not a frame later.** Do not use a message round trip to wait for the next frame.
+**A reply to a message can arrive in the same frame as the message.** Do not use a message round trip to wait for the next frame.
 
 ### The payload is a copy, in both directions
 

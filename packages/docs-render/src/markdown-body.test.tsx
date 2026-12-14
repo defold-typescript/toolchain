@@ -142,6 +142,41 @@ describe("MarkdownBody", () => {
     expect(host.textContent).toContain("build(a);");
   });
 
+  test("a titled TypeScript fence and its lua original render as one tab group, the TypeScript tab keeping its filename", async () => {
+    const host = await render(
+      '```ts title="chain.ts"\nconst a = 1;\n```\n\n```lua original\nlocal a = 1\n```',
+    );
+    expect(host.querySelectorAll('[role="tablist"]')).toHaveLength(1);
+    expect(
+      [...host.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent?.trim()),
+    ).toEqual(["TypeScript", "Lua"]);
+    const panels = [...host.querySelectorAll('[role="tabpanel"]')];
+    expect(panels).toHaveLength(2);
+    expect(
+      panels.map((panel) => panel.querySelector("figcaption")?.textContent?.trim() ?? null),
+    ).toEqual(["chain.ts", null]);
+    expect(host.textContent).toContain("const a = 1;");
+    expect(host.textContent).toContain("local a = 1");
+  });
+
+  test("a titled variant fence, or a titled fence before a builder fence, stays two captioned blocks", async () => {
+    const loose = async (markdown: string): Promise<(string | null)[]> => {
+      const host = await render(markdown);
+      expect(host.querySelector('[role="tablist"]')).toBeNull();
+      return [...host.querySelectorAll("figure")].map(
+        (figure) => figure.querySelector("figcaption")?.textContent?.trim() ?? null,
+      );
+    };
+    expect(
+      await loose(
+        '```ts\nconst a = 1;\n```\n\n```lua original title="chain.lua"\nlocal a = 1\n```',
+      ),
+    ).toEqual(["TypeScript", "Lua chain.lua"]);
+    expect(
+      await loose('```ts title="m.ts"\nconst a = 1;\n```\n\n```ts builder\nbuild(a);\n```'),
+    ).toEqual(["TypeScript m.ts", "TypeScript"]);
+  });
+
   test("each tab group shows only its selected snippet, and a trigger swaps that group's", async () => {
     const { hast } = await processDocsMarkdown(
       [

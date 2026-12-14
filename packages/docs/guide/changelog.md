@@ -13,11 +13,11 @@ What changed in each published `defold-typescript` toolchain release.
 
 > Summary:
 >
-> - **[Actual Defold Reference](./actual-defold-reference/README.md)**: engine facts proven in both languages.
+> - **[Actual Defold Reference](./actual-defold-reference/README.md)**: engine facts proven in TypeScript and Lua tabs.
 
 ### Improved
 
-- **The [Actual Defold Reference](./actual-defold-reference/README.md) guide series** corrects beliefs about the Defold engine that sound right and are not. Every entry is a script that the toolchain's pinned engine runs in both TypeScript and Lua, printing the console lines the entry shows, and its first article, [Messaging](./actual-defold-reference/01-messaging.md), shows that `msg.post` returns before the message arrives, that `"."` reaches every component of the object, that a payload is copied both ways, and what a receiver deleted that frame, a missing receiver and a post from `init` each get.
+- **The [Actual Defold Reference](./actual-defold-reference/README.md) guide series** corrects beliefs about the Defold engine that sound right and are not, each entry showing its script as a TypeScript tab and a Lua tab that the toolchain's pinned engine runs to print the console lines the entry shows. Its first article, [Messaging](./actual-defold-reference/01-messaging.md), shows that `msg.post` returns before the message arrives, that a reply can arrive in the same frame, that `"."` reaches every component of the object, that a payload is copied both ways, and what a receiver deleted that frame, a missing receiver and a post from `init` each get.
 
 ## v0.76.0
 
