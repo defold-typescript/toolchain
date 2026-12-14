@@ -163,11 +163,11 @@ DEBUG:SCRIPT: /member became hash: [/collection0/member]
 
 **Find a spawned object in that table by its id in the prototype collection, as a hash.**
 
-### An instance in a collection overrides its script properties, not its model's fields
+### An instance in a collection overrides its script properties, not its model's `material`
 
 **Looks right:** a `.go` placed in a collection can override any field of its components, like a model's material.
 
-**Actually:** the collection overrides the script property `speed`, the model's `material` and the model's `create_go_bones`, and bob builds all three. Only `speed` changes.
+**Actually:** the collection overrides the script property `speed`, the model's `material` and the model's `create_go_bones`, and bob builds all three. `speed` changes and `material` does not. A script cannot read `create_go_bones`, so this run does not show whether that override applied.
 
 <!-- proof: what-goes-where/instance-overrides -->
 
@@ -204,17 +204,17 @@ DEBUG:SCRIPT: material is hash: [/builtins/materials/model.materialc]
 DEBUG:SCRIPT: create_go_bones read: false, '/box#model' does not have any property called 'create_go_bones'
 ```
 
-**Only the script property took the override.** The model's two overrides built and were dropped, with nothing in the log.
+**The script property took the override and the model's `material` did not.** The `material` override built and was dropped, with nothing in the log.
 
-### Deleting a parent without `recursive` drops its child at its local position
+### Deleting a root parent without `recursive` drops its child at its local position
 
 **Looks right:** `go.delete` on a parent takes its children with it, or leaves them where they stand.
 
-**Actually:** the child survives with no parent. Its local position becomes its world position, so it jumps from x 11 to x 1.
+**Actually:** the child survives with no parent. `parent` has no parent of its own, so the child's local position becomes its world position: it jumps from x 11 to x 1.
 
 <!-- proof: what-goes-where/delete-parent -->
 
-`parent` sits at x 10 and holds `child` at a local x of 1. `group` holds `member`.
+`parent`, a root object at x 10, holds `child` at a local x of 1. `group`, also a root object, holds `member`.
 
 ```ts title="deleter.ts"
 import { defineScript } from "@defold-typescript/types";
@@ -272,7 +272,7 @@ DEBUG:SCRIPT: child's parent: nil
 DEBUG:SCRIPT: member exists: false
 ```
 
-**Pass `true` as `go.delete`'s second argument to delete the children with the parent.** A child left behind keeps its local position, now measured from the world origin.
+**Pass `true` as `go.delete`'s second argument to delete the children with the parent.** A child that a root parent leaves behind keeps its local position, now measured from the world origin.
 
 ### A spawn has no parent, and `go.set_parent` applies after it returns
 
