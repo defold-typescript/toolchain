@@ -1,7 +1,8 @@
 /**
  * The shot check of the Actual Defold Reference series: each article shows the
- * capture of every shot its proofs take, as the docs site renders the article,
- * and the series image folder holds one PNG per shot and no other. It lives
+ * capture of every shot its proofs take, as the docs site renders the article
+ * under a subpath deploy base, and the series image folder holds one PNG per
+ * shot and no other. It lives
  * apart from `reference-proofs.ts` so the engine runners, which import that
  * module, never load the renderer.
  */
@@ -35,24 +36,38 @@ function eachImageSrc(node: HastNode, visit: (src: string) => void): void {
   for (const child of node.children ?? []) eachImageSrc(child, visit);
 }
 
+// A non-root base is what tells a `src` the renderer rewrote from one written root-absolute.
+const SUBPATH_BASE = "/docs-base/";
+
 /**
  * The shot names (`<name>.png`) whose capture the docs site shows on the guide
  * page at `file` with Markdown `page`: every rendered `img` whose `src`, any `#`
- * hint dropped, sits in the series image folder. An image the site does not
- * render, such as one in an HTML comment or a code fence, is not shown.
+ * hint dropped, sits in the series image folder. The page renders under a
+ * subpath deploy base, so a root-absolute `src` that skips the base is not
+ * shown, and neither is an image the site does not render, such as one in an
+ * HTML comment or a code fence. The base in effect before the call is restored
+ * after it.
  */
 export async function renderedShots(file: string, page: string): Promise<string[]> {
-  const rendered: DocsMarkdown = await processDocsMarkdown(parseFrontmatter(page).body, {
-    routePrefix: "",
-    guidePath: file,
-  });
-  const prefix = withBase(`/${GUIDE_IMG_DIR}/${REFERENCE_SERIES}/`);
-  const names = new Set<string>();
-  eachImageSrc(rendered.hast, (src) => {
-    const path = src.split("#")[0] as string;
-    if (path.startsWith(prefix) && path.endsWith(".png")) names.add(path.slice(prefix.length));
-  });
-  return [...names].sort();
+  const scope = globalThis as { __DOCS_BASE__?: string };
+  const outerBase = scope.__DOCS_BASE__;
+  scope.__DOCS_BASE__ = SUBPATH_BASE;
+  try {
+    const rendered: DocsMarkdown = await processDocsMarkdown(parseFrontmatter(page).body, {
+      routePrefix: "",
+      guidePath: file,
+    });
+    const prefix = withBase(`/${GUIDE_IMG_DIR}/${REFERENCE_SERIES}/`);
+    const names = new Set<string>();
+    eachImageSrc(rendered.hast, (src) => {
+      const path = src.split("#")[0] as string;
+      if (path.startsWith(prefix) && path.endsWith(".png")) names.add(path.slice(prefix.length));
+    });
+    return [...names].sort();
+  } finally {
+    if (outerBase === undefined) delete scope.__DOCS_BASE__;
+    else scope.__DOCS_BASE__ = outerBase;
+  }
 }
 
 /**
