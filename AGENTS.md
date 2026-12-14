@@ -46,7 +46,7 @@ This repo is designed to be driven by AI agents (clankers) as well as humans. Tr
 - Snapshot transpiler output for representative inputs; do not assert on Lua substrings.
 - Browser end-to-end specs use the `*.e2e.ts` suffix so root `bun test` (which auto-discovers `*.test.ts`/`*.spec.ts`) skips them; run them via a package-local opt-in command (docs-site `test:e2e`, Playwright), never in `ci`.
 - Engine end-to-end probes run with `bun run --cwd packages/api-probe test:probe` (Java, a display, and network access to the Defold archive and build server) and are not part of `ci`; `test:probe:native-import` runs the native-extension import probe the same way. `.github/workflows/runtime-probe.yml` runs `test:probe` weekly on macOS, and `scripts/release.ts` tags only after a green run of it on the tagged commit (`--skip-probe-check` bypasses that).
-- `bun run --cwd packages/api-probe test:probe:reference` runs every proof of the Actual Defold Reference guide series in the engine, both panes, in the same workflow; a red means the claim is wrong for the engine, so the entry's prose and output are rewritten together, never the output alone, and new articles follow [`packages/api-probe/reference-project/README.md`](packages/api-probe/reference-project/README.md).
+- `bun run --cwd packages/api-probe test:probe:reference` runs every proof of the Actual Defold Reference guide series in the same workflow, a runtime proof in the engine with both panes and a build proof through bob; a red means the claim is wrong for the engine, so the entry's prose and output are rewritten together, never the output alone, and new articles follow [`packages/api-probe/reference-project/README.md`](packages/api-probe/reference-project/README.md).
 
 ## Agent runbooks
 

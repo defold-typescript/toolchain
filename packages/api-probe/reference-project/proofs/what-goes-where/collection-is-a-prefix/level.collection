@@ -1,0 +1,6 @@
+name: "level"
+instances {
+  id: "hero"
+  prototype: "/proofs/what-goes-where/collection-is-a-prefix/hero.go"
+}
+scale_along_z: 0

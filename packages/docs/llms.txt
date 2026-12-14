@@ -41,6 +41,7 @@ Only guide pages are inlined into `llms-full.txt`; pages marked `llms-full: fals
 - [Learn entity systems](guide/entity-systems-tutorial.md)
 - [Actual Defold Reference](guide/actual-defold-reference/README.md)
 - [Messaging](guide/actual-defold-reference/01-messaging.md)
+- [What goes where](guide/actual-defold-reference/02-what-goes-where.md)
 - [TypeScript vs Lua](guide/typescript-vs-lua.md)
 - [TypeScript gotchas](guide/typescript-gotchas.md)
 - [Data structures](guide/data-structures.md)

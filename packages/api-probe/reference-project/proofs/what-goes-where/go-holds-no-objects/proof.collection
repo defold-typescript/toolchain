@@ -1,0 +1,6 @@
+name: "main"
+instances {
+  id: "holder"
+  prototype: "/proofs/what-goes-where/go-holds-no-objects/holder.go"
+}
+scale_along_z: 0
