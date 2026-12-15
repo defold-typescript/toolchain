@@ -3066,9 +3066,9 @@ describe("overload added/removed summary", () => {
     };
   };
 
-  test("b2d.get_world renders one signature with one Signature changed line", async () => {
-    const page = pageOf("b2d");
-    const { headings, block, changed, arrived } = await revised(page, "b2d.get_world");
+  test("json.encode renders one signature with one Signature changed line", async () => {
+    const page = pageOf("json");
+    const { headings, block, changed, arrived } = await revised(page, "json.encode");
     expect(headings).toHaveLength(1);
     const headingLine = headings[0] ? toHtml(headings[0]) : "";
     expect(headingLine).not.toContain("api-overload-count");
@@ -3076,20 +3076,21 @@ describe("overload added/removed summary", () => {
     expect(block.nodes.flatMap((node) => hastByClass(node, "api-overloads"))).toEqual([]);
     expect(blockText(block)).not.toMatch(SUMMARY);
     expect(changed).toHaveLength(1);
+    const before = "(tbl: PlainTable, options?: { encode_empty_table_as_object?: string })";
     expect(changed[0]?.text).toStartWith(
-      `Signature changed in Defold ${arrived} — before: (): Opaque<"b2World">`,
+      `Signature changed in Defold ${arrived} — before: ${before}`,
     );
     expect(changed[0]?.html).toStartWith(
-      `Signature changed in Defold ${arrived} — before: <code>${escaped('(): Opaque<"b2World">')}</code>`,
+      `Signature changed in Defold ${arrived} — before: <code>${escaped(before)}</code>`,
     );
   });
 
-  test("b2d.get_world reads its whole revision chain's availability", async () => {
-    const page = pageOf("b2d");
+  test("json.encode reads its whole revision chain's availability", async () => {
+    const page = pageOf("json");
     const axis = (page.availability?.versions ?? []).map(bareId);
     const newest = page.availability?.versions[0] ?? "";
     const rows = apiModuleSymbols(page, page.translations, page.signatures).filter(
-      (s) => s.name === "b2d.get_world",
+      (s) => s.name === "json.encode",
     );
     const current = rows.find((s) => s.availability?.availableIn.includes(newest));
     expect(current?.availability).toBeDefined();
@@ -3097,7 +3098,7 @@ describe("overload added/removed summary", () => {
       ? availabilityItems(current.availability, page.availability).map((i) => i.label)
       : [];
     expect(newestOnly.length).toBeGreaterThan(0);
-    const { headings, block } = await revised(page, "b2d.get_world");
+    const { headings, block } = await revised(page, "json.encode");
     const listed = lists(block.nodes).flat();
     for (const label of newestOnly) expect(listed).not.toContain(label);
 

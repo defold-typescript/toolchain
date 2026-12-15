@@ -187,16 +187,18 @@ describe("memberAnchors", () => {
   });
 
   test("a function whose signature changed anchors at its current signature", () => {
-    const b2d = canonicalApiPages(REAL_TYPES_DIR).find((p) => p.namespace === "b2d");
-    if (!b2d) throw new Error("no canonical b2d page");
-    const newest = b2d.availability?.versions[0];
-    const current = apiModuleSymbols(b2d, b2d.translations, b2d.signatures).filter(
-      (s) => s.name === "b2d.get_world" && s.availability?.availableIn.includes(newest ?? ""),
+    const json = canonicalApiPages(REAL_TYPES_DIR).find((p) => p.namespace === "json");
+    if (!json) throw new Error("no canonical json page");
+    const newest = json.availability?.versions[0];
+    const revisions = apiModuleSymbols(json, json.translations, json.signatures).filter(
+      (s) => s.name === "json.decode",
     );
+    expect(revisions.length).toBeGreaterThan(1);
+    const current = revisions.filter((s) => s.availability?.availableIn.includes(newest ?? ""));
     expect(current).toHaveLength(1);
     const slug = slugify(current[0]?.signature ?? "");
-    expect(memberAnchors(b2d).get("function:b2d.get_world")).toBe(slug);
-    expect(buildSymbolIndex([b2d])["b2d.get_world"]?.route.endsWith(`#${slug}`)).toBe(true);
+    expect(memberAnchors(json).get("function:json.decode")).toBe(slug);
+    expect(buildSymbolIndex([json])["json.decode"]?.route.endsWith(`#${slug}`)).toBe(true);
   });
 });
 

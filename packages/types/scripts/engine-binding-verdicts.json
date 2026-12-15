@@ -167,6 +167,12 @@
     "extracted": "required",
     "declared": "optional"
   },
+  "*:collectionproxy.set_collection:return-nil:2": {
+    "verdict": "accepted",
+    "reason": "CollectionProxy_SetCollection pushes nil at position 2 in its SET_COLLECTION_PATH_RESULT_OK case; the extractor replays switch cases in sequence and reads the last case's number",
+    "extracted": "non-nil",
+    "declared": "nil"
+  },
   "*:go.animate:manual:4": {
     "verdict": "manual",
     "reason": "lua_type switch",
@@ -250,6 +256,12 @@
     "reason": "lua_type switch",
     "extracted": "lua_type switch",
     "declared": "function"
+  },
+  "*:json.encode:return-nil:1": {
+    "verdict": "accepted",
+    "reason": "the lua_pushnil arm runs only when LuaToJson returns 0, and its encoder raises on failure and returns 1 otherwise: EncodeJson (script_json_encode.cpp) on 1.14.2, and on older targets lua_cjson_encode (luacjson/lua_cjson.c), which runs in protected mode so DefoldError raises",
+    "extracted": "nil",
+    "declared": "non-nil"
   },
   "*:msg.post:too-loose:3": {
     "verdict": "accepted",
@@ -370,6 +382,12 @@
     "reason": "the legacy (name, table) form moves the table to argument 2 through a reassigned index; the overloads declare both forms",
     "extracted": "optional",
     "declared": "required"
+  },
+  "*:render.render_target:return-kind:1": {
+    "verdict": "accepted",
+    "reason": "pushes the render target's asset handle as a number; render-overloads.d.ts brands it Opaque<\"render_target\"> so only render-target slots take it",
+    "extracted": "number",
+    "declared": "userdata"
   },
   "*:render.render_target:too-loose:1": {
     "verdict": "accepted",
@@ -520,6 +538,24 @@
     "reason": "bound, but this target's ref-doc does not document it (a deprecated or internal function); the declarations cover the documented API",
     "extracted": "bound",
     "declared": "absent"
+  },
+  "*:sys.get_config_boolean:return-nil:1": {
+    "verdict": "accepted",
+    "reason": "pushes nil only when GetConfigFile finds no config file on the script context; the declaration follows the reference, which returns the value, the default or its zero value",
+    "extracted": "nil",
+    "declared": "non-nil"
+  },
+  "*:sys.get_config_int:return-nil:1": {
+    "verdict": "accepted",
+    "reason": "pushes nil only when GetConfigFile finds no config file on the script context; the declaration follows the reference, which returns the value, the default or its zero value",
+    "extracted": "nil",
+    "declared": "non-nil"
+  },
+  "*:sys.get_config_number:return-nil:1": {
+    "verdict": "accepted",
+    "reason": "pushes nil only when GetConfigFile finds no config file on the script context; the declaration follows the reference, which returns the value, the default or its zero value",
+    "extracted": "nil",
+    "declared": "non-nil"
   },
   "*:sys.set_engine_throttle:arity": {
     "verdict": "accepted",

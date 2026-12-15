@@ -40,9 +40,6 @@ export type MismatchRule =
   | "field-unread"
   | "field-undeclared"
   | "return-count"
-  // Only the extension binding oracle (`packages/cli/scripts/`) compares
-  // return kinds or whether a return position may be nil; `diffFunction`
-  // compares return counts alone.
   | "return-kind"
   | "return-nil"
   | "missing-binding"
@@ -220,6 +217,66 @@ export function diffFunction(binding: BindingFunction, declared: DeclaredFunctio
       declared: declared.returnCounts.join("|"),
     });
   }
+  out.push(...returnKindMismatches(binding, declared));
+  out.push(...returnNilMismatches(binding, declared));
+  return out;
+}
+
+function returnKindsText(kinds: readonly string[]): string {
+  return kinds.length === 0 ? "nil" : kinds.join("|");
+}
+
+// Each return position where the binding pushes a non-nil kind and the
+// declaration gives that position other kinds, nil removed on both sides. A
+// position past the declared ones is the return count's finding, not this one.
+export function returnKindMismatches(
+  binding: BindingFunction,
+  declared: DeclaredFunction,
+): Mismatch[] {
+  if (binding.returns.count === "dynamic") return [];
+  const out: Mismatch[] = [];
+  binding.returns.kinds.forEach((kinds, i) => {
+    const pushed: string[] = [...new Set(kinds.filter((kind) => kind !== "nil"))].sort();
+    const slot = declared.returnSlots[i];
+    if (pushed.length === 0 || slot === undefined) return;
+    if (slot !== "any" && slot.length === pushed.length && slot.every((k) => pushed.includes(k))) {
+      return;
+    }
+    out.push({
+      name: declared.name,
+      rule: "return-kind",
+      slot: String(i + 1),
+      extracted: pushed.join("|"),
+      declared: slot === "any" ? "any" : returnKindsText(slot),
+    });
+  });
+  return out;
+}
+
+// Each return position where the binding may push nil and the declaration
+// gives it no nil member, or the other way round. A position the extractor
+// leaves untracked, one the declaration leaves any, and one past the declared
+// returns are not compared.
+export function returnNilMismatches(
+  binding: BindingFunction,
+  declared: DeclaredFunction,
+): Mismatch[] {
+  if (binding.returns.count === "dynamic") return [];
+  const out: Mismatch[] = [];
+  binding.returns.kinds.forEach((kinds, i) => {
+    const slot = declared.returnSlots[i];
+    if (kinds.length === 0 || slot === undefined || slot === "any") return;
+    const pushesNil = kinds.includes("nil");
+    const declaresNil = declared.returnNil[i] === true;
+    if (pushesNil === declaresNil) return;
+    out.push({
+      name: declared.name,
+      rule: "return-nil",
+      slot: String(i + 1),
+      extracted: pushesNil ? "nil" : "non-nil",
+      declared: declaresNil ? "nil" : "non-nil",
+    });
+  });
   return out;
 }
 

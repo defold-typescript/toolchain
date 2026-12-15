@@ -170,16 +170,7 @@
         "name": "b2d.body.get_name",
         "signature": "[{\"types\":[\"Opaque<\\\"b2Body\\\">\"],\"isOptional\":false}]->[{\"types\":[\"nil\",\"string\"],\"isOptional\":false}]"
       },
-      "availableIn": ["1.14.2", "1.14.1", "1.14.0", "1.13.2"]
-    },
-    {
-      "identity": {
-        "namespace": "b2d.body",
-        "kind": "FUNCTION",
-        "name": "b2d.body.get_name",
-        "signature": "[{\"types\":[\"Opaque<\\\"b2Body\\\">\"],\"isOptional\":false}]->[{\"types\":[\"string\"],\"isOptional\":false}]"
-      },
-      "availableIn": ["1.13.1", "1.13.0"]
+      "availableIn": ["1.14.2", "1.14.1", "1.14.0", "1.13.2", "1.13.1", "1.13.0"]
     },
     {
       "identity": {
@@ -188,16 +179,7 @@
         "name": "b2d.body.get_next",
         "signature": "[{\"types\":[\"Opaque<\\\"b2Body\\\">\"],\"isOptional\":false}]->[{\"types\":[\"Opaque<\\\"b2Body\\\">\",\"nil\"],\"isOptional\":false}]"
       },
-      "availableIn": ["1.14.2", "1.14.1", "1.14.0", "1.13.2"]
-    },
-    {
-      "identity": {
-        "namespace": "b2d.body",
-        "kind": "FUNCTION",
-        "name": "b2d.body.get_next",
-        "signature": "[{\"types\":[\"Opaque<\\\"b2Body\\\">\"],\"isOptional\":false}]->[{\"types\":[\"Opaque<\\\"b2Body\\\">\"],\"isOptional\":false}]"
-      },
-      "availableIn": ["1.13.1", "1.13.0"]
+      "availableIn": ["1.14.2", "1.14.1", "1.14.0", "1.13.2", "1.13.1", "1.13.0"]
     },
     {
       "identity": {
@@ -2475,24 +2457,6 @@
         "signature": "[]->[{\"types\":[\"table\"],\"isOptional\":false}]"
       },
       "availableIn": ["1.14.2", "1.14.1", "1.14.0", "1.13.2", "1.13.1", "1.13.0"]
-    },
-    {
-      "identity": {
-        "namespace": "b2d",
-        "kind": "FUNCTION",
-        "name": "b2d.get_world",
-        "signature": "[]->[{\"types\":[\"Opaque<\\\"b2World\\\">\",\"nil\"],\"isOptional\":false}]"
-      },
-      "availableIn": ["1.14.2", "1.14.1", "1.14.0", "1.13.2"]
-    },
-    {
-      "identity": {
-        "namespace": "b2d",
-        "kind": "FUNCTION",
-        "name": "b2d.get_world",
-        "signature": "[]->[{\"types\":[\"Opaque<\\\"b2World\\\">\"],\"isOptional\":false}]"
-      },
-      "availableIn": ["1.13.1", "1.13.0", "1.12.4"]
     },
     {
       "identity": {

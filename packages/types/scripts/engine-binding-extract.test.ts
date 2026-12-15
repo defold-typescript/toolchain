@@ -751,6 +751,141 @@ describe("returns", () => {
     }
   });
 
+  // The returns of each `Probe_<Name>` function in `source`, registered under
+  // `probe` by the snake_case of its name.
+  const probeReturns = (source: string, names: readonly string[]) => {
+    const dir = mkdtempSync(join(tmpdir(), "raise-returns-"));
+    try {
+      const entries = names.map((name) => {
+        const cName = name.replace(/(^|_)([a-z])/g, (_, __, c: string) => c.toUpperCase());
+        return `{"${name}", Probe_${cName}},`;
+      });
+      writeFileSync(
+        join(dir, "probe_script.cpp"),
+        `${source}
+        static const luaL_reg PROBE_FUNCTIONS[] = {
+          ${entries.join("\n          ")}
+          {0, 0}
+        };
+        void ScriptProbeRegister(lua_State* L) {
+          luaL_register(L, "probe", PROBE_FUNCTIONS);
+          lua_pop(L, 1);
+        }`,
+      );
+      const returns = new Map(extractBindings(dir).functions.map((f) => [f.name, f.returns]));
+      expect([...returns.keys()].sort()).toEqual([...names].sort());
+      return (name: string) => {
+        const found = returns.get(name) as BindingFunction["returns"];
+        return { count: found.count, kinds: sortedKinds(found), manual: found.manual };
+      };
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+
+  test("a statement-form raise ends the path that decides it", () => {
+    const read = probeReturns(
+      `static int Probe_ElseRaise(lua_State* L) {
+          size_t n = 0;
+          const char* s = luaL_checklstring(L, 1, &n);
+          int r = luaL_checknumber(L, 2);
+          if (r == 0) { lua_pushlstring(L, s, n); return 1; } else { luaL_error(L, "x"); return 0; }
+        }
+        static int Probe_RaiseThenFree(lua_State* L) {
+          bool ok = luaL_checknumber(L, 1) > 0;
+          char* m = Message(ok);
+          if (!ok) { luaL_error(L, "%s", m); free(m); return 0; }
+          lua_pushstring(L, m);
+          return 1;
+        }
+        static int Probe_DeadTail(lua_State* L) {
+          int r = luaL_checknumber(L, 1);
+          if (r == 0) { lua_pushstring(L, "s"); return 1; } else { luaL_error(L, "x"); return 0; }
+          assert(0);
+          return 0;
+        }`,
+      ["else_raise", "raise_then_free", "dead_tail"],
+    );
+    for (const name of ["else_raise", "raise_then_free", "dead_tail"]) {
+      expect(read(name)).toEqual({ count: 1, kinds: [["string"]], manual: undefined });
+    }
+  });
+
+  test("a raise no path decides, or one inside a helper, never ends the walk", () => {
+    const read = probeReturns(
+      `static void CheckIndex(lua_State* L, int i) { if (lua_isnil(L, i)) { luaL_error(L, "x"); } }
+        static int Probe_HelperRaise(lua_State* L) {
+          CheckIndex(L, 1);
+          lua_pushnumber(L, 1);
+          return 1;
+        }
+        static int Probe_UndecidedRaise(lua_State* L) {
+          int top = lua_gettop(L);
+          const char* s = luaL_checkstring(L, 1);
+          if (top == 0) { luaL_error(L, "x"); }
+          lua_pushstring(L, s);
+          return 1;
+        }
+        static int Probe_UndecidedOnPath(lua_State* L) {
+          int top = lua_gettop(L);
+          bool c = luaL_checknumber(L, 1) > 0;
+          if (top == 0) { luaL_error(L, "x"); }
+          if (c) { lua_pushstring(L, "s"); return 1; }
+          lua_pushnumber(L, 2);
+          return 1;
+        }`,
+      ["helper_raise", "undecided_raise", "undecided_on_path"],
+    );
+    expect(read("helper_raise")).toEqual({ count: 1, kinds: [["number"]], manual: undefined });
+    expect(read("undecided_raise")).toEqual({ count: 1, kinds: [["string"]], manual: undefined });
+    expect(read("undecided_on_path")).toEqual({
+      count: 1,
+      kinds: [["number", "string"]],
+      manual: undefined,
+    });
+  });
+
+  test("past the branch-key cap a guarded raise leaves the later returns counted", () => {
+    const flagReturns = Array.from(
+      { length: MAX_BRANCH_KEYS + 1 },
+      (_, i) => `if (flags & ${1 << i}) { lua_pushboolean(L, 1); return 1; }`,
+    ).join("\n          ");
+    const read = probeReturns(
+      `static int Probe_Unfiltered(lua_State* L) {
+          int flags = luaL_checknumber(L, 1);
+          bool bad = luaL_checknumber(L, 2) > 0;
+          ${flagReturns}
+          if (bad) { luaL_error(L, "x"); }
+          lua_pushnumber(L, 1);
+          return 1;
+        }`,
+      ["unfiltered"],
+    );
+    expect(read("unfiltered")).toEqual({
+      count: 1,
+      kinds: [["boolean", "number"]],
+      manual: undefined,
+    });
+  });
+
+  test("the vendored html5 and zlib bindings return their string or raise", () => {
+    const latest = readBindingsForTarget("defold-1.14.2").functions;
+    for (const [namespace, name] of [
+      ["html5", "run"],
+      ["zlib", "deflate"],
+      ["zlib", "inflate"],
+    ]) {
+      const found = latest.filter((f) => f.namespace === namespace && f.name === name);
+      expect(found).toHaveLength(1);
+      const { count, kinds } = (found[0] as BindingFunction).returns;
+      expect({ fn: `${namespace}.${name}`, count, kinds }).toEqual({
+        fn: `${namespace}.${name}`,
+        count: 1,
+        kinds: [["string"]],
+      });
+    }
+  });
+
   test("imgui's value-or-nil returns read per branch in the vendored C++", () => {
     const imgui = extractBindings(
       join(
