@@ -218,9 +218,7 @@ describe("shotFindings", () => {
         { "01-first.md": shotPage("first/one", "one.png", `![Figure 1. One.](${ONE})`) },
         [],
       );
-      expect(await shotFindings(dir)).toEqual([
-        "one.png: no capture in img/defold-gotchas",
-      ]);
+      expect(await shotFindings(dir)).toEqual(["one.png: no capture in img/defold-gotchas"]);
     },
     RENDER_TIMEOUT_MS,
   );
