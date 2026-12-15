@@ -4,11 +4,14 @@ import {
   type DocsMarkdown,
   processDocsMarkdown,
 } from "@defold-typescript/docs-render/docs-markdown";
+import { deriveGuideMeta } from "@defold-typescript/docs-render/guide-meta";
 
 export interface Guide {
   slug: string;
   route: string;
   title: string;
+  /** The lead paragraph's first sentence, as inline Markdown: the guide's card text. */
+  summary?: string;
   markdown: string;
 }
 
@@ -21,7 +24,8 @@ export function guides(dir: string = join(process.cwd(), "guides")): Guide[] {
       const title = /^#\s+(.+?)\s*$/m.exec(markdown)?.[1];
       if (title === undefined) throw new Error(`guide ${file} has no # heading`);
       const slug = file.replace(/\.md$/, "");
-      return { slug, route: `/guides/${slug}`, title, markdown };
+      const { summary } = deriveGuideMeta(markdown);
+      return { slug, route: `/guides/${slug}`, title, ...(summary ? { summary } : {}), markdown };
     });
 }
 

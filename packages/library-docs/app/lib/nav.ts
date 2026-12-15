@@ -70,7 +70,7 @@ export interface LibraryListing extends LibraryOrigin {
   portal?: { id: string; url: string };
 }
 
-/** One upstream repo: its `modules` render as namespace leaves under a route-less repo header. */
+/** One upstream repo: its `modules` render as namespace leaves under a repo folder that opens its own page. */
 export interface LibraryGroup {
   repo: string;
   label: string;
@@ -120,8 +120,25 @@ function toNavLink(label: string, route: string): NavLink {
   return { label: stripBackticks(label), labelHtml: renderNavLabel(label), route };
 }
 
-function toNavGroup(label: string, children: NavLink[]): NavLink {
-  return { label, labelHtml: renderNavLabel(label), children };
+function toNavGroup(label: string, children: NavLink[], route: string): NavLink {
+  return { label, labelHtml: renderNavLabel(label), children, route };
+}
+
+/** The page the sidebar's Guides folder opens: a card per guide. */
+export const GUIDES_ROUTE = "/guides";
+
+/** The page an owner's sidebar folder opens: a card per library the owner publishes. */
+export function ownerFolderRoute(owner: string): string {
+  return `/libraries/${owner.toLowerCase()}`;
+}
+
+/**
+ * The page a repo's sidebar folder opens: a card per module. It takes the
+ * `<host>/<owner>/<repo>` of a module's `/api/<host>/<owner>/<repo>/<namespace>`
+ * route, the address a library with no typed API has its own page at.
+ */
+export function repoFolderRoute(moduleRoute: string): string {
+  return `/libraries/${moduleRoute.split("/").slice(2, 5).join("/")}`;
 }
 
 // The site's one category: the guides, then every library, owner first. Official
@@ -136,7 +153,7 @@ export function buildNav(
       owner.libraries.map((lib) => {
         // A row that reaches a module page takes the accent, matching the
         // segment the page's own heading accents; the owner and repo rows above
-        // it only group, so they stay muted. Its tooltip is the full path the
+        // it open pages of cards, so they stay muted. Its tooltip is the full path the
         // page titles itself with, so a row whose label omits a segment — a
         // collapsed repo row, or a namespace row read out of its owner's
         // context — still shows the whole lineage on hover.
@@ -158,8 +175,10 @@ export function buildNav(
         return toNavGroup(
           lib.label,
           lib.modules.map(({ label, route }) => moduleLink(label, label, route)),
+          repoFolderRoute(lib.modules[0]?.route ?? ""),
         );
       }),
+      ownerFolderRoute(owner.owner),
     );
     if (!owner.official) return group;
     return {
@@ -170,6 +189,7 @@ export function buildNav(
   const guideGroup = toNavGroup(
     "Guides",
     guides.map(({ title, route }) => toNavLink(title, route)),
+    GUIDES_ROUTE,
   );
   return [
     { id: "libraries", label: "Libraries", route: "/", links: [guideGroup, ...libraryLinks] },

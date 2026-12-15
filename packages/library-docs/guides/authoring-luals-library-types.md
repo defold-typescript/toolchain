@@ -17,6 +17,7 @@ library's files and its artifacts. There is no
 pipeline source to touch — the same front-end that produces the druid types
 produces yours.
 
+> [!NOTE]
 > This page is for **library-type authors**. Library data lives in the
 > [toolchain repo](https://github.com/defold-typescript/toolchain) under
 > `packages/library-types/data/`, so you add or change a library with a pull request

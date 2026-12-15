@@ -1,4 +1,4 @@
-import { renderCardSummary } from "../../app/lib/card-summary";
+import { renderCardSummary } from "./card-summary";
 
 // Inline markdown from the repo's own guide sources, rendered with links
 // flattened so it can sit inside a card's own link.

@@ -14,6 +14,7 @@ a different job: the generation commands are the easy half, and the couplings
 that move with the pin are the half that is not discoverable from the sync
 scripts.
 
+> [!NOTE]
 > This page is for maintainers of the library data in the
 > [toolchain repo](https://github.com/defold-typescript/toolchain), changed by pull
 > requests there. Consuming a

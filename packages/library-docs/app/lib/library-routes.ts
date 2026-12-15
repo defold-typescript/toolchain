@@ -12,11 +12,15 @@ import type { LibraryDirs } from "./api-surface-loader";
 import { guides, processGuide } from "./guides";
 import { listingPageMarkdown } from "./listing-page";
 import {
+  type LibraryGroup,
   type LibraryListing,
+  type LibraryOwnerGroup,
   libraryLineage,
   libraryOwnerGroups,
   libraryPathSegments,
   OFFICIAL_NOTE,
+  ownerFolderRoute,
+  repoFolderRoute,
 } from "./nav";
 import { LIBRARY_API_KIND_SENTENCE, NO_TYPED_API_ICON } from "./no-typed-api-icon";
 
@@ -53,6 +57,10 @@ export interface LibraryStaticPaths {
   api: [string, string, string, string][];
   /** `/libraries/<host>/<owner>/<repo>`: one per library with no typed API. */
   listings: [string, string, string][];
+  /** `/libraries/<host>/<owner>/<repo>`: one per repo folder, a repo with several modules. */
+  repos: [string, string, string][];
+  /** `/libraries/<owner>`: one per owner folder. */
+  owners: string[];
   /** `/guides/<slug>`. */
   guides: string[];
 }
@@ -116,6 +124,7 @@ export function libraryPathHtml(owner: string, repo: string, namespace: string):
 const routeSegments = (route: string): string[] => route.split("/").slice(2);
 
 export function libraryStaticPaths(dirs?: LibraryDirs, guideDir?: string): LibraryStaticPaths {
+  const folders = libraryFolderPages(dirs);
   return {
     api: apiPages(dirs).map((page) => {
       const [host = "", owner = "", repo = "", namespace = ""] = routeSegments(page.route);
@@ -125,6 +134,11 @@ export function libraryStaticPaths(dirs?: LibraryDirs, guideDir?: string): Libra
       const [host = "", owner = "", repo = ""] = routeSegments(listing.route);
       return [host, owner, repo];
     }),
+    repos: folders.repos.map((folder) => {
+      const [host = "", owner = "", repo = ""] = routeSegments(folder.route);
+      return [host, owner, repo];
+    }),
+    owners: folders.owners.map((folder) => routeSegments(folder.route)[0] ?? ""),
     guides: guides(guideDir).map((guide) => guide.slug),
   };
 }
@@ -222,47 +236,117 @@ function listingCardDescription(listing: LibraryListing): string {
 const withDescription = (card: LibraryIndexCard, description: string): LibraryIndexCard =>
   description ? { ...card, description } : card;
 
-/**
- * The Libraries index: one section per owner, in the sidebar's order, each card
- * titled `repo/namespace` since the owner heads its section. A library with no
- * typed API is one card, marked with the no-typed-API icon, linking its own page.
- * The cards come from the same `libraryOwnerGroups` merge the sidebar reads, so
- * the index and the tree cannot disagree about where a library sits.
- */
-export function libraryIndexSections(dirs?: LibraryDirs): LibraryIndex {
+// One owner's libraries, each with the cards it contributes, and the typed
+// library pages behind them: the index, the owner folders and the repo folders
+// all read this one walk of the `libraryOwnerGroups` merge the sidebar reads, so
+// none of them can disagree with the tree about where a library sits.
+interface OwnerCards {
+  owner: LibraryOwnerGroup;
+  libraries: { library: LibraryGroup; pages: ApiPage[]; cards: LibraryIndexCard[] }[];
+}
+
+function ownerCards(dirs?: LibraryDirs): OwnerCards[] {
   const libraryPages = apiPages(dirs).filter((page) => page.category === "library");
   const listings = untypedListings(dirs);
   const byNamespace = new Map(libraryPages.map((page) => [page.namespace, page]));
   const listingByRoute = new Map(listings.map((listing) => [listing.route, listing]));
-  let namespaceCount = 0;
-  const sections = libraryOwnerGroups(
+  return libraryOwnerGroups(
     libraryPages.map((page) => ({ namespace: page.namespace, route: page.route })),
     libraryOrigins(dirs),
     listings,
-  ).map(
-    (owner): LibraryIndexSection => ({
-      label: owner.label,
-      ...(owner.official ? { note: OFFICIAL_NOTE } : {}),
-      cards: owner.libraries.flatMap((library): LibraryIndexCard[] => {
-        const listing = library.listing && listingByRoute.get(library.listing.route);
-        if (listing) {
-          const titleHtml = `${libraryPathHtml("", library.label, "")} ${NO_TYPED_API_ICON}`;
-          return [
+  ).map((owner) => ({
+    owner,
+    libraries: owner.libraries.map((library) => {
+      const listing = library.listing && listingByRoute.get(library.listing.route);
+      if (listing) {
+        const titleHtml = `${libraryPathHtml("", library.label, "")} ${NO_TYPED_API_ICON}`;
+        return {
+          library,
+          pages: [],
+          cards: [
             withDescription({ href: listing.route, titleHtml }, listingCardDescription(listing)),
-          ];
-        }
-        const pages = library.modules
-          .map((module) => byNamespace.get(module.label))
-          .filter((page): page is ApiPage => page !== undefined);
-        namespaceCount += pages.length;
-        return pages.map((page) =>
-          withDescription(
-            { href: page.route, titleHtml: libraryPathHtml("", library.label, page.namespace) },
-            stripPlatformMarkers(htmlToDocText(apiPageCardDescription(page))),
-          ),
-        );
-      }),
+          ],
+        };
+      }
+      const pages = library.modules
+        .map((module) => byNamespace.get(module.label))
+        .filter((page): page is ApiPage => page !== undefined);
+      return {
+        library,
+        pages,
+        cards: pages.map((page) => moduleCard(page, library.label)),
+      };
     }),
+  }));
+}
+
+// A typed library page's card, titled with the path below what its page heads:
+// `repo/namespace` under an owner, the bare namespace under its repo.
+function moduleCard(page: ApiPage, repo: string): LibraryIndexCard {
+  return withDescription(
+    { href: page.route, titleHtml: libraryPathHtml("", repo, page.namespace) },
+    stripPlatformMarkers(htmlToDocText(apiPageCardDescription(page))),
   );
-  return { namespaceCount, sections };
+}
+
+/**
+ * The Libraries index: one section per owner, in the sidebar's order, each card
+ * titled `repo/namespace` since the owner heads its section. A library with no
+ * typed API is one card, marked with the no-typed-API icon, linking its own page.
+ */
+export function libraryIndexSections(dirs?: LibraryDirs): LibraryIndex {
+  const owners = ownerCards(dirs);
+  return {
+    namespaceCount: owners.reduce(
+      (count, { libraries }) => count + libraries.reduce((sum, { pages }) => sum + pages.length, 0),
+      0,
+    ),
+    sections: owners.map(
+      ({ owner, libraries }): LibraryIndexSection => ({
+        label: owner.label,
+        ...(owner.official ? { note: OFFICIAL_NOTE } : {}),
+        cards: libraries.flatMap(({ cards }) => cards),
+      }),
+    ),
+  };
+}
+
+/** The page a sidebar folder opens: its `<title>` stem, its heading, and its cards. */
+export interface LibraryFolderPage {
+  route: string;
+  title: string;
+  headingHtml: string;
+  note?: string;
+  cards: LibraryIndexCard[];
+}
+
+/**
+ * The pages the sidebar's library folders open, at the routes the nav gives
+ * them: one per owner, holding its section of the index, and one per repo with
+ * several modules, holding a card per module.
+ */
+export function libraryFolderPages(dirs?: LibraryDirs): {
+  owners: LibraryFolderPage[];
+  repos: LibraryFolderPage[];
+} {
+  const owners = ownerCards(dirs);
+  return {
+    owners: owners.map(({ owner, libraries }) => ({
+      route: ownerFolderRoute(owner.owner),
+      title: owner.label,
+      headingHtml: escapeHtml(owner.label),
+      ...(owner.official ? { note: OFFICIAL_NOTE } : {}),
+      cards: libraries.flatMap(({ cards }) => cards),
+    })),
+    repos: owners.flatMap(({ owner, libraries }) =>
+      libraries
+        .filter(({ library }) => library.modules.length > 1)
+        .map(({ library, pages }) => ({
+          route: repoFolderRoute(library.modules[0]?.route ?? ""),
+          title: `${owner.label}/${library.label}`,
+          headingHtml: libraryPathHtml(owner.label, library.label, ""),
+          cards: pages.map((page) => moduleCard(page, "")),
+        })),
+    ),
+  };
 }

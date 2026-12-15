@@ -1,4 +1,5 @@
 import type { BadgeCountTable } from "@defold-typescript/docs-render/combined-surface";
+import { InlineMarkdown } from "@defold-typescript/docs-render/inline-markdown";
 import { stripPlatformMarkers } from "@defold-typescript/docs-render/platform-icons";
 import { htmlToDocText } from "@defold-typescript/types";
 import { Card, Cards } from "fumadocs-ui/components/card";
@@ -15,7 +16,6 @@ import {
   pagerFooterItems,
   SITE_NAME,
 } from "../lib/site";
-import { InlineMarkdown } from "./inline-markdown";
 import { CardPills } from "./nav-pills";
 
 // Each card's one-line summary by route: a guide page's lead paragraph, or an

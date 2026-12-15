@@ -1,6 +1,6 @@
-import { Card, Cards } from "fumadocs-ui/components/card";
 import { DocsBody, DocsPage } from "fumadocs-ui/layouts/docs/page";
 import { libraryIndexSections } from "../../app/lib/library-routes";
+import { LibraryCards } from "../components/library-cards";
 import { SITE_NAME } from "../lib/site";
 
 const sectionId = (label: string): string =>
@@ -45,20 +45,7 @@ export default function LibrariesIndex() {
                 <span className="font-normal text-text-faint"> {section.note}</span>
               ) : null}
             </h2>
-            <Cards>
-              {section.cards.map((card) => (
-                <Card
-                  key={card.href}
-                  title={
-                    // biome-ignore lint/security/noDangerouslySetInnerHtml: built from the repo's own library data, escaped
-                    <span dangerouslySetInnerHTML={{ __html: card.titleHtml }} />
-                  }
-                  description={card.description}
-                  href={card.href}
-                  data-mono=""
-                />
-              ))}
-            </Cards>
+            <LibraryCards cards={section.cards} />
           </section>
         ))}
       </DocsBody>

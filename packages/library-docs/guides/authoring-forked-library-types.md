@@ -22,6 +22,7 @@ library folder, except `apiDoc` and `fidelity`, which are relative to
 (`packages/cli/src/library/sync-authored-types.ts`) is the reusable
 machinery; you touch config and fixtures, not the pipeline.
 
+> [!NOTE]
 > This page is for **library-type authors**. Library data lives in the
 > [toolchain repo](https://github.com/defold-typescript/toolchain) under
 > `packages/library-types/data/`, so you add or change a library with a pull request

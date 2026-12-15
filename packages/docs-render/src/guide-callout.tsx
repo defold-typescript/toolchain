@@ -2,17 +2,16 @@ import { CalloutContainer, type CalloutType } from "fumadocs-ui/components/callo
 import type { CSSProperties, ReactNode } from "react";
 
 // Over Fumadocs' container: a block that holds its float instead of a flex row,
-// the page's body size instead of `text-sm`, the accent bar pinned down the
-// left edge in the kind's color, and the icon floated so the text starts right
-// after it and wraps under it.
+// the page's body size instead of `text-sm`, the box's own left border in the
+// kind's color in place of Fumadocs' separate accent bar, and the icon floated so
+// the text starts right after it and wraps under it.
 const FLOW_CLASSES = [
   "flow-root",
-  "relative",
-  "ps-3.5",
+  "ps-3",
+  "border-s-3",
+  "border-s-(--callout-color)",
   "text-(length:--prose-text-size)",
-  "[&>[role=none]]:absolute",
-  "[&>[role=none]]:inset-y-3",
-  "[&>[role=none]]:start-1",
+  "[&>[role=none]]:hidden",
   "[&>svg]:float-start",
   "[&>svg]:me-2",
   "[&>svg]:mt-[0.25em]",

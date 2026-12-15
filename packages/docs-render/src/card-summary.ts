@@ -1,7 +1,7 @@
-import { parseMarkdownFragment } from "@defold-typescript/docs-render/docs-markdown";
 import { toHtml } from "hast-util-to-html";
 import type { PhrasingContent } from "mdast";
 import { toHast } from "mdast-util-to-hast";
+import { parseMarkdownFragment } from "./docs-markdown";
 
 // Card summaries are drawn from raw markdown lead paragraphs, so they carry
 // inline syntax (`code`, **emphasis**, [links](…)). Render it to HTML rather

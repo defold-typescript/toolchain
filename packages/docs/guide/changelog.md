@@ -14,6 +14,7 @@ What changed in each published `defold-typescript` toolchain release.
 > Summary:
 >
 > - **[Defold Gotchas](./defold-gotchas/README.md)**: a new guide series on Defold behavior that is easy to guess wrong, from messaging to collection proxy lifecycles.
+> - **Docs sites**: every sidebar folder opens a page of cards, and a missing address shows a Not Found page with the site's menus.
 > - **Cross-world addresses**: `go.exists` draws no false [world warning](./scene-types.md#which-world-an-address-resolves-in), and the warning lists the calls that cross a collection proxy as examples.
 
 ### Added
@@ -25,10 +26,11 @@ What changed in each published `defold-typescript` toolchain release.
   - **[Cameras](./defold-gotchas/04-cameras.md)**: a camera that follows in `update` lags a frame, orthographic zoom counts window points while `window.get_size` counts pixels, `camera.ORTHO_MODE_AUTO_FIT` and `camera.ORTHO_MODE_AUTO_COVER` zoom the view by the ratio the window's shape picks, and `camera.get_view` reads a camera in another collection.
   - **[Models and materials](./defold-gotchas/05-models-and-materials.md)**: the builtin model material's `light` constant is a point in the world, tint alpha darkens a model instead of fading it, `go.animate` drives a model's `tint`, and setting `euler` turns about x, then z, then y.
   - **[Worlds and lifecycle](./defold-gotchas/06-worlds-and-lifecycle.md)**: a proxied collection loaded from `update` and enabled on `proxy_loaded` runs `init` at once and its first `update` a frame later, `unload` alone still runs `final` in a collection that was enabled, and `go.exists` sees into another world while `go.set_position`, `go.get` and `go.delete` raise there.
+- **A Not Found page** on both docs sites: an address with no page shows the site's sidebar, search and tabs, with cards to pick up from, in place of GitHub's bare 404.
 
 ### Improved
 
-- **Docs site**: every sidebar folder, in the guides and the API reference, opens a page of its own listing its pages as cards, and a callout shows its text at body size right after its icon, with tips in warm yellow.
+- **Docs sites**: every sidebar folder opens a page of its own listing what it holds as cards, from the guide and API groups here to the Guides, owner and repo folders on the [library docs site](https://defold-typescript.github.io/library-data). A callout shows its text at body size right after its icon, edged in its kind's color, with tips in warm yellow.
 
 ### Fixed
 

@@ -1,7 +1,7 @@
+import { InlineMarkdown } from "@defold-typescript/docs-render/inline-markdown";
 import { Card, Cards } from "fumadocs-ui/components/card";
 import type { GuidePage } from "../../app/lib/guide";
 import { pageLabel } from "../../app/lib/nav";
-import { InlineMarkdown } from "./inline-markdown";
 
 /**
  * A series index's articles as cards in reading order, each under its sidebar
