@@ -863,13 +863,18 @@ function walkStatement(
 }
 
 // Whether a `for` or `while` can run its body zero times: its condition is
-// neither absent nor a constant true. A range-for may walk an empty range.
+// neither absent nor a constant true. Parentheses that wrap the whole
+// condition are removed before the check, so `while ((1))` cannot skip. A
+// range-for may walk an empty range.
 function canSkipBody(keyword: string, head: readonly Token[]): boolean {
   let condition: readonly Token[] = head;
   if (keyword === "for") {
     const parts = splitTopLevel(head, ";");
     if (parts.length !== 3) return true;
     condition = parts[1] as Token[];
+  }
+  while (condition[0]?.text === "(" && matchClose(condition, 0) === condition.length - 1) {
+    condition = condition.slice(1, -1);
   }
   const text = tokensText(condition);
   return text !== "" && text !== "1" && text !== "true";
