@@ -663,10 +663,8 @@ const FIELD_CORRECTIONS_RESOLVED_UPSTREAM: Record<string, readonly string[]> = {
   ],
 };
 const RETURN_CORRECTIONS_RESOLVED_UPSTREAM: Record<string, readonly string[]> = {
-  "b2d.body.get_name": ["defold-1.13.2", "defold-1.14.0", "defold-1.14.1", "defold-1.14.2"],
   "b2d.body.get_next": ["defold-1.13.2", "defold-1.14.0", "defold-1.14.1", "defold-1.14.2"],
   "b2d.get_body": ["defold-1.13.2", "defold-1.14.0", "defold-1.14.1", "defold-1.14.2"],
-  "b2d.get_world": ["defold-1.13.2", "defold-1.14.0", "defold-1.14.1", "defold-1.14.2"],
 };
 
 // Return corrections a retained target retypes and fixes in the same change: its

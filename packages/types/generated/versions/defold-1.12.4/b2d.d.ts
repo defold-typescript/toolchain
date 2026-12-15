@@ -20,7 +20,7 @@ declare global {
      *
      * @returns the world if successful. Otherwise `nil`.
      */
-    function get_world(): Opaque<"b2World"> | undefined;
+    function get_world(): Opaque<"b2World">;
   }
 }
 

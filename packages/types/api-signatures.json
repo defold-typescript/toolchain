@@ -673,7 +673,7 @@
       "crash\u0000FUNCTION\u0000crash.get_modules\u0000[{\"types\":[\"number\"],\"isOptional\":false}]->[{\"types\":[\"table\"],\"isOptional\":false}]": "function get_modules(handle: number): crash.ModuleInfo[];",
       "crash\u0000FUNCTION\u0000crash.get_signum\u0000[{\"types\":[\"number\"],\"isOptional\":false}]->[{\"types\":[\"number\"],\"isOptional\":false}]": "function get_signum(handle: number): number;",
       "crash\u0000FUNCTION\u0000crash.get_sys_field\u0000[{\"types\":[\"number\"],\"isOptional\":false},{\"types\":[\"number\"],\"isOptional\":false}]->[{\"types\":[\"nil\",\"string\"],\"isOptional\":false}]": "function get_sys_field(handle: number, index: crash.SysField): string | undefined;",
-      "crash\u0000FUNCTION\u0000crash.get_user_field\u0000[{\"types\":[\"number\"],\"isOptional\":false},{\"types\":[\"number\"],\"isOptional\":false}]->[{\"types\":[\"nil\",\"string\"],\"isOptional\":false}]": "function get_user_field(handle: number, index: crash.UserField): string | undefined;",
+      "crash\u0000FUNCTION\u0000crash.get_user_field\u0000[{\"types\":[\"number\"],\"isOptional\":false},{\"types\":[\"number\"],\"isOptional\":false}]->[{\"types\":[\"string\"],\"isOptional\":false}]": "function get_user_field(handle: number, index: crash.UserField): string;",
       "crash\u0000FUNCTION\u0000crash.load_previous\u0000[]->[{\"types\":[\"nil\",\"number\"],\"isOptional\":false}]": "function load_previous(): number | undefined;",
       "crash\u0000FUNCTION\u0000crash.release\u0000[{\"types\":[\"number\"],\"isOptional\":false}]->[]": "function release(handle: number): void;",
       "crash\u0000FUNCTION\u0000crash.set_file_path\u0000[{\"types\":[\"string\"],\"isOptional\":false}]->[]": "function set_file_path(path: string): void;",
@@ -2460,7 +2460,7 @@
       "crash\u0000FUNCTION\u0000crash.get_modules\u0000[{\"types\":[\"number\"],\"isOptional\":false}]->[{\"types\":[\"table\"],\"isOptional\":false}]": "function get_modules(handle: number): crash.ModuleInfo[];",
       "crash\u0000FUNCTION\u0000crash.get_signum\u0000[{\"types\":[\"number\"],\"isOptional\":false}]->[{\"types\":[\"number\"],\"isOptional\":false}]": "function get_signum(handle: number): number;",
       "crash\u0000FUNCTION\u0000crash.get_sys_field\u0000[{\"types\":[\"number\"],\"isOptional\":false},{\"types\":[\"number\"],\"isOptional\":false}]->[{\"types\":[\"nil\",\"string\"],\"isOptional\":false}]": "function get_sys_field(handle: number, index: crash.SysField): string | undefined;",
-      "crash\u0000FUNCTION\u0000crash.get_user_field\u0000[{\"types\":[\"number\"],\"isOptional\":false},{\"types\":[\"number\"],\"isOptional\":false}]->[{\"types\":[\"nil\",\"string\"],\"isOptional\":false}]": "function get_user_field(handle: number, index: crash.UserField): string | undefined;",
+      "crash\u0000FUNCTION\u0000crash.get_user_field\u0000[{\"types\":[\"number\"],\"isOptional\":false},{\"types\":[\"number\"],\"isOptional\":false}]->[{\"types\":[\"string\"],\"isOptional\":false}]": "function get_user_field(handle: number, index: crash.UserField): string;",
       "crash\u0000FUNCTION\u0000crash.load_previous\u0000[]->[{\"types\":[\"nil\",\"number\"],\"isOptional\":false}]": "function load_previous(): number | undefined;",
       "crash\u0000FUNCTION\u0000crash.release\u0000[{\"types\":[\"number\"],\"isOptional\":false}]->[]": "function release(handle: number): void;",
       "crash\u0000FUNCTION\u0000crash.set_file_path\u0000[{\"types\":[\"string\"],\"isOptional\":false}]->[]": "function set_file_path(path: string): void;",
@@ -4235,7 +4235,7 @@
       "crash\u0000FUNCTION\u0000crash.get_modules\u0000[{\"types\":[\"number\"],\"isOptional\":false}]->[{\"types\":[\"table\"],\"isOptional\":false}]": "function get_modules(handle: number): crash.ModuleInfo[];",
       "crash\u0000FUNCTION\u0000crash.get_signum\u0000[{\"types\":[\"number\"],\"isOptional\":false}]->[{\"types\":[\"number\"],\"isOptional\":false}]": "function get_signum(handle: number): number;",
       "crash\u0000FUNCTION\u0000crash.get_sys_field\u0000[{\"types\":[\"number\"],\"isOptional\":false},{\"types\":[\"number\"],\"isOptional\":false}]->[{\"types\":[\"nil\",\"string\"],\"isOptional\":false}]": "function get_sys_field(handle: number, index: crash.SysField): string | undefined;",
-      "crash\u0000FUNCTION\u0000crash.get_user_field\u0000[{\"types\":[\"number\"],\"isOptional\":false},{\"types\":[\"number\"],\"isOptional\":false}]->[{\"types\":[\"nil\",\"string\"],\"isOptional\":false}]": "function get_user_field(handle: number, index: crash.UserField): string | undefined;",
+      "crash\u0000FUNCTION\u0000crash.get_user_field\u0000[{\"types\":[\"number\"],\"isOptional\":false},{\"types\":[\"number\"],\"isOptional\":false}]->[{\"types\":[\"string\"],\"isOptional\":false}]": "function get_user_field(handle: number, index: crash.UserField): string;",
       "crash\u0000FUNCTION\u0000crash.load_previous\u0000[]->[{\"types\":[\"nil\",\"number\"],\"isOptional\":false}]": "function load_previous(): number | undefined;",
       "crash\u0000FUNCTION\u0000crash.release\u0000[{\"types\":[\"number\"],\"isOptional\":false}]->[]": "function release(handle: number): void;",
       "crash\u0000FUNCTION\u0000crash.set_file_path\u0000[{\"types\":[\"string\"],\"isOptional\":false}]->[]": "function set_file_path(path: string): void;",
@@ -5996,7 +5996,7 @@
       "crash\u0000FUNCTION\u0000crash.get_modules\u0000[{\"types\":[\"number\"],\"isOptional\":false}]->[{\"types\":[\"table\"],\"isOptional\":false}]": "function get_modules(handle: number): crash.ModuleInfo[];",
       "crash\u0000FUNCTION\u0000crash.get_signum\u0000[{\"types\":[\"number\"],\"isOptional\":false}]->[{\"types\":[\"number\"],\"isOptional\":false}]": "function get_signum(handle: number): number;",
       "crash\u0000FUNCTION\u0000crash.get_sys_field\u0000[{\"types\":[\"number\"],\"isOptional\":false},{\"types\":[\"number\"],\"isOptional\":false}]->[{\"types\":[\"nil\",\"string\"],\"isOptional\":false}]": "function get_sys_field(handle: number, index: crash.SysField): string | undefined;",
-      "crash\u0000FUNCTION\u0000crash.get_user_field\u0000[{\"types\":[\"number\"],\"isOptional\":false},{\"types\":[\"number\"],\"isOptional\":false}]->[{\"types\":[\"nil\",\"string\"],\"isOptional\":false}]": "function get_user_field(handle: number, index: crash.UserField): string | undefined;",
+      "crash\u0000FUNCTION\u0000crash.get_user_field\u0000[{\"types\":[\"number\"],\"isOptional\":false},{\"types\":[\"number\"],\"isOptional\":false}]->[{\"types\":[\"string\"],\"isOptional\":false}]": "function get_user_field(handle: number, index: crash.UserField): string;",
       "crash\u0000FUNCTION\u0000crash.load_previous\u0000[]->[{\"types\":[\"nil\",\"number\"],\"isOptional\":false}]": "function load_previous(): number | undefined;",
       "crash\u0000FUNCTION\u0000crash.release\u0000[{\"types\":[\"number\"],\"isOptional\":false}]->[]": "function release(handle: number): void;",
       "crash\u0000FUNCTION\u0000crash.set_file_path\u0000[{\"types\":[\"string\"],\"isOptional\":false}]->[]": "function set_file_path(path: string): void;",
@@ -7091,7 +7091,7 @@
     "1.13.1": {
       "b2d\u0000FUNCTION\u0000b2d.get_body\u0000[{\"types\":[\"Url\",\"string\"],\"isOptional\":false}]->[{\"types\":[\"Opaque<\\\"b2Body\\\">\",\"nil\"],\"isOptional\":false}]": "function get_body(url: SceneComponentAddress | Url): Opaque<\"b2Body\"> | undefined;",
       "b2d\u0000FUNCTION\u0000b2d.get_version\u0000[]->[{\"types\":[\"table\"],\"isOptional\":false}]": "function get_version(): { version: number; major: number; middle: number; minor: number };",
-      "b2d\u0000FUNCTION\u0000b2d.get_world\u0000[]->[{\"types\":[\"Opaque<\\\"b2World\\\">\",\"nil\"],\"isOptional\":false}]": "function get_world(): Opaque<\"b2World\"> | undefined;",
+      "b2d\u0000FUNCTION\u0000b2d.get_world\u0000[]->[{\"types\":[\"Opaque<\\\"b2World\\\">\"],\"isOptional\":false}]": "function get_world(): Opaque<\"b2World\">;",
       "b2d\u0000TYPEDEF\u0000B2Body\u0000": "type B2Body = Opaque<\"b2Body\">;",
       "b2d\u0000TYPEDEF\u0000B2World\u0000": "type B2World = Opaque<\"b2World\">;",
       "b2d.body\u0000CONSTANT\u0000b2d.body.B2_DYNAMIC_BODY\u0000": "const B2_DYNAMIC_BODY: number & { readonly __brand: \"b2d.body.B2_DYNAMIC_BODY\" };",
@@ -7132,7 +7132,7 @@
       "b2d.body\u0000FUNCTION\u0000b2d.body.get_local_vector\u0000[{\"types\":[\"Opaque<\\\"b2Body\\\">\"],\"isOptional\":false},{\"types\":[\"Vector3\"],\"isOptional\":false}]->[{\"types\":[\"Vector3\"],\"isOptional\":false}]": "function get_local_vector(body: Opaque<\"b2Body\">, world_vector: Vector3): Vector3;",
       "b2d.body\u0000FUNCTION\u0000b2d.body.get_mass\u0000[{\"types\":[\"Opaque<\\\"b2Body\\\">\"],\"isOptional\":false}]->[{\"types\":[\"number\"],\"isOptional\":false}]": "function get_mass(body: Opaque<\"b2Body\">): number;",
       "b2d.body\u0000FUNCTION\u0000b2d.body.get_mass_data\u0000[{\"types\":[\"Opaque<\\\"b2Body\\\">\"],\"isOptional\":false}]->[{\"types\":[\"table\"],\"isOptional\":false}]": "function get_mass_data(body: Opaque<\"b2Body\">): { mass: number; center: Vector3; inertia: number };",
-      "b2d.body\u0000FUNCTION\u0000b2d.body.get_name\u0000[{\"types\":[\"Opaque<\\\"b2Body\\\">\"],\"isOptional\":false}]->[{\"types\":[\"nil\",\"string\"],\"isOptional\":false}]": "function get_name(body: Opaque<\"b2Body\">): string | undefined;",
+      "b2d.body\u0000FUNCTION\u0000b2d.body.get_name\u0000[{\"types\":[\"Opaque<\\\"b2Body\\\">\"],\"isOptional\":false}]->[{\"types\":[\"string\"],\"isOptional\":false}]": "function get_name(body: Opaque<\"b2Body\">): string;",
       "b2d.body\u0000FUNCTION\u0000b2d.body.get_next\u0000[{\"types\":[\"Opaque<\\\"b2Body\\\">\"],\"isOptional\":false}]->[{\"types\":[\"Opaque<\\\"b2Body\\\">\",\"nil\"],\"isOptional\":false}]": "function get_next(body: Opaque<\"b2Body\">): Opaque<\"b2Body\"> | undefined;",
       "b2d.body\u0000FUNCTION\u0000b2d.body.get_position\u0000[{\"types\":[\"Opaque<\\\"b2Body\\\">\"],\"isOptional\":false}]->[{\"types\":[\"Vector3\"],\"isOptional\":false}]": "function get_position(body: Opaque<\"b2Body\">): Vector3;",
       "b2d.body\u0000FUNCTION\u0000b2d.body.get_rotational_inertia\u0000[{\"types\":[\"Opaque<\\\"b2Body\\\">\"],\"isOptional\":false}]->[{\"types\":[\"number\"],\"isOptional\":false}]": "function get_rotational_inertia(body: Opaque<\"b2Body\">): number;",
@@ -7477,7 +7477,7 @@
       "crash\u0000FUNCTION\u0000crash.get_modules\u0000[{\"types\":[\"number\"],\"isOptional\":false}]->[{\"types\":[\"table\"],\"isOptional\":false}]": "function get_modules(handle: number): Record<string | number, unknown>;",
       "crash\u0000FUNCTION\u0000crash.get_signum\u0000[{\"types\":[\"number\"],\"isOptional\":false}]->[{\"types\":[\"number\"],\"isOptional\":false}]": "function get_signum(handle: number): number;",
       "crash\u0000FUNCTION\u0000crash.get_sys_field\u0000[{\"types\":[\"number\"],\"isOptional\":false},{\"types\":[\"number\"],\"isOptional\":false}]->[{\"types\":[\"nil\",\"string\"],\"isOptional\":false}]": "function get_sys_field(handle: number, index: number): string | undefined;",
-      "crash\u0000FUNCTION\u0000crash.get_user_field\u0000[{\"types\":[\"number\"],\"isOptional\":false},{\"types\":[\"number\"],\"isOptional\":false}]->[{\"types\":[\"nil\",\"string\"],\"isOptional\":false}]": "function get_user_field(handle: number, index: number): string | undefined;",
+      "crash\u0000FUNCTION\u0000crash.get_user_field\u0000[{\"types\":[\"number\"],\"isOptional\":false},{\"types\":[\"number\"],\"isOptional\":false}]->[{\"types\":[\"string\"],\"isOptional\":false}]": "function get_user_field(handle: number, index: number): string;",
       "crash\u0000FUNCTION\u0000crash.load_previous\u0000[]->[{\"types\":[\"nil\",\"number\"],\"isOptional\":false}]": "function load_previous(): number | undefined;",
       "crash\u0000FUNCTION\u0000crash.release\u0000[{\"types\":[\"number\"],\"isOptional\":false}]->[]": "function release(handle: number): void;",
       "crash\u0000FUNCTION\u0000crash.set_file_path\u0000[{\"types\":[\"string\"],\"isOptional\":false}]->[]": "function set_file_path(path: string): void;",
@@ -8450,7 +8450,7 @@
     "1.13.0": {
       "b2d\u0000FUNCTION\u0000b2d.get_body\u0000[{\"types\":[\"Url\",\"string\"],\"isOptional\":false}]->[{\"types\":[\"Opaque<\\\"b2Body\\\">\",\"nil\"],\"isOptional\":false}]": "function get_body(url: SceneComponentAddress | Url): Opaque<\"b2Body\"> | undefined;",
       "b2d\u0000FUNCTION\u0000b2d.get_version\u0000[]->[{\"types\":[\"table\"],\"isOptional\":false}]": "function get_version(): { version: number; major: number; middle: number; minor: number };",
-      "b2d\u0000FUNCTION\u0000b2d.get_world\u0000[]->[{\"types\":[\"Opaque<\\\"b2World\\\">\",\"nil\"],\"isOptional\":false}]": "function get_world(): Opaque<\"b2World\"> | undefined;",
+      "b2d\u0000FUNCTION\u0000b2d.get_world\u0000[]->[{\"types\":[\"Opaque<\\\"b2World\\\">\"],\"isOptional\":false}]": "function get_world(): Opaque<\"b2World\">;",
       "b2d\u0000TYPEDEF\u0000B2Body\u0000": "type B2Body = Opaque<\"b2Body\">;",
       "b2d\u0000TYPEDEF\u0000B2World\u0000": "type B2World = Opaque<\"b2World\">;",
       "b2d.body\u0000CONSTANT\u0000b2d.body.B2_DYNAMIC_BODY\u0000": "const B2_DYNAMIC_BODY: number & { readonly __brand: \"b2d.body.B2_DYNAMIC_BODY\" };",
@@ -8491,7 +8491,7 @@
       "b2d.body\u0000FUNCTION\u0000b2d.body.get_local_vector\u0000[{\"types\":[\"Opaque<\\\"b2Body\\\">\"],\"isOptional\":false},{\"types\":[\"Vector3\"],\"isOptional\":false}]->[{\"types\":[\"Vector3\"],\"isOptional\":false}]": "function get_local_vector(body: Opaque<\"b2Body\">, world_vector: Vector3): Vector3;",
       "b2d.body\u0000FUNCTION\u0000b2d.body.get_mass\u0000[{\"types\":[\"Opaque<\\\"b2Body\\\">\"],\"isOptional\":false}]->[{\"types\":[\"number\"],\"isOptional\":false}]": "function get_mass(body: Opaque<\"b2Body\">): number;",
       "b2d.body\u0000FUNCTION\u0000b2d.body.get_mass_data\u0000[{\"types\":[\"Opaque<\\\"b2Body\\\">\"],\"isOptional\":false}]->[{\"types\":[\"table\"],\"isOptional\":false}]": "function get_mass_data(body: Opaque<\"b2Body\">): { mass: number; center: Vector3; inertia: number };",
-      "b2d.body\u0000FUNCTION\u0000b2d.body.get_name\u0000[{\"types\":[\"Opaque<\\\"b2Body\\\">\"],\"isOptional\":false}]->[{\"types\":[\"nil\",\"string\"],\"isOptional\":false}]": "function get_name(body: Opaque<\"b2Body\">): string | undefined;",
+      "b2d.body\u0000FUNCTION\u0000b2d.body.get_name\u0000[{\"types\":[\"Opaque<\\\"b2Body\\\">\"],\"isOptional\":false}]->[{\"types\":[\"string\"],\"isOptional\":false}]": "function get_name(body: Opaque<\"b2Body\">): string;",
       "b2d.body\u0000FUNCTION\u0000b2d.body.get_next\u0000[{\"types\":[\"Opaque<\\\"b2Body\\\">\"],\"isOptional\":false}]->[{\"types\":[\"Opaque<\\\"b2Body\\\">\",\"nil\"],\"isOptional\":false}]": "function get_next(body: Opaque<\"b2Body\">): Opaque<\"b2Body\"> | undefined;",
       "b2d.body\u0000FUNCTION\u0000b2d.body.get_position\u0000[{\"types\":[\"Opaque<\\\"b2Body\\\">\"],\"isOptional\":false}]->[{\"types\":[\"Vector3\"],\"isOptional\":false}]": "function get_position(body: Opaque<\"b2Body\">): Vector3;",
       "b2d.body\u0000FUNCTION\u0000b2d.body.get_rotational_inertia\u0000[{\"types\":[\"Opaque<\\\"b2Body\\\">\"],\"isOptional\":false}]->[{\"types\":[\"number\"],\"isOptional\":false}]": "function get_rotational_inertia(body: Opaque<\"b2Body\">): number;",
@@ -8835,7 +8835,7 @@
       "crash\u0000FUNCTION\u0000crash.get_modules\u0000[{\"types\":[\"number\"],\"isOptional\":false}]->[{\"types\":[\"table\"],\"isOptional\":false}]": "function get_modules(handle: number): Record<string | number, unknown>;",
       "crash\u0000FUNCTION\u0000crash.get_signum\u0000[{\"types\":[\"number\"],\"isOptional\":false}]->[{\"types\":[\"number\"],\"isOptional\":false}]": "function get_signum(handle: number): number;",
       "crash\u0000FUNCTION\u0000crash.get_sys_field\u0000[{\"types\":[\"number\"],\"isOptional\":false},{\"types\":[\"number\"],\"isOptional\":false}]->[{\"types\":[\"nil\",\"string\"],\"isOptional\":false}]": "function get_sys_field(handle: number, index: number): string | undefined;",
-      "crash\u0000FUNCTION\u0000crash.get_user_field\u0000[{\"types\":[\"number\"],\"isOptional\":false},{\"types\":[\"number\"],\"isOptional\":false}]->[{\"types\":[\"nil\",\"string\"],\"isOptional\":false}]": "function get_user_field(handle: number, index: number): string | undefined;",
+      "crash\u0000FUNCTION\u0000crash.get_user_field\u0000[{\"types\":[\"number\"],\"isOptional\":false},{\"types\":[\"number\"],\"isOptional\":false}]->[{\"types\":[\"string\"],\"isOptional\":false}]": "function get_user_field(handle: number, index: number): string;",
       "crash\u0000FUNCTION\u0000crash.load_previous\u0000[]->[{\"types\":[\"nil\",\"number\"],\"isOptional\":false}]": "function load_previous(): number | undefined;",
       "crash\u0000FUNCTION\u0000crash.release\u0000[{\"types\":[\"number\"],\"isOptional\":false}]->[]": "function release(handle: number): void;",
       "crash\u0000FUNCTION\u0000crash.set_file_path\u0000[{\"types\":[\"string\"],\"isOptional\":false}]->[]": "function set_file_path(path: string): void;",
@@ -9806,7 +9806,7 @@
     },
     "1.12.4": {
       "b2d\u0000FUNCTION\u0000b2d.get_body\u0000[{\"types\":[\"Url\",\"string\"],\"isOptional\":false}]->[{\"types\":[\"Opaque<\\\"b2Body\\\">\",\"nil\"],\"isOptional\":false}]": "function get_body(url: SceneComponentAddress | Url): Opaque<\"b2Body\"> | undefined;",
-      "b2d\u0000FUNCTION\u0000b2d.get_world\u0000[]->[{\"types\":[\"Opaque<\\\"b2World\\\">\",\"nil\"],\"isOptional\":false}]": "function get_world(): Opaque<\"b2World\"> | undefined;",
+      "b2d\u0000FUNCTION\u0000b2d.get_world\u0000[]->[{\"types\":[\"Opaque<\\\"b2World\\\">\"],\"isOptional\":false}]": "function get_world(): Opaque<\"b2World\">;",
       "b2d\u0000TYPEDEF\u0000B2Body\u0000": "type B2Body = Opaque<\"b2Body\">;",
       "b2d\u0000TYPEDEF\u0000B2World\u0000": "type B2World = Opaque<\"b2World\">;",
       "b2d.body\u0000CONSTANT\u0000b2d.body.B2_DYNAMIC_BODY\u0000": "const B2_DYNAMIC_BODY: number & { readonly __brand: \"b2d.body.B2_DYNAMIC_BODY\" };",
@@ -9928,7 +9928,7 @@
       "crash\u0000FUNCTION\u0000crash.get_modules\u0000[{\"types\":[\"number\"],\"isOptional\":false}]->[{\"types\":[\"table\"],\"isOptional\":false}]": "function get_modules(handle: number): Record<string | number, unknown>;",
       "crash\u0000FUNCTION\u0000crash.get_signum\u0000[{\"types\":[\"number\"],\"isOptional\":false}]->[{\"types\":[\"number\"],\"isOptional\":false}]": "function get_signum(handle: number): number;",
       "crash\u0000FUNCTION\u0000crash.get_sys_field\u0000[{\"types\":[\"number\"],\"isOptional\":false},{\"types\":[\"number\"],\"isOptional\":false}]->[{\"types\":[\"nil\",\"string\"],\"isOptional\":false}]": "function get_sys_field(handle: number, index: number): string | undefined;",
-      "crash\u0000FUNCTION\u0000crash.get_user_field\u0000[{\"types\":[\"number\"],\"isOptional\":false},{\"types\":[\"number\"],\"isOptional\":false}]->[{\"types\":[\"nil\",\"string\"],\"isOptional\":false}]": "function get_user_field(handle: number, index: number): string | undefined;",
+      "crash\u0000FUNCTION\u0000crash.get_user_field\u0000[{\"types\":[\"number\"],\"isOptional\":false},{\"types\":[\"number\"],\"isOptional\":false}]->[{\"types\":[\"string\"],\"isOptional\":false}]": "function get_user_field(handle: number, index: number): string;",
       "crash\u0000FUNCTION\u0000crash.load_previous\u0000[]->[{\"types\":[\"nil\",\"number\"],\"isOptional\":false}]": "function load_previous(): number | undefined;",
       "crash\u0000FUNCTION\u0000crash.release\u0000[{\"types\":[\"number\"],\"isOptional\":false}]->[]": "function release(handle: number): void;",
       "crash\u0000FUNCTION\u0000crash.set_file_path\u0000[{\"types\":[\"string\"],\"isOptional\":false}]->[]": "function set_file_path(path: string): void;",
@@ -13488,10 +13488,10 @@
         "param:1:index": { "type": "crash.SysField", "optional": false },
         "return:0:value": { "type": "string | undefined", "optional": false }
       },
-      "crash\u0000FUNCTION\u0000crash.get_user_field\u0000[{\"types\":[\"number\"],\"isOptional\":false},{\"types\":[\"number\"],\"isOptional\":false}]->[{\"types\":[\"nil\",\"string\"],\"isOptional\":false}]": {
+      "crash\u0000FUNCTION\u0000crash.get_user_field\u0000[{\"types\":[\"number\"],\"isOptional\":false},{\"types\":[\"number\"],\"isOptional\":false}]->[{\"types\":[\"string\"],\"isOptional\":false}]": {
         "param:0:handle": { "type": "number", "optional": false },
         "param:1:index": { "type": "crash.UserField", "optional": false },
-        "return:0:value": { "type": "string | undefined", "optional": false }
+        "return:0:value": { "type": "string", "optional": false }
       },
       "crash\u0000FUNCTION\u0000crash.load_previous\u0000[]->[{\"types\":[\"nil\",\"number\"],\"isOptional\":false}]": {
         "return:0:handle": { "type": "number | undefined", "optional": false }
@@ -18340,10 +18340,10 @@
         "param:1:index": { "type": "crash.SysField", "optional": false },
         "return:0:value": { "type": "string | undefined", "optional": false }
       },
-      "crash\u0000FUNCTION\u0000crash.get_user_field\u0000[{\"types\":[\"number\"],\"isOptional\":false},{\"types\":[\"number\"],\"isOptional\":false}]->[{\"types\":[\"nil\",\"string\"],\"isOptional\":false}]": {
+      "crash\u0000FUNCTION\u0000crash.get_user_field\u0000[{\"types\":[\"number\"],\"isOptional\":false},{\"types\":[\"number\"],\"isOptional\":false}]->[{\"types\":[\"string\"],\"isOptional\":false}]": {
         "param:0:handle": { "type": "number", "optional": false },
         "param:1:index": { "type": "crash.UserField", "optional": false },
-        "return:0:value": { "type": "string | undefined", "optional": false }
+        "return:0:value": { "type": "string", "optional": false }
       },
       "crash\u0000FUNCTION\u0000crash.load_previous\u0000[]->[{\"types\":[\"nil\",\"number\"],\"isOptional\":false}]": {
         "return:0:handle": { "type": "number | undefined", "optional": false }
@@ -23157,10 +23157,10 @@
         "param:1:index": { "type": "crash.SysField", "optional": false },
         "return:0:value": { "type": "string | undefined", "optional": false }
       },
-      "crash\u0000FUNCTION\u0000crash.get_user_field\u0000[{\"types\":[\"number\"],\"isOptional\":false},{\"types\":[\"number\"],\"isOptional\":false}]->[{\"types\":[\"nil\",\"string\"],\"isOptional\":false}]": {
+      "crash\u0000FUNCTION\u0000crash.get_user_field\u0000[{\"types\":[\"number\"],\"isOptional\":false},{\"types\":[\"number\"],\"isOptional\":false}]->[{\"types\":[\"string\"],\"isOptional\":false}]": {
         "param:0:handle": { "type": "number", "optional": false },
         "param:1:index": { "type": "crash.UserField", "optional": false },
-        "return:0:value": { "type": "string | undefined", "optional": false }
+        "return:0:value": { "type": "string", "optional": false }
       },
       "crash\u0000FUNCTION\u0000crash.load_previous\u0000[]->[{\"types\":[\"nil\",\"number\"],\"isOptional\":false}]": {
         "return:0:handle": { "type": "number | undefined", "optional": false }
@@ -27943,10 +27943,10 @@
         "param:1:index": { "type": "crash.SysField", "optional": false },
         "return:0:value": { "type": "string | undefined", "optional": false }
       },
-      "crash\u0000FUNCTION\u0000crash.get_user_field\u0000[{\"types\":[\"number\"],\"isOptional\":false},{\"types\":[\"number\"],\"isOptional\":false}]->[{\"types\":[\"nil\",\"string\"],\"isOptional\":false}]": {
+      "crash\u0000FUNCTION\u0000crash.get_user_field\u0000[{\"types\":[\"number\"],\"isOptional\":false},{\"types\":[\"number\"],\"isOptional\":false}]->[{\"types\":[\"string\"],\"isOptional\":false}]": {
         "param:0:handle": { "type": "number", "optional": false },
         "param:1:index": { "type": "crash.UserField", "optional": false },
-        "return:0:value": { "type": "string | undefined", "optional": false }
+        "return:0:value": { "type": "string", "optional": false }
       },
       "crash\u0000FUNCTION\u0000crash.load_previous\u0000[]->[{\"types\":[\"nil\",\"number\"],\"isOptional\":false}]": {
         "return:0:handle": { "type": "number | undefined", "optional": false }
@@ -30129,8 +30129,8 @@
           "optional": false
         }
       },
-      "b2d\u0000FUNCTION\u0000b2d.get_world\u0000[]->[{\"types\":[\"Opaque<\\\"b2World\\\">\",\"nil\"],\"isOptional\":false}]": {
-        "return:0:world": { "type": "Opaque<\"b2World\"> | undefined", "optional": false }
+      "b2d\u0000FUNCTION\u0000b2d.get_world\u0000[]->[{\"types\":[\"Opaque<\\\"b2World\\\">\"],\"isOptional\":false}]": {
+        "return:0:world": { "type": "Opaque<\"b2World\">", "optional": false }
       },
       "b2d.body\u0000FUNCTION\u0000b2d.body.apply_angular_impulse\u0000[{\"types\":[\"Opaque<\\\"b2Body\\\">\"],\"isOptional\":false},{\"types\":[\"number\"],\"isOptional\":false}]->[]": {
         "param:0:body": { "type": "Opaque<\"b2Body\">", "optional": false },
@@ -30298,9 +30298,9 @@
           "optional": false
         }
       },
-      "b2d.body\u0000FUNCTION\u0000b2d.body.get_name\u0000[{\"types\":[\"Opaque<\\\"b2Body\\\">\"],\"isOptional\":false}]->[{\"types\":[\"nil\",\"string\"],\"isOptional\":false}]": {
+      "b2d.body\u0000FUNCTION\u0000b2d.body.get_name\u0000[{\"types\":[\"Opaque<\\\"b2Body\\\">\"],\"isOptional\":false}]->[{\"types\":[\"string\"],\"isOptional\":false}]": {
         "param:0:body": { "type": "Opaque<\"b2Body\">", "optional": false },
-        "return:0:name": { "type": "string | undefined", "optional": false }
+        "return:0:name": { "type": "string", "optional": false }
       },
       "b2d.body\u0000FUNCTION\u0000b2d.body.get_next\u0000[{\"types\":[\"Opaque<\\\"b2Body\\\">\"],\"isOptional\":false}]->[{\"types\":[\"Opaque<\\\"b2Body\\\">\",\"nil\"],\"isOptional\":false}]": {
         "param:0:body": { "type": "Opaque<\"b2Body\">", "optional": false },
@@ -31756,10 +31756,10 @@
         "param:1:index": { "type": "number", "optional": false },
         "return:0:value": { "type": "string | undefined", "optional": false }
       },
-      "crash\u0000FUNCTION\u0000crash.get_user_field\u0000[{\"types\":[\"number\"],\"isOptional\":false},{\"types\":[\"number\"],\"isOptional\":false}]->[{\"types\":[\"nil\",\"string\"],\"isOptional\":false}]": {
+      "crash\u0000FUNCTION\u0000crash.get_user_field\u0000[{\"types\":[\"number\"],\"isOptional\":false},{\"types\":[\"number\"],\"isOptional\":false}]->[{\"types\":[\"string\"],\"isOptional\":false}]": {
         "param:0:handle": { "type": "number", "optional": false },
         "param:1:index": { "type": "number", "optional": false },
-        "return:0:value": { "type": "string | undefined", "optional": false }
+        "return:0:value": { "type": "string", "optional": false }
       },
       "crash\u0000FUNCTION\u0000crash.load_previous\u0000[]->[{\"types\":[\"nil\",\"number\"],\"isOptional\":false}]": {
         "return:0:handle": { "type": "number | undefined", "optional": false }
@@ -33998,8 +33998,8 @@
           "optional": false
         }
       },
-      "b2d\u0000FUNCTION\u0000b2d.get_world\u0000[]->[{\"types\":[\"Opaque<\\\"b2World\\\">\",\"nil\"],\"isOptional\":false}]": {
-        "return:0:world": { "type": "Opaque<\"b2World\"> | undefined", "optional": false }
+      "b2d\u0000FUNCTION\u0000b2d.get_world\u0000[]->[{\"types\":[\"Opaque<\\\"b2World\\\">\"],\"isOptional\":false}]": {
+        "return:0:world": { "type": "Opaque<\"b2World\">", "optional": false }
       },
       "b2d.body\u0000FUNCTION\u0000b2d.body.apply_angular_impulse\u0000[{\"types\":[\"Opaque<\\\"b2Body\\\">\"],\"isOptional\":false},{\"types\":[\"number\"],\"isOptional\":false}]->[]": {
         "param:0:body": { "type": "Opaque<\"b2Body\">", "optional": false },
@@ -34167,9 +34167,9 @@
           "optional": false
         }
       },
-      "b2d.body\u0000FUNCTION\u0000b2d.body.get_name\u0000[{\"types\":[\"Opaque<\\\"b2Body\\\">\"],\"isOptional\":false}]->[{\"types\":[\"nil\",\"string\"],\"isOptional\":false}]": {
+      "b2d.body\u0000FUNCTION\u0000b2d.body.get_name\u0000[{\"types\":[\"Opaque<\\\"b2Body\\\">\"],\"isOptional\":false}]->[{\"types\":[\"string\"],\"isOptional\":false}]": {
         "param:0:body": { "type": "Opaque<\"b2Body\">", "optional": false },
-        "return:0:name": { "type": "string | undefined", "optional": false }
+        "return:0:name": { "type": "string", "optional": false }
       },
       "b2d.body\u0000FUNCTION\u0000b2d.body.get_next\u0000[{\"types\":[\"Opaque<\\\"b2Body\\\">\"],\"isOptional\":false}]->[{\"types\":[\"Opaque<\\\"b2Body\\\">\",\"nil\"],\"isOptional\":false}]": {
         "param:0:body": { "type": "Opaque<\"b2Body\">", "optional": false },
@@ -35617,10 +35617,10 @@
         "param:1:index": { "type": "number", "optional": false },
         "return:0:value": { "type": "string | undefined", "optional": false }
       },
-      "crash\u0000FUNCTION\u0000crash.get_user_field\u0000[{\"types\":[\"number\"],\"isOptional\":false},{\"types\":[\"number\"],\"isOptional\":false}]->[{\"types\":[\"nil\",\"string\"],\"isOptional\":false}]": {
+      "crash\u0000FUNCTION\u0000crash.get_user_field\u0000[{\"types\":[\"number\"],\"isOptional\":false},{\"types\":[\"number\"],\"isOptional\":false}]->[{\"types\":[\"string\"],\"isOptional\":false}]": {
         "param:0:handle": { "type": "number", "optional": false },
         "param:1:index": { "type": "number", "optional": false },
-        "return:0:value": { "type": "string | undefined", "optional": false }
+        "return:0:value": { "type": "string", "optional": false }
       },
       "crash\u0000FUNCTION\u0000crash.load_previous\u0000[]->[{\"types\":[\"nil\",\"number\"],\"isOptional\":false}]": {
         "return:0:handle": { "type": "number | undefined", "optional": false }
@@ -37853,8 +37853,8 @@
         "param:0:url": { "type": "SceneComponentAddress | Url", "optional": false },
         "return:0:body": { "type": "Opaque<\"b2Body\"> | undefined", "optional": false }
       },
-      "b2d\u0000FUNCTION\u0000b2d.get_world\u0000[]->[{\"types\":[\"Opaque<\\\"b2World\\\">\",\"nil\"],\"isOptional\":false}]": {
-        "return:0:world": { "type": "Opaque<\"b2World\"> | undefined", "optional": false }
+      "b2d\u0000FUNCTION\u0000b2d.get_world\u0000[]->[{\"types\":[\"Opaque<\\\"b2World\\\">\"],\"isOptional\":false}]": {
+        "return:0:world": { "type": "Opaque<\"b2World\">", "optional": false }
       },
       "b2d.body\u0000FUNCTION\u0000b2d.body.apply_angular_impulse\u0000[{\"types\":[\"Opaque<\\\"b2Body\\\">\"],\"isOptional\":false},{\"types\":[\"number\"],\"isOptional\":false}]->[]": {
         "param:0:body": { "type": "Opaque<\"b2Body\">", "optional": false },
@@ -38259,10 +38259,10 @@
         "param:1:index": { "type": "number", "optional": false },
         "return:0:value": { "type": "string | undefined", "optional": false }
       },
-      "crash\u0000FUNCTION\u0000crash.get_user_field\u0000[{\"types\":[\"number\"],\"isOptional\":false},{\"types\":[\"number\"],\"isOptional\":false}]->[{\"types\":[\"nil\",\"string\"],\"isOptional\":false}]": {
+      "crash\u0000FUNCTION\u0000crash.get_user_field\u0000[{\"types\":[\"number\"],\"isOptional\":false},{\"types\":[\"number\"],\"isOptional\":false}]->[{\"types\":[\"string\"],\"isOptional\":false}]": {
         "param:0:handle": { "type": "number", "optional": false },
         "param:1:index": { "type": "number", "optional": false },
-        "return:0:value": { "type": "string | undefined", "optional": false }
+        "return:0:value": { "type": "string", "optional": false }
       },
       "crash\u0000FUNCTION\u0000crash.load_previous\u0000[]->[{\"types\":[\"nil\",\"number\"],\"isOptional\":false}]": {
         "return:0:handle": { "type": "number | undefined", "optional": false }

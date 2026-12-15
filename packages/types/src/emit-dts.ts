@@ -502,21 +502,8 @@ export const RETURN_TYPE_CORRECTIONS: ReadonlyMap<string, ReturnTypeCorrection> 
   string,
   ReturnTypeCorrection
 >([
-  // 1.13.2 declares the nil for all three b2d returns below, so the entries
-  // apply on 1.13.1 and older.
-  [
-    "b2d.body.get_name",
-    {
-      nullable: true,
-      upstream: ["string"],
-      reason: "v3/script_box2d_body_v3.cpp:Body_GetName pushes nil when the body has no name",
-      binding: {
-        file: "gamesys/src/gamesys/scripts/box2d/v3/script_box2d_body_v3.cpp",
-        cFunction: "Body_GetName",
-        contains: "else { lua_pushnil(L); } return 1;",
-      },
-    },
-  ],
+  // 1.13.2 declares the nil for `b2d.body.get_next` and `b2d.get_body`, so both
+  // entries apply on 1.13.1 and older.
   [
     "b2d.body.get_next",
     {
@@ -540,33 +527,6 @@ export const RETURN_TYPE_CORRECTIONS: ReadonlyMap<string, ReturnTypeCorrection> 
         file: "gamesys/src/gamesys/scripts/box2d/script_box2d.cpp",
         cFunction: "B2D_GetBody",
         contains: "else lua_pushnil(L); return 1;",
-      },
-    },
-  ],
-  [
-    "b2d.get_world",
-    {
-      nullable: true,
-      upstream: ["b2World"],
-      reason:
-        "script_box2d.cpp:B2D_GetWorld pushes nil when the calling collection has no Box2D world",
-      binding: {
-        file: "gamesys/src/gamesys/scripts/box2d/script_box2d.cpp",
-        cFunction: "B2D_GetWorld",
-        contains: "if (world) PushWorld(L, world); else lua_pushnil(L);",
-      },
-    },
-  ],
-  [
-    "crash.get_user_field",
-    {
-      nullable: true,
-      upstream: ["string"],
-      reason: "script_crash.cpp:Crash_GetUserField pushes nil for a slot that holds no value",
-      binding: {
-        file: "crash/src/script_crash.cpp",
-        cFunction: "Crash_GetUserField",
-        contains: "if (!value) { lua_pushnil(L); }",
       },
     },
   ],

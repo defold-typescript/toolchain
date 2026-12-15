@@ -173,6 +173,12 @@
     "extracted": "non-nil",
     "declared": "nil"
   },
+  "*:crash.get_user_field:return-nil:1": {
+    "verdict": "accepted",
+    "reason": "CheckHandle raises on an invalid handle and the binding raises on an index outside 0..USERDATA_SLOTS-1, so GetUserField (crash.cpp) returns state->m_UserData[index], a char[USERDATA_SIZE] buffer that reads \"\" for an unset slot; the lua_pushnil arm never runs",
+    "extracted": "nil",
+    "declared": "non-nil"
+  },
   "*:go.animate:manual:4": {
     "verdict": "manual",
     "reason": "lua_type switch",
@@ -856,6 +862,12 @@
     "reason": "bound, but this target's ref-doc does not document it (a deprecated or internal function); the declarations cover the documented API",
     "extracted": "bound",
     "declared": "absent"
+  },
+  "defold-1.12.4:b2d.get_world:return-nil:1": {
+    "verdict": "accepted",
+    "reason": "CompCollisionObjectGetBox2DWorld (comp_collision_object_box2d.cpp) dereferences the component world and returns GetWorldContext2D(world->m_World2D), the member address &world->m_World (box2d_defold_physics.cpp) or &world->m_WorldId (box2d_physics.cpp), and CompCollisionObjectNewWorld fails when NewWorld2D returns null; the lua_pushnil arm never runs",
+    "extracted": "nil",
+    "declared": "non-nil"
   },
   "defold-1.12.4:camera.acquire_focus:missing-declaration": {
     "verdict": "accepted",
@@ -1787,6 +1799,12 @@
     "extracted": "read",
     "declared": "not declared"
   },
+  "defold-1.13.0:b2d.body.get_name:return-nil:1": {
+    "verdict": "accepted",
+    "reason": "CheckBody raises unless b2Body_IsValid holds, and b2Body_GetName (Box2D body.c) returns body->name, the inline char[32] of an element of world->bodies, which reads \"\" for an unnamed body; the lua_pushnil arm never runs",
+    "extracted": "nil",
+    "declared": "non-nil"
+  },
   "defold-1.13.0:b2d.chain.from_shape:manual": {
     "verdict": "manual",
     "reason": "luaL_checkinteger at a non-literal index",
@@ -1798,6 +1816,12 @@
     "reason": "the binding also takes the shape wrapped as { shape = ... }; the declaration types the documented bare shape table",
     "extracted": "read",
     "declared": "not declared"
+  },
+  "defold-1.13.0:b2d.get_world:return-nil:1": {
+    "verdict": "accepted",
+    "reason": "CompCollisionObjectGetBox2DWorld (comp_collision_object_box2d.cpp) dereferences the component world and returns GetWorldContext2D(world->m_World2D), the member address &world->m_World (box2d_defold_physics.cpp) or &world->m_WorldId (box2d_physics.cpp), and CompCollisionObjectNewWorld fails when NewWorld2D returns null; the lua_pushnil arm never runs",
+    "extracted": "nil",
+    "declared": "non-nil"
   },
   "defold-1.13.0:b2d.joint.create_filter:arity": {
     "verdict": "accepted",
@@ -2165,6 +2189,12 @@
     "extracted": "read",
     "declared": "not declared"
   },
+  "defold-1.13.1:b2d.body.get_name:return-nil:1": {
+    "verdict": "accepted",
+    "reason": "CheckBody raises unless b2Body_IsValid holds, and b2Body_GetName (Box2D body.c) returns body->name, the inline char[32] of an element of world->bodies, which reads \"\" for an unnamed body; the lua_pushnil arm never runs",
+    "extracted": "nil",
+    "declared": "non-nil"
+  },
   "defold-1.13.1:b2d.chain.from_shape:manual": {
     "verdict": "manual",
     "reason": "luaL_checkinteger at a non-literal index",
@@ -2176,6 +2206,12 @@
     "reason": "the binding also takes the shape wrapped as { shape = ... }; the declaration types the documented bare shape table",
     "extracted": "read",
     "declared": "not declared"
+  },
+  "defold-1.13.1:b2d.get_world:return-nil:1": {
+    "verdict": "accepted",
+    "reason": "CompCollisionObjectGetBox2DWorld (comp_collision_object_box2d.cpp) dereferences the component world and returns GetWorldContext2D(world->m_World2D), the member address &world->m_World (box2d_defold_physics.cpp) or &world->m_WorldId (box2d_physics.cpp), and CompCollisionObjectNewWorld fails when NewWorld2D returns null; the lua_pushnil arm never runs",
+    "extracted": "nil",
+    "declared": "non-nil"
   },
   "defold-1.13.1:b2d.joint.create_filter:arity": {
     "verdict": "accepted",

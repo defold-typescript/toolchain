@@ -616,9 +616,20 @@ interface Guard {
   readonly switch?: true;
 }
 
+// A `for` or `while` body that can run zero times, which an event lists
+// outermost first. Only its identity matters: the return walk resumes after it
+// when a return or raise inside ends one iteration. It stays out of the guards,
+// which decide slot findings and branch keys a loop condition must not add to.
+type Loop = object;
+
 type Event =
-  | { readonly type: "call"; readonly call: Call }
-  | { readonly type: "return"; readonly value: Token[]; readonly guards: readonly Guard[] };
+  | { readonly type: "call"; readonly call: Call; readonly loops?: readonly Loop[] }
+  | {
+      readonly type: "return";
+      readonly value: Token[];
+      readonly guards: readonly Guard[];
+      readonly loops?: readonly Loop[];
+    };
 
 function scanExpression(
   tokens: Token[],
@@ -813,7 +824,16 @@ function walkStatement(
       t.text === "switch"
         ? [...guards, { condition: head, positive: true, switch: true as const }]
         : guards;
-    return walkStatement(tokens, close + 1, inner, events);
+    const start = events.length;
+    const end = walkStatement(tokens, close + 1, inner, events);
+    if (t.text !== "switch" && canSkipBody(t.text, head)) {
+      const loop: Loop = {};
+      for (let k = start; k < events.length; k++) {
+        const event = events[k] as Event;
+        events[k] = { ...event, loops: [loop, ...(event.loops ?? [])] };
+      }
+    }
+    return end;
   }
   if (t.text === "do") {
     const end = walkStatement(tokens, i + 1, guards, events);
@@ -840,6 +860,19 @@ function walkStatement(
   }
   scanExpression(t.text === "return" ? statement.slice(1) : statement, guards, events);
   return end + 1;
+}
+
+// Whether a `for` or `while` can run its body zero times: its condition is
+// neither absent nor a constant true. A range-for may walk an empty range.
+function canSkipBody(keyword: string, head: readonly Token[]): boolean {
+  let condition: readonly Token[] = head;
+  if (keyword === "for") {
+    const parts = splitTopLevel(head, ";");
+    if (parts.length !== 3) return true;
+    condition = parts[1] as Token[];
+  }
+  const text = tokensText(condition);
+  return text !== "" && text !== "1" && text !== "true";
 }
 
 // ---------------------------------------------------------------------------
@@ -1887,15 +1920,38 @@ function walkStack(
       stack.pop();
     }
   };
+  // The stack on entering each skippable loop, and the loop a return or raise
+  // ended the iteration of: the walk resumes after it with the stack restored,
+  // which is the path that runs the loop zero times.
+  const entered = new Map<Loop, StackEntry[]>();
+  let leaving: Loop | undefined;
+  // Whether the walk goes on after a return or raise that ends its path.
+  const leaves = (loops: readonly Loop[] | undefined): boolean => {
+    const innermost = loops?.at(-1);
+    if (innermost === undefined) return false;
+    leaving = innermost;
+    stack.splice(0, stack.length, ...(entered.get(innermost) ?? []));
+    return true;
+  };
   for (const event of walk?.events ?? eventsOf(fn)) {
+    if (walk) {
+      for (const loop of event.loops ?? []) if (!entered.has(loop)) entered.set(loop, [...stack]);
+      if (leaving !== undefined) {
+        if (event.loops?.includes(leaving)) continue;
+        leaving = undefined;
+      }
+    }
     if (walk?.path && !onPath(event, walk.path)) continue;
     if (event.type === "return") {
       walk?.onReturn(event.value, stack, unfollowed);
-      if (walk && endsPath(event.guards, walk.path)) break;
+      if (walk && endsPath(event.guards, walk.path) && !leaves(event.loops)) break;
       continue;
     }
     const { call } = event;
-    if (walk && ERROR_CALLS.has(baseName(call.callee)) && endsPath(call.guards, walk.path)) break;
+    if (walk && ERROR_CALLS.has(baseName(call.callee)) && endsPath(call.guards, walk.path)) {
+      if (leaves(event.loops)) continue;
+      break;
+    }
     const step = stackStepOf(call);
     if (step === undefined) continue;
     if (step.kind === "move") {
