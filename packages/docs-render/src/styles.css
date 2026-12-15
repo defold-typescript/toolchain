@@ -154,6 +154,18 @@
   --fig-other: #f87171;
 }
 
+/*
+ * Alert tones laid over Fumadocs' callout colors. Its `idea` orange, which a tip
+ * takes, sits next to the warning amber, so a tip is a warm yellow instead.
+ */
+:root {
+  --callout-tip: #eab308;
+}
+
+[data-theme="dark"] {
+  --callout-tip: #facc15;
+}
+
 @layer base {
   html {
     color-scheme: light dark;

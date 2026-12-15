@@ -1,5 +1,5 @@
 [project]
-title = actual-defold-reference
+title = defold-gotchas
 
 [bootstrap]
 main_collection = /proof_runner/index.collectionc

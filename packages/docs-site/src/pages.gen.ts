@@ -14,11 +14,15 @@ import type { getConfig as File_ApiVersionNamespace_getConfig } from './pages/ap
 // prettier-ignore
 import type { getConfig as File_ApiCombinedNamespace_getConfig } from './pages/api/combined/[namespace]';
 // prettier-ignore
+import type { getConfig as File_ApiGroupGroup_getConfig } from './pages/api/group/[group]';
+// prettier-ignore
 import type { getConfig as File_ApiIndex_getConfig } from './pages/api/index';
 // prettier-ignore
 import type { getConfig as File_GetStarted_getConfig } from './pages/get-started';
 // prettier-ignore
 import type { getConfig as File_Guides_getConfig } from './pages/guides';
+// prettier-ignore
+import type { getConfig as File_GuidesGroup_getConfig } from './pages/guides/[group]';
 // prettier-ignore
 import type { getConfig as File_Index_getConfig } from './pages/index';
 // prettier-ignore
@@ -33,9 +37,11 @@ type Page =
 | ({ path: '/api/[namespace]' } & GetConfigResponse<typeof File_ApiNamespace_getConfig>)
 | ({ path: '/api/[version]/[namespace]' } & GetConfigResponse<typeof File_ApiVersionNamespace_getConfig>)
 | ({ path: '/api/combined/[namespace]' } & GetConfigResponse<typeof File_ApiCombinedNamespace_getConfig>)
+| ({ path: '/api/group/[group]' } & GetConfigResponse<typeof File_ApiGroupGroup_getConfig>)
 | ({ path: '/api' } & GetConfigResponse<typeof File_ApiIndex_getConfig>)
 | ({ path: '/get-started' } & GetConfigResponse<typeof File_GetStarted_getConfig>)
 | ({ path: '/guides' } & GetConfigResponse<typeof File_Guides_getConfig>)
+| ({ path: '/guides/[group]' } & GetConfigResponse<typeof File_GuidesGroup_getConfig>)
 | ({ path: '/' } & GetConfigResponse<typeof File_Index_getConfig>)
 | ({ path: '/search' } & GetConfigResponse<typeof File_Search_getConfig>);
 

@@ -28,7 +28,7 @@ import {
 } from "../../app/lib/api-surface-pref";
 import { guidePages } from "../../app/lib/content";
 import type { GuidePage } from "../../app/lib/guide";
-import { buildNav, type NavCategory, type NavLink } from "../../app/lib/nav";
+import { buildNav, type NavCategory, type NavLink, seriesArticles } from "../../app/lib/nav";
 import { buildPager } from "../../app/lib/pager";
 import { NavPills } from "../components/nav-pills";
 import { OutlineChip } from "../components/outline-chip";
@@ -48,6 +48,15 @@ export function apiPages(typesDir: string = TYPES_DIR) {
 /** The guide page at `slug`: `<name>`, a series index `<series>`, or an article `<series>/<slug>`. */
 export function guidePage(slug: string, pages: GuidePage[] = guidePages()): GuidePage | undefined {
   return pages.find((page) => !page.isIndex && page.slug === slug);
+}
+
+/** A series index's articles in number order; empty for any other page. */
+export function seriesIndexArticles(
+  page: GuidePage,
+  pages: GuidePage[] = guidePages(),
+): GuidePage[] {
+  if (page.series === undefined || page.position !== undefined) return [];
+  return seriesArticles(pages).get(page.series) ?? [];
 }
 
 export function indexPage(): GuidePage | undefined {
@@ -126,7 +135,15 @@ export function landingFooterItems(
 ): { previous?: FooterItem; next?: FooterItem } {
   const category = nav.find((c) => c.id === categoryId);
   if (!category?.route) return {};
-  const { prev, next } = buildPager(nav, category.route);
+  return pagerFooterItems(category.route, nav);
+}
+
+/** The previous and next cards of a landing page at `route`, in sidebar order. */
+export function pagerFooterItems(
+  route: string,
+  nav: NavCategory[] = navCategories(),
+): { previous?: FooterItem; next?: FooterItem } {
+  const { prev, next } = buildPager(nav, route);
   const items: { previous?: FooterItem; next?: FooterItem } = {};
   if (prev) items.previous = { name: prev.label, url: prev.route };
   if (next) items.next = { name: next.label, url: next.route };

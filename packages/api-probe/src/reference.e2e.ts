@@ -17,7 +17,7 @@ const RUN_TIMEOUT_MS = 900_000;
 const target = probeTarget();
 const proofs = seriesProofs(GUIDE_DIR);
 
-describe(`Actual Defold Reference proofs in the Defold ${engineHead(target).version} engine`, () => {
+describe(`Defold Gotchas proofs in the Defold ${engineHead(target).version} engine`, () => {
   let runs: ProofRun[] = [];
   let builds: BuildProofRun[] = [];
 

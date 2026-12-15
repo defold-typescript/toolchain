@@ -13,6 +13,7 @@ import {
 import rehypeRaw from "rehype-raw";
 import { unified } from "unified";
 import { glyphSvg } from "./glyph";
+import { GuideCallout } from "./guide-callout";
 import { fenceLanguage } from "./guide-syntax";
 import { badgeClassName } from "./ui/badge";
 
@@ -94,6 +95,7 @@ const components = {
   ...defaultMdxComponents,
   a: Anchor,
   pre: FullLengthCodeBlock,
+  Callout: GuideCallout,
   CodeBlockTabsTrigger: LanguageTabTrigger,
 };
 

@@ -1,6 +1,6 @@
 /**
  * `bun run --cwd packages/api-probe shoot:reference` captures each shot proof
- * of the Actual Defold Reference series from the real engine window, macOS
+ * of the Defold Gotchas series from the real engine window, macOS
  * only. It builds the TypeScript variant of the shot proofs, boots the stock
  * engine of the default target (or `PROBE_TARGET`) into each one, and when the
  * runner logs `PROOF_SHOT` it pauses the engine, captures its window with

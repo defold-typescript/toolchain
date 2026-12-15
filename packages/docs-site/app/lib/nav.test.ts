@@ -4,7 +4,16 @@ import { LIBRARY_DOCS_URL } from "@defold-typescript/docs-render/base";
 import { SERIES_GROUPS, SERIES_PAGES } from "./__fixtures__/guide-series";
 import type { GuidePage } from "./guide";
 import { listGuidePages } from "./guide-loader";
-import { activeCategoryId, buildNav, type NavCategory, type NavLink } from "./nav";
+import {
+  API_GROUP_ROUTE,
+  activeCategoryId,
+  buildNav,
+  findGroup,
+  GUIDE_GROUP_ROUTE,
+  groupIds,
+  type NavCategory,
+  type NavLink,
+} from "./nav";
 
 const GUIDE_DIR = join(import.meta.dir, "../../../../packages/docs/guide");
 
@@ -94,11 +103,15 @@ describe("buildNav", () => {
     }
   });
 
-  test("reference links are three route-less group headers in order", () => {
+  test("reference links are three group headers in order, each opening its own landing page", () => {
     const reference = fullNav().find((c) => c.id === "api");
     expect(reference?.links.map((l) => l.label)).toEqual(["Globals", "Lua Standard", "Defold"]);
+    expect(reference?.links.map((l) => l.route)).toEqual([
+      "/api/group/globals",
+      "/api/group/lua-standard",
+      "/api/group/defold",
+    ]);
     for (const header of reference?.links ?? []) {
-      expect(header.route).toBeUndefined();
       expect(header.children?.length).toBeGreaterThan(0);
     }
   });
@@ -118,7 +131,7 @@ describe("buildNav", () => {
       "Defold",
     ]);
     const group = reference?.links.find((l) => l.label === "Global types");
-    expect(group?.route).toBeUndefined();
+    expect(group?.route).toBe("/api/group/global-types");
     expect(group?.children?.map((c) => c.route)).toEqual(["/api/Vector3", "/api/Hash"]);
   });
 
@@ -183,12 +196,13 @@ describe("buildNav", () => {
       luaStdlib: [],
       engine: [],
     });
-    // Guide leaves are now nested under route-less group headers, so the
-    // collector recurses into children instead of reading category.links alone.
+    // Guide leaves are nested under group headers, so the collector recurses
+    // into children instead of reading category.links alone. A group's own
+    // route is its landing page, not a guide page.
     const guideRoutes: string[] = [];
     const collect = (links: NavLink[]) => {
       for (const link of links) {
-        if (link.route) guideRoutes.push(link.route);
+        if (link.route && !findGroup(nav, link.route)) guideRoutes.push(link.route);
         if (link.children) collect(link.children);
       }
     };
@@ -202,7 +216,32 @@ describe("buildNav", () => {
     expect(guides?.route).toBe("/guides");
   });
 
-  test("nests the Guides pages under eight route-less group headers in learning order", () => {
+  test("names each group's landing page by its id under its category's group route, and finds the group back", () => {
+    const nav = fullNav();
+    expect(groupIds(nav, GUIDE_GROUP_ROUTE)).toEqual([
+      "tutorial",
+      "typescript",
+      "core-concepts",
+      "cli",
+      "toolchain-workflow",
+      "project-configuration",
+      "migration",
+      "releases",
+    ]);
+    expect(groupIds(nav, API_GROUP_ROUTE)).toEqual(["globals", "lua-standard", "defold"]);
+    expect(findGroup(nav, "/guides/tutorial")?.group.label).toBe("Tutorials");
+    expect(findGroup(nav, "/api/group/defold")?.category.id).toBe("api");
+    // A series index holds children too, but it is a guide page, not a group.
+    expect(findGroup(nav, "/defold-gotchas")).toBeUndefined();
+  });
+
+  test("a group's landing page belongs to its own category's tab", () => {
+    const nav = fullNav();
+    expect(activeCategoryId("/guides/cli", nav)).toBe("guides");
+    expect(activeCategoryId("/api/group/defold", nav)).toBe("api");
+  });
+
+  test("nests the Guides pages under eight group headers in learning order, each opening its own landing page", () => {
     const nav = buildNav(realPages(), {
       globals: [],
       globalTypes: [],
@@ -220,8 +259,17 @@ describe("buildNav", () => {
       "Migration",
       "Releases",
     ]);
+    expect(guides?.links.map((l) => l.route)).toEqual([
+      "/guides/tutorial",
+      "/guides/typescript",
+      "/guides/core-concepts",
+      "/guides/cli",
+      "/guides/toolchain-workflow",
+      "/guides/project-configuration",
+      "/guides/migration",
+      "/guides/releases",
+    ]);
     for (const header of guides?.links ?? []) {
-      expect(header.route).toBeUndefined();
       expect(header.children?.length).toBeGreaterThan(0);
     }
     const byLabel = (label: string) => guides?.links.find((l) => l.label === label);
@@ -230,7 +278,7 @@ describe("buildNav", () => {
       "/vectors-tutorial",
       "/state-machines-tutorial",
       "/entity-systems-tutorial",
-      "/actual-defold-reference",
+      "/defold-gotchas",
     ]);
     expect(byLabel("TypeScript")?.children?.map((c) => c.route)).toEqual([
       "/typescript-vs-lua",

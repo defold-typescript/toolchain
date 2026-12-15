@@ -129,7 +129,7 @@ describe("processDocsMarkdown guide syntax", () => {
   test("a GitHub alert becomes a Callout without its marker; a plain blockquote stays", async () => {
     const { hast } = await guide("> [!WARNING]\n> Mind the gap.");
     const [callout] = byTag(hast, "Callout");
-    expect(callout?.properties).toMatchObject({ type: "warning", title: "Warning" });
+    expect(callout?.properties).toMatchObject({ type: "warning", label: "Warning" });
     expect(textOf(callout).trim()).toBe("Mind the gap.");
 
     const sameLine = (await guide("> [!NOTE] Same line.")).hast;
@@ -152,7 +152,7 @@ describe("processDocsMarkdown guide syntax", () => {
     ] as const;
     const { hast } = await guide(kinds.map(([kind]) => `> [!${kind}]\n> Body.`).join("\n\n"));
     expect(
-      byTag(hast, "Callout").map((callout) => [callout.properties.type, callout.properties.title]),
+      byTag(hast, "Callout").map((callout) => [callout.properties.type, callout.properties.label]),
     ).toEqual(kinds.map(([, type, label]) => [type, label]));
   });
 

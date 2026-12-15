@@ -3,15 +3,15 @@ toc-title: What goes where
 ---
 # What goes where
 
-Collections, game objects and components nest by rules that are easy to guess wrong. Each entry below was built or run here; for how TypeScript types ids and URLs, see [Scene types](../scene-types.md).
+A collection holds game objects, and a game object holds components. For how TypeScript types ids and URLs, see [Scene types](../scene-types.md).
 
-![Figure 1. What the proofs below showed: a collection holds game objects and collection instances, declares a child under its parent, and a collection instance leaves only a prefix on its objects' ids.](../img/actual-defold-reference/what-goes-where.svg#inline)
+![Figure 1. What the proofs below showed: a collection holds game objects and collection instances, declares a child under its parent, and a collection instance leaves only a prefix on its objects' ids.](../img/defold-gotchas/what-goes-where.svg#inline)
 
 ### A `.go` file holds components, never another game object
 
-**Looks right:** a `.go` file can nest a child game object, the way a collection places one.
+Defold refuses to build a `.go` file holding an `instances` block. A game object file has no field for other objects.
 
-**Actually:** bob refuses a `.go` file holding an `instances` block. A game object file has no field for other objects.
+> [!WARNING] It might seem that a `.go` file can nest a child game object, the way a collection places one, but in Defold only a collection holds game objects.
 
 <!-- proof: what-goes-where/go-holds-no-objects expect=build-error -->
 
@@ -24,9 +24,9 @@ ERROR: proofs/what-goes-where/go-holds-no-objects/holder.go:0: 'com.dynamo.bob.C
 
 ### A collection holds game objects, never a component
 
-**Looks right:** a collection can hold a script directly, for logic that belongs to no object.
+Defold refuses to build a collection holding a `components` block. A script runs only as a component of a game object.
 
-**Actually:** bob refuses a collection holding a `components` block. A script runs only as a component of a game object.
+> [!WARNING] It might seem that a collection can hold a script directly, for logic that belongs to no object, but in Defold every script needs a game object.
 
 <!-- proof: what-goes-where/collection-holds-no-components expect=build-error -->
 
@@ -39,9 +39,9 @@ ERROR: proofs/what-goes-where/collection-holds-no-components/proof.collection:0:
 
 ### A nested collection leaves only a prefix on its objects' ids
 
-**Looks right:** a collection instance is an object at runtime, a parent its objects hang from.
+Nothing is created for the collection instance `level`. Its id only prefixes the ids of the objects it holds.
 
-**Actually:** nothing is created for the collection instance `level`. Its id only prefixes the ids of the objects it holds.
+> [!WARNING] It might seem that a collection instance is an object at runtime, a parent its objects hang from, but in Defold it leaves nothing behind but that prefix.
 
 <!-- proof: what-goes-where/collection-is-a-prefix -->
 
@@ -80,9 +80,9 @@ DEBUG:SCRIPT: my parent is nil
 
 ### A relative id resolves inside the caller's collection
 
-**Looks right:** `go.get_id("cube")` finds the one object named `cube`.
+The same script in two instances of one collection names two different objects. A relative id is joined to the caller's own collection path.
 
-**Actually:** the same script in two instances of one collection names two different objects. A relative id is joined to the caller's own collection path.
+> [!WARNING] It might seem that `go.get_id("cube")` finds the one object named `cube`, but in Defold it finds the `cube` in the caller's own collection.
 
 <!-- proof: what-goes-where/relative-ids -->
 
@@ -113,9 +113,9 @@ DEBUG:SCRIPT: hash: [/b/probe] resolves "cube" to hash: [/b/cube]
 
 ### `factory.create` returns one id, `collectionfactory.create` a table of them
 
-**Looks right:** both factories return the id of what they spawned.
+`factory.create` returns a new id on each call. `collectionfactory.create` returns a table from each id in the prototype collection to the id it was given.
 
-**Actually:** `factory.create` returns a new id on each call. `collectionfactory.create` returns a table from each id in the prototype collection to the id it was given.
+> [!WARNING] It might seem that both factories return the id of what they spawned, but in Defold `collectionfactory.create` returns a table of ids.
 
 <!-- proof: what-goes-where/spawned-ids -->
 
@@ -165,9 +165,9 @@ DEBUG:SCRIPT: /member became hash: [/collection0/member]
 
 ### An instance in a collection overrides its script properties, not its model's `material`
 
-**Looks right:** a `.go` placed in a collection can override any field of its components, like a model's material.
+The collection overrides the script property `speed`, the model's `material` and the model's `create_go_bones`, and the project builds with all three. `speed` changes and `material` does not. A script cannot read `create_go_bones`, so this run does not show whether that override applied.
 
-**Actually:** the collection overrides the script property `speed`, the model's `material` and the model's `create_go_bones`, and bob builds all three. `speed` changes and `material` does not. A script cannot read `create_go_bones`, so this run does not show whether that override applied.
+> [!WARNING] It might seem that a `.go` placed in a collection can override any field of its components, like a model's material, but in Defold the `material` override builds and changes nothing.
 
 <!-- proof: what-goes-where/instance-overrides -->
 
@@ -208,9 +208,9 @@ DEBUG:SCRIPT: create_go_bones read: false, '/box#model' does not have any proper
 
 ### Deleting a root parent without `recursive` drops its child at its local position
 
-**Looks right:** `go.delete` on a parent takes its children with it, or leaves them where they stand.
+Deleting `parent` without `recursive` leaves its child alive with no parent. `parent` has no parent of its own, so the child's local position becomes its world position: it jumps from x 11 to x 1.
 
-**Actually:** the child survives with no parent. `parent` has no parent of its own, so the child's local position becomes its world position: it jumps from x 11 to x 1.
+> [!WARNING] It might seem that `go.delete` on a parent takes its children with it, or leaves them where they stand, but in Defold the child stays and moves.
 
 <!-- proof: what-goes-where/delete-parent -->
 
@@ -276,9 +276,9 @@ DEBUG:SCRIPT: member exists: false
 
 ### A spawn has no parent, and `go.set_parent` applies after it returns
 
-**Looks right:** a spawned object is parented to the object whose factory spawned it, and `go.set_parent` changes the parent before it returns.
+A spawned object has no parent, while a child declared in the collection has one. Right after `go.set_parent`, `go.get_parent` still reads nil; the first `update` reads the new parent.
 
-**Actually:** the spawn has no parent, while a child declared in the collection has one. Right after `go.set_parent`, `go.get_parent` still reads nil; the first `update` reads the new parent.
+> [!WARNING] It might seem that a spawned object is parented to the object whose factory spawned it, and that `go.set_parent` changes the parent before it returns, but in Defold neither holds.
 
 <!-- proof: what-goes-where/parents -->
 

@@ -3,13 +3,13 @@ toc-title: Models and materials
 ---
 # Models and materials
 
-The builtin meshes are a cube, a sphere and two quads, a model's `light` constant is a point in the world, tint alpha darkens a model instead of fading it, and `euler` turns about x, then z, then y. Each entry below was run in the engine in both languages, and each figure is a capture of the engine window.
+A model pairs a mesh with a material and sits at an offset inside its game object.
 
 ### `model.get_aabb` reads the builtin quads as flat squares, and `quad_2x2` is two units wide
 
-**Looks right:** every builtin mesh is a unit from -0.5 to 0.5 on each axis.
+Only `cube` and `sphere` span -0.5 to 0.5 on each axis. `model.get_aabb` reads `quad` as a square from -0.5 to 0.5 on x and z with no height on y, and `quad_2x2` as a square from -1 to 1.
 
-**Actually:** only `cube` and `sphere` are. `model.get_aabb` reads `quad` as a square from -0.5 to 0.5 on x and z with no height on y, and `quad_2x2` as a square from -1 to 1.
+> [!WARNING] It might seem that every builtin mesh is a unit from -0.5 to 0.5 on each axis, but in Defold the two quads are not.
 
 <!-- proof: models-and-materials/builtin-meshes -->
 
@@ -75,9 +75,9 @@ DEBUG:SCRIPT: quad_2x2: min -1.00, 0.00, -1.00, max 1.00, 0.00, 1.00
 
 ### The builtin meshes have no cylinder
 
-**Looks right:** the builtins hold the usual primitives, a cylinder among them.
+Defold refuses to build a model on `/builtins/assets/gltf/cylinder.gltf`, since no such file exists.
 
-**Actually:** bob refuses a model on `/builtins/assets/gltf/cylinder.gltf`, since no such file exists.
+> [!WARNING] It might seem that the builtins hold the usual primitives, a cylinder among them, but in Defold there is no builtin cylinder.
 
 <!-- proof: models-and-materials/no-cylinder expect=build-error -->
 
@@ -89,9 +89,9 @@ the mesh '/builtins/assets/gltf/cylinder.gltf' can't be found
 
 ### A model's only material slot need not be named `default`
 
-**Looks right:** a model's `materials` entry must be named `default`, or the model draws with no material.
+A model whose only entry is named `main` builds, reads back its material, and draws as a model with a `default` entry does. The engine logged no line about the name.
 
-**Actually:** a model whose only entry is named `main` builds, reads back its material, and draws as a model with a `default` entry does. The engine logged no line about the name.
+> [!WARNING] It might seem that a model's `materials` entry must be named `default`, or the model draws with no material, but in Defold an entry named `main` works as well.
 
 <!-- proof: models-and-materials/material-name shot=material-name.png -->
 
@@ -130,15 +130,15 @@ end
 DEBUG:SCRIPT: material: hash: [/shared/cube.materialc]
 ```
 
-![Figure 1. The model whose only material slot is named main (left) and a stage cube (right), drawn alike.](../img/actual-defold-reference/material-name.png)
+![Figure 1. The model whose only material slot is named main (left) and a stage cube (right), drawn alike.](../img/defold-gotchas/material-name.png)
 
 **A model with one material draws with it whatever its slot is named.** This proof covers a glTF file that names no material, as each builtin mesh's file does.
 
 ### The model material's `light` constant is a point in the world, not a direction
 
-**Looks right:** `light` is the direction light comes from, so `light` at (0, 0.2, 0) lights every model from above.
+The `light` constant is a position. With `light` at (0, 0.2, 0), between two cubes, only their inner faces are lit, and their tops and fronts stay dark.
 
-**Actually:** it is a position. With `light` at (0, 0.2, 0), between two cubes, only their inner faces are lit, and their tops and fronts stay dark.
+> [!WARNING] It might seem that `light` is the direction light comes from, so `light` at (0, 0.2, 0) lights every model from above, but in Defold it is the point the light shines from.
 
 <!-- proof: models-and-materials/light-position shot=light-position.png -->
 
@@ -180,15 +180,15 @@ end
 DEBUG:SCRIPT: left light: 0.00, 0.20, 0.00, 1.00
 ```
 
-![Figure 2. Two cubes with light at (0, 0.2, 0) between them: only their inner faces are lit.](../img/actual-defold-reference/light-position.png)
+![Figure 2. Two cubes with light at (0, 0.2, 0) between them: only their inner faces are lit.](../img/defold-gotchas/light-position.png)
 
 **Put `light` where the light is, in world coordinates.** The builtin `model.vp` moves it through the view matrix as a point ([`model.vp`](https://github.com/defold/defold/blob/1.14.2/engine/engine/content/builtins/materials/model.vp#L30)), and `model.fp` lights each fragment by the direction to it ([`model.fp`](https://github.com/defold/defold/blob/1.14.2/engine/engine/content/builtins/materials/model.fp#L25-L26)).
 
 ### Tint alpha darkens a model and never makes it see-through
 
-**Looks right:** a tint with alpha 0.3 fades a model, so what stands behind it shows through.
+The cube tinted (1, 1, 1, 0.3) is drawn darker than the opaque one, and none of the red panel behind it shows through.
 
-**Actually:** the cube tinted (1, 1, 1, 0.3) is drawn darker than the opaque one, and none of the red panel behind it shows through.
+> [!WARNING] It might seem that a tint with alpha 0.3 fades a model, so what stands behind it shows through, but in Defold it only darkens the model.
 
 <!-- proof: models-and-materials/tint-alpha shot=tint-alpha.png -->
 
@@ -234,15 +234,15 @@ end
 DEBUG:SCRIPT: faded tint: 1.00, 1.00, 1.00, 0.30
 ```
 
-![Figure 3. The opaque cube (left) and the cube with tint alpha 0.3 (right) in front of a red panel: the right one is darker, and no red shows through it.](../img/actual-defold-reference/tint-alpha.png)
+![Figure 3. The opaque cube (left) and the cube with tint alpha 0.3 (right) in front of a red panel: the right one is darker, and no red shows through it.](../img/defold-gotchas/tint-alpha.png)
 
 **On the builtin model material, tint alpha only scales the color toward black.** Its `model.fp` multiplies the color by the tint's alpha and writes alpha 1 ([`model.fp`](https://github.com/defold/defold/blob/1.14.2/engine/engine/content/builtins/materials/model.fp#L20-L29)).
 
 ### `go.animate` drives a model's `tint` constant
 
-**Looks right:** `tint` is a material constant, not a game object property, so `go.animate` cannot move it.
+`go.animate` animates `tint` like `position`. `tint.y` read lower each frame on its way from 1 to 0, and the completion callback read (1, 0, 0, 1).
 
-**Actually:** it animates like `position`. `tint.y` read lower each frame on its way from 1 to 0, and the completion callback read (1, 0, 0, 1).
+> [!WARNING] It might seem that `tint` is a material constant, not a game object property, so `go.animate` cannot move it, but in Defold it can.
 
 <!-- proof: models-and-materials/tint-animate frames=120 -->
 
@@ -325,9 +325,9 @@ DEBUG:SCRIPT: done: tint 1.00, 0.00, 0.00, 1.00
 
 ### A material lit only by `ambient_light()` and `diffuse_lambert` draws black in a scene with no light resource
 
-**Looks right:** a custom material that calls `ambient_light()` and `diffuse_lambert` from `lighting.glsl` is lit like the builtin one, by its `light` constant.
+A custom material that calls `ambient_light()` and `diffuse_lambert` builds and draws, but the cube is black. The scene holds no light resource, and the same `light` constant lights the stage cube beside it.
 
-**Actually:** bob builds it and the engine draws with it, but the cube is black. The scene holds no light resource, and the same `light` constant lights the stage cube beside it.
+> [!WARNING] It might seem that a custom material that calls `ambient_light()` and `diffuse_lambert` from `lighting.glsl` is lit like the builtin one, by its `light` constant, but in Defold it draws black in a scene with no light resource.
 
 <!-- proof: models-and-materials/lighting-include shot=lighting-include.png -->
 
@@ -366,15 +366,15 @@ end
 DEBUG:SCRIPT: lit material: hash: [/proofs/models-and-materials/lighting-include/lit.materialc]
 ```
 
-![Figure 4. A stage cube (left) and the cube drawn with lit.material (right), black with no light resource in the scene.](../img/actual-defold-reference/lighting-include.png)
+![Figure 4. A stage cube (left) and the cube drawn with lit.material (right), black with no light resource in the scene.](../img/defold-gotchas/lighting-include.png)
 
 **`ambient_light()` and `diffuse_lambert` take no light from the `light` constant.** They read only the `LightBuffer` uniform ([`lighting.glsl`](https://github.com/defold/defold/blob/1.14.2/engine/engine/content/builtins/materials/lighting.glsl#L34-L39)), which held no light here, and `lit.fp` lights the color by them alone and never reads `var_light`, the point [`model.vp`](https://github.com/defold/defold/blob/1.14.2/engine/engine/content/builtins/materials/model.vp#L30) builds from `light`.
 
 ### A model's position and rotation in its game object turn with the object
 
-**Looks right:** a model component's position and rotation in its game object apply in world space, or not at all at runtime.
+A model's position and rotation in its game object are an offset under the object's transform. A model placed at (2, 0, 0) and turned 45 degrees, in an object turned 60 degrees about z, is drawn at (1, 1.73, 0) turned 105 degrees, while `model.get_aabb` reads it as the plain unit cube.
 
-**Actually:** they are an offset under the object's transform. A model placed at (2, 0, 0) and turned 45 degrees, in an object turned 60 degrees about z, is drawn at (1, 1.73, 0) turned 105 degrees, while `model.get_aabb` reads it as the plain unit cube.
+> [!WARNING] It might seem that a model component's position and rotation in its game object apply in world space, or not at all at runtime, but in Defold they turn with the object.
 
 <!-- proof: models-and-materials/component-offset shot=component-offset.png -->
 
@@ -428,15 +428,15 @@ end
 DEBUG:SCRIPT: holder aabb: min -0.50, -0.50, -0.50, max 0.50, 0.50, 0.50
 ```
 
-![Figure 5. The stage cube at the origin and, up and to the right, the holder's model: placed at (2, 0, 0) and turned 45 degrees in an object turned 60 degrees, it is drawn at (1, 1.73, 0) turned 105 degrees, a square 15 degrees off the stage cube's edges; the component's 45-degree turn alone would stand it on a corner.](../img/actual-defold-reference/component-offset.png)
+![Figure 5. The stage cube at the origin and, up and to the right, the holder's model: placed at (2, 0, 0) and turned 45 degrees in an object turned 60 degrees, it is drawn at (1, 1.73, 0) turned 105 degrees, a square 15 degrees off the stage cube's edges; the component's 45-degree turn alone would stand it on a corner.](../img/defold-gotchas/component-offset.png)
 
 **A component's position and rotation are local to its game object, so the object's transform moves and turns them.** `model.get_aabb` leaves both out.
 
 ### Setting `euler` turns about x, then z, then y, and can leave the rotation non-unit
 
-**Looks right:** `euler` (30, 40, 50) turns the object about x, y and z in that order, and `go.get_rotation()` then returns the unit quaternion of that turn.
+The rotation `euler` sets is the product `y * z * x` of the three axis turns, which turns about x first, then z, then y. For (30, 40, 50) that rotation is 0.9996 long, so it matches only once normalized.
 
-**Actually:** the rotation is the product `y * z * x` of the three axis turns, which turns about x first, then z, then y. For (30, 40, 50) that rotation is 0.9996 long, so it matches only once normalized.
+> [!WARNING] It might seem that `euler` (30, 40, 50) turns the object about x, y and z in that order, and that `go.get_rotation()` then returns a unit quaternion, but in Defold the order is x, z, y and the result is not unit length.
 
 <!-- proof: models-and-materials/euler-order -->
 

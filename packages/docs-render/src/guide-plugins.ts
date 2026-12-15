@@ -434,7 +434,7 @@ export function rehypeGuideComponents() {
       const tabs = node.properties.dataCodeTabs;
       if (isAlertType(kind)) {
         node.tagName = "Callout";
-        node.properties = { type: CALLOUT_TYPES[kind], title: ALERT_LABELS[kind] };
+        node.properties = { type: CALLOUT_TYPES[kind], label: ALERT_LABELS[kind] };
       } else if (typeof tabs === "string") {
         const labels = parseTabLabels(tabs);
         const blocks = node.children.filter(

@@ -3,13 +3,13 @@ toc-title: Worlds and lifecycle
 ---
 # Worlds and lifecycle
 
-A collection proxy's scene starts inside the frame it is enabled, runs `final` when it is unloaded after `enable` by `unload` alone, and answers `go.exists` and `msg.post` from another world but not `go.get` or `go.set_position`. Each entry below was run in the engine in both languages.
+A collection proxy loads a scene into a world of its own. Its lifecycle runs inside the loading world's frames, and only some calls cross between the two worlds.
 
 ### Loaded from `update` and enabled on `proxy_loaded`, a scene runs `init` at once and its first `update` a frame later
 
-**Looks right:** `enable` starts the scene on the next frame, so a message posted to it right after `enable` can arrive before its `init`.
+`level`'s `init` ran while `enable` was handled, before `main`'s `late_update` of the same frame, and `start_level` arrived right after it with no `update` run yet. `level`'s first `update` came a frame later, ahead of `main`'s.
 
-**Actually:** `level`'s `init` ran while `enable` was handled, before `main`'s `late_update` of the same frame, and `start_level` arrived right after it with no `update` run yet. `level`'s first `update` came a frame later, ahead of `main`'s.
+> [!WARNING] It might seem that `enable` starts the scene on the next frame, so a message posted to it right after `enable` can arrive before its `init`, but in Defold `init` runs while `enable` is handled.
 
 <!-- proof: worlds-and-lifecycle/enable-order frames=60 -->
 
@@ -134,9 +134,9 @@ DEBUG:SCRIPT: main: late_update, 2 frame(s) after enable
 
 ### `unload` alone still runs an enabled scene's `final`
 
-**Looks right:** `unload` frees the scene without running `final`, so `disable` and `final` must be posted first for its cleanup to run.
+Round 1 posted `unload` alone, and `level`'s `final` ran before `proxy_unloaded` arrived. Round 2 posted `disable`, `final` and `unload`, and `final` ran once, also before `proxy_unloaded` arrived.
 
-**Actually:** round 1 posted `unload` alone, and `level`'s `final` ran before `proxy_unloaded` arrived. Round 2 posted `disable`, `final` and `unload`, and `final` ran once, also before `proxy_unloaded` arrived.
+> [!WARNING] It might seem that `unload` frees the scene without running `final`, so `disable` and `final` must be posted first for its cleanup to run, but in Defold `unload` alone runs an enabled scene's `final`.
 
 <!-- proof: worlds-and-lifecycle/unload-final frames=120 -->
 
@@ -270,9 +270,9 @@ DEBUG:SCRIPT: main: round 2 unloaded
 
 ### `go.exists` sees into another world, while `go.set_position`, `go.get` and `go.delete` raise there
 
-**Looks right:** like every other `go.*` function, `go.exists` cannot look into another collection.
+`go.exists("level:/target")` returned `false` before the load, `true` from `proxy_loaded` on, and `false` again after the unload, and never raised. On the same object `go.set_position`, `go.get` and `go.delete` raised, like `go.get_position` in [the cameras entry](./04-cameras.md#camera-reads-a-camera-in-another-collection-which-go-refuses), and so did `go.get_position` from `level` back into `main`, while `ping` arrived.
 
-**Actually:** `go.exists("level:/target")` returned `false` before the load, `true` from `proxy_loaded` on, and `false` again after the unload, and never raised. On the same object `go.set_position`, `go.get` and `go.delete` raised, like `go.get_position` in [the cameras entry](./04-cameras.md#camera-reads-a-camera-in-another-collection-which-go-refuses), and so did `go.get_position` from `level` back into `main`, while `ping` arrived.
+> [!WARNING] It might seem that, like every other `go.*` function, `go.exists` cannot look into another collection, but in Defold it can.
 
 <!-- proof: worlds-and-lifecycle/world-reach frames=60 -->
 

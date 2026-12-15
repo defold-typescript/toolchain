@@ -52,6 +52,36 @@ export interface ReferenceGroups {
 
 const FALLBACK_CATEGORY_ID = "guides";
 
+/** Where a Guides group's landing page lives: `<this>/<group id>`. */
+export const GUIDE_GROUP_ROUTE = "/guides";
+/**
+ * Where an API group's landing page lives: `<this>/<group id>`. Its own segment
+ * keeps a group id from ever meeting a namespace's `/api/<namespace>` route.
+ */
+export const API_GROUP_ROUTE = "/api/group";
+
+/** The `[group]` route param of each group whose landing page lives under `groupRoute`. */
+export function groupIds(nav: NavCategory[], groupRoute: string): string[] {
+  const prefix = `${groupRoute}/`;
+  return nav.flatMap((category) =>
+    category.links.flatMap((link) =>
+      link.children && link.route?.startsWith(prefix) ? [link.route.slice(prefix.length)] : [],
+    ),
+  );
+}
+
+/** The group whose landing page is `route`, with the category that holds it. */
+export function findGroup(
+  nav: NavCategory[],
+  route: string,
+): { category: NavCategory; group: NavLink } | undefined {
+  for (const category of nav) {
+    const group = category.links.find((link) => link.children && link.route === route);
+    if (group) return { category, group };
+  }
+  return undefined;
+}
+
 const CATEGORY_MAP: CategorySpec[] = [
   {
     id: "get-started",
@@ -96,8 +126,9 @@ function toNavLink(label: string, route: string, badgeHtml?: string): NavLink {
   };
 }
 
-function toNavGroup(label: string, children: NavLink[], subtitle: string): NavLink {
-  return { label, labelHtml: renderNavLabel(label), children, subtitle };
+// A group's route is its own landing page, which lists its children as cards.
+function toNavGroup(label: string, children: NavLink[], subtitle: string, route: string): NavLink {
+  return { label, labelHtml: renderNavLabel(label), route, children, subtitle };
 }
 
 /** A guide page's sidebar label: its `toc-title`, else its humanized slug, an article's without its series. */
@@ -109,7 +140,7 @@ export function pageLabel(page: GuidePage): string {
 
 // A series article is never placed on its own: it is a child of its series
 // index's link, in number order, wherever that index is placed.
-function seriesArticles(pages: GuidePage[]): Map<string, GuidePage[]> {
+export function seriesArticles(pages: GuidePage[]): Map<string, GuidePage[]> {
   const bySeries = new Map<string, GuidePage[]>();
   for (const page of pages) {
     if (page.series === undefined || page.position === undefined) continue;
@@ -158,7 +189,12 @@ export function buildNav(
           claimed.add(slug);
           children.push(linkFor(page));
         }
-        return toNavGroup(group.label, children, group.subtitle);
+        return toNavGroup(
+          group.label,
+          children,
+          group.subtitle,
+          `${GUIDE_GROUP_ROUTE}/${group.id}`,
+        );
       });
       return { id: spec.id, label: spec.label, route: "/guides", links };
     }
@@ -190,31 +226,40 @@ export function buildNav(
     }
   }
 
-  const groupSpecs: [string, Namespace[], string][] = [
-    ["Globals", reference.globals, "Prefixless globals that Defold exposes to every script."],
+  const groupSpecs: [string, string, Namespace[], string][] = [
     [
+      "globals",
+      "Globals",
+      reference.globals,
+      "Prefixless globals that Defold exposes to every script.",
+    ],
+    [
+      "global-types",
       "Global types",
       reference.globalTypes,
       "Core value types (`Vector3`, `Quaternion`, `Hash`, …) that Defold exposes as ambient globals. Hand-curated from `@defold-typescript/types` rather than generated from the Defold reference documentation.",
     ],
     [
+      "lua-standard",
       "Lua Standard",
       reference.luaStdlib,
       "Pure-Lua and LuaJIT surfaces (`base`, `bit`, …). Types are provided by the `lua-types` dependency and are not re-emitted by `@defold-typescript/types`.",
     ],
     [
+      "defold",
       "Defold",
       reference.engine,
       "Namespaces emitted by `@defold-typescript/types` from the pinned Defold reference documentation.",
     ],
   ];
   const referenceLinks = groupSpecs
-    .filter(([, namespaces]) => namespaces.length > 0)
-    .map(([label, namespaces, subtitle]) =>
+    .filter(([, , namespaces]) => namespaces.length > 0)
+    .map(([id, label, namespaces, subtitle]) =>
       toNavGroup(
         label,
         namespaces.map(({ label, route, badgeHtml }) => toNavLink(label, route, badgeHtml)),
         subtitle,
+        `${API_GROUP_ROUTE}/${id}`,
       ),
     );
   categories.push({ id: "api", label: "API", route: "/api", links: referenceLinks });

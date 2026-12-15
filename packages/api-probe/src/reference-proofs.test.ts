@@ -894,7 +894,7 @@ const articles: SeriesArticle[] = guideFiles(GUIDE_DIR).flatMap((file) => {
 });
 const proofs = seriesProofs(GUIDE_DIR);
 
-describe("the Actual Defold Reference series", () => {
+describe("the Defold Gotchas series", () => {
   test("has proofs, each id once across its articles", () => {
     expect(proofs.length).toBeGreaterThan(0);
     const ids = proofs.map((proof) => proof.id);

@@ -20,7 +20,7 @@ export const GUIDE_GROUPS: GuideGroup[] = [
       "vectors-tutorial",
       "state-machines-tutorial",
       "entity-systems-tutorial",
-      "actual-defold-reference",
+      "defold-gotchas",
     ],
   },
   {

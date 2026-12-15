@@ -72,7 +72,7 @@ The sections below mirror the top navigation; each lists the pages in its left-s
 - [Vectors and rotations](./vectors-tutorial.md) — the math behind movement, one game problem at a time: positions, vectors, speed, dt, rotation, the dot product, and local versus world space, ending with a ship that drifts through space.
 - [State machines, one click at a time](./state-machines-tutorial.md) — a hands-on first look at `hsm` for readers who have never used a state machine: one robot buddy machine grows lesson by lesson, each change shown as a diff, with live diagrams you drive with buttons, from two states through every `hsm` feature to a second machine on its own game object.
 - [Entity systems, one system at a time](./entity-systems-tutorial.md) — a hands-on first look at `ecs` for readers who have never used an entity system: one night garden of fireflies grows lesson by lesson, each change shown as a diff, from a first world through every `ecs` feature to a state machine in each firefly.
-- [Actual Defold Reference](./actual-defold-reference/README.md) — corrections to engine beliefs that sound right, starting with messaging; every claim is a proof run in the engine in both TypeScript and Lua.
+- [Defold Gotchas](./defold-gotchas/README.md) — places where Defold behaves differently than you might expect, starting with messaging; every entry runs in the engine in both TypeScript and Lua.
 
 ##### TypeScript
 
@@ -632,21 +632,19 @@ While the editor is open, `watch` also reads its console and prints runtime erro
 An attached editor means the CLI can read the editor, not that the editor is checking your project in the background. Defold's own build errors — a missing atlas, a bad component reference — are produced by compiling the project and appear in the editor's Build Errors tab, never in the console. See [`watch`](./watch.md#runtime-errors-in-the-terminal). To have them printed in your terminal too, run `watch --editor-compile` (`mise run defold-typescript:watch-ec`), which compiles in the editor after every change; see [`watch`](./watch.md#compile-in-the-editor).
 
 
-### Actual Defold Reference
+### Defold Gotchas
 
-Corrections to beliefs about the Defold engine that sound right and are not. Each entry gives what **looks right**, what **actually** happens, the script in TypeScript and in Lua, and the console lines the engine printed.
-
-**Every claim is a proof run here, in the engine this toolchain pins, once per language; nothing is taken on trust.** Read the articles in sidebar order.
+Places where Defold behaves differently than you might expect.
 
 ### Messaging
 
-`msg.post` reads like a function call, and most of what that suggests is wrong. Each entry below was run in the engine in both languages. For how TypeScript types a message and its payload, see [Messages](../messages.md).
+`msg.post` queues a message instead of calling the receiver, and this article follows a message from the post to its delivery. For how TypeScript types a message and its payload, see [Messages](../messages.md).
 
 ##### `msg.post` returns before the message arrives
 
-**Looks right:** `msg.post` runs the receiver's `on_message` before it returns, like a function call.
+`msg.post` only queues the message. The receiver's `on_message` runs after the posting function has returned.
 
-**Actually:** it only queues the message. The receiver runs after the posting function has returned.
+> [!WARNING] It might seem that `msg.post` runs the receiver's `on_message` before it returns, like a function call, but in Defold the call returns first.
 
 <!-- proof: messaging/queue -->
 
@@ -686,9 +684,9 @@ DEBUG:SCRIPT: ping arrived
 
 ##### `"."` reaches every component of the object, `"#"` only the calling script
 
-**Looks right:** `"."` and `"#"` are two spellings of "this script".
+`"."` is the calling game object, and a message to an object reaches each of its components. `"#"` is the calling component alone.
 
-**Actually:** `"."` is the calling game object, and a message to an object reaches each of its components. `"#"` is the calling component alone.
+> [!WARNING] It might seem that `"."` and `"#"` are two spellings of "this script", but in Defold only `"#"` means the calling script.
 
 <!-- proof: messaging/dot-and-hash -->
 
@@ -745,9 +743,9 @@ DEBUG:SCRIPT: first got the message sent to #
 
 ##### A message posted from `on_message` can arrive in the same frame
 
-**Looks right:** a message posted while handling another one waits for the next frame.
+Each message of the chain below arrives in the frame the first one was posted in.
 
-**Actually:** each message of the chain below arrives in the frame the first one was posted in.
+> [!WARNING] It might seem that a message posted while handling another one waits for the next frame, but in Defold it can arrive in the same frame.
 
 <!-- proof: messaging/chain -->
 
@@ -800,9 +798,9 @@ DEBUG:SCRIPT: hop 3 arrived in frame 1
 
 ##### The payload is a copy, in both directions
 
-**Looks right:** the receiver gets the sender's table, so a change on one side shows on the other.
+`msg.post` copies the table when it is posted. The sender's later change and the receiver's change each stay on their own side.
 
-**Actually:** `msg.post` copies the table when it is posted. The sender's later change and the receiver's change each stay on their own side.
+> [!WARNING] It might seem that the receiver gets the sender's table, so a change on one side shows on the other, but in Defold each side holds its own copy.
 
 <!-- proof: messaging/payload-copy -->
 
@@ -847,9 +845,9 @@ DEBUG:SCRIPT: sender's table count 2
 
 ##### A message to an object deleted the same frame still arrives
 
-**Looks right:** once `go.delete` has run, messages to the object are dropped.
+The deleted object stays until the end of the frame. A message posted after `go.delete` in the same frame is delivered before `final` runs, and the same post a frame later logs an error.
 
-**Actually:** the object stays until the end of the frame. A message posted after `go.delete` in the same frame is delivered before `final` runs, and the same post a frame later logs an error.
+> [!WARNING] It might seem that once `go.delete` has run, messages to the object are dropped, but in Defold a message posted in the same frame still arrives.
 
 <!-- proof: messaging/deleted-receiver -->
 
@@ -931,9 +929,9 @@ ERROR:GAMEOBJECT: Instance '/target' could not be found when dispatching message
 
 ##### A missing object logs an error, a missing collection raises
 
-**Looks right:** `msg.post` to a receiver that does not exist raises an error you can catch.
+A missing object in a loaded collection passes `msg.post` and logs an error when the message is dispatched. A collection that does not exist makes `msg.post` itself raise.
 
-**Actually:** a missing object in a loaded collection passes `msg.post` and logs an error when the message is dispatched. A collection that does not exist makes `msg.post` itself raise.
+> [!WARNING] It might seem that `msg.post` to a receiver that does not exist raises an error you can catch, but in Defold only a missing collection raises.
 
 <!-- proof: messaging/missing-receiver -->
 
@@ -972,9 +970,9 @@ ERROR:GAMEOBJECT: Instance '/nobody' could not be found when dispatching message
 
 ##### A message posted from `init` arrives after the receiver's `init` and before its first `update`
 
-**Looks right:** a message posted from `init` can reach an object whose `init` has not run yet.
+`b`'s `init` ran between `a`'s post and the delivery, and the message arrived before `b`'s first `update`.
 
-**Actually:** `b`'s `init` ran between `a`'s post and the delivery, and the message arrived before `b`'s first `update`.
+> [!WARNING] It might seem that a message posted from `init` can reach an object whose `init` has not run yet, but in Defold the receiver's `init` runs first.
 
 <!-- proof: messaging/post-from-init -->
 
@@ -1047,13 +1045,13 @@ DEBUG:SCRIPT: b first update
 
 ### What goes where
 
-Collections, game objects and components nest by rules that are easy to guess wrong. Each entry below was built or run here; for how TypeScript types ids and URLs, see [Scene types](../scene-types.md).
+A collection holds game objects, and a game object holds components. For how TypeScript types ids and URLs, see [Scene types](../scene-types.md).
 
 ##### A `.go` file holds components, never another game object
 
-**Looks right:** a `.go` file can nest a child game object, the way a collection places one.
+Defold refuses to build a `.go` file holding an `instances` block. A game object file has no field for other objects.
 
-**Actually:** bob refuses a `.go` file holding an `instances` block. A game object file has no field for other objects.
+> [!WARNING] It might seem that a `.go` file can nest a child game object, the way a collection places one, but in Defold only a collection holds game objects.
 
 <!-- proof: what-goes-where/go-holds-no-objects expect=build-error -->
 
@@ -1066,9 +1064,9 @@ ERROR: proofs/what-goes-where/go-holds-no-objects/holder.go:0: 'com.dynamo.bob.C
 
 ##### A collection holds game objects, never a component
 
-**Looks right:** a collection can hold a script directly, for logic that belongs to no object.
+Defold refuses to build a collection holding a `components` block. A script runs only as a component of a game object.
 
-**Actually:** bob refuses a collection holding a `components` block. A script runs only as a component of a game object.
+> [!WARNING] It might seem that a collection can hold a script directly, for logic that belongs to no object, but in Defold every script needs a game object.
 
 <!-- proof: what-goes-where/collection-holds-no-components expect=build-error -->
 
@@ -1081,9 +1079,9 @@ ERROR: proofs/what-goes-where/collection-holds-no-components/proof.collection:0:
 
 ##### A nested collection leaves only a prefix on its objects' ids
 
-**Looks right:** a collection instance is an object at runtime, a parent its objects hang from.
+Nothing is created for the collection instance `level`. Its id only prefixes the ids of the objects it holds.
 
-**Actually:** nothing is created for the collection instance `level`. Its id only prefixes the ids of the objects it holds.
+> [!WARNING] It might seem that a collection instance is an object at runtime, a parent its objects hang from, but in Defold it leaves nothing behind but that prefix.
 
 <!-- proof: what-goes-where/collection-is-a-prefix -->
 
@@ -1122,9 +1120,9 @@ DEBUG:SCRIPT: my parent is nil
 
 ##### A relative id resolves inside the caller's collection
 
-**Looks right:** `go.get_id("cube")` finds the one object named `cube`.
+The same script in two instances of one collection names two different objects. A relative id is joined to the caller's own collection path.
 
-**Actually:** the same script in two instances of one collection names two different objects. A relative id is joined to the caller's own collection path.
+> [!WARNING] It might seem that `go.get_id("cube")` finds the one object named `cube`, but in Defold it finds the `cube` in the caller's own collection.
 
 <!-- proof: what-goes-where/relative-ids -->
 
@@ -1155,9 +1153,9 @@ DEBUG:SCRIPT: hash: [/b/probe] resolves "cube" to hash: [/b/cube]
 
 ##### `factory.create` returns one id, `collectionfactory.create` a table of them
 
-**Looks right:** both factories return the id of what they spawned.
+`factory.create` returns a new id on each call. `collectionfactory.create` returns a table from each id in the prototype collection to the id it was given.
 
-**Actually:** `factory.create` returns a new id on each call. `collectionfactory.create` returns a table from each id in the prototype collection to the id it was given.
+> [!WARNING] It might seem that both factories return the id of what they spawned, but in Defold `collectionfactory.create` returns a table of ids.
 
 <!-- proof: what-goes-where/spawned-ids -->
 
@@ -1207,9 +1205,9 @@ DEBUG:SCRIPT: /member became hash: [/collection0/member]
 
 ##### An instance in a collection overrides its script properties, not its model's `material`
 
-**Looks right:** a `.go` placed in a collection can override any field of its components, like a model's material.
+The collection overrides the script property `speed`, the model's `material` and the model's `create_go_bones`, and the project builds with all three. `speed` changes and `material` does not. A script cannot read `create_go_bones`, so this run does not show whether that override applied.
 
-**Actually:** the collection overrides the script property `speed`, the model's `material` and the model's `create_go_bones`, and bob builds all three. `speed` changes and `material` does not. A script cannot read `create_go_bones`, so this run does not show whether that override applied.
+> [!WARNING] It might seem that a `.go` placed in a collection can override any field of its components, like a model's material, but in Defold the `material` override builds and changes nothing.
 
 <!-- proof: what-goes-where/instance-overrides -->
 
@@ -1250,9 +1248,9 @@ DEBUG:SCRIPT: create_go_bones read: false, '/box#model' does not have any proper
 
 ##### Deleting a root parent without `recursive` drops its child at its local position
 
-**Looks right:** `go.delete` on a parent takes its children with it, or leaves them where they stand.
+Deleting `parent` without `recursive` leaves its child alive with no parent. `parent` has no parent of its own, so the child's local position becomes its world position: it jumps from x 11 to x 1.
 
-**Actually:** the child survives with no parent. `parent` has no parent of its own, so the child's local position becomes its world position: it jumps from x 11 to x 1.
+> [!WARNING] It might seem that `go.delete` on a parent takes its children with it, or leaves them where they stand, but in Defold the child stays and moves.
 
 <!-- proof: what-goes-where/delete-parent -->
 
@@ -1318,9 +1316,9 @@ DEBUG:SCRIPT: member exists: false
 
 ##### A spawn has no parent, and `go.set_parent` applies after it returns
 
-**Looks right:** a spawned object is parented to the object whose factory spawned it, and `go.set_parent` changes the parent before it returns.
+A spawned object has no parent, while a child declared in the collection has one. Right after `go.set_parent`, `go.get_parent` still reads nil; the first `update` reads the new parent.
 
-**Actually:** the spawn has no parent, while a child declared in the collection has one. Right after `go.set_parent`, `go.get_parent` still reads nil; the first `update` reads the new parent.
+> [!WARNING] It might seem that a spawned object is parented to the object whose factory spawned it, and that `go.set_parent` changes the parent before it returns, but in Defold neither holds.
 
 <!-- proof: what-goes-where/parents -->
 
@@ -1374,13 +1372,13 @@ DEBUG:SCRIPT: in the first update: hash: [/parent]
 
 ### Transforms in 3D
 
-A child follows its parent in more ways than moving with it. Each entry below was run in the engine in both languages, and the two figures are captures of the engine window.
+A child takes on its parent's rotation and scale as well as its position.
 
 ##### A parent's rotation and scale move its child, not only its position
 
-**Looks right:** a child's world position is its parent's position plus its own local position.
+The parent's scale and rotation apply to the child's local position before the parent's position is added. Here the child lands at (1, 0, 0), not at (4, 1.5, 0).
 
-**Actually:** the parent's scale and rotation apply to the child's local position before the parent's position is added. Here the child lands at (1, 0, 0), not at (4, 1.5, 0).
+> [!WARNING] It might seem that a child's world position is its parent's position plus its own local position, but in Defold the parent's rotation and scale apply first.
 
 <!-- proof: transforms-in-3d/world-matrix -->
 
@@ -1422,9 +1420,9 @@ DEBUG:SCRIPT: child world position vmath.vector3(1, 0, 0)
 
 ##### Scaling a parent moves its children apart
 
-**Looks right:** scaling a parent makes its children bigger where they stand.
+Each child's offset from the parent is scaled too. Under the parent at scale 2, the children sit 2.5 units from it instead of 1.25.
 
-**Actually:** each child's offset from the parent is scaled too. Under the parent at scale 2, the children sit 2.5 units from it instead of 1.25.
+> [!WARNING] It might seem that scaling a parent makes its children bigger where they stand, but in Defold they also move apart.
 
 <!-- proof: transforms-in-3d/spread shot=parent-scale.png -->
 
@@ -1465,9 +1463,9 @@ DEBUG:SCRIPT: /big_right: local x 1.25, world x 5
 
 ##### A non-uniform parent scale shears a rotated child, and `go.get_world_scale` cannot show it
 
-**Looks right:** under a parent scaled (2, 1, 1), a rotated child keeps its shape and reports a world scale of (2, 1, 1).
+Under a parent scaled (2, 1, 1), a child turned 45 degrees about z is drawn sheared: its square faces become rhombuses. `go.get_world_scale` reports 1.581 on x and y, which describes neither the stretch nor the shear.
 
-**Actually:** the child, turned 45 degrees about z, is drawn sheared: its square faces become rhombuses. `go.get_world_scale` reports 1.581 on x and y, which describes neither the stretch nor the shear.
+> [!WARNING] It might seem that under a parent scaled (2, 1, 1) a rotated child keeps its shape and reports a world scale of (2, 1, 1), but in Defold it shears and reports neither.
 
 <!-- proof: transforms-in-3d/shear shot=non-uniform-scale.png -->
 
@@ -1506,9 +1504,9 @@ DEBUG:SCRIPT: wide_child: world scale 1.581, 1.581, 1.000
 
 ##### `go.set_parent` keeps the local position unless told to keep the world one
 
-**Looks right:** giving an object a new parent leaves it where it stands.
+By default `go.set_parent` keeps the local position, so `plain` jumps from (2, 0, 0) to (4, 2, 0). With `true` as the third argument, `kept` stays at (-2, 0, 0) and gets a new local position instead.
 
-**Actually:** by default the local position is kept, so `plain` jumps from (2, 0, 0) to (4, 2, 0). With `true` as the third argument, `kept` stays at (-2, 0, 0) and gets a new local position instead.
+> [!WARNING] It might seem that giving an object a new parent leaves it where it stands, but in Defold it does so only with `true` as the third argument.
 
 <!-- proof: transforms-in-3d/keep-world-transform -->
 
@@ -1570,9 +1568,9 @@ DEBUG:SCRIPT: kept after: position vmath.vector3(-1, -1, 0), world position vmat
 
 ##### A world position read in the same frame misses a move until `go.update_world_transform`
 
-**Looks right:** right after `go.set_position` moves a parent, `go.get_world_position` on its child returns the moved position.
+Right after `go.set_position` moves a parent, `go.get_world_position` on its child still returns (1, 0, 0), the position before the move. `go.update_world_transform` on the child brings it up to date at once.
 
-**Actually:** it still returns (1, 0, 0), the position before the move. `go.update_world_transform` on the child brings it up to date at once.
+> [!WARNING] It might seem that the child's world position follows its parent's move at once, but in Defold it reads the old position until `go.update_world_transform` runs.
 
 <!-- proof: transforms-in-3d/same-frame -->
 
@@ -1627,13 +1625,13 @@ DEBUG:SCRIPT: next frame: vmath.vector3(6, 0, 0)
 
 ### Cameras
 
-A camera builds its view in its collection's late update, measures zoom in window points, and is found by URL from any collection. Each entry below was run in the engine in both languages, and the figure is a capture of the engine window.
+A camera builds its view in its collection's late update, measures zoom in window points, and is found by URL from any collection.
 
 ##### Property animations step between `update` and `late_update`
 
-**Looks right:** a script's `update` reads the value a `go.animate` animation has reached this frame.
+A `go.animate` animation steps after `update` and before `late_update`, so `update` reads last frame's value. Here x never moved between a `late_update` and the next `update`, and always moved between `update` and `late_update`.
 
-**Actually:** the animation steps after `update` and before `late_update`, so `update` reads last frame's value. Here x never moved between a `late_update` and the next `update`, and always moved between `update` and `late_update`.
+> [!WARNING] It might seem that a script's `update` reads the value a `go.animate` animation has reached this frame, but in Defold `update` reads last frame's value.
 
 <!-- proof: cameras/animate-order -->
 
@@ -1704,9 +1702,9 @@ DEBUG:SCRIPT: frame 5 late_update: x moved since update: true
 
 ##### A camera's view still holds last frame's position during its own collection's `update` and `late_update`
 
-**Looks right:** once a script moves a camera object, `camera.get_view` returns the view from the new position.
+A camera's view is rebuilt once per frame, after `late_update`. On frame 3 the camera moved to x 3, yet `update` and `late_update` both read a view at x 2.
 
-**Actually:** the view is rebuilt once per frame, after `late_update`. On frame 3 the camera moved to x 3, yet `update` and `late_update` both read a view at x 2.
+> [!WARNING] It might seem that once a script moves a camera object, `camera.get_view` returns the view from the new position, but in Defold the view keeps last frame's position through `late_update`.
 
 <!-- proof: cameras/view-timing -->
 
@@ -1775,9 +1773,9 @@ DEBUG:SCRIPT: frame 5 late_update: the view's x is 4.0
 
 ##### A camera that follows in `update` lags its target by one frame
 
-**Looks right:** copying the target's position to the camera in `update` keeps the camera on the target.
+A camera that copies in `update` reads the target's position from before this frame's animation step, so `cam_u` always sat where the target was one frame earlier. `cam_l`, which copies in `late_update`, sat where the target ended the frame.
 
-**Actually:** `update` copies the position from before this frame's animation step, so `cam_u` always sat where the target was one frame earlier. `cam_l`, which copies in `late_update`, sat where the target ended the frame.
+> [!WARNING] It might seem that copying the target's position to the camera in `update` keeps the camera on the target, but in Defold the camera trails it by one frame.
 
 <!-- proof: cameras/follow-lag -->
 
@@ -1845,9 +1843,9 @@ DEBUG:SCRIPT: frame 5: cam_l is at the target's last late_update x: true
 
 ##### Orthographic zoom 1 shows one world unit per window point, and `window.get_size` counts pixels
 
-**Looks right:** at zoom 1 an orthographic camera shows as many world units as `window.get_size` returns, or as `display.width` asks for.
+At zoom 1 an orthographic camera shows one world unit per point of the window as it is now. On the macOS display with scale 2 this proof ran on, the 800 by 600 window showed 800 by 600 units while `window.get_size` returned 1600 by 1200.
 
-**Actually:** it shows one unit per point of the window as it is now. On the macOS display with scale 2 this proof ran on, the 800 by 600 window showed 800 by 600 units while `window.get_size` returned 1600 by 1200.
+> [!WARNING] It might seem that at zoom 1 an orthographic camera shows as many world units as `window.get_size` returns, or as `display.width` asks for, but in Defold it counts window points, and `window.get_size` counts pixels.
 
 <!-- proof: cameras/zoom-units frames=30 high-dpi -->
 
@@ -1913,9 +1911,9 @@ DEBUG:SCRIPT: visible height / window height in points: 1.000
 
 ##### `ORTHO_MODE_AUTO_FIT` zooms by the smaller window-to-design ratio, `ORTHO_MODE_AUTO_COVER` by the larger
 
-**Looks right:** an auto zoom scales the view by one fixed rule, such as the window's width over `display.width`.
+An auto zoom takes both ratios, the window's width in points over `display.width` and its height over `display.height`, and the window's shape picks which one each mode follows. In a window narrower than the 960 by 540 design, `fit` followed the width ratio and `cover` the height ratio; in a wider one they swapped.
 
-**Actually:** it takes both ratios, the window's width in points over `display.width` and its height over `display.height`, and the window's shape picks which one each mode follows. In a window narrower than the 960 by 540 design, `fit` followed the width ratio and `cover` the height ratio; in a wider one they swapped.
+> [!WARNING] It might seem that an auto zoom scales the view by one fixed rule, such as the window's width over `display.width`, but in Defold the window's shape picks the ratio.
 
 <!-- proof: cameras/auto-zoom frames=40 high-dpi -->
 
@@ -2043,9 +2041,9 @@ DEBUG:SCRIPT: second window: cover zoom follows the width ratio
 
 ##### A proxy's camera is listed and enabled from `proxy_loaded` on, before its collection is enabled
 
-**Looks right:** `camera.get_cameras` lists only the cameras of enabled collections.
+`level`'s camera is in the `camera.get_cameras` list, with `camera.get_enabled` true, as soon as `proxy_loaded` arrives and before `enable` is posted. It is gone by `proxy_unloaded`.
 
-**Actually:** `level`'s camera is in the list, with `camera.get_enabled` true, as soon as `proxy_loaded` arrives and before `enable` is posted. It is gone by `proxy_unloaded`.
+> [!WARNING] It might seem that `camera.get_cameras` lists only the cameras of enabled collections, but in Defold a loaded proxy's camera is listed before the proxy is enabled.
 
 <!-- proof: cameras/live-cameras frames=60 -->
 
@@ -2139,9 +2137,9 @@ DEBUG:SCRIPT: on proxy_unloaded: none
 
 ##### `camera.*` reads a camera in another collection, which `go.*` refuses
 
-**Looks right:** like `go.*`, the `camera.*` functions reach only the caller's collection.
+From `main`, `camera.get_view` read the view of `level:/camera#camera`, while `go.get_position` on the same object raised. After the unload, the same `camera.get_view` call raised `Camera 'level:/camera#camera' not found.`
 
-**Actually:** `main` read the view of `level:/camera#camera`, while `go.get_position` on the same object raised. After the unload, the same `camera.get_view` call raised `Camera 'level:/camera#camera' not found.`
+> [!WARNING] It might seem that, like `go.*`, the `camera.*` functions reach only the caller's collection, but in Defold `camera.get_view` reads a camera in another collection.
 
 <!-- proof: cameras/proxy-urls frames=60 -->
 
@@ -2258,9 +2256,9 @@ DEBUG:SCRIPT: main, after unload: camera.get_view("level:/camera#camera") return
 
 ##### The default render script draws through the last enabled camera `camera.get_cameras` lists
 
-**Looks right:** with two cameras in a collection, the default render script draws through the first one, or needs a custom render script for a perspective camera.
+With two enabled cameras, the default render script drew through `stage/camera`, the last one in the list, so the cubes stand side by side as they do from the front. It drew the perspective scene with no custom render script.
 
-**Actually:** it drew through `stage/camera`, the last of the two enabled cameras in the list, so the cubes stand side by side as they do from the front. It drew the perspective scene with no custom render script.
+> [!WARNING] It might seem that with two cameras in a collection the default render script draws through the first one, or needs a custom render script for a perspective camera, but in Defold it draws through the last one, perspective included.
 
 <!-- proof: cameras/default-render shot=default-render-camera.png -->
 
@@ -2308,13 +2306,13 @@ DEBUG:SCRIPT: url: [main:/stage/camera#camera] enabled: true
 
 ### Models and materials
 
-The builtin meshes are a cube, a sphere and two quads, a model's `light` constant is a point in the world, tint alpha darkens a model instead of fading it, and `euler` turns about x, then z, then y. Each entry below was run in the engine in both languages, and each figure is a capture of the engine window.
+A model pairs a mesh with a material and sits at an offset inside its game object.
 
 ##### `model.get_aabb` reads the builtin quads as flat squares, and `quad_2x2` is two units wide
 
-**Looks right:** every builtin mesh is a unit from -0.5 to 0.5 on each axis.
+Only `cube` and `sphere` span -0.5 to 0.5 on each axis. `model.get_aabb` reads `quad` as a square from -0.5 to 0.5 on x and z with no height on y, and `quad_2x2` as a square from -1 to 1.
 
-**Actually:** only `cube` and `sphere` are. `model.get_aabb` reads `quad` as a square from -0.5 to 0.5 on x and z with no height on y, and `quad_2x2` as a square from -1 to 1.
+> [!WARNING] It might seem that every builtin mesh is a unit from -0.5 to 0.5 on each axis, but in Defold the two quads are not.
 
 <!-- proof: models-and-materials/builtin-meshes -->
 
@@ -2380,9 +2378,9 @@ DEBUG:SCRIPT: quad_2x2: min -1.00, 0.00, -1.00, max 1.00, 0.00, 1.00
 
 ##### The builtin meshes have no cylinder
 
-**Looks right:** the builtins hold the usual primitives, a cylinder among them.
+Defold refuses to build a model on `/builtins/assets/gltf/cylinder.gltf`, since no such file exists.
 
-**Actually:** bob refuses a model on `/builtins/assets/gltf/cylinder.gltf`, since no such file exists.
+> [!WARNING] It might seem that the builtins hold the usual primitives, a cylinder among them, but in Defold there is no builtin cylinder.
 
 <!-- proof: models-and-materials/no-cylinder expect=build-error -->
 
@@ -2394,9 +2392,9 @@ the mesh '/builtins/assets/gltf/cylinder.gltf' can't be found
 
 ##### A model's only material slot need not be named `default`
 
-**Looks right:** a model's `materials` entry must be named `default`, or the model draws with no material.
+A model whose only entry is named `main` builds, reads back its material, and draws as a model with a `default` entry does. The engine logged no line about the name.
 
-**Actually:** a model whose only entry is named `main` builds, reads back its material, and draws as a model with a `default` entry does. The engine logged no line about the name.
+> [!WARNING] It might seem that a model's `materials` entry must be named `default`, or the model draws with no material, but in Defold an entry named `main` works as well.
 
 <!-- proof: models-and-materials/material-name shot=material-name.png -->
 
@@ -2439,9 +2437,9 @@ DEBUG:SCRIPT: material: hash: [/shared/cube.materialc]
 
 ##### The model material's `light` constant is a point in the world, not a direction
 
-**Looks right:** `light` is the direction light comes from, so `light` at (0, 0.2, 0) lights every model from above.
+The `light` constant is a position. With `light` at (0, 0.2, 0), between two cubes, only their inner faces are lit, and their tops and fronts stay dark.
 
-**Actually:** it is a position. With `light` at (0, 0.2, 0), between two cubes, only their inner faces are lit, and their tops and fronts stay dark.
+> [!WARNING] It might seem that `light` is the direction light comes from, so `light` at (0, 0.2, 0) lights every model from above, but in Defold it is the point the light shines from.
 
 <!-- proof: models-and-materials/light-position shot=light-position.png -->
 
@@ -2487,9 +2485,9 @@ DEBUG:SCRIPT: left light: 0.00, 0.20, 0.00, 1.00
 
 ##### Tint alpha darkens a model and never makes it see-through
 
-**Looks right:** a tint with alpha 0.3 fades a model, so what stands behind it shows through.
+The cube tinted (1, 1, 1, 0.3) is drawn darker than the opaque one, and none of the red panel behind it shows through.
 
-**Actually:** the cube tinted (1, 1, 1, 0.3) is drawn darker than the opaque one, and none of the red panel behind it shows through.
+> [!WARNING] It might seem that a tint with alpha 0.3 fades a model, so what stands behind it shows through, but in Defold it only darkens the model.
 
 <!-- proof: models-and-materials/tint-alpha shot=tint-alpha.png -->
 
@@ -2539,9 +2537,9 @@ DEBUG:SCRIPT: faded tint: 1.00, 1.00, 1.00, 0.30
 
 ##### `go.animate` drives a model's `tint` constant
 
-**Looks right:** `tint` is a material constant, not a game object property, so `go.animate` cannot move it.
+`go.animate` animates `tint` like `position`. `tint.y` read lower each frame on its way from 1 to 0, and the completion callback read (1, 0, 0, 1).
 
-**Actually:** it animates like `position`. `tint.y` read lower each frame on its way from 1 to 0, and the completion callback read (1, 0, 0, 1).
+> [!WARNING] It might seem that `tint` is a material constant, not a game object property, so `go.animate` cannot move it, but in Defold it can.
 
 <!-- proof: models-and-materials/tint-animate frames=120 -->
 
@@ -2624,9 +2622,9 @@ DEBUG:SCRIPT: done: tint 1.00, 0.00, 0.00, 1.00
 
 ##### A material lit only by `ambient_light()` and `diffuse_lambert` draws black in a scene with no light resource
 
-**Looks right:** a custom material that calls `ambient_light()` and `diffuse_lambert` from `lighting.glsl` is lit like the builtin one, by its `light` constant.
+A custom material that calls `ambient_light()` and `diffuse_lambert` builds and draws, but the cube is black. The scene holds no light resource, and the same `light` constant lights the stage cube beside it.
 
-**Actually:** bob builds it and the engine draws with it, but the cube is black. The scene holds no light resource, and the same `light` constant lights the stage cube beside it.
+> [!WARNING] It might seem that a custom material that calls `ambient_light()` and `diffuse_lambert` from `lighting.glsl` is lit like the builtin one, by its `light` constant, but in Defold it draws black in a scene with no light resource.
 
 <!-- proof: models-and-materials/lighting-include shot=lighting-include.png -->
 
@@ -2669,9 +2667,9 @@ DEBUG:SCRIPT: lit material: hash: [/proofs/models-and-materials/lighting-include
 
 ##### A model's position and rotation in its game object turn with the object
 
-**Looks right:** a model component's position and rotation in its game object apply in world space, or not at all at runtime.
+A model's position and rotation in its game object are an offset under the object's transform. A model placed at (2, 0, 0) and turned 45 degrees, in an object turned 60 degrees about z, is drawn at (1, 1.73, 0) turned 105 degrees, while `model.get_aabb` reads it as the plain unit cube.
 
-**Actually:** they are an offset under the object's transform. A model placed at (2, 0, 0) and turned 45 degrees, in an object turned 60 degrees about z, is drawn at (1, 1.73, 0) turned 105 degrees, while `model.get_aabb` reads it as the plain unit cube.
+> [!WARNING] It might seem that a model component's position and rotation in its game object apply in world space, or not at all at runtime, but in Defold they turn with the object.
 
 <!-- proof: models-and-materials/component-offset shot=component-offset.png -->
 
@@ -2729,9 +2727,9 @@ DEBUG:SCRIPT: holder aabb: min -0.50, -0.50, -0.50, max 0.50, 0.50, 0.50
 
 ##### Setting `euler` turns about x, then z, then y, and can leave the rotation non-unit
 
-**Looks right:** `euler` (30, 40, 50) turns the object about x, y and z in that order, and `go.get_rotation()` then returns the unit quaternion of that turn.
+The rotation `euler` sets is the product `y * z * x` of the three axis turns, which turns about x first, then z, then y. For (30, 40, 50) that rotation is 0.9996 long, so it matches only once normalized.
 
-**Actually:** the rotation is the product `y * z * x` of the three axis turns, which turns about x first, then z, then y. For (30, 40, 50) that rotation is 0.9996 long, so it matches only once normalized.
+> [!WARNING] It might seem that `euler` (30, 40, 50) turns the object about x, y and z in that order, and that `go.get_rotation()` then returns a unit quaternion, but in Defold the order is x, z, y and the result is not unit length.
 
 <!-- proof: models-and-materials/euler-order -->
 
@@ -2835,13 +2833,13 @@ DEBUG:SCRIPT: euler reads 30.0, 40.0, 50.0
 
 ### Worlds and lifecycle
 
-A collection proxy's scene starts inside the frame it is enabled, runs `final` when it is unloaded after `enable` by `unload` alone, and answers `go.exists` and `msg.post` from another world but not `go.get` or `go.set_position`. Each entry below was run in the engine in both languages.
+A collection proxy loads a scene into a world of its own. Its lifecycle runs inside the loading world's frames, and only some calls cross between the two worlds.
 
 ##### Loaded from `update` and enabled on `proxy_loaded`, a scene runs `init` at once and its first `update` a frame later
 
-**Looks right:** `enable` starts the scene on the next frame, so a message posted to it right after `enable` can arrive before its `init`.
+`level`'s `init` ran while `enable` was handled, before `main`'s `late_update` of the same frame, and `start_level` arrived right after it with no `update` run yet. `level`'s first `update` came a frame later, ahead of `main`'s.
 
-**Actually:** `level`'s `init` ran while `enable` was handled, before `main`'s `late_update` of the same frame, and `start_level` arrived right after it with no `update` run yet. `level`'s first `update` came a frame later, ahead of `main`'s.
+> [!WARNING] It might seem that `enable` starts the scene on the next frame, so a message posted to it right after `enable` can arrive before its `init`, but in Defold `init` runs while `enable` is handled.
 
 <!-- proof: worlds-and-lifecycle/enable-order frames=60 -->
 
@@ -2966,9 +2964,9 @@ DEBUG:SCRIPT: main: late_update, 2 frame(s) after enable
 
 ##### `unload` alone still runs an enabled scene's `final`
 
-**Looks right:** `unload` frees the scene without running `final`, so `disable` and `final` must be posted first for its cleanup to run.
+Round 1 posted `unload` alone, and `level`'s `final` ran before `proxy_unloaded` arrived. Round 2 posted `disable`, `final` and `unload`, and `final` ran once, also before `proxy_unloaded` arrived.
 
-**Actually:** round 1 posted `unload` alone, and `level`'s `final` ran before `proxy_unloaded` arrived. Round 2 posted `disable`, `final` and `unload`, and `final` ran once, also before `proxy_unloaded` arrived.
+> [!WARNING] It might seem that `unload` frees the scene without running `final`, so `disable` and `final` must be posted first for its cleanup to run, but in Defold `unload` alone runs an enabled scene's `final`.
 
 <!-- proof: worlds-and-lifecycle/unload-final frames=120 -->
 
@@ -3102,9 +3100,9 @@ DEBUG:SCRIPT: main: round 2 unloaded
 
 ##### `go.exists` sees into another world, while `go.set_position`, `go.get` and `go.delete` raise there
 
-**Looks right:** like every other `go.*` function, `go.exists` cannot look into another collection.
+`go.exists("level:/target")` returned `false` before the load, `true` from `proxy_loaded` on, and `false` again after the unload, and never raised. On the same object `go.set_position`, `go.get` and `go.delete` raised, like `go.get_position` in [the cameras entry](./04-cameras.md#camera-reads-a-camera-in-another-collection-which-go-refuses), and so did `go.get_position` from `level` back into `main`, while `ping` arrived.
 
-**Actually:** `go.exists("level:/target")` returned `false` before the load, `true` from `proxy_loaded` on, and `false` again after the unload, and never raised. On the same object `go.set_position`, `go.get` and `go.delete` raised, like `go.get_position` in [the cameras entry](./04-cameras.md#camera-reads-a-camera-in-another-collection-which-go-refuses), and so did `go.get_position` from `level` back into `main`, while `ping` arrived.
+> [!WARNING] It might seem that, like every other `go.*` function, `go.exists` cannot look into another collection, but in Defold it can.
 
 <!-- proof: worlds-and-lifecycle/world-reach frames=60 -->
 

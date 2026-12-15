@@ -17,8 +17,10 @@ import { SERIES_GROUPS, SERIES_PAGES } from "../../app/lib/__fixtures__/guide-se
 import { versionNamespaceAtom } from "../../app/lib/api-content";
 import { apiRouteSet, apiStaticPaths } from "../../app/lib/api-routes";
 import { CANONICAL_SURFACE } from "../../app/lib/api-surface-pref";
+import { groupRouteSet } from "../../app/lib/group-routes";
 import { listGuidePages } from "../../app/lib/guide-loader";
-import { buildNav, type NavCategory, type NavLink } from "../../app/lib/nav";
+import { API_GROUP_ROUTE, buildNav, type NavCategory, type NavLink } from "../../app/lib/nav";
+import { SeriesCards } from "../components/series-cards";
 import {
   apiCanonicalHref,
   apiSurfaceConfig,
@@ -28,7 +30,9 @@ import {
   linkTabs,
   navCategories,
   outline,
+  pagerFooterItems,
   pageTree,
+  seriesIndexArticles,
   surfaceTrees,
 } from "./site";
 
@@ -71,8 +75,12 @@ function namespaceOf(url: string): string {
   return url.split("/").pop() ?? "";
 }
 
+// A group's landing page shares its last segment with a namespace (`/api/group/globals`
+// and `/api/globals`), so it is set aside before matching namespaces.
 function engineLeaves(tree: Root): Item[] {
-  return leaves(apiFolder(tree).children).filter((item) => ENGINE.has(namespaceOf(item.url)));
+  return leaves(apiFolder(tree).children).filter(
+    (item) => !item.url.startsWith(`${API_GROUP_ROUTE}/`) && ENGINE.has(namespaceOf(item.url)),
+  );
 }
 
 function otherApiLeaves(tree: Root): string[] {
@@ -117,6 +125,17 @@ describe("surfaceTrees", () => {
     }
   });
 
+  test("every group folder opens its own landing page, in every tree", () => {
+    const groupFolder = (tree: Root, name: string) =>
+      rootFolders(tree)
+        .flatMap((root) => root.children)
+        .find((node): node is Folder => node.type === "folder" && node.name === name);
+    for (const tree of Object.values(trees)) {
+      expect(groupFolder(tree, "Tutorials")?.index?.url).toBe("/guides/tutorial");
+      expect(groupFolder(tree, "Defold")?.index?.url).toBe("/api/group/defold");
+    }
+  });
+
   test("guide pages and version-independent API pages are the same in every tree", () => {
     const canonical = trees[CANONICAL_SURFACE] as Root;
     for (const versionId of VERSION_IDS) {
@@ -138,9 +157,15 @@ describe("linkTabs", () => {
 describe("landingFooterItems", () => {
   const guides = listGuidePages(GUIDE_DIR);
   const nav = navCategories(TYPES_DIR, guides);
-  const builtRoutes = new Set([...guides.map((page) => page.route), ...apiRouteSet(TYPES_DIR)]);
   // A category whose route leaves the site has no landing page here.
   const landings = nav.filter((category) => category.route && !isExternalUrl(category.route));
+  // A group landing page links back to its category landing, a static route of its own.
+  const builtRoutes = new Set([
+    ...guides.map((page) => page.route),
+    ...apiRouteSet(TYPES_DIR),
+    ...groupRouteSet(nav),
+    ...landings.map((category) => category.route as string),
+  ]);
 
   function linkLabels(links: NavLink[]): Map<string, string> {
     const labels = new Map<string, string>();
@@ -190,6 +215,18 @@ describe("landingFooterItems", () => {
   test("links only pages the site builds", () => {
     for (const category of landings) {
       const { previous, next } = landingFooterItems(category.id, nav);
+      for (const item of [previous, next]) {
+        if (item) expect(builtRoutes.has(item.url)).toBe(true);
+      }
+    }
+  });
+
+  test("a group landing page steps from its category landing into its own first page", () => {
+    const tutorials = pagerFooterItems("/guides/tutorial", nav);
+    expect(tutorials.previous?.url).toBe("/guides");
+    expect(tutorials.next?.url).toBe("/tetris-tutorial");
+    for (const route of groupRouteSet(nav)) {
+      const { previous, next } = pagerFooterItems(route, nav);
       for (const item of [previous, next]) {
         if (item) expect(builtRoutes.has(item.url)).toBe(true);
       }
@@ -316,6 +353,31 @@ describe("guide series routes", () => {
     expect(findGuidePage("s/first", SERIES_PAGES)?.file).toBe("s/01-first.md");
     expect(findGuidePage("s", SERIES_PAGES)?.file).toBe("s/README.md");
     expect(findGuidePage("first", SERIES_PAGES)).toBeUndefined();
+  });
+
+  test("a series index lists its articles in number order, and no other page lists any", () => {
+    const articlesOf = (slug: string) => {
+      const page = findGuidePage(slug, SERIES_PAGES);
+      if (!page) throw new Error(`no fixture page ${slug}`);
+      return seriesIndexArticles(page, SERIES_PAGES).map((article) => article.route);
+    };
+    expect(articlesOf("s")).toEqual(["/s/first", "/s/second"]);
+    expect(articlesOf("s/first")).toEqual([]);
+    expect(articlesOf("after")).toEqual([]);
+  });
+
+  test("a series index shows a card per article, under its sidebar label, linking to it", () => {
+    const index = findGuidePage("s", SERIES_PAGES);
+    if (!index) throw new Error("no fixture series index");
+    const html = renderToStaticMarkup(
+      createElement(SeriesCards, { articles: seriesIndexArticles(index, SERIES_PAGES) }),
+    );
+    expect([...html.matchAll(/href="([^"]+)"/g)].map((match) => match[1])).toEqual([
+      "/s/first",
+      "/s/second",
+    ]);
+    expect(html).toContain("Opening `move`");
+    expect(html).toContain("Second");
   });
 
   test("the sidebar shows a series as a folder that opens on its index and holds its articles", () => {

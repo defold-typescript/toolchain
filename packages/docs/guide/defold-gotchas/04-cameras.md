@@ -3,13 +3,13 @@ toc-title: Cameras
 ---
 # Cameras
 
-A camera builds its view in its collection's late update, measures zoom in window points, and is found by URL from any collection. Each entry below was run in the engine in both languages, and the figure is a capture of the engine window.
+A camera builds its view in its collection's late update, measures zoom in window points, and is found by URL from any collection.
 
 ### Property animations step between `update` and `late_update`
 
-**Looks right:** a script's `update` reads the value a `go.animate` animation has reached this frame.
+A `go.animate` animation steps after `update` and before `late_update`, so `update` reads last frame's value. Here x never moved between a `late_update` and the next `update`, and always moved between `update` and `late_update`.
 
-**Actually:** the animation steps after `update` and before `late_update`, so `update` reads last frame's value. Here x never moved between a `late_update` and the next `update`, and always moved between `update` and `late_update`.
+> [!WARNING] It might seem that a script's `update` reads the value a `go.animate` animation has reached this frame, but in Defold `update` reads last frame's value.
 
 <!-- proof: cameras/animate-order -->
 
@@ -80,9 +80,9 @@ DEBUG:SCRIPT: frame 5 late_update: x moved since update: true
 
 ### A camera's view still holds last frame's position during its own collection's `update` and `late_update`
 
-**Looks right:** once a script moves a camera object, `camera.get_view` returns the view from the new position.
+A camera's view is rebuilt once per frame, after `late_update`. On frame 3 the camera moved to x 3, yet `update` and `late_update` both read a view at x 2.
 
-**Actually:** the view is rebuilt once per frame, after `late_update`. On frame 3 the camera moved to x 3, yet `update` and `late_update` both read a view at x 2.
+> [!WARNING] It might seem that once a script moves a camera object, `camera.get_view` returns the view from the new position, but in Defold the view keeps last frame's position through `late_update`.
 
 <!-- proof: cameras/view-timing -->
 
@@ -151,9 +151,9 @@ DEBUG:SCRIPT: frame 5 late_update: the view's x is 4.0
 
 ### A camera that follows in `update` lags its target by one frame
 
-**Looks right:** copying the target's position to the camera in `update` keeps the camera on the target.
+A camera that copies in `update` reads the target's position from before this frame's animation step, so `cam_u` always sat where the target was one frame earlier. `cam_l`, which copies in `late_update`, sat where the target ended the frame.
 
-**Actually:** `update` copies the position from before this frame's animation step, so `cam_u` always sat where the target was one frame earlier. `cam_l`, which copies in `late_update`, sat where the target ended the frame.
+> [!WARNING] It might seem that copying the target's position to the camera in `update` keeps the camera on the target, but in Defold the camera trails it by one frame.
 
 <!-- proof: cameras/follow-lag -->
 
@@ -221,9 +221,9 @@ DEBUG:SCRIPT: frame 5: cam_l is at the target's last late_update x: true
 
 ### Orthographic zoom 1 shows one world unit per window point, and `window.get_size` counts pixels
 
-**Looks right:** at zoom 1 an orthographic camera shows as many world units as `window.get_size` returns, or as `display.width` asks for.
+At zoom 1 an orthographic camera shows one world unit per point of the window as it is now. On the macOS display with scale 2 this proof ran on, the 800 by 600 window showed 800 by 600 units while `window.get_size` returned 1600 by 1200.
 
-**Actually:** it shows one unit per point of the window as it is now. On the macOS display with scale 2 this proof ran on, the 800 by 600 window showed 800 by 600 units while `window.get_size` returned 1600 by 1200.
+> [!WARNING] It might seem that at zoom 1 an orthographic camera shows as many world units as `window.get_size` returns, or as `display.width` asks for, but in Defold it counts window points, and `window.get_size` counts pixels.
 
 <!-- proof: cameras/zoom-units frames=30 high-dpi -->
 
@@ -289,9 +289,9 @@ DEBUG:SCRIPT: visible height / window height in points: 1.000
 
 ### `ORTHO_MODE_AUTO_FIT` zooms by the smaller window-to-design ratio, `ORTHO_MODE_AUTO_COVER` by the larger
 
-**Looks right:** an auto zoom scales the view by one fixed rule, such as the window's width over `display.width`.
+An auto zoom takes both ratios, the window's width in points over `display.width` and its height over `display.height`, and the window's shape picks which one each mode follows. In a window narrower than the 960 by 540 design, `fit` followed the width ratio and `cover` the height ratio; in a wider one they swapped.
 
-**Actually:** it takes both ratios, the window's width in points over `display.width` and its height over `display.height`, and the window's shape picks which one each mode follows. In a window narrower than the 960 by 540 design, `fit` followed the width ratio and `cover` the height ratio; in a wider one they swapped.
+> [!WARNING] It might seem that an auto zoom scales the view by one fixed rule, such as the window's width over `display.width`, but in Defold the window's shape picks the ratio.
 
 <!-- proof: cameras/auto-zoom frames=40 high-dpi -->
 
@@ -419,9 +419,9 @@ DEBUG:SCRIPT: second window: cover zoom follows the width ratio
 
 ### A proxy's camera is listed and enabled from `proxy_loaded` on, before its collection is enabled
 
-**Looks right:** `camera.get_cameras` lists only the cameras of enabled collections.
+`level`'s camera is in the `camera.get_cameras` list, with `camera.get_enabled` true, as soon as `proxy_loaded` arrives and before `enable` is posted. It is gone by `proxy_unloaded`.
 
-**Actually:** `level`'s camera is in the list, with `camera.get_enabled` true, as soon as `proxy_loaded` arrives and before `enable` is posted. It is gone by `proxy_unloaded`.
+> [!WARNING] It might seem that `camera.get_cameras` lists only the cameras of enabled collections, but in Defold a loaded proxy's camera is listed before the proxy is enabled.
 
 <!-- proof: cameras/live-cameras frames=60 -->
 
@@ -515,9 +515,9 @@ DEBUG:SCRIPT: on proxy_unloaded: none
 
 ### `camera.*` reads a camera in another collection, which `go.*` refuses
 
-**Looks right:** like `go.*`, the `camera.*` functions reach only the caller's collection.
+From `main`, `camera.get_view` read the view of `level:/camera#camera`, while `go.get_position` on the same object raised. After the unload, the same `camera.get_view` call raised `Camera 'level:/camera#camera' not found.`
 
-**Actually:** `main` read the view of `level:/camera#camera`, while `go.get_position` on the same object raised. After the unload, the same `camera.get_view` call raised `Camera 'level:/camera#camera' not found.`
+> [!WARNING] It might seem that, like `go.*`, the `camera.*` functions reach only the caller's collection, but in Defold `camera.get_view` reads a camera in another collection.
 
 <!-- proof: cameras/proxy-urls frames=60 -->
 
@@ -634,9 +634,9 @@ DEBUG:SCRIPT: main, after unload: camera.get_view("level:/camera#camera") return
 
 ### The default render script draws through the last enabled camera `camera.get_cameras` lists
 
-**Looks right:** with two cameras in a collection, the default render script draws through the first one, or needs a custom render script for a perspective camera.
+With two enabled cameras, the default render script drew through `stage/camera`, the last one in the list, so the cubes stand side by side as they do from the front. It drew the perspective scene with no custom render script.
 
-**Actually:** it drew through `stage/camera`, the last of the two enabled cameras in the list, so the cubes stand side by side as they do from the front. It drew the perspective scene with no custom render script.
+> [!WARNING] It might seem that with two cameras in a collection the default render script draws through the first one, or needs a custom render script for a perspective camera, but in Defold it draws through the last one, perspective included.
 
 <!-- proof: cameras/default-render shot=default-render-camera.png -->
 
@@ -680,6 +680,6 @@ DEBUG:SCRIPT: url: [main:/side_camera#camera] enabled: true
 DEBUG:SCRIPT: url: [main:/stage/camera#camera] enabled: true
 ```
 
-![Figure 1. The scene as the default render script drew it, through the stage's front camera: the two cubes side by side.](../img/actual-defold-reference/default-render-camera.png)
+![Figure 1. The scene as the default render script drew it, through the stage's front camera: the two cubes side by side.](../img/defold-gotchas/default-render-camera.png)
 
 **With several enabled cameras, the default render script draws through the last one `camera.get_cameras` lists ([`default.render_script`](https://github.com/defold/defold/blob/1.14.2/engine/engine/content/builtins/render/default.render_script#L126-L141)).** That order is not the collection file's: the file names the stage's camera first, and the list put it last.

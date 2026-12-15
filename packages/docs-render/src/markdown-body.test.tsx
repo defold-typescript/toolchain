@@ -69,15 +69,20 @@ describe("MarkdownBody", () => {
     return host;
   };
 
-  test("an alert renders as Fumadocs' callout, titled by its label", async () => {
+  test("an alert shows its icon and text at body size, naming its kind only to screen readers", async () => {
     const host = await render("> [!TIP]\n> Pin it first.");
     expect(host.querySelector("blockquote")).toBeNull();
     const callout = host.firstElementChild;
-    expect(callout?.getAttribute("style")).toContain("--color-fd-idea");
+    expect(callout?.getAttribute("style")).toContain("--callout-color:var(--callout-tip)");
+    const classes = callout?.getAttribute("class")?.split(" ") ?? [];
+    expect(classes).toContain("text-(length:--prose-text-size)");
+    expect(classes).not.toContain("text-sm");
+    expect(classes).not.toContain("flex");
+    expect(callout?.querySelector(":scope > svg")).not.toBeNull();
     expect([...(callout?.querySelectorAll("p") ?? [])].map((p) => p.textContent)).toEqual([
-      "Tip",
       "Pin it first.",
     ]);
+    expect(callout?.querySelector(".sr-only")?.textContent).toBe("Tip: ");
   });
 
   test("standalone Lua and TypeScript blocks show language badges without losing filenames", async () => {

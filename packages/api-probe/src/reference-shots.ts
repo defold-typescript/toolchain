@@ -1,5 +1,5 @@
 /**
- * The shot check of the Actual Defold Reference series: each article shows the
+ * The shot check of the Defold Gotchas series: each article shows the
  * capture of every shot its proofs take, as the docs site renders the article
  * under a subpath deploy base, and the series image folder holds one PNG per
  * shot and no other. It lives

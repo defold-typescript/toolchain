@@ -1,25 +1,25 @@
-# Actual Defold Reference: adding an article
+# Defold Gotchas: adding an article
 
-The [Actual Defold Reference](../../docs/guide/actual-defold-reference/README.md) is a guide series of corrections to beliefs about the Defold engine. Every claim in it is proven by this project: each proof runs in the stock engine of the default target, once with the TypeScript panes built by `build` and once with the Lua panes as written, and both runs must print the article's output fence.
+The [Defold Gotchas](../../docs/guide/defold-gotchas/README.md) is a guide series on places where Defold behaves differently than you might expect. Every claim in it is proven by this project: each proof runs in the stock engine of the default target, once with the TypeScript panes built by `build` and once with the Lua panes as written, and both runs must print the article's output fence.
 
 ## Evidence rule
 
 A lead is a belief worth testing: a friction-log entry, a Defold manual page, a forum answer, or our own reading of engine source. A lead decides what to test, never what to write.
 
-- Write each entry's heading, **Actually:** line and output fence from what the passing proof printed.
+- Write each entry's heading, statement and output fence from what the passing proof printed.
 - A lead the engine contradicts is written as what the engine showed.
 - A lead no proof here can establish stays out of the series. It stays under its article goal's **Leads**, with one line naming the capability a proof would need.
 - A source link may follow a proven claim to explain why it holds.
 
 ## Article shape
 
-An article is `packages/docs/guide/actual-defold-reference/NN-<slug>.md`, one topic, with `toc-title` frontmatter and one `###` entry per correction. Its heading states the behavior the proof showed. An entry reads, in order:
+An article is `packages/docs/guide/defold-gotchas/NN-<slug>.md`, one topic, with `toc-title` frontmatter and one `###` entry per behavior. It opens with one or two sentences on how the topic works in Defold; how the entries were proven is never stated to the reader. Each heading states the behavior the proof showed. An entry reads, in order:
 
-1. A **Looks right:** line and an **Actually:** line.
+1. A statement of what Defold did in the proof, then a one-sentence `> [!WARNING] It might seem that <the reading the proof contradicts>, but in Defold <what happens instead>.`
 2. The proof marker, then the script panes, then the output fence (below).
 3. At most two sentences of rule, the first in bold.
 
-Keep paragraphs to two sentences, use a 3D scene wherever one is needed (2D basics are out of scope), and write US spelling with no em dashes or emoji. The TypeScript and Lua panes are each idiomatic and print identical lines. Catch an expected raise with `pcall` and print its outcome, never a Lua error trace: its path and line differ between the panes.
+Keep paragraphs to two sentences, use a 3D scene wherever one is needed (2D basics are out of scope), and write US spelling with no em dashes or emoji. Name Defold as what builds, refuses or runs, never the tool behind it: a build result reads "Defold refuses to build …", and a sentence that must name bob links it as [bob](https://defold.com/manuals/bob/). The TypeScript and Lua panes are each idiomatic and print identical lines. Catch an expected raise with `pcall` and print its outcome, never a Lua error trace: its path and line differ between the panes.
 
 ## Proof grammar
 
@@ -65,9 +65,9 @@ ERROR: proofs/<article>/<name>/<file>:0: ...
 
 A claim that reads better as a picture shows a capture of the real engine window:
 
-- Add ` shot=<name>.png` to a runtime proof's marker, with `<name>` kebab-case and unused by any other proof in the series. Embed the capture in the same entry as `![Figure N. ...](../img/actual-defold-reference/<name>.png)`.
+- Add ` shot=<name>.png` to a runtime proof's marker, with `<name>` kebab-case and unused by any other proof in the series. Embed the capture in the same entry as `![Figure N. ...](../img/defold-gotchas/<name>.png)`.
 - The runner logs `PROOF_SHOT` once the proof's frames have passed, then holds the scene for 30 more frames before it ends the run. The harness leaves that line out of the output, so the fence does not show it.
-- `bun run --cwd packages/api-probe shoot:reference` captures every shot (macOS only). It runs each shot proof's TypeScript build, pauses the engine at `PROOF_SHOT`, captures its window with `screencapture`, and writes the PNG at 960 pixels wide to `packages/docs/guide/img/actual-defold-reference/`. It needs the Screen Recording permission for the terminal and an unlocked screen, and it keeps no capture from a run that exited nonzero or did not print the proof's output fence.
+- `bun run --cwd packages/api-probe shoot:reference` captures every shot (macOS only). It runs each shot proof's TypeScript build, pauses the engine at `PROOF_SHOT`, captures its window with `screencapture`, and writes the PNG at 960 pixels wide to `packages/docs/guide/img/defold-gotchas/`. It needs the Screen Recording permission for the terminal and an unlocked screen, and it keeps no capture from a run that exited nonzero or did not print the proof's output fence.
 - Review every PNG by eye before committing it; captures are never compared pixel by pixel. `bun test` fails when a shot's PNG is missing, on a PNG no shot takes, and when an article does not show each of its shots or shows a capture none of its proofs takes. An article shows a shot only as the docs site renders it under a subpath deploy base, so an image inside an HTML comment or a fence, or one linked by a root-absolute `/img/...` path, does not count.
 
 ## Scaffold layout
@@ -80,7 +80,7 @@ The harness writes the panes, appends a `proof_runner` instance (the id is reser
 
 ## Numbering
 
-An article takes the next free `NN` when its step is planned; numbers are never reserved ahead. The docs site serves `NN-<slug>.md` at `/actual-defold-reference/<slug>`, so a renumbered article keeps its route.
+An article takes the next free `NN` when its step is planned; numbers are never reserved ahead. The docs site serves `NN-<slug>.md` at `/defold-gotchas/<slug>`, so a renumbered article keeps its route.
 
 ## Commands
 

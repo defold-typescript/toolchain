@@ -16,6 +16,6 @@
   <text x="244" y="126" text-anchor="start" style="font-size: 12px; fill: currentColor;"><tspan style="font-weight: 700;">game object</tspan><tspan style="font-family: var(--font-mono, monospace); font-size: 11.5px;"> /level/hero</tspan></text>
   <rect x="244" y="138" width="262" height="30" rx="5" ry="5" style="fill: none; stroke: currentColor; stroke-width: 1;" />
   <text x="256" y="158" text-anchor="start" style="font-size: 11.5px; fill: currentColor;">script component<tspan style="font-family: var(--font-mono, monospace); font-size: 11px;"> hero</tspan></text>
-  <text x="26" y="242" text-anchor="start" style="font-size: 12px; fill: currentColor;"><tspan style="font-weight: 700; fill: var(--fig-other, #dc2626);">bob refuses</tspan> a game object inside a .go file</text>
-  <text x="26" y="266" text-anchor="start" style="font-size: 12px; fill: currentColor;"><tspan style="font-weight: 700; fill: var(--fig-other, #dc2626);">bob refuses</tspan> a component directly inside a collection</text>
+  <text x="26" y="242" text-anchor="start" style="font-size: 12px; fill: currentColor;"><tspan style="font-weight: 700; fill: var(--fig-other, #dc2626);">Defold refuses</tspan> a game object inside a .go file</text>
+  <text x="26" y="266" text-anchor="start" style="font-size: 12px; fill: currentColor;"><tspan style="font-weight: 700; fill: var(--fig-other, #dc2626);">Defold refuses</tspan> a component directly inside a collection</text>
 </svg>

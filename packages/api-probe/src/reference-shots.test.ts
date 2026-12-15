@@ -12,8 +12,8 @@ const RENDER_TIMEOUT_MS = 30_000;
 const FENCE = "```";
 const FIRST = `${REFERENCE_SERIES}/01-first.md`;
 const SECOND = `${REFERENCE_SERIES}/02-second.md`;
-const ONE = "../img/actual-defold-reference/one.png";
-const ROOT_ONE = "/img/actual-defold-reference/one.png";
+const ONE = "../img/defold-gotchas/one.png";
+const ROOT_ONE = "/img/defold-gotchas/one.png";
 
 function fence(info: string, body: string): string {
   return `${FENCE}${info}\n${body}\n${FENCE}`;
@@ -219,7 +219,7 @@ describe("shotFindings", () => {
         [],
       );
       expect(await shotFindings(dir)).toEqual([
-        "one.png: no capture in img/actual-defold-reference",
+        "one.png: no capture in img/defold-gotchas",
       ]);
     },
     RENDER_TIMEOUT_MS,
@@ -238,7 +238,7 @@ describe("shotFindings", () => {
   );
 });
 
-describe("the Actual Defold Reference series", () => {
+describe("the Defold Gotchas series", () => {
   test("reads its captures from the folder shoot:reference writes", () => {
     expect(REFERENCE_IMG_DIR.replaceAll("\\", "/")).toBe(
       join(GUIDE_DIR, "img", REFERENCE_SERIES).replaceAll("\\", "/"),

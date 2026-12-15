@@ -50,7 +50,7 @@ The sections below mirror the top navigation; each lists the pages in its left-s
 - [Vectors and rotations](https://defold-typescript.github.io/toolchain/vectors-tutorial) — the math behind movement, one game problem at a time: positions, vectors, speed, dt, rotation, the dot product, and local versus world space, ending with a ship that drifts through space.
 - [State machines, one click at a time](https://defold-typescript.github.io/toolchain/state-machines-tutorial) — a hands-on first look at `hsm` for readers who have never used a state machine: one robot buddy machine grows lesson by lesson, each change shown as a diff, with live diagrams you drive with buttons, from two states through every `hsm` feature to a second machine on its own game object.
 - [Entity systems, one system at a time](https://defold-typescript.github.io/toolchain/entity-systems-tutorial) — a hands-on first look at `ecs` for readers who have never used an entity system: one night garden of fireflies grows lesson by lesson, each change shown as a diff, from a first world through every `ecs` feature to a state machine in each firefly.
-- [Actual Defold Reference](https://defold-typescript.github.io/toolchain/actual-defold-reference) — corrections to engine beliefs that sound right, starting with messaging; every claim is a proof run in the engine in both TypeScript and Lua.
+- [Defold Gotchas](https://defold-typescript.github.io/toolchain/defold-gotchas) — places where Defold behaves differently than you might expect, starting with messaging; every entry runs in the engine in both TypeScript and Lua.
 
 ### TypeScript
 

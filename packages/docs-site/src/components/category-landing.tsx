@@ -4,25 +4,19 @@ import { htmlToDocText } from "@defold-typescript/types";
 import { Card, Cards } from "fumadocs-ui/components/card";
 import { DocsBody, DocsPage } from "fumadocs-ui/layouts/docs/page";
 import { Fragment, type ReactNode } from "react";
-import { renderCardSummary } from "../../app/lib/card-summary";
 import { guidePages } from "../../app/lib/content";
-import type { NavLink } from "../../app/lib/nav";
+import { findGroup, type NavLink } from "../../app/lib/nav";
 import {
   apiPages,
   apiSurfaceConfig,
   landingFooterItems,
   navCategories,
   PAGE_FOOTER,
+  pagerFooterItems,
   SITE_NAME,
 } from "../lib/site";
+import { InlineMarkdown } from "./inline-markdown";
 import { CardPills } from "./nav-pills";
-
-// Inline markdown from the repo's own guide sources, rendered with links
-// flattened so it can sit inside a card's own link.
-function InlineMarkdown({ source }: { source: string }) {
-  // biome-ignore lint/security/noDangerouslySetInnerHtml: rendered from the repo's own guide markdown
-  return <span dangerouslySetInnerHTML={{ __html: renderCardSummary(source) }} />;
-}
 
 // Each card's one-line summary by route: a guide page's lead paragraph, or an
 // API namespace's brief as plain text.
@@ -132,6 +126,39 @@ export function CategoryLanding({ id, lead }: { id: string; lead: ReactNode }) {
             />
           </Fragment>
         ))}
+      </DocsBody>
+    </DocsPage>
+  );
+}
+
+/**
+ * The landing page of one nav group, which its sidebar folder opens: the
+ * group's name and subtitle, then its pages as cards, as its section of the
+ * category landing shows them.
+ */
+export function GroupLanding({ route }: { route: string }) {
+  const nav = navCategories();
+  const found = findGroup(nav, route);
+  if (!found) return null;
+  const { category, group } = found;
+  const mono = category.id === "api";
+  const badgeCounts = mono ? apiSurfaceConfig().badgeCounts : {};
+  return (
+    <DocsPage toc={[]} footer={{ ...PAGE_FOOTER, items: pagerFooterItems(route, nav) }}>
+      <title>{`${group.label} | ${SITE_NAME}`}</title>
+      <DocsBody>
+        <h1>{group.label}</h1>
+        {group.subtitle ? (
+          <p>
+            <InlineMarkdown source={group.subtitle} />
+          </p>
+        ) : null}
+        <LinkCards
+          links={group.children ?? []}
+          summaries={cardSummaries()}
+          mono={mono}
+          badgeCounts={badgeCounts}
+        />
       </DocsBody>
     </DocsPage>
   );

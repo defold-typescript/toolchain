@@ -3,13 +3,13 @@ toc-title: Messaging
 ---
 # Messaging
 
-`msg.post` reads like a function call, and most of what that suggests is wrong. Each entry below was run in the engine in both languages. For how TypeScript types a message and its payload, see [Messages](../messages.md).
+`msg.post` queues a message instead of calling the receiver, and this article follows a message from the post to its delivery. For how TypeScript types a message and its payload, see [Messages](../messages.md).
 
 ### `msg.post` returns before the message arrives
 
-**Looks right:** `msg.post` runs the receiver's `on_message` before it returns, like a function call.
+`msg.post` only queues the message. The receiver's `on_message` runs after the posting function has returned.
 
-**Actually:** it only queues the message. The receiver runs after the posting function has returned.
+> [!WARNING] It might seem that `msg.post` runs the receiver's `on_message` before it returns, like a function call, but in Defold the call returns first.
 
 <!-- proof: messaging/queue -->
 
@@ -49,9 +49,9 @@ DEBUG:SCRIPT: ping arrived
 
 ### `"."` reaches every component of the object, `"#"` only the calling script
 
-**Looks right:** `"."` and `"#"` are two spellings of "this script".
+`"."` is the calling game object, and a message to an object reaches each of its components. `"#"` is the calling component alone.
 
-**Actually:** `"."` is the calling game object, and a message to an object reaches each of its components. `"#"` is the calling component alone.
+> [!WARNING] It might seem that `"."` and `"#"` are two spellings of "this script", but in Defold only `"#"` means the calling script.
 
 <!-- proof: messaging/dot-and-hash -->
 
@@ -108,9 +108,9 @@ DEBUG:SCRIPT: first got the message sent to #
 
 ### A message posted from `on_message` can arrive in the same frame
 
-**Looks right:** a message posted while handling another one waits for the next frame.
+Each message of the chain below arrives in the frame the first one was posted in.
 
-**Actually:** each message of the chain below arrives in the frame the first one was posted in.
+> [!WARNING] It might seem that a message posted while handling another one waits for the next frame, but in Defold it can arrive in the same frame.
 
 <!-- proof: messaging/chain -->
 
@@ -163,9 +163,9 @@ DEBUG:SCRIPT: hop 3 arrived in frame 1
 
 ### The payload is a copy, in both directions
 
-**Looks right:** the receiver gets the sender's table, so a change on one side shows on the other.
+`msg.post` copies the table when it is posted. The sender's later change and the receiver's change each stay on their own side.
 
-**Actually:** `msg.post` copies the table when it is posted. The sender's later change and the receiver's change each stay on their own side.
+> [!WARNING] It might seem that the receiver gets the sender's table, so a change on one side shows on the other, but in Defold each side holds its own copy.
 
 <!-- proof: messaging/payload-copy -->
 
@@ -210,9 +210,9 @@ DEBUG:SCRIPT: sender's table count 2
 
 ### A message to an object deleted the same frame still arrives
 
-**Looks right:** once `go.delete` has run, messages to the object are dropped.
+The deleted object stays until the end of the frame. A message posted after `go.delete` in the same frame is delivered before `final` runs, and the same post a frame later logs an error.
 
-**Actually:** the object stays until the end of the frame. A message posted after `go.delete` in the same frame is delivered before `final` runs, and the same post a frame later logs an error.
+> [!WARNING] It might seem that once `go.delete` has run, messages to the object are dropped, but in Defold a message posted in the same frame still arrives.
 
 <!-- proof: messaging/deleted-receiver -->
 
@@ -294,9 +294,9 @@ ERROR:GAMEOBJECT: Instance '/target' could not be found when dispatching message
 
 ### A missing object logs an error, a missing collection raises
 
-**Looks right:** `msg.post` to a receiver that does not exist raises an error you can catch.
+A missing object in a loaded collection passes `msg.post` and logs an error when the message is dispatched. A collection that does not exist makes `msg.post` itself raise.
 
-**Actually:** a missing object in a loaded collection passes `msg.post` and logs an error when the message is dispatched. A collection that does not exist makes `msg.post` itself raise.
+> [!WARNING] It might seem that `msg.post` to a receiver that does not exist raises an error you can catch, but in Defold only a missing collection raises.
 
 <!-- proof: messaging/missing-receiver -->
 
@@ -335,9 +335,9 @@ ERROR:GAMEOBJECT: Instance '/nobody' could not be found when dispatching message
 
 ### A message posted from `init` arrives after the receiver's `init` and before its first `update`
 
-**Looks right:** a message posted from `init` can reach an object whose `init` has not run yet.
+`b`'s `init` ran between `a`'s post and the delivery, and the message arrived before `b`'s first `update`.
 
-**Actually:** `b`'s `init` ran between `a`'s post and the delivery, and the message arrived before `b`'s first `update`.
+> [!WARNING] It might seem that a message posted from `init` can reach an object whose `init` has not run yet, but in Defold the receiver's `init` runs first.
 
 <!-- proof: messaging/post-from-init -->
 

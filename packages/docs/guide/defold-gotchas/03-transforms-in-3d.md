@@ -3,13 +3,13 @@ toc-title: Transforms in 3D
 ---
 # Transforms in 3D
 
-A child follows its parent in more ways than moving with it. Each entry below was run in the engine in both languages, and the two figures are captures of the engine window.
+A child takes on its parent's rotation and scale as well as its position.
 
 ### A parent's rotation and scale move its child, not only its position
 
-**Looks right:** a child's world position is its parent's position plus its own local position.
+The parent's scale and rotation apply to the child's local position before the parent's position is added. Here the child lands at (1, 0, 0), not at (4, 1.5, 0).
 
-**Actually:** the parent's scale and rotation apply to the child's local position before the parent's position is added. Here the child lands at (1, 0, 0), not at (4, 1.5, 0).
+> [!WARNING] It might seem that a child's world position is its parent's position plus its own local position, but in Defold the parent's rotation and scale apply first.
 
 <!-- proof: transforms-in-3d/world-matrix -->
 
@@ -51,9 +51,9 @@ DEBUG:SCRIPT: child world position vmath.vector3(1, 0, 0)
 
 ### Scaling a parent moves its children apart
 
-**Looks right:** scaling a parent makes its children bigger where they stand.
+Each child's offset from the parent is scaled too. Under the parent at scale 2, the children sit 2.5 units from it instead of 1.25.
 
-**Actually:** each child's offset from the parent is scaled too. Under the parent at scale 2, the children sit 2.5 units from it instead of 1.25.
+> [!WARNING] It might seem that scaling a parent makes its children bigger where they stand, but in Defold they also move apart.
 
 <!-- proof: transforms-in-3d/spread shot=parent-scale.png -->
 
@@ -90,15 +90,15 @@ DEBUG:SCRIPT: /big_left: local x -1.25, world x 0
 DEBUG:SCRIPT: /big_right: local x 1.25, world x 5
 ```
 
-![Figure 1. The two groups as the engine drew them: parent scale 1 on the left, parent scale 2 on the right.](../img/actual-defold-reference/parent-scale.png)
+![Figure 1. The two groups as the engine drew them: parent scale 1 on the left, parent scale 2 on the right.](../img/defold-gotchas/parent-scale.png)
 
 **Parent scale multiplies a child's local position as well as its size.** To grow a child where it stands, scale the child.
 
 ### A non-uniform parent scale shears a rotated child, and `go.get_world_scale` cannot show it
 
-**Looks right:** under a parent scaled (2, 1, 1), a rotated child keeps its shape and reports a world scale of (2, 1, 1).
+Under a parent scaled (2, 1, 1), a child turned 45 degrees about z is drawn sheared: its square faces become rhombuses. `go.get_world_scale` reports 1.581 on x and y, which describes neither the stretch nor the shear.
 
-**Actually:** the child, turned 45 degrees about z, is drawn sheared: its square faces become rhombuses. `go.get_world_scale` reports 1.581 on x and y, which describes neither the stretch nor the shear.
+> [!WARNING] It might seem that under a parent scaled (2, 1, 1) a rotated child keeps its shape and reports a world scale of (2, 1, 1), but in Defold it shears and reports neither.
 
 <!-- proof: transforms-in-3d/shear shot=non-uniform-scale.png -->
 
@@ -133,15 +133,15 @@ DEBUG:SCRIPT: wide: world scale 2.000, 1.000, 1.000
 DEBUG:SCRIPT: wide_child: world scale 1.581, 1.581, 1.000
 ```
 
-![Figure 2. The rotated child under the unscaled parent (left) and under the parent scaled (2, 1, 1) (right).](../img/actual-defold-reference/non-uniform-scale.png)
+![Figure 2. The rotated child under the unscaled parent (left) and under the parent scaled (2, 1, 1) (right).](../img/defold-gotchas/non-uniform-scale.png)
 
 **Keep a parent's scale uniform when its children rotate.** `go.get_world_scale` returns the length of each axis of the world matrix ([`gameobject.cpp`](https://github.com/defold/defold/blob/1.14.2/engine/gameobject/src/gameobject/gameobject.cpp#L3914-L3917)), and no scale rebuilds a sheared shape.
 
 ### `go.set_parent` keeps the local position unless told to keep the world one
 
-**Looks right:** giving an object a new parent leaves it where it stands.
+By default `go.set_parent` keeps the local position, so `plain` jumps from (2, 0, 0) to (4, 2, 0). With `true` as the third argument, `kept` stays at (-2, 0, 0) and gets a new local position instead.
 
-**Actually:** by default the local position is kept, so `plain` jumps from (2, 0, 0) to (4, 2, 0). With `true` as the third argument, `kept` stays at (-2, 0, 0) and gets a new local position instead.
+> [!WARNING] It might seem that giving an object a new parent leaves it where it stands, but in Defold it does so only with `true` as the third argument.
 
 <!-- proof: transforms-in-3d/keep-world-transform -->
 
@@ -203,9 +203,9 @@ DEBUG:SCRIPT: kept after: position vmath.vector3(-1, -1, 0), world position vmat
 
 ### A world position read in the same frame misses a move until `go.update_world_transform`
 
-**Looks right:** right after `go.set_position` moves a parent, `go.get_world_position` on its child returns the moved position.
+Right after `go.set_position` moves a parent, `go.get_world_position` on its child still returns (1, 0, 0), the position before the move. `go.update_world_transform` on the child brings it up to date at once.
 
-**Actually:** it still returns (1, 0, 0), the position before the move. `go.update_world_transform` on the child brings it up to date at once.
+> [!WARNING] It might seem that the child's world position follows its parent's move at once, but in Defold it reads the old position until `go.update_world_transform` runs.
 
 <!-- proof: transforms-in-3d/same-frame -->
 

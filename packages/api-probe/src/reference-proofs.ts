@@ -1,5 +1,5 @@
 /**
- * The proofs of the Actual Defold Reference guide series. A runtime proof is a
+ * The proofs of the Defold Gotchas guide series. A runtime proof is a
  * `<!-- proof: <article>/<name>[ frames=<n>][ shot=<name>.png][ high-dpi] -->`
  * marker line, then one or more script pairs (a `ts title="<script>.ts"` fence
  * and the `lua original` fence right after it), then one `text output` fence
@@ -17,7 +17,7 @@ import { join, resolve } from "node:path";
 import { guideFiles, parseArticleName } from "@defold-typescript/docs-render/guide-files";
 import { fenceTitle } from "../../cli/src/guide-steps";
 
-export const REFERENCE_SERIES = "actual-defold-reference";
+export const REFERENCE_SERIES = "defold-gotchas";
 export const REFERENCE_PROJECT_DIR = resolve(import.meta.dir, "..", "reference-project");
 /** The guide's image folder for the series, where each shot's capture lives. */
 export const REFERENCE_IMG_DIR = resolve(

@@ -13,18 +13,22 @@ What changed in each published `defold-typescript` toolchain release.
 
 > Summary:
 >
-> - **[Actual Defold Reference](./actual-defold-reference/README.md)**: engine facts proven in TypeScript and Lua tabs, on messaging, collections, 3D transforms, cameras, models and materials, and collection proxy lifecycles.
+> - **[Defold Gotchas](./defold-gotchas/README.md)**: a new guide series on Defold behavior that is easy to guess wrong, from messaging to collection proxy lifecycles.
 > - **Cross-world addresses**: `go.exists` draws no false [world warning](./scene-types.md#which-world-an-address-resolves-in), and the warning lists the calls that cross a collection proxy as examples.
+
+### Added
+
+- **The [Defold Gotchas](./defold-gotchas/README.md) guide series** shows places where Defold behaves differently than you might expect, each with a script in TypeScript and Lua tabs and what the engine printed or drew. Its articles cover:
+  - **[Messaging](./defold-gotchas/01-messaging.md)**: `msg.post` returns before the message arrives.
+  - **[What goes where](./defold-gotchas/02-what-goes-where.md)**: a `.go` file holds no game object, a game object placed in a collection takes overrides of its script properties but not of its model's `material`, and `go.set_parent` applies after it returns.
+  - **[Transforms in 3D](./defold-gotchas/03-transforms-in-3d.md)**: a scaled parent moves its children apart, and `go.get_world_position` misses a move made in the same frame until `go.update_world_transform`.
+  - **[Cameras](./defold-gotchas/04-cameras.md)**: a camera that follows in `update` lags a frame, orthographic zoom counts window points while `window.get_size` counts pixels, `camera.ORTHO_MODE_AUTO_FIT` and `camera.ORTHO_MODE_AUTO_COVER` zoom the view by the ratio the window's shape picks, and `camera.get_view` reads a camera in another collection.
+  - **[Models and materials](./defold-gotchas/05-models-and-materials.md)**: the builtin model material's `light` constant is a point in the world, tint alpha darkens a model instead of fading it, `go.animate` drives a model's `tint`, and setting `euler` turns about x, then z, then y.
+  - **[Worlds and lifecycle](./defold-gotchas/06-worlds-and-lifecycle.md)**: a proxied collection loaded from `update` and enabled on `proxy_loaded` runs `init` at once and its first `update` a frame later, `unload` alone still runs `final` in a collection that was enabled, and `go.exists` sees into another world while `go.set_position`, `go.get` and `go.delete` raise there.
 
 ### Improved
 
-- **The [Actual Defold Reference](./actual-defold-reference/README.md) guide series** corrects beliefs about the Defold engine that sound right and are not, each proven in the toolchain's pinned engine by a script in TypeScript and Lua tabs printing the lines shown, by the error bob prints for a file it refuses, or by a capture of the engine window. Its articles cover:
-  - **[Messaging](./actual-defold-reference/01-messaging.md)**: `msg.post` returns before the message arrives.
-  - **[What goes where](./actual-defold-reference/02-what-goes-where.md)**: a `.go` file holds no game object, a game object placed in a collection takes overrides of its script properties but not of its model's `material`, and `go.set_parent` applies after it returns.
-  - **[Transforms in 3D](./actual-defold-reference/03-transforms-in-3d.md)**: a scaled parent moves its children apart, and `go.get_world_position` misses a move made in the same frame until `go.update_world_transform`.
-  - **[Cameras](./actual-defold-reference/04-cameras.md)**: a camera that follows in `update` lags a frame, orthographic zoom counts window points while `window.get_size` counts pixels, `camera.ORTHO_MODE_AUTO_FIT` and `camera.ORTHO_MODE_AUTO_COVER` zoom the view by the ratio the window's shape picks, and `camera.get_view` reads a camera in another collection.
-  - **[Models and materials](./actual-defold-reference/05-models-and-materials.md)**: the builtin model material's `light` constant is a point in the world, tint alpha darkens a model instead of fading it, `go.animate` drives a model's `tint`, and setting `euler` turns about x, then z, then y.
-  - **[Worlds and lifecycle](./actual-defold-reference/06-worlds-and-lifecycle.md)**: a proxied collection loaded from `update` and enabled on `proxy_loaded` runs `init` at once and its first `update` a frame later, `unload` alone still runs `final` in a collection that was enabled, and `go.exists` sees into another world while `go.set_position`, `go.get` and `go.delete` raise there.
+- **Docs site**: every sidebar folder, in the guides and the API reference, opens a page of its own listing its pages as cards, and a callout shows its text at body size right after its icon, with tips in warm yellow.
 
 ### Fixed
 
