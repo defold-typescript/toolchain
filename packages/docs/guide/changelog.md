@@ -13,11 +13,11 @@ What changed in each published `defold-typescript` toolchain release.
 
 > Summary:
 >
-> - **`crash.get_user_field`** can be `undefined`.
+> - **`b2d.body.get_next`** nullable.
 
 ### Fixed
 
-- `crash.get_user_field` returns `string | undefined`, since the engine returns `nil` for a user field slot that holds no value. On a Defold 1.13.1 or older target, `b2d.get_world`, `b2d.body.get_next` and `b2d.body.get_name` return `undefined` too where the engine returns `nil`, as they already do on 1.13.2 and newer.
+- On a Defold 1.13.0 or 1.13.1 target, `b2d.body.get_next` returns `Opaque<"b2Body"> | undefined`, as on 1.13.2 and newer, because the engine returns `nil` for the last body in the world's list. Stop walking the list when it returns `undefined`.
 
 ## v0.77.0
 

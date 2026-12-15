@@ -2,7 +2,8 @@
 import type { Hash } from "../src/core-types";
 
 // Returns typed from the engine bindings rather than the reference prose: each
-// nullable slot needs a narrowing before use, and the ASTC header needs none.
+// nullable slot needs a narrowing before use, and the ASTC header and the crash
+// user field need none.
 
 // script_factory.cpp:FactoryComp_Create pushes nil when the spawn fails.
 const spawned = factory.create("#f");
@@ -48,24 +49,18 @@ if (!changed && code !== undefined) {
   void reason;
 }
 
-// script_crash.cpp:Crash_GetUserField pushes nil for a slot that holds no value.
-declare const dump: number;
-const field = crash.get_user_field(dump, 0);
-// @ts-expect-error crash.get_user_field returns nil for an unset slot
-const _fieldEarly: string = field;
-if (field !== undefined) {
-  const fieldText: string = field;
-  void fieldText;
-}
-
 // script_image.cpp:Image_GetAstcHeader raises on invalid data and never returns nil.
 declare const astcData: string;
 const header: image.AstcHeader = image.get_astc_header(astcData);
 void header;
+
+// crash.cpp:GetUserField returns a fixed buffer for any index the binding accepts.
+declare const dump: number;
+const field: string = crash.get_user_field(dump, 0);
+void field;
 
 void _spawnedEarly;
 void _tileEarly;
 void _infoEarly;
 void _tilesEarly;
 void _codeEarly;
-void _fieldEarly;

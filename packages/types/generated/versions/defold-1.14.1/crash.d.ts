@@ -116,7 +116,7 @@ declare global {
      * @param index - user data slot index. **0️⃣ 0-based; passed to Defold unchanged.**
      * @returns user data value recorded in the crash dump
      */
-    function get_user_field(handle: number, index: crash.UserField): string | undefined;
+    function get_user_field(handle: number, index: crash.UserField): string;
     /**
      * The crash dump will be removed from disk upon a successful
      * load, so loading is one-shot.

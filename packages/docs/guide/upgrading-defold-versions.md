@@ -298,7 +298,8 @@ page](/api/defold-1.13.0/gui) shows the narrower one for comparison.
 Defold 1.13.2 is a **patch** over [1.13.1](#defold-1131). Most of its API
 changes widen a type or name a table shape that was anonymous before, so code
 written against 1.13.1 keeps compiling. A few changes
-can break a build: `json.decode` returns `unknown`, and the LuaSocket
+can break a build: `b2d.get_world` and `b2d.body.get_name` add `undefined` to
+their return types, `json.decode` returns `unknown`, and the LuaSocket
 `getpeername`, `getsockname` and `getstats` methods return several values instead
 of one string. The notes below link the 1.13.1 pages that keep the old
 signatures. A project on 1.12.4 migrates through the 1.13.0 and 1.13.1 notes above
@@ -339,6 +340,20 @@ pin `--defold-target 1.13.2` or newer.
   cursor for the Code and Text views.
 
 ### Changes that can break a build
+
+#### b2d.get_world
+
+`b2d.get_world` returns `Opaque<"b2World"> | undefined`. From 1.13.2 the
+declaration follows the reference, which documents a `nil` return. Check the
+result, or assert it with `!`. The [1.13.1 `b2d` page](/api/defold-1.13.1/b2d)
+keeps the old signature.
+
+#### b2d.body.get_name
+
+`b2d.body.get_name` returns `string | undefined`. From 1.13.2 the declaration
+follows the reference, which documents a `nil` return. Check the result, or
+assert it with `!`. Compare the [1.13.1 `b2d.body`
+page](/api/defold-1.13.1/b2d.body).
 
 #### json.decode
 

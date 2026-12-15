@@ -716,10 +716,8 @@
     }
   },
   "returnCorrections": {
-    "b2d.body.get_name": { "pins": [["string"]], "adds": ["nil"] },
     "b2d.body.get_next": { "pins": [["b2Body"]], "adds": ["nil"] },
     "b2d.get_body": { "pins": [["b2Body"]], "adds": ["nil"] },
-    "b2d.get_world": { "pins": [["b2World"]], "adds": ["nil"] },
     "b2d.shape.ray_cast": {
       "pins": [["table"]],
       "replaces": [
@@ -747,7 +745,6 @@
       "adds": ["nil"],
       "slot": "code"
     },
-    "crash.get_user_field": { "pins": [["string"]], "adds": ["nil"] },
     "factory.create": { "pins": [["hash"]], "adds": ["nil"] },
     "gui.clone_tree": {
       "pins": [["table"], ["table<hash, node>"]],

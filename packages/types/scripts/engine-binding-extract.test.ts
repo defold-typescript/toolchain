@@ -868,6 +868,122 @@ describe("returns", () => {
     });
   });
 
+  test("a return inside a for or while body leaves the path that skips the loop counted", () => {
+    const read = probeReturns(
+      `static int Probe_ContinueLookup(lua_State* L) {
+          int id = luaL_checknumber(L, 1);
+          for (int i = 0; i < g_Count; ++i) {
+            if (g_Ids[i] != id) continue;
+            lua_pushnumber(L, g_Values[i]);
+            return 1;
+          }
+          lua_pushnil(L);
+          return 1;
+        }
+        static int Probe_WhileFirst(lua_State* L) {
+          Node* n = g_Head;
+          while (n) {
+            lua_pushnumber(L, n->value);
+            return 1;
+          }
+          lua_pushnil(L);
+          return 1;
+        }
+        static int Probe_GuardedLookup(lua_State* L) {
+          int id = luaL_checknumber(L, 1);
+          for (int i = 0; i < g_Count; ++i) {
+            if (g_Ids[i] == id) {
+              lua_pushnumber(L, g_Values[i]);
+              return 1;
+            }
+          }
+          lua_pushnil(L);
+          return 1;
+        }
+        static int Probe_FirstOrTable(lua_State* L) {
+          lua_newtable(L);
+          for (int i = 0; i < g_Count; ++i) {
+            lua_pushnumber(L, g_Values[i]);
+            return 1;
+          }
+          return 1;
+        }
+        static int Probe_RaiseLoop(lua_State* L) {
+          int n = luaL_checknumber(L, 1);
+          for (int i = 0; i < n; ++i) {
+            luaL_error(L, "x");
+            return 0;
+          }
+          lua_pushnumber(L, n);
+          return 1;
+        }`,
+      ["continue_lookup", "while_first", "guarded_lookup", "first_or_table", "raise_loop"],
+    );
+    for (const name of ["continue_lookup", "while_first", "guarded_lookup"]) {
+      expect({ name, ...read(name) }).toEqual({
+        name,
+        count: 1,
+        kinds: [["nil", "number"]],
+        manual: undefined,
+      });
+    }
+    expect(read("first_or_table")).toEqual({
+      count: 1,
+      kinds: [["number", "table"]],
+      manual: undefined,
+    });
+    expect(read("raise_loop")).toEqual({ count: 1, kinds: [["number"]], manual: undefined });
+  });
+
+  test("a raise or return the loop body always reaches ends the walk", () => {
+    const read = probeReturns(
+      `static int Probe_GuardedRaiseLoop(lua_State* L) {
+          int n = lua_gettop(L);
+          for (int i = 0; i < n; ++i) {
+            if (lua_isnil(L, i + 2)) {
+              luaL_error(L, "x");
+              return 0;
+            }
+          }
+          lua_pushnumber(L, n);
+          return 1;
+        }
+        static int Probe_ForEver(lua_State* L) {
+          for (;;) {
+            lua_pushnumber(L, 1);
+            return 1;
+          }
+          lua_pushnil(L);
+          return 1;
+        }
+        static int Probe_WhileTrue(lua_State* L) {
+          while (1) {
+            lua_pushnumber(L, 1);
+            return 1;
+          }
+          lua_pushnil(L);
+          return 1;
+        }
+        static int Probe_DoOnce(lua_State* L) {
+          do {
+            lua_pushnumber(L, 1);
+            return 1;
+          } while (0);
+          lua_pushnil(L);
+          return 1;
+        }`,
+      ["guarded_raise_loop", "for_ever", "while_true", "do_once"],
+    );
+    for (const name of ["guarded_raise_loop", "for_ever", "while_true", "do_once"]) {
+      expect({ name, ...read(name) }).toEqual({
+        name,
+        count: 1,
+        kinds: [["number"]],
+        manual: undefined,
+      });
+    }
+  });
+
   test("the vendored html5 and zlib bindings return their string or raise", () => {
     const latest = readBindingsForTarget("defold-1.14.2").functions;
     for (const [namespace, name] of [
