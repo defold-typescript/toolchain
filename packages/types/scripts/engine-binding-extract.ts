@@ -1849,10 +1849,19 @@ function onPath(event: Event, path: ReadonlyMap<string, boolean>): boolean {
   });
 }
 
+// Whether a return or raise the walk reaches ends its path: every guard is a
+// branch the path fixes, or, on the walk that replays every branch, there is
+// none. A guard no path fixes may fail, and its arm's later returns still run.
+function endsPath(guards: readonly Guard[], path: ReadonlyMap<string, boolean> | undefined) {
+  if (path === undefined) return guards.length === 0;
+  return guards.every((guard) => !guard.switch && path.has(branchOf(guard).key));
+}
+
 // Replays the pushes and pops of a body in statement order, or, for a binding
-// walked along one path, only the statements that path runs. A helper is walked
-// on a fresh stack and what it leaves is pushed onto its caller's, unless its
-// stack changes depend on a branch or reach into the caller's values.
+// walked along one path, only the statements that path runs, up to the return
+// or raise that ends it. A helper is walked on a fresh stack and what it leaves
+// is pushed onto its caller's, unless its stack changes depend on a branch or
+// reach into the caller's values.
 function walkStack(
   fn: CFunction,
   index: Index,
@@ -1882,9 +1891,11 @@ function walkStack(
     if (walk?.path && !onPath(event, walk.path)) continue;
     if (event.type === "return") {
       walk?.onReturn(event.value, stack, unfollowed);
+      if (walk && endsPath(event.guards, walk.path)) break;
       continue;
     }
     const { call } = event;
+    if (walk && ERROR_CALLS.has(baseName(call.callee)) && endsPath(call.guards, walk.path)) break;
     const step = stackStepOf(call);
     if (step === undefined) continue;
     if (step.kind === "move") {
@@ -2620,6 +2631,24 @@ function mergeSlot(a: BindingSlot | undefined, b: BindingSlot | undefined): Bind
   };
 }
 
+// Variants returning the same count merge position by position: a position
+// holds every kind either pushes, and stays untracked, with that variant's
+// reason, when either leaves it so.
+function mergeReturns(a: BindingReturns, b: BindingReturns): BindingReturns {
+  if (a.count !== b.count) return { ...a, count: "dynamic" };
+  const manual: { position: number; reason: string }[] = [];
+  const kinds = Array.from({ length: Math.max(a.kinds.length, b.kinds.length) }, (_, i) => {
+    const untracked = [a, b].find((returns) => (returns.kinds[i] ?? []).length === 0);
+    if (untracked) {
+      const reason = untracked.manual?.find((m) => m.position === i + 1)?.reason;
+      manual.push({ position: i + 1, reason: reason ?? "no tracked push" });
+      return [];
+    }
+    return union([...(a.kinds[i] ?? []), ...(b.kinds[i] ?? [])]);
+  });
+  return { count: a.count, kinds, ...(manual.length > 0 ? { manual } : {}) };
+}
+
 // The Box2D v2 and v3 sources, and platform variants such as `http.request`,
 // bind one Lua name more than once. A declaration serves every variant, so it
 // is compared against what any of them accepts.
@@ -2634,8 +2663,6 @@ export function mergeBindings(functions: readonly BindingFunction[]): BindingFun
     }
     const length = Math.max(prior.slots.length, fn.slots.length);
     const slots = Array.from({ length }, (_, i) => mergeSlot(prior.slots[i], fn.slots[i]));
-    const count =
-      prior.returns.count === fn.returns.count ? prior.returns.count : ("dynamic" as const);
     merged.set(key, {
       ...prior,
       minArgs: Math.min(prior.minArgs, fn.minArgs),
@@ -2644,7 +2671,7 @@ export function mergeBindings(functions: readonly BindingFunction[]): BindingFun
           ? "variadic"
           : Math.max(prior.maxArgs, fn.maxArgs),
       slots,
-      returns: { ...prior.returns, count },
+      returns: mergeReturns(prior.returns, fn.returns),
       manual: union([...prior.manual, ...fn.manual]),
     });
   }

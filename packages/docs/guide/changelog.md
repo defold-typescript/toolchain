@@ -9,6 +9,16 @@ What changed in each published `defold-typescript` toolchain release.
 > [!TIP]
 > [Upgrading the toolchain](./upgrade.md) and upgrading your [pinned Defold target](./pinning-defold-target.md) are independent moves.
 
+## v0.77.1
+
+> Summary:
+>
+> - **`crash.get_user_field`** can be `undefined`.
+
+### Fixed
+
+- `crash.get_user_field` returns `string | undefined`, since the engine returns `nil` for a user field slot that holds no value. On a Defold 1.13.1 or older target, `b2d.get_world`, `b2d.body.get_next` and `b2d.body.get_name` return `undefined` too where the engine returns `nil`, as they already do on 1.13.2 and newer.
+
 ## v0.77.0
 
 > Summary:

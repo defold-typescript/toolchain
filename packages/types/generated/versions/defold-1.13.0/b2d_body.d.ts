@@ -349,14 +349,14 @@ declare global {
      * @param body - body
      * @returns body name, or nil if no name is set
      */
-    function get_name(body: Opaque<"b2Body">): string;
+    function get_name(body: Opaque<"b2Body">): string | undefined;
     /**
      * Get the next body in the world's body list.
      *
      * @param body - body
      * @returns the next body
      */
-    function get_next(body: Opaque<"b2Body">): Opaque<"b2Body">;
+    function get_next(body: Opaque<"b2Body">): Opaque<"b2Body"> | undefined;
     /**
      * Get the world body origin position.
      *

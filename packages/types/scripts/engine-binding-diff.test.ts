@@ -199,6 +199,106 @@ describe("diffFunction", () => {
     ]);
   });
 
+  // The return findings of a binding returning `returns` against a declaration
+  // agreeing on its slots and giving one signature the `returnSlots`.
+  const returnFindings = (
+    returns: BindingFunction["returns"],
+    returnSlots: DeclaredFunction["returnSlots"],
+    returnNil: DeclaredFunction["returnNil"] = returnSlots.map(() => false),
+  ) =>
+    diffFunction(
+      binding({ returns }),
+      declared({ returnCounts: [returnSlots.length], returnSlots, returnNil }),
+    ).filter((m) => m.rule === "return-kind" || m.rule === "return-nil");
+
+  test("a pushed kind the declared return position leaves out is a return-kind mismatch", () => {
+    expect(
+      returnFindings({ count: 2, kinds: [["boolean"], ["number"]] }, [["boolean"], ["string"]]),
+    ).toEqual([
+      { name: "test.fn", rule: "return-kind", slot: "2", extracted: "number", declared: "string" },
+    ]);
+    expect(returnFindings({ count: 1, kinds: [["number"]] }, [["boolean", "string"]])).toEqual([
+      {
+        name: "test.fn",
+        rule: "return-kind",
+        slot: "1",
+        extracted: "number",
+        declared: "boolean|string",
+      },
+    ]);
+  });
+
+  test("a declared any return position the binding pushes into is a return-kind mismatch", () => {
+    expect(
+      returnFindings({ count: 2, kinds: [["boolean"], ["number", "nil"]] }, [["boolean"], "any"]),
+    ).toEqual([
+      { name: "test.fn", rule: "return-kind", slot: "2", extracted: "number", declared: "any" },
+    ]);
+  });
+
+  test("return kinds agreeing once nil is removed report nothing", () => {
+    expect(
+      returnFindings(
+        { count: 2, kinds: [["boolean"], ["number", "nil"]] },
+        [["boolean"], ["number"]],
+        [false, true],
+      ),
+    ).toEqual([]);
+  });
+
+  test("a nil the binding may push and the declaration omits is a return-nil mismatch", () => {
+    expect(
+      returnFindings({ count: 2, kinds: [["boolean"], ["number", "nil"]] }, [
+        ["boolean"],
+        ["number"],
+      ]),
+    ).toEqual([
+      { name: "test.fn", rule: "return-nil", slot: "2", extracted: "nil", declared: "non-nil" },
+    ]);
+  });
+
+  test("a nil the declaration gives and the binding never pushes is a return-nil mismatch", () => {
+    expect(
+      returnFindings(
+        { count: 2, kinds: [["boolean"], ["number"]] },
+        [["boolean"], ["number"]],
+        [true, false],
+      ),
+    ).toEqual([
+      { name: "test.fn", rule: "return-nil", slot: "1", extracted: "non-nil", declared: "nil" },
+    ]);
+  });
+
+  test("an untracked, dynamic, nil-only, past-the-end or any return position is not compared", () => {
+    expect(
+      returnFindings(
+        {
+          count: 2,
+          kinds: [[], ["nil", "number"]],
+          manual: [{ position: 1, reason: "helper Push pushes under a branch" }],
+        },
+        [["number"], "any"],
+        [true, false],
+      ).filter((m) => m.rule === "return-nil"),
+    ).toEqual([]);
+    expect(returnFindings({ count: "dynamic", kinds: [["nil", "number"]] }, [["string"]])).toEqual(
+      [],
+    );
+    expect(
+      returnFindings(
+        { count: 2, kinds: [["boolean"], ["nil"]] },
+        [["boolean"], ["string"]],
+        [false, true],
+      ),
+    ).toEqual([]);
+    expect(
+      diffFunction(
+        binding({ returns: { count: 2, kinds: [["number"], ["nil", "string"]] } }),
+        declared({ returnCounts: [1], returnSlots: [["number"]], returnNil: [false] }),
+      ),
+    ).toEqual([{ name: "test.fn", rule: "return-count", extracted: "2", declared: "1" }]);
+  });
+
   test("an omittable slot that raises on nil, declared to accept nil, is a mismatch", () => {
     const found = diffFunction(
       binding({ slots: [bslot(1), bslot(2, { optional: true, nilRaises: true })] }),
@@ -279,6 +379,49 @@ describe("diffTarget", () => {
       bslot(2, { optional: true }),
     ]);
     expect(merged[0]?.maxArgs).toBe(2);
+  });
+
+  test("a nil only one variant returns reaches the return comparison, in either order", () => {
+    const plain = binding({ returns: { count: 1, kinds: [["number"]] } });
+    const nullable = binding({ returns: { count: 1, kinds: [["nil", "number"]] } });
+    const surface = {
+      functions: new Map([
+        ["test.fn", declared({ returnCounts: [1], returnSlots: [["number"]], returnNil: [false] })],
+      ]),
+      constants: new Set<string>(),
+      unmapped: [],
+    };
+    for (const variants of [
+      [plain, nullable],
+      [nullable, plain],
+    ]) {
+      const [merged] = mergeBindings(variants);
+      expect(merged?.returns.kinds.map((kinds) => [...kinds].sort())).toEqual([["nil", "number"]]);
+      expect(
+        rules(diffTarget({ functions: variants, constants: new Map() }, surface, ["test"])),
+      ).toEqual(["test.fn:return-nil:1"]);
+    }
+  });
+
+  test("a return position one variant leaves untracked stays untracked once merged", () => {
+    const untracked = binding({
+      returns: {
+        count: 1,
+        kinds: [[]],
+        manual: [{ position: 1, reason: "helper Push pushes under a branch" }],
+      },
+    });
+    const tracked = binding({ returns: { count: 1, kinds: [["number"]] } });
+    for (const variants of [
+      [untracked, tracked],
+      [tracked, untracked],
+    ]) {
+      expect(mergeBindings(variants)[0]?.returns).toEqual({
+        count: 1,
+        kinds: [[]],
+        manual: [{ position: 1, reason: "helper Push pushes under a branch" }],
+      });
+    }
   });
 
   test("a slot any variant omits merges optional in either order", () => {

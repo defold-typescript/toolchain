@@ -108,7 +108,7 @@ questions:
 - **A changed signature is history, not an overload.** A function whose signature
   changed between releases renders under its current signature, with one
   `Signature changed in Defold <version> — before: …` line per form it replaced,
-  as on `b2d.get_world`. A form dropped without a replacement shows as a
+  as on `json.decode`. A form dropped without a replacement shows as a
   `Removed in Defold <version>: …` line. Both lines lead with the `C` chip in place
   of a bullet and are absolute, like the version note, and narrowing `From` past
   the old form hides its line.
@@ -298,8 +298,7 @@ page](/api/defold-1.13.0/gui) shows the narrower one for comparison.
 Defold 1.13.2 is a **patch** over [1.13.1](#defold-1131). Most of its API
 changes widen a type or name a table shape that was anonymous before, so code
 written against 1.13.1 keeps compiling. A few changes
-can break a build: `b2d.get_world`, `b2d.body.get_name` and `b2d.body.get_next`
-may return nothing, `json.decode` returns `unknown`, and the LuaSocket
+can break a build: `json.decode` returns `unknown`, and the LuaSocket
 `getpeername`, `getsockname` and `getstats` methods return several values instead
 of one string. The notes below link the 1.13.1 pages that keep the old
 signatures. A project on 1.12.4 migrates through the 1.13.0 and 1.13.1 notes above
@@ -340,24 +339,6 @@ pin `--defold-target 1.13.2` or newer.
   cursor for the Code and Text views.
 
 ### Changes that can break a build
-
-#### b2d.get_world
-
-`b2d.get_world` now returns `Opaque<"b2World"> | undefined`, because the world is
-absent until physics starts. Check the result, or assert it with `!` where the
-world is known to exist. The [1.13.1 `b2d` page](/api/defold-1.13.1/b2d) keeps the
-old signature.
-
-#### b2d.body.get_name
-
-`b2d.body.get_name` returns `string | undefined`, because a body without a name
-returns `nil`. Handle the missing case. Compare the [1.13.1 `b2d.body`
-page](/api/defold-1.13.1/b2d.body).
-
-#### b2d.body.get_next
-
-`b2d.body.get_next` returns `Opaque<"b2Body"> | undefined`, because the last body
-in the world list has no next body. End the walk when it returns nothing.
 
 #### json.decode
 
@@ -548,7 +529,8 @@ call would raise, so no code changes.
 #### b2d.body.get_world_center
 
 The 1.13.0 and 1.13.1 references typed the return as a number. The declarations
-already return `Vector3`, which the 1.13.2 reference now documents.
+already return `Vector3`, which the 1.13.2 reference now documents, as the [1.13.1
+`b2d.body` page](/api/defold-1.13.1/b2d.body) shows.
 
 #### go.get
 

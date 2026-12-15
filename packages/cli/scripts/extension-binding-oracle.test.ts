@@ -8,14 +8,12 @@ import type {
   BindingFunction,
 } from "../../types/scripts/engine-binding-extract";
 import { readVerdicts, type Verdict } from "../../types/scripts/engine-binding-verdicts";
-import type { DeclaredFunction } from "../../types/scripts/lua-kind";
+import type { DeclaredFunction, DeclaredSurface } from "../../types/scripts/lua-kind";
 import {
   EXTENSION_BINDING_VERDICTS_FILE,
   oracleFindings,
   readEmittedSurface,
   returnCountMismatches,
-  returnKindMismatches,
-  returnNilMismatches,
   seedExtensionVerdicts,
   sourceMismatches,
 } from "./extension-binding-oracle";
@@ -163,118 +161,6 @@ function declared(
 function evidence(m: Mismatch): string {
   return `(extracted ${m.extracted}, declared ${m.declared})`;
 }
-
-describe("returnKindMismatches", () => {
-  test("a position whose kinds agree once nil is removed reports nothing", () => {
-    expect(
-      returnKindMismatches(
-        binding({ count: 2, kinds: [["boolean"], ["number", "nil"]] }),
-        declared([["boolean"], ["number"]]),
-      ),
-    ).toEqual([]);
-  });
-
-  test("a position the declaration leaves any reports return-kind at that slot", () => {
-    expect(
-      returnKindMismatches(
-        binding({ count: 2, kinds: [["boolean"], ["number", "nil"]] }),
-        declared([["boolean"], "any"]),
-      ),
-    ).toEqual([
-      { name: "ext.fn", rule: "return-kind", slot: "2", extracted: "number", declared: "any" },
-    ]);
-  });
-
-  test("a position whose kinds differ reports both sides", () => {
-    expect(
-      returnKindMismatches(
-        binding({ count: 1, kinds: [["number"]] }),
-        declared([["boolean", "string"]]),
-      ),
-    ).toEqual([
-      {
-        name: "ext.fn",
-        rule: "return-kind",
-        slot: "1",
-        extracted: "number",
-        declared: "boolean|string",
-      },
-    ]);
-  });
-
-  test("a position read only as nil, and a dynamic count, report nothing", () => {
-    expect(
-      returnKindMismatches(
-        binding({ count: 2, kinds: [["boolean"], ["nil"]] }),
-        declared([["boolean"], ["string"]]),
-      ),
-    ).toEqual([]);
-    expect(
-      returnKindMismatches(binding({ count: "dynamic", kinds: [["number"]] }), declared(["any"])),
-    ).toEqual([]);
-  });
-});
-
-describe("returnNilMismatches", () => {
-  test("a nil the binding pushes and the declaration omits is a finding", () => {
-    expect(
-      returnNilMismatches(
-        binding({ count: 2, kinds: [["boolean"], ["number", "nil"]] }),
-        declared([["boolean"], ["number"]]),
-      ),
-    ).toEqual([
-      { name: "ext.fn", rule: "return-nil", slot: "2", extracted: "nil", declared: "non-nil" },
-    ]);
-  });
-
-  test("a nil the declaration gives and the binding never pushes is a finding", () => {
-    expect(
-      returnNilMismatches(
-        binding({ count: 2, kinds: [["boolean"], ["number"]] }),
-        declared([["boolean"], ["number"]], [true, false]),
-      ),
-    ).toEqual([
-      { name: "ext.fn", rule: "return-nil", slot: "1", extracted: "non-nil", declared: "nil" },
-    ]);
-  });
-
-  test("agreement reports nothing", () => {
-    expect(
-      returnNilMismatches(
-        binding({ count: 2, kinds: [["boolean"], ["nil", "string"]] }),
-        declared([["boolean"], ["string"]], [false, true]),
-      ),
-    ).toEqual([]);
-  });
-
-  test("a position the extractor leaves manual, or the declaration leaves any, reports nothing", () => {
-    expect(
-      returnNilMismatches(
-        binding({
-          count: 2,
-          kinds: [[], ["nil", "number"]],
-          manual: [{ position: 1, reason: "helper Push pushes under a branch" }],
-        }),
-        declared([["number"], "any"], [true, false]),
-      ),
-    ).toEqual([]);
-  });
-
-  test("a dynamic count, and a position past the declared returns, report nothing", () => {
-    expect(
-      returnNilMismatches(
-        binding({ count: "dynamic", kinds: [["nil", "number"]] }),
-        declared([["number"]]),
-      ),
-    ).toEqual([]);
-    expect(
-      returnNilMismatches(
-        binding({ count: 2, kinds: [["number"], ["nil", "number"]] }),
-        declared([["number"]]),
-      ),
-    ).toEqual([]);
-  });
-});
 
 describe("oracleFindings compares return nil", () => {
   // `input_text` returning `changed: boolean` and then `text` typed `textType`.
@@ -535,6 +421,20 @@ describe("return counts across signatures", () => {
     },
     EMIT_TIMEOUT,
   );
+
+  test("a return position contradicting the declaration in kind and nil yields each finding once", () => {
+    const surface: DeclaredSurface = {
+      functions: new Map([["ext.f", { ...declared([["string"]]), name: "ext.f" }]]),
+      constants: new Set(),
+      unmapped: [],
+    };
+    expect(
+      sourceMismatches(bound(0, [], { count: 1, kinds: [["nil", "number"]] }), surface, ["ext"]),
+    ).toEqual([
+      { name: "ext.f", rule: "return-kind", slot: "1", extracted: "number", declared: "string" },
+      { name: "ext.f", rule: "return-nil", slot: "1", extracted: "nil", declared: "non-nil" },
+    ]);
+  });
 
   test("a dynamic count, and a variadic signature beside an agreeing one, report nothing", () => {
     expect(
