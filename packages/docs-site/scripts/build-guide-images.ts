@@ -5,8 +5,9 @@ import { join } from "node:path";
 // `/img/<name>` (the src the guide markdown uses). The guide source is the single
 // source of truth; this keeps the served copy from going stale after a source
 // image is edited by hand. Runs as part of `build-indexes`, before Vite copies
-// public/ into dist/. `public/img` is a plain tracked mirror, not gitignored, so
-// an unchanged image produces no diff.
+// public/ into dist/. `public/img` is gitignored: every entry point (`dev`,
+// `build`, `build:site`) runs `build-indexes` first, so a tracked copy would only
+// fall behind the guide source between docs builds.
 const SCRIPTS_DIR = import.meta.dir;
 const GUIDE_IMG_DIR = join(SCRIPTS_DIR, "..", "..", "docs", "guide", "img");
 const PUBLIC_IMG_DIR = join(SCRIPTS_DIR, "..", "public", "img");

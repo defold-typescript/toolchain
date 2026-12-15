@@ -13,3 +13,6 @@ public/llms-full.txt
 
 # Copied at build time from packages/docs-render/src/critical.css by its scripts/write-critical-css.ts
 public/critical.css
+
+# Mirrored at build time from packages/docs/guide/img by scripts/build-guide-images.ts
+public/img/
