@@ -2835,7 +2835,7 @@ DEBUG:SCRIPT: euler reads 30.0, 40.0, 50.0
 
 ### Worlds and lifecycle
 
-A collection proxy's scene starts inside the frame it is enabled, runs `final` when it is unloaded after `enable`, unless a `final` message ran it first, and answers `go.exists` and `msg.post` from another world but not `go.get` or `go.set_position`. Each entry below was run in the engine in both languages.
+A collection proxy's scene starts inside the frame it is enabled, runs `final` when it is unloaded after `enable` by `unload` alone, and answers `go.exists` and `msg.post` from another world but not `go.get` or `go.set_position`. Each entry below was run in the engine in both languages.
 
 ##### Loaded from `update` and enabled on `proxy_loaded`, a scene runs `init` at once and its first `update` a frame later
 
@@ -3098,7 +3098,7 @@ DEBUG:SCRIPT: level: final
 DEBUG:SCRIPT: main: round 2 unloaded
 ```
 
-**Cleanup in `final` runs once with or without the `final` message: `unload` runs it in an enabled scene that no `final` message has finalized.** Deleting the collection on `unload` ([`DeleteCollection`](https://github.com/defold/defold/blob/1.14.2/engine/gameobject/src/gameobject/gameobject.cpp#L997-L1010)) runs `final` only on objects whose `init` ran and that are not yet finalized ([`FinalCollection`](https://github.com/defold/defold/blob/1.14.2/engine/gameobject/src/gameobject/gameobject.cpp#L2447-L2465)), so in round 2 the `final` message ran it and `unload` did not run it again.
+**Cleanup in `final` ran once in each round: `unload` ran it in round 1, and in round 2 the `final` message ran it first and `unload` did not run it again.** Deleting the collection on `unload` ([`DeleteCollection`](https://github.com/defold/defold/blob/1.14.2/engine/gameobject/src/gameobject/gameobject.cpp#L997-L1010)) runs `final` only on objects still marked initialized ([`FinalCollection`](https://github.com/defold/defold/blob/1.14.2/engine/gameobject/src/gameobject/gameobject.cpp#L2447-L2465)), and in round 2 the `final` message had cleared that mark as it ran `final` ([`FinalInstance`](https://github.com/defold/defold/blob/1.14.2/engine/gameobject/src/gameobject/gameobject.cpp#L2431-L2445)).
 
 ##### `go.exists` sees into another world, while `go.set_position`, `go.get` and `go.delete` raise there
 
