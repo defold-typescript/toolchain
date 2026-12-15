@@ -53,6 +53,9 @@ describe("checkCrossWorldAddresses", () => {
     expect(findingsOf('go.exists("mylevel:/enemy");\n', worlds(undefined))).toEqual([]);
   });
 
+  // Catches a crossing call the message leaves out, not an extra one: a call
+  // written into `crossingCallsClause` by hand still passes, since ruling extras
+  // out would mean parsing the clause's prose.
   test("the message names every call the table records as crossing worlds", () => {
     const crossing = [
       ...new Set(
