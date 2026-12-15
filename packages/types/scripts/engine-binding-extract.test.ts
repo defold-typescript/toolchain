@@ -916,10 +916,31 @@ describe("returns", () => {
           }
           lua_pushnumber(L, n);
           return 1;
+        }
+        static int Probe_WhileWrappedCount(lua_State* L) {
+          int n = lua_gettop(L);
+          while ((n)) {
+            lua_pushnumber(L, n);
+            return 1;
+          }
+          lua_pushnil(L);
+          return 1;
         }`,
-      ["continue_lookup", "while_first", "guarded_lookup", "first_or_table", "raise_loop"],
+      [
+        "continue_lookup",
+        "while_first",
+        "guarded_lookup",
+        "first_or_table",
+        "raise_loop",
+        "while_wrapped_count",
+      ],
     );
-    for (const name of ["continue_lookup", "while_first", "guarded_lookup"]) {
+    for (const name of [
+      "continue_lookup",
+      "while_first",
+      "guarded_lookup",
+      "while_wrapped_count",
+    ]) {
       expect({ name, ...read(name) }).toEqual({
         name,
         count: 1,
@@ -971,10 +992,40 @@ describe("returns", () => {
           } while (0);
           lua_pushnil(L);
           return 1;
+        }
+        static int Probe_WhileWrappedTrue(lua_State* L) {
+          while ((1)) {
+            lua_pushnumber(L, 1);
+            return 1;
+          }
+          lua_pushnil(L);
+          return 1;
+        }
+        static int Probe_ForWrappedTrue(lua_State* L) {
+          for (; ((true)) ;) {
+            lua_pushnumber(L, 1);
+            return 1;
+          }
+          lua_pushnil(L);
+          return 1;
         }`,
-      ["guarded_raise_loop", "for_ever", "while_true", "do_once"],
+      [
+        "guarded_raise_loop",
+        "for_ever",
+        "while_true",
+        "do_once",
+        "while_wrapped_true",
+        "for_wrapped_true",
+      ],
     );
-    for (const name of ["guarded_raise_loop", "for_ever", "while_true", "do_once"]) {
+    for (const name of [
+      "guarded_raise_loop",
+      "for_ever",
+      "while_true",
+      "do_once",
+      "while_wrapped_true",
+      "for_wrapped_true",
+    ]) {
       expect({ name, ...read(name) }).toEqual({
         name,
         count: 1,
