@@ -1463,6 +1463,8 @@ describe("game-object instance checks", () => {
         `namespace dmScript {
           dmGameObject::HGameObject CheckGOInstance(lua_State* L) { return 0; }
         }
+        static bool g_Trace = false;
+        static int LogLookup(lua_State* L) { return 0; }
         static int Probe_Always(lua_State* L) {
           dmScript::CheckGOInstance(L);
           return 0;
@@ -1499,12 +1501,32 @@ describe("game-object instance checks", () => {
           }
           return (lua_isnil(L, 2) ? luaL_error(L, "x") : 0);
         }
+        static int Probe_CommaAfterAnd(lua_State* L) {
+          (g_Trace && LogLookup(L), dmScript::CheckGOInstance(L));
+          return 0;
+        }
+        static int Probe_CommaAfterTernary(lua_State* L) {
+          (g_Trace ? LogLookup(L) : 0, dmScript::CheckGOInstance(L));
+          return 0;
+        }
+        static int Probe_BareCommaAfterOr(lua_State* L) {
+          g_Trace || LogLookup(L), dmScript::CheckGOInstance(L);
+          return 0;
+        }
+        static int Probe_CommaInArm(lua_State* L) {
+          (g_Trace ? LogLookup(L), dmScript::CheckGOInstance(L) : 0);
+          return 0;
+        }
         static const luaL_reg PROBE_FUNCTIONS[] = {
           {"always", Probe_Always},
           {"guarded", Probe_Guarded},
           {"escapes", Probe_Escapes},
           {"raises_first", Probe_RaisesFirst},
           {"paren_raises", Probe_ParenRaises},
+          {"comma_after_and", Probe_CommaAfterAnd},
+          {"comma_after_ternary", Probe_CommaAfterTernary},
+          {"bare_comma_after_or", Probe_BareCommaAfterOr},
+          {"comma_in_arm", Probe_CommaInArm},
           {0, 0}
         };
         void ScriptProbeRegister(lua_State* L) {
@@ -1534,6 +1556,10 @@ describe("game-object instance checks", () => {
       expect([...checks.keys()].sort()).toEqual([
         "decoy.call",
         "probe.always",
+        "probe.bare_comma_after_or",
+        "probe.comma_after_and",
+        "probe.comma_after_ternary",
+        "probe.comma_in_arm",
         "probe.escapes",
         "probe.guarded",
         "probe.paren_raises",
@@ -1544,6 +1570,10 @@ describe("game-object instance checks", () => {
       expect(checks.get("probe.escapes")).toBeUndefined();
       expect(checks.get("probe.raises_first")).toEqual(["CheckGOInstance"]);
       expect(checks.get("probe.paren_raises")).toBeUndefined();
+      expect(checks.get("probe.comma_after_and")).toEqual(["CheckGOInstance"]);
+      expect(checks.get("probe.comma_after_ternary")).toEqual(["CheckGOInstance"]);
+      expect(checks.get("probe.bare_comma_after_or")).toEqual(["CheckGOInstance"]);
+      expect(checks.get("probe.comma_in_arm")).toBeUndefined();
       expect(checks.get("decoy.call")).toBeUndefined();
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -1820,6 +1850,64 @@ describe("returns", () => {
     expect(read("grouped_raise_value")).toEqual({
       count: 1,
       kinds: [["number"]],
+      manual: undefined,
+    });
+  });
+
+  test("a grouped && or || guards its right-hand call with the polarity it has without the parentheses", () => {
+    const names = ["grouped_or_raise", "bare_or_raise", "grouped_and_raise", "bare_and_raise"];
+    const prelude = `int n = luaL_checknumber(L, 1);
+          bool ok = n > 0;
+          if (ok) { lua_pushnumber(L, n); }`;
+    const read = probeReturns(
+      `static int Probe_GroupedOrRaise(lua_State* L) {
+          ${prelude}
+          bool checked = (ok || luaL_error(L, "x"));
+          return 1;
+        }
+        static int Probe_BareOrRaise(lua_State* L) {
+          ${prelude}
+          bool checked = ok || luaL_error(L, "x");
+          return 1;
+        }
+        static int Probe_GroupedAndRaise(lua_State* L) {
+          ${prelude}
+          bool checked = (!ok && luaL_error(L, "x"));
+          return 1;
+        }
+        static int Probe_BareAndRaise(lua_State* L) {
+          ${prelude}
+          bool checked = !ok && luaL_error(L, "x");
+          return 1;
+        }`,
+      names,
+    );
+    for (const name of names) {
+      expect({ name, ...read(name) }).toEqual({
+        name,
+        count: 1,
+        kinds: [["number"]],
+        manual: undefined,
+      });
+    }
+  });
+
+  test("a comma inside template arguments separates no operands", () => {
+    const read = probeReturns(
+      `template <typename A, typename B> static void PushPair(lua_State* L, A a, B b) {
+          lua_pushnumber(L, a);
+          lua_pushnumber(L, b);
+        }
+        static int Probe_TemplatePair(lua_State* L) {
+          int n = luaL_checknumber(L, 1);
+          PushPair<int, int>(L, n, n);
+          return 2;
+        }`,
+      ["template_pair"],
+    );
+    expect(read("template_pair")).toEqual({
+      count: 2,
+      kinds: [["number"], ["number"]],
       manual: undefined,
     });
   });
