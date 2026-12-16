@@ -662,6 +662,13 @@ function scanExpression(
   events: Event[],
   branches = false,
 ): void {
+  // A comma operator binds looser than `=`, `?:`, `||` and `&&`, and its
+  // operands run in turn whatever guard an earlier one sets.
+  const operands = commaOperands(tokens);
+  if (operands.length > 1) {
+    for (const operand of operands) scanExpression(operand, guards, events, branches);
+    return;
+  }
   // `bool recursive = top >= 2 && lua_toboolean(L, 2)`: the target takes no
   // part in the conditions the value is built from.
   const assign = topLevelIndex(tokens, "=");
@@ -744,6 +751,36 @@ function templateArgumentsLength(tokens: readonly Token[], at: number): number {
     if (tokens[j]?.kind !== "ident" && text !== "::" && text !== "*" && text !== ",") return 0;
   }
   return 0;
+}
+
+// The operands of a comma operator: the token runs between commas outside any
+// group. A comma that comes while a `?` waits for its `:` belongs to the
+// ternary's middle arm, and one in the template arguments of a call such as
+// `PushPair<int, int>(L, a, b)` separates nothing, as the call loop reads it.
+function commaOperands(tokens: readonly Token[]): Token[][] {
+  const operands: Token[][] = [[]];
+  let depth = 0;
+  let pendingColons = 0;
+  for (let i = 0; i < tokens.length; i++) {
+    const t = tokens[i] as Token;
+    const operand = operands[operands.length - 1] as Token[];
+    const template = t.kind === "ident" ? templateArgumentsLength(tokens, i + 1) : 0;
+    if (template > 0 && tokens[i + 1 + template]?.text === "(") {
+      operand.push(...tokens.slice(i, i + 1 + template));
+      i += template;
+      continue;
+    }
+    if (t.text === "(" || t.text === "[" || t.text === "{") depth++;
+    else if (t.text === ")" || t.text === "]" || t.text === "}") depth--;
+    else if (depth === 0 && t.text === "?") pendingColons++;
+    else if (depth === 0 && t.text === ":" && pendingColons > 0) pendingColons--;
+    else if (depth === 0 && t.text === "," && pendingColons === 0) {
+      operands.push([]);
+      continue;
+    }
+    operand.push(t);
+  }
+  return operands;
 }
 
 function topLevelIndex(tokens: readonly Token[], text: string): number {
