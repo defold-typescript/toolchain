@@ -323,6 +323,7 @@ export const UNPROBED_INDEX_SLOTS: Readonly<Record<string, string>> = {
     "the result lists fixtures of every body under the shape, so no position is known in advance",
   "b2d.body.create_shape:return:result:index": "the v3 pass keeps no body with a known shape list",
   "b2d.body.destroy_shape:param:shape_index": "the v3 pass keeps no body with a known shape list",
+  "b2d.chain.from_shape:param:shape_index": "the v3 pass keeps no body with a known shape list",
   ...Object.fromEntries(
     [
       "are_contact_events_enabled",

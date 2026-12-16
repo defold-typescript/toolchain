@@ -9,6 +9,16 @@ What changed in each published `defold-typescript` toolchain release.
 > [!TIP]
 > [Upgrading the toolchain](./upgrade.md) and upgrading your [pinned Defold target](./pinning-defold-target.md) are independent moves.
 
+## v0.77.2
+
+> Summary:
+>
+> - **`b2d.chain.from_shape`** body form.
+
+### Fixed
+
+- On a Defold 1.13.0 or newer target, `b2d.chain.from_shape` also takes `(body, shape_index)` in place of a shape handle, as its reference documents and the engine reads, so you can find a chain segment's chain from its body without fetching the shape handle first.
+
 ## v0.77.1
 
 > Summary:

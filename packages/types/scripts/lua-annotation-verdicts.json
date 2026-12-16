@@ -53,6 +53,12 @@
     "annotated": "annotated",
     "declared": "absent"
   },
+  "runtime:b2d.chain.from_shape:arity": {
+    "verdict": "accepted",
+    "reason": "the declaration adds the `(body, shape_index)` overload: Chain_FromShape calls CheckShapeArg in script_box2d_chain_v3.cpp, which reads a body and 1-based shape index when slot 1 is not a shape handle; the annotation states that form only in its `shape_id` prose",
+    "annotated": "1..1",
+    "declared": "1..2"
+  },
   "runtime:b2d.fixture.set_density:arity": {
     "verdict": "accepted",
     "reason": "engine binding takes 3..4: Fixture_SetDensity / Fixture_SetShape (script_box2d_fixture_v2.cpp) read `update_mass` only when lua_gettop(L) >= 4; the declaration's optional slot is OPTIONAL_SLOT_CORRECTIONS `b2d.fixture.set_density:param:update_mass`",
