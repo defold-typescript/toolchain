@@ -623,7 +623,8 @@ interface Guard {
 
 // A `for` or `while` body that can run zero times, which an event lists
 // outermost first. Only its identity matters: the return walk resumes after it
-// when a return or raise inside ends one iteration. It stays out of the guards,
+// when a return or raise inside ends one iteration. The probe survey reads it
+// too: a raise inside never makes a probe a check. It stays out of the guards,
 // which decide slot findings and branch keys a loop condition must not add to.
 type Loop = object;
 
@@ -763,7 +764,8 @@ function matchingColon(tokens: readonly Token[], question: number): number {
 }
 
 // Walks statements in order, recording every call with the conditions that
-// must hold for it to run. With `unroll`, the body of a `for` loop over a
+// must hold for it to run. A return is recorded after the calls in its value,
+// which run before it leaves. With `unroll`, the body of a `for` loop over a
 // literal range is recorded once per counter value (see `literalCounter`).
 function walkStatements(
   tokens: Token[],
@@ -906,10 +908,9 @@ function walkStatement(
     end++;
   }
   const statement = tokens.slice(i, end);
-  if (t.text === "return") {
-    events.push({ type: "return", value: statement.slice(1), guards });
-  }
-  scanExpression(t.text === "return" ? statement.slice(1) : statement, guards, events);
+  const value = t.text === "return" ? statement.slice(1) : statement;
+  scanExpression(value, guards, events);
+  if (t.text === "return") events.push({ type: "return", value, guards });
   return end + 1;
 }
 
@@ -2109,7 +2110,9 @@ function expandProbeAliases(guards: readonly Guard[], aliases: ReadonlyMap<strin
 // Each reading drops the events whose probe guards want the other answer, and
 // the evaluator takes the matching arm of the probe's ternary. A probe whose
 // failing answer raises on every path from the binding entry, in the binding
-// or in a helper it calls, is a check and splits nothing. Probes of more
+// or in a helper it calls, is a check and splits nothing. A raise inside a
+// loop that can run zero times, in the binding or in any caller on the way,
+// counts for nothing, as the path that skips the loop never raises. Probes of more
 // than one argument would need a reading per combination, so such a binding is
 // read once, with nothing behind any of them.
 function analyzeSlots(
@@ -2135,6 +2138,8 @@ function analyzeSlots(
   outerProbes: readonly (ProbeFact | undefined)[] = [],
   // The probe answers of each plain return the callers passed before this call.
   outerExits: readonly (readonly (ProbeFact | undefined)[])[] = [],
+  // Whether a caller makes this call inside a loop that can run zero times.
+  inLoop = false,
 ): void {
   const reading = analysis.probes;
   const ctx: IndexContext = {
@@ -2193,6 +2198,7 @@ function analyzeSlots(
     }
     const { env, zero } = scopeOf(event.counters);
     const { callee, args } = event.call;
+    const skippable = inLoop || (event.loops?.length ?? 0) > 0;
     const guards = expandProbeAliases([...outerGuards, ...event.call.guards], probeAliases);
     const atoms = [...outerProbes, ...probeAtomsOf(guards.slice(outerGuards.length), env, ctx)];
     const probes = atoms.filter((atom) => atom !== undefined);
@@ -2261,7 +2267,9 @@ function analyzeSlots(
       }
     };
     if (ERROR_CALLS.has(name)) {
-      if (reading.kind === "survey") noteRaise(atoms, [...outerExits, ...exits], reading.raising);
+      if (reading.kind === "survey" && !skippable) {
+        noteRaise(atoms, [...outerExits, ...exits], reading.raising);
+      }
       recordErrorGuard(guards, env, aliases, analysis);
       continue;
     }
@@ -2359,6 +2367,7 @@ function analyzeSlots(
       helperZero,
       atoms,
       [...outerExits, ...exits],
+      skippable,
     );
   }
 }
@@ -2781,14 +2790,7 @@ function instanceChecksOf(
       });
       continue;
     }
-    const own: Event[] = [];
-    scanExpression(event.value, event.guards, own);
-    const value = own.flatMap((e) =>
-      e.type === "call" && e.call.guards === event.guards
-        ? [{ guards: event.guards, settles: callSettles(e.call, fn, index, depth, visiting) }]
-        : [],
-    );
-    exits.push([...passed.filter((p) => guardsPrefix(p.guards, event.guards)), ...value]);
+    exits.push(passed.filter((p) => guardsPrefix(p.guards, event.guards)));
   }
   exits.push(passed.filter((p) => p.guards.length === 0));
   const covers = (exit: readonly Passed[], check: InstanceCheck) =>
