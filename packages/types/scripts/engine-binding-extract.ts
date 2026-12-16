@@ -574,16 +574,21 @@ class Index {
   }
 
   // The caller's own file first, then its directory, so a Box2D v2 source
-  // resolves the v2 helper and never its v3 namesake.
-  functionsNamed(name: string, fromFile: string): CFunction[] {
+  // resolves the v2 helper and never its v3 namesake; none defined elsewhere.
+  functionsInDirectory(name: string, fromFile: string): CFunction[] {
     const all = this.functionsByName.get(name) ?? [];
     const local = all.filter((fn) => fn.file === fromFile);
     if (local.length > 0) return local;
     const dir = fromFile.slice(0, fromFile.lastIndexOf("/") + 1);
-    const sibling = all.filter(
-      (fn) => fn.file.startsWith(dir) && !fn.file.slice(dir.length).includes("/"),
-    );
-    return sibling.length > 0 ? sibling : all;
+    return all.filter((fn) => fn.file.startsWith(dir) && !fn.file.slice(dir.length).includes("/"));
+  }
+
+  // `functionsInDirectory`, else every definition of the name anywhere, as a
+  // helper such as `dmScript::CheckVector3`, defined under `script/`, is called
+  // from `gamesys/`.
+  functionsNamed(name: string, fromFile: string): CFunction[] {
+    const near = this.functionsInDirectory(name, fromFile);
+    return near.length > 0 ? near : (this.functionsByName.get(name) ?? []);
   }
 
   table(name: string, fromFile: string): RegTable | undefined {
@@ -1196,8 +1201,8 @@ function isLuaState(arg: readonly Token[] | undefined): boolean {
 // and anything computed from one, and `undefined` for anything else. It reads an
 // integer literal, a name `env` binds, a parenthesized expression, a chain of
 // `+` and `-` over those, `AbsIndex(L, x)` and `lua_absindex(L, x)` (which yield
-// `x`), and, given `ctx`, a call to a helper whose returns all name one slot
-// (see `helperIndex`). `*`, `/`, `%`, shifts, casts and ternaries do not
+// `x`), and, given `ctx`, a call to a helper in the caller's file or directory
+// whose returns all name one slot (see `helperIndex`). `*`, `/`, `%`, shifts, casts and ternaries do not
 // evaluate.
 function indexValue(
   tokens: readonly Token[],
@@ -1288,6 +1293,9 @@ interface HelperIndex {
 
 const helperIndexCache = new WeakMap<CFunction, Map<string, HelperIndex | undefined>>();
 
+// Only a helper defined in the caller's file or directory evaluates: the
+// caller's own definition may sit in a header, which is never read, and a
+// namesake elsewhere is another function whose returns name nothing here.
 function helperIndex(
   name: string,
   args: readonly Token[][],
@@ -1295,7 +1303,7 @@ function helperIndex(
   ctx: IndexContext,
 ): HelperIndex | undefined {
   if (ctx.depth >= MAX_HELPER_DEPTH || !isLuaState(args[0])) return undefined;
-  const helpers = ctx.index.functionsNamed(name, ctx.file).filter((f) => f.takesLuaState);
+  const helpers = ctx.index.functionsInDirectory(name, ctx.file).filter((f) => f.takesLuaState);
   const helper = helpers.length === 1 ? helpers[0] : undefined;
   if (!helper) return undefined;
   const bound = new Map<string, number | null>();
@@ -1337,10 +1345,11 @@ function helperIndex(
 }
 
 // What a helper parameter holds as an index: the slot a positive argument
-// names, `null` for a top-relative one, and nothing for 0, which names no slot,
-// or for an argument that does not evaluate.
+// names, `null` for a top-relative one, 0 for 0, which names no slot itself but
+// offsets one, as in `return 1 + offset;`, and nothing for an argument that
+// does not evaluate.
 function parameterIndex(value: number | null | undefined): number | null | undefined {
-  if (value === undefined || value === 0) return undefined;
+  if (value === undefined || value === 0) return value;
   return value !== null && value > 0 ? value : null;
 }
 
@@ -1802,7 +1811,8 @@ interface IndexLocals {
 // `const int self_index = 1;`, `int next_index = value_index + 1;` or
 // `int def_index = CheckDefinitionTable(L, 3);`. A parameter already holds its
 // argument before any assignment, so it is never one, and a name `env` binds
-// keeps its binding.
+// keeps its binding. Given the counter of a literal-bound loop in `env`, a local
+// computed from it, as `int slot = 1 + i;`, holds its value for that iteration.
 function indexLocalsOf(fn: CFunction, env: Env, ctx: IndexContext): IndexLocals {
   const body = fn.body;
   const writes = new Map<string, number>(fn.params.map((param) => [param, 1]));
@@ -1896,22 +1906,43 @@ function analyzeSlots(
   outerZero: ReadonlyMap<string, Partial<SlotRead>> = new Map(),
 ): void {
   const ctx: IndexContext = { index, file: fn.file, depth };
-  const own = indexLocalsOf(fn, outerEnv, ctx);
-  const baseEnv: Env = new Map([...outerEnv, ...own.locals]);
-  const zero = new Map([...outerZero, ...own.zero]);
+  // The names an event's indices see: the outer bindings, the counters of the
+  // literal-bound loops it runs in, and the index locals computed from those,
+  // so `int slot = 1 + i;` names one slot per iteration. Kept per set of
+  // counter values; an event outside any such loop shares the empty set.
+  const scopes = new Map<
+    string,
+    { readonly env: Env; readonly zero: ReadonlyMap<string, Partial<SlotRead>> }
+  >();
+  const scopeOf = (counters: Counters | undefined) => {
+    const key = [...(counters ?? [])]
+      .map(([name, value]) => `${name}=${value}`)
+      .sort()
+      .join(";");
+    const known = scopes.get(key);
+    if (known) return known;
+    const outer: Env = counters ? new Map([...outerEnv, ...counters]) : outerEnv;
+    const own = indexLocalsOf(fn, outer, ctx);
+    const scope = {
+      env: new Map([...outer, ...own.locals]),
+      zero: new Map([...outerZero, ...own.zero]),
+    };
+    scopes.set(key, scope);
+    return scope;
+  };
   const aliases = new Set([...outerAliases, ...topAliasesOf(fn.body)]);
   const probeAliases = probeAliasesOf(fn.body);
   const positions = new Map(fn.body.map((token, i) => [token, i]));
   // The argument slot `lua_pushvalue(L, n)` copied, and how many values sit
   // above that copy since: `-(copyDepth + 1)` names it until it is popped.
-  let topCopy: number | null = baseEnv.get(TOP_COPY) ?? null;
+  let topCopy: number | null = outerEnv.get(TOP_COPY) ?? null;
   let copyDepth = 0;
   // An unrolled loop repeats the reads in its body; a non-literal one is
   // reported once, keyed by the token that opens its index.
   const reported = new Set<Token>();
   for (const event of eventsOf(fn, true)) {
     if (event.type !== "call") continue;
-    const env: Env = event.counters ? new Map([...baseEnv, ...event.counters]) : baseEnv;
+    const { env, zero } = scopeOf(event.counters);
     const { callee, args } = event.call;
     const guards = expandProbeAliases([...outerGuards, ...event.call.guards], probeAliases);
     const name = baseName(callee);
@@ -1921,8 +1952,9 @@ function analyzeSlots(
       if (!arg) return undefined;
       const direct = slotOf(arg, env, ctx);
       if (direct !== null) return direct;
+      // Only a negative literal counts down from the top; 0 names no slot.
       const relative = intLiteral(arg);
-      if (relative === undefined) return null;
+      if (relative === undefined || relative >= 0) return null;
       if (topCopy !== null && relative === -(copyDepth + 1)) return topCopy;
       if (exact !== undefined && exact + relative + 1 > 0) return exact + relative + 1;
       return null;
@@ -2041,19 +2073,19 @@ function analyzeSlots(
       if (keys) helperNames.set(param, keys);
       if (i === 0) return;
       // A top-relative index binds as `null`, so the helper's reads through it
-      // are of a value on the stack rather than of an argument. A 0 binds
-      // nothing: it names no slot.
-      const value = resolve(arg);
+      // are of a value on the stack rather than of an argument. A 0 binds as
+      // 0: it names no slot itself, but `1 + offset` over it names slot 1.
+      const value = indexValue(arg ?? [], env, ctx) === 0 ? 0 : resolve(arg);
       if (value === undefined) return;
-      if (value === null && indexValue(arg ?? [], env, ctx) === 0) return;
       helperEnv.set(param, value);
       const via = arg?.length === 1 ? zero.get((arg[0] as Token).text) : undefined;
-      if (via && value !== null) helperZero.set(param, via);
+      if (via && value !== null && value > 0) helperZero.set(param, via);
     });
     if (topCopy !== null && copyDepth === 0) helperEnv.set(TOP_COPY, topCopy);
-    // A helper handed no argument index, at most top-relative ones, still reads
-    // the caller's arguments at the absolute positions it names.
-    const indexless = [...helperEnv.values()].every((value) => value === null);
+    // A helper handed no argument index, at most top-relative ones and 0s (a
+    // null out-pointer among them), still reads the caller's arguments at the
+    // absolute positions it names.
+    const indexless = [...helperEnv.values()].every((value) => value === null || value === 0);
     analyzeSlots(
       helper,
       index,

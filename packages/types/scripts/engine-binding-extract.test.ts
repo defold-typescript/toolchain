@@ -462,6 +462,28 @@ describe("computed indices", () => {
         lua_getfield(L, t, f);
         lua_pop(L, 1);
     }
+    static void ReadAfter(lua_State* L, int offset)
+    {
+        luaL_checknumber(L, 1 + offset);
+    }
+    static int NextIndex(lua_State* L, int offset)
+    {
+        return 1 + offset;
+    }
+    static void ReadAround(lua_State* L, int offset)
+    {
+        luaL_checknumber(L, 1 + offset);
+        luaL_checkstring(L, offset);
+    }
+    static void ReadFirst(lua_State* L, float* out)
+    {
+        luaL_checknumber(L, 1);
+        if (out != 0)
+        {
+            int index = lua_gettop(L);
+            luaL_checknumber(L, index);
+        }
+    }
     static int Probe_IndexPlusOne(lua_State* L)
     {
         ReadPair(L, 1);
@@ -528,6 +550,46 @@ describe("computed indices", () => {
         luaL_checknumber(L, first);
         return 0;
     }
+    static int Probe_CounterLocal(lua_State* L)
+    {
+        for (uint32_t i = 0; i < 2; ++i)
+        {
+            int slot = 1 + i;
+            luaL_checknumber(L, slot);
+        }
+        return 0;
+    }
+    static int Probe_CounterHelper(lua_State* L)
+    {
+        for (uint32_t i = 0; i < 2; ++i)
+        {
+            ReadAfter(L, i);
+        }
+        return 0;
+    }
+    static int Probe_CounterHelperReturn(lua_State* L)
+    {
+        for (uint32_t i = 0; i < 2; ++i)
+        {
+            int slot = NextIndex(L, i);
+            luaL_checknumber(L, slot);
+        }
+        return 0;
+    }
+    static int Probe_ZeroOffset(lua_State* L)
+    {
+        if (lua_gettop(L) == 1)
+        {
+            ReadAround(L, 0);
+            luaL_checkinteger(L, 0);
+        }
+        return 0;
+    }
+    static int Probe_ZeroPointer(lua_State* L)
+    {
+        ReadFirst(L, 0);
+        return 0;
+    }
     static const luaL_reg PROBE_FUNCTIONS[] = {
         {"index_plus_one", Probe_IndexPlusOne},
         {"local_from_sum", Probe_LocalFromSum},
@@ -538,6 +600,11 @@ describe("computed indices", () => {
         {"counter_loop_unbounded", Probe_CounterLoopUnbounded},
         {"counter_loop_breaks", Probe_CounterLoopBreaks},
         {"counter_mutated", Probe_CounterMutated},
+        {"counter_local", Probe_CounterLocal},
+        {"counter_helper", Probe_CounterHelper},
+        {"counter_helper_return", Probe_CounterHelperReturn},
+        {"zero_offset", Probe_ZeroOffset},
+        {"zero_pointer", Probe_ZeroPointer},
         {0, 0}
     };
     void ScriptProbeRegister(lua_State* L)
@@ -630,6 +697,113 @@ describe("computed indices", () => {
 
   test("a local changed after its assignment holds no known slot", () => {
     expect(probe("counter_mutated").manual).toEqual(["luaL_checknumber at a non-literal index"]);
+  });
+
+  function requiredNumbers(indices: readonly number[]) {
+    return indices.map((index) =>
+      expect.objectContaining({ index, kinds: ["number"], optional: false }),
+    );
+  }
+
+  test("counter_local: a local computed from a loop counter names one slot per iteration", () => {
+    const fn = probe("counter_local");
+    expect(fn.manual).toEqual([]);
+    expect(fn.minArgs).toBe(2);
+    expect(fn.maxArgs).toBe(2);
+    expect(fn.slots).toEqual(requiredNumbers([1, 2]));
+  });
+
+  test("counter_helper: a helper handed the counter reads past it, 0 included", () => {
+    const fn = probe("counter_helper");
+    expect(fn.manual).toEqual([]);
+    expect(fn.slots).toEqual(requiredNumbers([1, 2]));
+  });
+
+  test("counter_helper_return: a local holds what a helper handed the counter returns", () => {
+    const fn = probe("counter_helper_return");
+    expect(fn.manual).toEqual([]);
+    expect(fn.minArgs).toBe(2);
+    expect(fn.maxArgs).toBe(2);
+    expect(fn.slots).toEqual(requiredNumbers([1, 2]));
+  });
+
+  test("zero_offset: a 0 offset names no slot itself, but the index after it is slot 1", () => {
+    const fn = probe("zero_offset");
+    expect(fn.manual).toEqual([]);
+    expect(fn.slots.map((s) => s.index)).toEqual([1]);
+    expect(slot(fn, 1)).toMatchObject({ kinds: ["number"] });
+  });
+
+  test("zero_pointer: a helper handed only a null pointer reads the caller's literal slots", () => {
+    const fn = probe("zero_pointer");
+    expect(fn.manual).toEqual([]);
+    expect(fn.slots).toEqual(requiredNumbers([1]));
+  });
+
+  describe("helper lookup", () => {
+    const files: Record<string, string> = {
+      "probe/probe_script.cpp": `static int Probe_HelperElsewhere(lua_State* L)
+        {
+            int value_index = ElsewhereIndex(L, 1);
+            luaL_checknumber(L, value_index);
+            return 0;
+        }
+        static int Probe_HelperSibling(lua_State* L)
+        {
+            int value_index = SiblingIndex(L, 1);
+            luaL_checknumber(L, value_index);
+            return 0;
+        }
+        static const luaL_reg PROBE_FUNCTIONS[] = {
+            {"helper_elsewhere", Probe_HelperElsewhere},
+            {"helper_sibling", Probe_HelperSibling},
+            {0, 0}
+        };
+        void ScriptProbeRegister(lua_State* L)
+        {
+            luaL_register(L, "probe", PROBE_FUNCTIONS);
+            lua_pop(L, 1);
+        }`,
+      "probe/probe_helpers.cpp": `static int SiblingIndex(lua_State* L, int index)
+        {
+            return index + 2;
+        }`,
+      "other/other_script.cpp": `static int ElsewhereIndex(lua_State* L, int index)
+        {
+            return index + 1;
+        }`,
+    };
+
+    const found = (() => {
+      const dir = mkdtempSync(join(tmpdir(), "helper-lookup-"));
+      try {
+        for (const [file, text] of Object.entries(files)) {
+          mkdirSync(dirname(join(dir, file)), { recursive: true });
+          writeFileSync(join(dir, file), text);
+        }
+        return new Map(extractBindings(dir).functions.map((f) => [f.name, f] as const));
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    })();
+
+    function lookup(name: string): BindingFunction {
+      const fn = found.get(name);
+      if (!fn) throw new Error(`probe.${name} was not extracted`);
+      return fn;
+    }
+
+    test("helper_elsewhere: a helper defined only in another directory names no slot", () => {
+      const fn = lookup("helper_elsewhere");
+      expect(fn.manual).toContain("luaL_checknumber at a non-literal index");
+      expect(slot(fn, 2)).toBeUndefined();
+    });
+
+    test("helper_sibling: a helper defined in the caller's directory names its slot", () => {
+      const fn = lookup("helper_sibling");
+      expect(fn.manual).toEqual([]);
+      expect(slot(fn, 3)).toMatchObject({ kinds: ["number"], optional: false });
+    });
   });
 
   describe("on the vendored defold-1.14.2 bindings", () => {
