@@ -627,9 +627,18 @@ interface Guard {
 // which decide slot findings and branch keys a loop condition must not add to.
 type Loop = object;
 
-// The value of each literal-bound `for` counter an event runs under, on the walk
-// that unrolls such loops.
-type Counters = ReadonlyMap<string, number>;
+// Each literal-bound `for` counter an event runs under, on the walk that unrolls
+// such loops: its value for that iteration, and the first and last tokens of the
+// loop's body, which locate the assignments that see the value. A local
+// assigned before the loop keeps what it held there, even when the counter
+// shadows a name it was computed from.
+interface Counter {
+  readonly value: number;
+  readonly first: Token;
+  readonly last: Token;
+}
+
+type Counters = ReadonlyMap<string, Counter>;
 
 type Event =
   | {
@@ -854,6 +863,8 @@ function walkStatement(
       unroll && t.text === "for" ? literalCounter(head, tokens.slice(close + 1, end)) : undefined;
     if (counter) {
       events.length = start;
+      const first = tokens[close + 1] as Token;
+      const last = tokens[end - 1] as Token;
       for (const value of counter.values) {
         const from = events.length;
         walkStatement(tokens, close + 1, inner, events, unroll);
@@ -861,7 +872,7 @@ function walkStatement(
           const event = events[k] as Event;
           events[k] = {
             ...event,
-            counters: new Map([[counter.name, value], ...(event.counters ?? [])]),
+            counters: new Map([[counter.name, { value, first, last }], ...(event.counters ?? [])]),
           };
         }
       }
@@ -1952,46 +1963,67 @@ function eventsOf(fn: CFunction, unroll = false): Event[] {
   return events;
 }
 
-// The locals of a body that hold an argument's stack index.
+// The locals of a body that hold an argument's stack index or 0.
 interface IndexLocals {
+  // A 0 names no slot itself, but offsets one, as in `1 + offset`, and binds 0
+  // to a helper parameter it is handed to.
   readonly locals: Map<string, number>;
   // Those a helper set to the slot it checked, or to 0 when that argument is
   // absent or nil, with what a read through them says about the slot.
   readonly zero: Map<string, Partial<SlotRead>>;
 }
 
-// Locals assigned once and never changed, to an expression `slotOf` evaluates to
-// an argument's stack index: `int definition_index = AbsIndex(L, 2);`,
-// `const int self_index = 1;`, `int next_index = value_index + 1;` or
+// Locals assigned once and never changed, to an expression `indexValue`
+// evaluates to an argument's stack index or to 0:
+// `int definition_index = AbsIndex(L, 2);`, `const int self_index = 1;`,
+// `int next_index = value_index + 1;`, `int offset = i - 1;` or
 // `int def_index = CheckDefinitionTable(L, 3);`. A parameter already holds its
 // argument before any assignment, so it is never one, and a name `env` binds
-// keeps its binding. Given the counter of a literal-bound loop in `env`, a local
-// computed from it, as `int slot = 1 + i;`, holds its value for that iteration.
-function indexLocalsOf(fn: CFunction, env: Env, ctx: IndexContext): IndexLocals {
+// keeps its binding. Each of `counters` reaches only the assignments inside its
+// loop's body, where it overrides a same-named binding: a local computed from
+// it there, as `int slot = 1 + i;`, holds its value for that iteration, and a
+// local assigned before the loop is computed without it.
+function indexLocalsOf(
+  fn: CFunction,
+  env: Env,
+  ctx: IndexContext,
+  counters?: Counters,
+): IndexLocals {
   const body = fn.body;
   const writes = new Map<string, number>(fn.params.map((param) => [param, 1]));
-  const assignments: { name: string; value: Token[] }[] = [];
+  const assignments: { name: string; at: number; value: Token[] }[] = [];
   for (let i = 0; i < body.length; i++) {
     const change = nameChangeAt(body, i);
     if (change === undefined) continue;
     const name = (body[i] as Token).text;
     writes.set(name, (writes.get(name) ?? 0) + (change === "assign" ? 1 : 2));
-    if (change === "assign") assignments.push({ name, value: expressionAt(body, i + 2) });
+    if (change === "assign") assignments.push({ name, at: i, value: expressionAt(body, i + 2) });
   }
+  const loops = [...(counters ?? [])].map(([name, counter]) => ({
+    name,
+    value: counter.value,
+    from: body.indexOf(counter.first),
+    to: body.indexOf(counter.last),
+  }));
   const locals = new Map<string, number>();
   const zero = new Map<string, Partial<SlotRead>>();
   const scope = new Map(env);
   const aliases = probeAliasesFor(fn, ctx.index);
   for (const assignment of assignments) {
-    const { name } = assignment;
+    const { name, at } = assignment;
     if (writes.get(name) !== 1 || env.has(name)) continue;
+    const enclosing = loops.filter((loop) => loop.from !== -1 && loop.from <= at && at <= loop.to);
+    const seen: Env =
+      enclosing.length > 0
+        ? new Map([...scope, ...enclosing.map((loop) => [loop.name, loop.value] as const)])
+        : scope;
     const value = expandAliases(assignment.value, aliases);
-    const slot = slotOf(value, scope, ctx);
-    if (typeof slot !== "number") continue;
-    locals.set(name, slot);
-    scope.set(name, slot);
+    const held = indexValue(value, seen, ctx);
+    if (typeof held !== "number" || held < 0) continue;
+    locals.set(name, held);
+    scope.set(name, held);
     const call = guardedCall({ tokens: value, positive: true });
-    const facts = call ? helperIndex(call.name, call.args, scope, ctx)?.zero : undefined;
+    const facts = call ? helperIndex(call.name, call.args, seen, ctx)?.zero : undefined;
     if (facts) zero.set(name, facts);
   }
   return { locals, zero };
@@ -2107,25 +2139,29 @@ function analyzeSlots(
     ...(reading.kind === "answer" ? { answer: reading.answer } : {}),
     ...(reading.kind === "survey" ? { probed: reading.steering } : {}),
   };
+  const positions = new Map(fn.body.map((token, i) => [token, i]));
   // The names an event's indices see: the outer bindings, the counters of the
-  // literal-bound loops it runs in, and the index locals computed from those,
-  // so `int slot = 1 + i;` names one slot per iteration. Kept per set of
-  // counter values; an event outside any such loop shares the empty set.
+  // literal-bound loops it runs in, and the index locals, each computed with the
+  // counters of the loops around its assignment, so `int slot = 1 + i;` names
+  // one slot per iteration and a local assigned before a loop does not change
+  // with its counter. Kept per set of counter values and loops, as sibling loops
+  // on one counter reach different locals; an event outside any such loop
+  // shares the empty set.
   const scopes = new Map<
     string,
     { readonly env: Env; readonly zero: ReadonlyMap<string, Partial<SlotRead>> }
   >();
   const scopeOf = (counters: Counters | undefined) => {
     const key = [...(counters ?? [])]
-      .map(([name, value]) => `${name}=${value}`)
+      .map(([name, counter]) => `${name}=${counter.value}@${positions.get(counter.first)}`)
       .sort()
       .join(";");
     const known = scopes.get(key);
     if (known) return known;
-    const outer: Env = counters ? new Map([...outerEnv, ...counters]) : outerEnv;
-    const own = indexLocalsOf(fn, outer, ctx);
+    const own = indexLocalsOf(fn, outerEnv, ctx, counters);
+    const values = [...(counters ?? [])].map(([name, counter]) => [name, counter.value] as const);
     const scope = {
-      env: new Map([...outer, ...own.locals]),
+      env: new Map([...outerEnv, ...values, ...own.locals]),
       zero: new Map([...outerZero, ...own.zero]),
     };
     scopes.set(key, scope);
@@ -2133,7 +2169,6 @@ function analyzeSlots(
   };
   const aliases = new Set([...outerAliases, ...topAliasesOf(fn.body)]);
   const probeAliases = probeAliasesFor(fn, index);
-  const positions = new Map(fn.body.map((token, i) => [token, i]));
   // The argument slot `lua_pushvalue(L, n)` copied, and how many values sit
   // above that copy since: `-(copyDepth + 1)` names it until it is popped.
   let topCopy: number | null = outerEnv.get(TOP_COPY) ?? null;
