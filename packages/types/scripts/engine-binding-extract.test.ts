@@ -634,6 +634,94 @@ describe("computed indices", () => {
         luaL_checknumber(L, 3);
         return 0;
     }
+    static int RaiseUnlessThing(lua_State* L, int index)
+    {
+        if (!ToThing(L, index))
+        {
+            return luaL_error(L, "Expected a thing.");
+        }
+        return 0;
+    }
+    static int Probe_ReturnHelperRaise(lua_State* L)
+    {
+        if (ToThing(L, 1))
+        {
+            luaL_checknumber(L, 2);
+            return 0;
+        }
+        luaL_checkinteger(L, 2);
+        luaL_checknumber(L, 3);
+        return RaiseUnlessThing(L, 1);
+    }
+    static int Probe_StatementHelperRaise(lua_State* L)
+    {
+        if (ToThing(L, 1))
+        {
+            luaL_checknumber(L, 2);
+            return 0;
+        }
+        luaL_checkinteger(L, 2);
+        luaL_checknumber(L, 3);
+        RaiseUnlessThing(L, 1);
+        return 0;
+    }
+    static void RequireThingVia(lua_State* L, int index)
+    {
+        RequireThing(L, index);
+    }
+    static int Probe_ExitBeforeNestedHelper(lua_State* L)
+    {
+        if (!ToThing(L, 1))
+        {
+            CheckByBodyIndex(L, 1, 2);
+            return 0;
+        }
+        else
+        {
+            luaL_checknumber(L, 2);
+        }
+        RequireThingVia(L, 1);
+        luaL_checknumber(L, ValueIndex(L, 1));
+        return 0;
+    }
+    static int g_ThingCount = 0;
+    static void RequireThings(lua_State* L, int index, int count)
+    {
+        for (int i = 0; i < count; ++i)
+        {
+            if (!ToThing(L, index))
+            {
+                luaL_error(L, "Expected a thing.");
+            }
+        }
+    }
+    static int Probe_LoopedHelperRaise(lua_State* L)
+    {
+        RequireThings(L, 1, g_ThingCount);
+        if (ToThing(L, 1))
+        {
+            luaL_checknumber(L, 2);
+            return 0;
+        }
+        CheckByBodyIndex(L, 1, 2);
+        luaL_checknumber(L, 3);
+        return 0;
+    }
+    static int Probe_LoopedHelperCall(lua_State* L)
+    {
+        for (int i = 0; i < g_ThingCount; ++i)
+        {
+            RequireThing(L, 1);
+        }
+        if (ToThing(L, 1))
+        {
+            luaL_checknumber(L, 2);
+            return 0;
+        }
+        CheckByBodyIndex(L, 1, 2);
+        luaL_checknumber(L, 3);
+        return 0;
+    }
     static int Probe_IndexPlusOne(lua_State* L)
     {
         ReadPair(L, 1);
@@ -814,6 +902,11 @@ describe("computed indices", () => {
         {"exit_before_twin", Probe_ExitBeforeTwin},
         {"helper_checked_probe", Probe_HelperCheckedProbe},
         {"inline_checked_probe", Probe_InlineCheckedProbe},
+        {"return_helper_raise", Probe_ReturnHelperRaise},
+        {"statement_helper_raise", Probe_StatementHelperRaise},
+        {"exit_before_nested_helper", Probe_ExitBeforeNestedHelper},
+        {"looped_helper_raise", Probe_LoopedHelperRaise},
+        {"looped_helper_call", Probe_LoopedHelperCall},
         {0, 0}
     };
     void ScriptProbeRegister(lua_State* L)
@@ -1057,6 +1150,51 @@ describe("computed indices", () => {
         probe("inline_checked_probe"),
       );
       expect(fn.slots.filter((s) => s.nilKeyedBy !== undefined)).toEqual([]);
+    });
+
+    test("return_helper_raise: a helper's error that a return value runs still makes the probe a check", () => {
+      const fn = probe("return_helper_raise");
+      expect(fn.manual).toEqual([]);
+      expect(fn.minArgs).toBe(3);
+      expect(fn.maxArgs).toBe(3);
+      expect(slot(fn, 3)).toMatchObject({ optional: false });
+      expect(fn.slots.filter((s) => s.nilKeyedBy !== undefined)).toEqual([]);
+      expect(fn.returns.count).toBe("dynamic");
+      expect({
+        ...asTwin("return_helper_raise", "statement_helper_raise"),
+        returns: probe("statement_helper_raise").returns,
+      }).toEqual(probe("statement_helper_raise"));
+    });
+
+    test("exit_before_nested_helper: a return the binding passed under the no answer keeps an error two helpers deep from counting", () => {
+      const fn = probe("exit_before_nested_helper");
+      expect(fn.manual).toEqual([]);
+      expect(fn.maxArgs).toBe(3);
+      expect(asTwin("exit_before_nested_helper", "exit_before_twin")).toEqual(
+        probe("exit_before_twin"),
+      );
+    });
+
+    test("looped_helper_raise: an error inside a helper's loop that can run zero times splits the binding as if the call were absent", () => {
+      const fn = probe("looped_helper_raise");
+      expect(fn.manual).toEqual([]);
+      expect(fn.minArgs).toBe(2);
+      expect(fn.maxArgs).toBe(3);
+      expect(slot(fn, 3)).toMatchObject({ kinds: ["number"], optional: true, nilKeyedBy: 1 });
+      expect(asTwin("looped_helper_raise", "guarded_helper_twin")).toEqual(
+        probe("guarded_helper_twin"),
+      );
+    });
+
+    test("looped_helper_call: a helper's unconditional error called in the binding's own loop splits the binding as if the call were absent", () => {
+      const fn = probe("looped_helper_call");
+      expect(fn.manual).toEqual([]);
+      expect(fn.minArgs).toBe(2);
+      expect(fn.maxArgs).toBe(3);
+      expect(slot(fn, 3)).toMatchObject({ kinds: ["number"], optional: true, nilKeyedBy: 1 });
+      expect(asTwin("looped_helper_call", "guarded_helper_twin")).toEqual(
+        probe("guarded_helper_twin"),
+      );
     });
   });
 
