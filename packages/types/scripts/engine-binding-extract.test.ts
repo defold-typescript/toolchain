@@ -642,6 +642,53 @@ describe("computed indices", () => {
         }
         return 0;
     }
+    static bool g_Strict = false;
+    static int Probe_ParenHelperRaise(lua_State* L)
+    {
+        if (ToThing(L, 1))
+        {
+            luaL_checknumber(L, 2);
+            return 0;
+        }
+        CheckByBodyIndex(L, 1, 2);
+        luaL_checknumber(L, 3);
+        return (g_Strict ? RaiseUnlessThing(L, 1) : 0);
+    }
+    static int Probe_BareHelperRaise(lua_State* L)
+    {
+        if (ToThing(L, 1))
+        {
+            luaL_checknumber(L, 2);
+            return 0;
+        }
+        CheckByBodyIndex(L, 1, 2);
+        luaL_checknumber(L, 3);
+        return g_Strict ? RaiseUnlessThing(L, 1) : 0;
+    }
+    static int Probe_ParenInlineRaise(lua_State* L)
+    {
+        int ok = (ToThing(L, 1) ? 1 : luaL_error(L, "Expected a thing."));
+        if (ToThing(L, 1))
+        {
+            luaL_checknumber(L, 2);
+            return 0;
+        }
+        CheckByBodyIndex(L, 1, 2);
+        luaL_checknumber(L, 3);
+        return 0;
+    }
+    static int Probe_BareInlineRaise(lua_State* L)
+    {
+        int ok = ToThing(L, 1) ? 1 : luaL_error(L, "Expected a thing.");
+        if (ToThing(L, 1))
+        {
+            luaL_checknumber(L, 2);
+            return 0;
+        }
+        CheckByBodyIndex(L, 1, 2);
+        luaL_checknumber(L, 3);
+        return 0;
+    }
     static int Probe_ReturnHelperRaise(lua_State* L)
     {
         if (ToThing(L, 1))
@@ -907,6 +954,10 @@ describe("computed indices", () => {
         {"exit_before_nested_helper", Probe_ExitBeforeNestedHelper},
         {"looped_helper_raise", Probe_LoopedHelperRaise},
         {"looped_helper_call", Probe_LoopedHelperCall},
+        {"paren_helper_raise", Probe_ParenHelperRaise},
+        {"bare_helper_raise", Probe_BareHelperRaise},
+        {"paren_inline_raise", Probe_ParenInlineRaise},
+        {"bare_inline_raise", Probe_BareInlineRaise},
         {0, 0}
     };
     void ScriptProbeRegister(lua_State* L)
@@ -1196,6 +1247,24 @@ describe("computed indices", () => {
         probe("guarded_helper_twin"),
       );
     });
+
+    test("paren_helper_raise: a raising helper that one arm of a parenthesized ternary calls splits the binding", () => {
+      const fn = probe("paren_helper_raise");
+      expect(fn.manual).toEqual([]);
+      expect(fn.minArgs).toBe(2);
+      expect(fn.maxArgs).toBe(3);
+      expect(slot(fn, 3)).toMatchObject({ kinds: ["number"], optional: true, nilKeyedBy: 1 });
+      expect(asTwin("paren_helper_raise", "bare_helper_raise")).toEqual(probe("bare_helper_raise"));
+    });
+
+    test("paren_inline_raise: an error in the arm a parenthesized probe ternary takes on the no answer still makes the probe a check", () => {
+      const fn = probe("paren_inline_raise");
+      expect(fn.minArgs).toBe(3);
+      expect(fn.maxArgs).toBe(3);
+      expect(slot(fn, 3)).toMatchObject({ optional: false });
+      expect(fn.slots.filter((s) => s.nilKeyedBy !== undefined)).toEqual([]);
+      expect(asTwin("paren_inline_raise", "bare_inline_raise")).toEqual(probe("bare_inline_raise"));
+    });
   });
 
   describe("helper lookup", () => {
@@ -1424,11 +1493,18 @@ describe("game-object instance checks", () => {
           dmScript::CheckGOInstance(L);
           return 0;
         }
+        static int Probe_ParenRaises(lua_State* L) {
+          if (lua_istable(L, 1)) {
+            dmScript::CheckGOInstance(L);
+          }
+          return (lua_isnil(L, 2) ? luaL_error(L, "x") : 0);
+        }
         static const luaL_reg PROBE_FUNCTIONS[] = {
           {"always", Probe_Always},
           {"guarded", Probe_Guarded},
           {"escapes", Probe_Escapes},
           {"raises_first", Probe_RaisesFirst},
+          {"paren_raises", Probe_ParenRaises},
           {0, 0}
         };
         void ScriptProbeRegister(lua_State* L) {
@@ -1460,12 +1536,14 @@ describe("game-object instance checks", () => {
         "probe.always",
         "probe.escapes",
         "probe.guarded",
+        "probe.paren_raises",
         "probe.raises_first",
       ]);
       expect(checks.get("probe.always")).toEqual(["CheckGOInstance"]);
       expect(checks.get("probe.guarded")).toBeUndefined();
       expect(checks.get("probe.escapes")).toBeUndefined();
       expect(checks.get("probe.raises_first")).toEqual(["CheckGOInstance"]);
+      expect(checks.get("probe.paren_raises")).toBeUndefined();
       expect(checks.get("decoy.call")).toBeUndefined();
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -1713,6 +1791,37 @@ describe("returns", () => {
     for (const name of ["else_raise", "raise_then_free", "dead_tail"]) {
       expect(read(name)).toEqual({ count: 1, kinds: [["string"]], manual: undefined });
     }
+  });
+
+  test("a raise in one arm of a parenthesized ternary ends only the path that takes it", () => {
+    const read = probeReturns(
+      `static int Probe_ParenRaiseReturn(lua_State* L) {
+          int n = luaL_checknumber(L, 1);
+          if (n == 0) { lua_pushnil(L); return 1; }
+          lua_pushnumber(L, n);
+          return (n < 0 ? luaL_error(L, "x") : 1);
+        }
+        static int Probe_BareRaiseReturn(lua_State* L) {
+          int n = luaL_checknumber(L, 1);
+          if (n == 0) { lua_pushnil(L); return 1; }
+          lua_pushnumber(L, n);
+          return n < 0 ? luaL_error(L, "x") : 1;
+        }
+        static int Probe_GroupedRaiseValue(lua_State* L) {
+          int n = luaL_checknumber(L, 1);
+          int checked = 1 + (n < 0 ? luaL_error(L, "x") : n);
+          lua_pushnumber(L, checked);
+          return 1;
+        }`,
+      ["paren_raise_return", "bare_raise_return", "grouped_raise_value"],
+    );
+    expect(read("paren_raise_return")).toEqual(read("bare_raise_return"));
+    expect(read("paren_raise_return").count).toBe("dynamic");
+    expect(read("grouped_raise_value")).toEqual({
+      count: 1,
+      kinds: [["number"]],
+      manual: undefined,
+    });
   });
 
   test("a raise no path decides, or one inside a helper, never ends the walk", () => {
