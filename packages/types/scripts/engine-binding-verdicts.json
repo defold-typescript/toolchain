@@ -401,12 +401,6 @@
     "extracted": "table",
     "declared": "string|table"
   },
-  "*:render.set_blend_func:manual": {
-    "verdict": "manual",
-    "reason": "luaL_checknumber at a non-literal index",
-    "extracted": "luaL_checknumber at a non-literal index",
-    "declared": "2..2"
-  },
   "*:render.set_listener:arity": {
     "verdict": "accepted",
     "reason": "the binding switches on lua_type and takes none, nil or a function, so the callback is optional",
@@ -442,12 +436,6 @@
     "reason": "render targets and predicates are engine handles the declaration brands as opaque, so a plain number cannot stand in for one; the binding reads the handle's number",
     "extracted": "hash|number|string",
     "declared": "hash|string|userdata"
-  },
-  "*:render.set_stencil_op:manual": {
-    "verdict": "manual",
-    "reason": "luaL_checknumber at a non-literal index",
-    "extracted": "luaL_checknumber at a non-literal index",
-    "declared": "3..3"
   },
   "*:resource.atlas:missing-binding": {
     "verdict": "accepted",
@@ -1805,11 +1793,17 @@
     "extracted": "nil",
     "declared": "non-nil"
   },
-  "defold-1.13.0:b2d.chain.from_shape:manual": {
+  "defold-1.13.0:b2d.chain.from_shape:arity": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
+  },
+  "defold-1.13.0:b2d.chain.from_shape:required-as-optional:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
   },
   "defold-1.13.0:b2d.fixture.set_shape:field-undeclared:3.shape": {
     "verdict": "accepted",
@@ -1823,71 +1817,311 @@
     "extracted": "nil",
     "declared": "non-nil"
   },
+  "defold-1.13.0:b2d.joint.create_distance:field-undeclared:3.damping": {
+    "verdict": "accepted",
+    "reason": "an alias the binding reads ahead of the documented damping_ratio: GetNumberField(L, def_index, HasField(L, def_index, \"damping\") ? \"damping\" : \"damping_ratio\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.0:b2d.joint.create_distance:field-undeclared:3.enable_limit": {
+    "verdict": "accepted",
+    "reason": "the defold-1.13.0 reference documents only the Box2D v2 definition fields, and the Box2D v3 binding alone reads this one: script_box2d_joint_v3.cpp GetBoolField(L, def_index, \"enable_limit\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.0:b2d.joint.create_distance:field-undeclared:3.enable_motor": {
+    "verdict": "accepted",
+    "reason": "the defold-1.13.0 reference documents only the Box2D v2 definition fields, and the Box2D v3 binding alone reads this one: script_box2d_joint_v3.cpp GetBoolField(L, def_index, \"enable_motor\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.0:b2d.joint.create_distance:field-undeclared:3.enable_spring": {
+    "verdict": "accepted",
+    "reason": "the defold-1.13.0 reference documents only the Box2D v2 definition fields, and the Box2D v3 binding alone reads this one: script_box2d_joint_v3.cpp GetBoolField(L, def_index, \"enable_spring\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.0:b2d.joint.create_distance:field-undeclared:3.hertz": {
+    "verdict": "accepted",
+    "reason": "an alias the binding reads only when the documented frequency is absent: GetNumberField(L, def_index, HasField(L, def_index, \"frequency\") ? \"frequency\" : \"hertz\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.0:b2d.joint.create_distance:field-undeclared:3.max_length": {
+    "verdict": "accepted",
+    "reason": "the defold-1.13.0 reference documents only the Box2D v2 definition fields, and the Box2D v3 binding alone reads this one: script_box2d_joint_v3.cpp GetNumberField(L, def_index, \"max_length\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.0:b2d.joint.create_distance:field-undeclared:3.max_motor_force": {
+    "verdict": "accepted",
+    "reason": "the defold-1.13.0 reference documents only the Box2D v2 definition fields, and the Box2D v3 binding alone reads this one: script_box2d_joint_v3.cpp GetNumberField(L, def_index, \"max_motor_force\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.0:b2d.joint.create_distance:field-undeclared:3.min_length": {
+    "verdict": "accepted",
+    "reason": "the defold-1.13.0 reference documents only the Box2D v2 definition fields, and the Box2D v3 binding alone reads this one: script_box2d_joint_v3.cpp GetNumberField(L, def_index, \"min_length\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.0:b2d.joint.create_distance:field-undeclared:3.motor_speed": {
+    "verdict": "accepted",
+    "reason": "the defold-1.13.0 reference documents only the Box2D v2 definition fields, and the Box2D v3 binding alone reads this one: script_box2d_joint_v3.cpp GetNumberField(L, def_index, \"motor_speed\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
   "defold-1.13.0:b2d.joint.create_filter:arity": {
     "verdict": "accepted",
     "reason": "the ref-doc documents an optional definition table the binding never reads; passing one is ignored",
     "extracted": "2..2",
     "declared": "2..3"
   },
-  "defold-1.13.0:b2d.joint.create_prismatic:manual": {
-    "verdict": "manual",
-    "reason": "CheckVector3 at a non-literal index",
-    "extracted": "CheckVector3 at a non-literal index",
-    "declared": "2..3"
+  "defold-1.13.0:b2d.joint.create_gear:field-undeclared:3.collide_connected": {
+    "verdict": "accepted",
+    "reason": "ReadCommonDef(L, def_index, &def) reads GetBoolField(L, table_index, \"collide_connected\", ...) for every Box2D v2 joint; the defold-1.13.0 reference lists only ratio for create_gear",
+    "extracted": "read",
+    "declared": "not declared"
   },
-  "defold-1.13.0:b2d.joint.create_wheel:manual": {
-    "verdict": "manual",
-    "reason": "CheckVector3 at a non-literal index",
-    "extracted": "CheckVector3 at a non-literal index",
-    "declared": "2..3"
+  "defold-1.13.0:b2d.joint.create_mouse:field-undeclared:3.damping": {
+    "verdict": "accepted",
+    "reason": "an alias the binding reads ahead of the documented damping_ratio: GetNumberField(L, def_index, HasField(L, def_index, \"damping\") ? \"damping\" : \"damping_ratio\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
   },
-  "defold-1.13.0:b2d.shape.are_contact_events_enabled:manual": {
+  "defold-1.13.0:b2d.joint.create_mouse:field-undeclared:3.hertz": {
+    "verdict": "accepted",
+    "reason": "an alias the binding reads only when the documented frequency is absent: GetNumberField(L, def_index, HasField(L, def_index, \"frequency\") ? \"frequency\" : \"hertz\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.0:b2d.joint.create_prismatic:field-undeclared:3.damping": {
+    "verdict": "accepted",
+    "reason": "the defold-1.13.0 reference documents only the Box2D v2 definition fields, and the Box2D v3 binding alone reads this one: script_box2d_joint_v3.cpp GetNumberField(L, def_index, HasField(L, def_index, \"damping\") ? \"damping\" : \"damping_ratio\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.0:b2d.joint.create_prismatic:field-undeclared:3.damping_ratio": {
+    "verdict": "accepted",
+    "reason": "the defold-1.13.0 reference documents only the Box2D v2 definition fields, and the Box2D v3 binding alone reads this one: script_box2d_joint_v3.cpp GetNumberField(L, def_index, HasField(L, def_index, \"damping\") ? \"damping\" : \"damping_ratio\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.0:b2d.joint.create_prismatic:field-undeclared:3.enable_spring": {
+    "verdict": "accepted",
+    "reason": "the defold-1.13.0 reference documents only the Box2D v2 definition fields, and the Box2D v3 binding alone reads this one: script_box2d_joint_v3.cpp GetBoolField(L, def_index, \"enable_spring\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.0:b2d.joint.create_prismatic:field-undeclared:3.frequency": {
+    "verdict": "accepted",
+    "reason": "the defold-1.13.0 reference documents only the Box2D v2 definition fields, and the Box2D v3 binding alone reads this one: script_box2d_joint_v3.cpp GetNumberField(L, def_index, HasField(L, def_index, \"frequency\") ? \"frequency\" : \"hertz\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.0:b2d.joint.create_prismatic:field-undeclared:3.hertz": {
+    "verdict": "accepted",
+    "reason": "the defold-1.13.0 reference documents only the Box2D v2 definition fields, and the Box2D v3 binding alone reads this one: script_box2d_joint_v3.cpp GetNumberField(L, def_index, HasField(L, def_index, \"frequency\") ? \"frequency\" : \"hertz\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.0:b2d.joint.create_revolute:field-undeclared:3.damping": {
+    "verdict": "accepted",
+    "reason": "the defold-1.13.0 reference documents only the Box2D v2 definition fields, and the Box2D v3 binding alone reads this one: script_box2d_joint_v3.cpp GetNumberField(L, def_index, HasField(L, def_index, \"damping\") ? \"damping\" : \"damping_ratio\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.0:b2d.joint.create_revolute:field-undeclared:3.damping_ratio": {
+    "verdict": "accepted",
+    "reason": "the defold-1.13.0 reference documents only the Box2D v2 definition fields, and the Box2D v3 binding alone reads this one: script_box2d_joint_v3.cpp GetNumberField(L, def_index, HasField(L, def_index, \"damping\") ? \"damping\" : \"damping_ratio\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.0:b2d.joint.create_revolute:field-undeclared:3.enable_spring": {
+    "verdict": "accepted",
+    "reason": "the defold-1.13.0 reference documents only the Box2D v2 definition fields, and the Box2D v3 binding alone reads this one: script_box2d_joint_v3.cpp GetBoolField(L, def_index, \"enable_spring\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.0:b2d.joint.create_revolute:field-undeclared:3.frequency": {
+    "verdict": "accepted",
+    "reason": "the defold-1.13.0 reference documents only the Box2D v2 definition fields, and the Box2D v3 binding alone reads this one: script_box2d_joint_v3.cpp GetNumberField(L, def_index, HasField(L, def_index, \"frequency\") ? \"frequency\" : \"hertz\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.0:b2d.joint.create_revolute:field-undeclared:3.hertz": {
+    "verdict": "accepted",
+    "reason": "the defold-1.13.0 reference documents only the Box2D v2 definition fields, and the Box2D v3 binding alone reads this one: script_box2d_joint_v3.cpp GetNumberField(L, def_index, HasField(L, def_index, \"frequency\") ? \"frequency\" : \"hertz\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.0:b2d.joint.create_weld:field-undeclared:3.angular_damping_ratio": {
+    "verdict": "accepted",
+    "reason": "the defold-1.13.0 reference documents only the Box2D v2 definition fields, and the Box2D v3 binding alone reads this one: script_box2d_joint_v3.cpp GetNumberField(L, def_index, \"angular_damping_ratio\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.0:b2d.joint.create_weld:field-undeclared:3.angular_hertz": {
+    "verdict": "accepted",
+    "reason": "the defold-1.13.0 reference documents only the Box2D v2 definition fields, and the Box2D v3 binding alone reads this one: script_box2d_joint_v3.cpp GetNumberField(L, def_index, \"angular_hertz\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.0:b2d.joint.create_weld:field-undeclared:3.damping": {
+    "verdict": "accepted",
+    "reason": "an alias the binding reads ahead of the documented damping_ratio: GetNumberField(L, def_index, HasField(L, def_index, \"damping\") ? \"damping\" : \"damping_ratio\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.0:b2d.joint.create_weld:field-undeclared:3.hertz": {
+    "verdict": "accepted",
+    "reason": "an alias the binding reads only when the documented frequency is absent: GetNumberField(L, def_index, HasField(L, def_index, \"frequency\") ? \"frequency\" : \"hertz\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.0:b2d.joint.create_weld:field-undeclared:3.linear_damping_ratio": {
+    "verdict": "accepted",
+    "reason": "the defold-1.13.0 reference documents only the Box2D v2 definition fields, and the Box2D v3 binding alone reads this one: script_box2d_joint_v3.cpp GetNumberField(L, def_index, \"linear_damping_ratio\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.0:b2d.joint.create_weld:field-undeclared:3.linear_hertz": {
+    "verdict": "accepted",
+    "reason": "the defold-1.13.0 reference documents only the Box2D v2 definition fields, and the Box2D v3 binding alone reads this one: script_box2d_joint_v3.cpp GetNumberField(L, def_index, \"linear_hertz\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.0:b2d.joint.create_wheel:field-undeclared:3.damping": {
+    "verdict": "accepted",
+    "reason": "an alias the binding reads ahead of the documented damping_ratio: GetNumberField(L, def_index, HasField(L, def_index, \"damping\") ? \"damping\" : \"damping_ratio\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.0:b2d.joint.create_wheel:field-undeclared:3.enable_limit": {
+    "verdict": "accepted",
+    "reason": "the defold-1.13.0 reference documents only the Box2D v2 definition fields, and the Box2D v3 binding alone reads this one: script_box2d_joint_v3.cpp GetBoolField(L, def_index, \"enable_limit\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.0:b2d.joint.create_wheel:field-undeclared:3.enable_spring": {
+    "verdict": "accepted",
+    "reason": "the defold-1.13.0 reference documents only the Box2D v2 definition fields, and the Box2D v3 binding alone reads this one: script_box2d_joint_v3.cpp GetBoolField(L, def_index, \"enable_spring\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.0:b2d.joint.create_wheel:field-undeclared:3.hertz": {
+    "verdict": "accepted",
+    "reason": "an alias the binding reads only when the documented frequency is absent: GetNumberField(L, def_index, HasField(L, def_index, \"frequency\") ? \"frequency\" : \"hertz\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.0:b2d.joint.create_wheel:field-undeclared:3.lower_translation": {
+    "verdict": "accepted",
+    "reason": "the defold-1.13.0 reference documents only the Box2D v2 definition fields, and the Box2D v3 binding alone reads this one: script_box2d_joint_v3.cpp GetNumberField(L, def_index, \"lower_translation\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.0:b2d.joint.create_wheel:field-undeclared:3.upper_translation": {
+    "verdict": "accepted",
+    "reason": "the defold-1.13.0 reference documents only the Box2D v2 definition fields, and the Box2D v3 binding alone reads this one: script_box2d_joint_v3.cpp GetNumberField(L, def_index, \"upper_translation\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.0:b2d.shape.are_contact_events_enabled:arity": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
   },
-  "defold-1.13.0:b2d.shape.are_hit_events_enabled:manual": {
+  "defold-1.13.0:b2d.shape.are_contact_events_enabled:required-as-optional:2": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
+  },
+  "defold-1.13.0:b2d.shape.are_hit_events_enabled:arity": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
   },
-  "defold-1.13.0:b2d.shape.are_pre_solve_events_enabled:manual": {
+  "defold-1.13.0:b2d.shape.are_hit_events_enabled:required-as-optional:2": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
+  },
+  "defold-1.13.0:b2d.shape.are_pre_solve_events_enabled:arity": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
   },
-  "defold-1.13.0:b2d.shape.are_sensor_events_enabled:manual": {
+  "defold-1.13.0:b2d.shape.are_pre_solve_events_enabled:required-as-optional:2": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
+  },
+  "defold-1.13.0:b2d.shape.are_sensor_events_enabled:arity": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
+  },
+  "defold-1.13.0:b2d.shape.are_sensor_events_enabled:required-as-optional:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
   },
   "defold-1.13.0:b2d.shape.enable_contact_events:manual": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
+    "reason": "lua_toboolean at a non-literal index",
+    "extracted": "lua_toboolean at a non-literal index",
     "declared": "2..3"
+  },
+  "defold-1.13.0:b2d.shape.enable_contact_events:too-loose:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "number",
+    "declared": "boolean|number"
   },
   "defold-1.13.0:b2d.shape.enable_hit_events:manual": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
+    "reason": "lua_toboolean at a non-literal index",
+    "extracted": "lua_toboolean at a non-literal index",
     "declared": "2..3"
+  },
+  "defold-1.13.0:b2d.shape.enable_hit_events:too-loose:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "number",
+    "declared": "boolean|number"
   },
   "defold-1.13.0:b2d.shape.enable_pre_solve_events:manual": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
+    "reason": "lua_toboolean at a non-literal index",
+    "extracted": "lua_toboolean at a non-literal index",
     "declared": "2..3"
+  },
+  "defold-1.13.0:b2d.shape.enable_pre_solve_events:too-loose:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "number",
+    "declared": "boolean|number"
   },
   "defold-1.13.0:b2d.shape.enable_sensor_events:manual": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
+    "reason": "lua_toboolean at a non-literal index",
+    "extracted": "lua_toboolean at a non-literal index",
     "declared": "2..3"
+  },
+  "defold-1.13.0:b2d.shape.enable_sensor_events:too-loose:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "number",
+    "declared": "boolean|number"
   },
   "defold-1.13.0:b2d.shape.get_aabb:missing-declaration": {
     "verdict": "accepted",
@@ -1895,29 +2129,53 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.13.0:b2d.shape.get_body:manual": {
+  "defold-1.13.0:b2d.shape.get_body:arity": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
   },
-  "defold-1.13.0:b2d.shape.get_closest_point:manual": {
+  "defold-1.13.0:b2d.shape.get_body:required-as-optional:2": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
+  },
+  "defold-1.13.0:b2d.shape.get_closest_point:arity": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "2..3"
   },
-  "defold-1.13.0:b2d.shape.get_contact_capacity:manual": {
+  "defold-1.13.0:b2d.shape.get_closest_point:too-loose:2": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "number",
+    "declared": "number|vector3"
+  },
+  "defold-1.13.0:b2d.shape.get_contact_capacity:arity": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
   },
-  "defold-1.13.0:b2d.shape.get_contact_data:manual": {
+  "defold-1.13.0:b2d.shape.get_contact_capacity:required-as-optional:2": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
+  },
+  "defold-1.13.0:b2d.shape.get_contact_data:arity": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
+  },
+  "defold-1.13.0:b2d.shape.get_contact_data:required-as-optional:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
   },
   "defold-1.13.0:b2d.shape.get_density:missing-declaration": {
     "verdict": "accepted",
@@ -1937,17 +2195,29 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.13.0:b2d.shape.get_mass_data:manual": {
+  "defold-1.13.0:b2d.shape.get_mass_data:arity": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
   },
-  "defold-1.13.0:b2d.shape.get_material:manual": {
+  "defold-1.13.0:b2d.shape.get_mass_data:required-as-optional:2": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
+  },
+  "defold-1.13.0:b2d.shape.get_material:arity": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
+  },
+  "defold-1.13.0:b2d.shape.get_material:required-as-optional:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
   },
   "defold-1.13.0:b2d.shape.get_restitution:missing-declaration": {
     "verdict": "accepted",
@@ -1955,23 +2225,41 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.13.0:b2d.shape.get_sensor_capacity:manual": {
+  "defold-1.13.0:b2d.shape.get_sensor_capacity:arity": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
   },
-  "defold-1.13.0:b2d.shape.get_sensor_overlaps:manual": {
+  "defold-1.13.0:b2d.shape.get_sensor_capacity:required-as-optional:2": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
+  },
+  "defold-1.13.0:b2d.shape.get_sensor_overlaps:arity": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
   },
-  "defold-1.13.0:b2d.shape.get_shape:manual": {
+  "defold-1.13.0:b2d.shape.get_sensor_overlaps:required-as-optional:2": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
+  },
+  "defold-1.13.0:b2d.shape.get_shape:arity": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
+  },
+  "defold-1.13.0:b2d.shape.get_shape:required-as-optional:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
   },
   "defold-1.13.0:b2d.shape.get_type:missing-declaration": {
     "verdict": "accepted",
@@ -1979,11 +2267,17 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.13.0:b2d.shape.get_world:manual": {
+  "defold-1.13.0:b2d.shape.get_world:arity": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
+  },
+  "defold-1.13.0:b2d.shape.get_world:required-as-optional:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
   },
   "defold-1.13.0:b2d.shape.is_sensor:missing-declaration": {
     "verdict": "accepted",
@@ -2011,9 +2305,15 @@
   },
   "defold-1.13.0:b2d.shape.ray_cast:manual": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index; luaL_checknumber at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index; luaL_checknumber at a non-literal index",
+    "reason": "luaL_checknumber at a non-literal index",
+    "extracted": "luaL_checknumber at a non-literal index",
     "declared": "3..5"
+  },
+  "defold-1.13.0:b2d.shape.ray_cast:too-loose:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "number",
+    "declared": "number|vector3"
   },
   "defold-1.13.0:b2d.shape.refilter:missing-declaration": {
     "verdict": "accepted",
@@ -2041,8 +2341,8 @@
   },
   "defold-1.13.0:b2d.shape.set_material:manual": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index; luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index; luaL_checkinteger at a non-literal index",
+    "reason": "luaL_checkinteger at a non-literal index",
+    "extracted": "luaL_checkinteger at a non-literal index",
     "declared": "2..3"
   },
   "defold-1.13.0:b2d.shape.set_restitution:missing-declaration": {
@@ -2059,9 +2359,15 @@
   },
   "defold-1.13.0:b2d.shape.set_shape:manual": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
+    "reason": "lua_toboolean at a non-literal index",
+    "extracted": "lua_toboolean at a non-literal index",
     "declared": "2..4"
+  },
+  "defold-1.13.0:b2d.shape.set_shape:too-loose:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "number",
+    "declared": "number|table"
   },
   "defold-1.13.0:b2d.shape.test_point:missing-declaration": {
     "verdict": "accepted",
@@ -2129,18 +2435,6 @@
     "extracted": "table|userdata",
     "declared": "table"
   },
-  "defold-1.13.0:render.set_blend_equation_separate:manual": {
-    "verdict": "manual",
-    "reason": "luaL_checknumber at a non-literal index",
-    "extracted": "luaL_checknumber at a non-literal index",
-    "declared": "2..2"
-  },
-  "defold-1.13.0:render.set_blend_func_separate:manual": {
-    "verdict": "manual",
-    "reason": "luaL_checknumber at a non-literal index",
-    "extracted": "luaL_checknumber at a non-literal index",
-    "declared": "4..4"
-  },
   "defold-1.13.0:resource.create_atlas:field-unread:2.indices": {
     "verdict": "accepted",
     "reason": "the ref-doc flattens each geometry's vertices, uvs and indices to the table's top level; the binding reads them from each geometries entry, which the declaration also types",
@@ -2195,11 +2489,17 @@
     "extracted": "nil",
     "declared": "non-nil"
   },
-  "defold-1.13.1:b2d.chain.from_shape:manual": {
+  "defold-1.13.1:b2d.chain.from_shape:arity": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
+  },
+  "defold-1.13.1:b2d.chain.from_shape:required-as-optional:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
   },
   "defold-1.13.1:b2d.fixture.set_shape:field-undeclared:3.shape": {
     "verdict": "accepted",
@@ -2213,71 +2513,311 @@
     "extracted": "nil",
     "declared": "non-nil"
   },
+  "defold-1.13.1:b2d.joint.create_distance:field-undeclared:3.damping": {
+    "verdict": "accepted",
+    "reason": "an alias the binding reads ahead of the documented damping_ratio: GetNumberField(L, def_index, HasField(L, def_index, \"damping\") ? \"damping\" : \"damping_ratio\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.1:b2d.joint.create_distance:field-undeclared:3.enable_limit": {
+    "verdict": "accepted",
+    "reason": "the defold-1.13.1 reference documents only the Box2D v2 definition fields, and the Box2D v3 binding alone reads this one: script_box2d_joint_v3.cpp GetBoolField(L, def_index, \"enable_limit\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.1:b2d.joint.create_distance:field-undeclared:3.enable_motor": {
+    "verdict": "accepted",
+    "reason": "the defold-1.13.1 reference documents only the Box2D v2 definition fields, and the Box2D v3 binding alone reads this one: script_box2d_joint_v3.cpp GetBoolField(L, def_index, \"enable_motor\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.1:b2d.joint.create_distance:field-undeclared:3.enable_spring": {
+    "verdict": "accepted",
+    "reason": "the defold-1.13.1 reference documents only the Box2D v2 definition fields, and the Box2D v3 binding alone reads this one: script_box2d_joint_v3.cpp GetBoolField(L, def_index, \"enable_spring\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.1:b2d.joint.create_distance:field-undeclared:3.hertz": {
+    "verdict": "accepted",
+    "reason": "an alias the binding reads only when the documented frequency is absent: GetNumberField(L, def_index, HasField(L, def_index, \"frequency\") ? \"frequency\" : \"hertz\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.1:b2d.joint.create_distance:field-undeclared:3.max_length": {
+    "verdict": "accepted",
+    "reason": "the defold-1.13.1 reference documents only the Box2D v2 definition fields, and the Box2D v3 binding alone reads this one: script_box2d_joint_v3.cpp GetNumberField(L, def_index, \"max_length\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.1:b2d.joint.create_distance:field-undeclared:3.max_motor_force": {
+    "verdict": "accepted",
+    "reason": "the defold-1.13.1 reference documents only the Box2D v2 definition fields, and the Box2D v3 binding alone reads this one: script_box2d_joint_v3.cpp GetNumberField(L, def_index, \"max_motor_force\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.1:b2d.joint.create_distance:field-undeclared:3.min_length": {
+    "verdict": "accepted",
+    "reason": "the defold-1.13.1 reference documents only the Box2D v2 definition fields, and the Box2D v3 binding alone reads this one: script_box2d_joint_v3.cpp GetNumberField(L, def_index, \"min_length\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.1:b2d.joint.create_distance:field-undeclared:3.motor_speed": {
+    "verdict": "accepted",
+    "reason": "the defold-1.13.1 reference documents only the Box2D v2 definition fields, and the Box2D v3 binding alone reads this one: script_box2d_joint_v3.cpp GetNumberField(L, def_index, \"motor_speed\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
   "defold-1.13.1:b2d.joint.create_filter:arity": {
     "verdict": "accepted",
     "reason": "the ref-doc documents an optional definition table the binding never reads; passing one is ignored",
     "extracted": "2..2",
     "declared": "2..3"
   },
-  "defold-1.13.1:b2d.joint.create_prismatic:manual": {
-    "verdict": "manual",
-    "reason": "CheckVector3 at a non-literal index",
-    "extracted": "CheckVector3 at a non-literal index",
-    "declared": "2..3"
+  "defold-1.13.1:b2d.joint.create_gear:field-undeclared:3.collide_connected": {
+    "verdict": "accepted",
+    "reason": "ReadCommonDef(L, def_index, &def) reads GetBoolField(L, table_index, \"collide_connected\", ...) for every Box2D v2 joint; the defold-1.13.1 reference lists only ratio for create_gear",
+    "extracted": "read",
+    "declared": "not declared"
   },
-  "defold-1.13.1:b2d.joint.create_wheel:manual": {
-    "verdict": "manual",
-    "reason": "CheckVector3 at a non-literal index",
-    "extracted": "CheckVector3 at a non-literal index",
-    "declared": "2..3"
+  "defold-1.13.1:b2d.joint.create_mouse:field-undeclared:3.damping": {
+    "verdict": "accepted",
+    "reason": "an alias the binding reads ahead of the documented damping_ratio: GetNumberField(L, def_index, HasField(L, def_index, \"damping\") ? \"damping\" : \"damping_ratio\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
   },
-  "defold-1.13.1:b2d.shape.are_contact_events_enabled:manual": {
+  "defold-1.13.1:b2d.joint.create_mouse:field-undeclared:3.hertz": {
+    "verdict": "accepted",
+    "reason": "an alias the binding reads only when the documented frequency is absent: GetNumberField(L, def_index, HasField(L, def_index, \"frequency\") ? \"frequency\" : \"hertz\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.1:b2d.joint.create_prismatic:field-undeclared:3.damping": {
+    "verdict": "accepted",
+    "reason": "the defold-1.13.1 reference documents only the Box2D v2 definition fields, and the Box2D v3 binding alone reads this one: script_box2d_joint_v3.cpp GetNumberField(L, def_index, HasField(L, def_index, \"damping\") ? \"damping\" : \"damping_ratio\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.1:b2d.joint.create_prismatic:field-undeclared:3.damping_ratio": {
+    "verdict": "accepted",
+    "reason": "the defold-1.13.1 reference documents only the Box2D v2 definition fields, and the Box2D v3 binding alone reads this one: script_box2d_joint_v3.cpp GetNumberField(L, def_index, HasField(L, def_index, \"damping\") ? \"damping\" : \"damping_ratio\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.1:b2d.joint.create_prismatic:field-undeclared:3.enable_spring": {
+    "verdict": "accepted",
+    "reason": "the defold-1.13.1 reference documents only the Box2D v2 definition fields, and the Box2D v3 binding alone reads this one: script_box2d_joint_v3.cpp GetBoolField(L, def_index, \"enable_spring\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.1:b2d.joint.create_prismatic:field-undeclared:3.frequency": {
+    "verdict": "accepted",
+    "reason": "the defold-1.13.1 reference documents only the Box2D v2 definition fields, and the Box2D v3 binding alone reads this one: script_box2d_joint_v3.cpp GetNumberField(L, def_index, HasField(L, def_index, \"frequency\") ? \"frequency\" : \"hertz\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.1:b2d.joint.create_prismatic:field-undeclared:3.hertz": {
+    "verdict": "accepted",
+    "reason": "the defold-1.13.1 reference documents only the Box2D v2 definition fields, and the Box2D v3 binding alone reads this one: script_box2d_joint_v3.cpp GetNumberField(L, def_index, HasField(L, def_index, \"frequency\") ? \"frequency\" : \"hertz\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.1:b2d.joint.create_revolute:field-undeclared:3.damping": {
+    "verdict": "accepted",
+    "reason": "the defold-1.13.1 reference documents only the Box2D v2 definition fields, and the Box2D v3 binding alone reads this one: script_box2d_joint_v3.cpp GetNumberField(L, def_index, HasField(L, def_index, \"damping\") ? \"damping\" : \"damping_ratio\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.1:b2d.joint.create_revolute:field-undeclared:3.damping_ratio": {
+    "verdict": "accepted",
+    "reason": "the defold-1.13.1 reference documents only the Box2D v2 definition fields, and the Box2D v3 binding alone reads this one: script_box2d_joint_v3.cpp GetNumberField(L, def_index, HasField(L, def_index, \"damping\") ? \"damping\" : \"damping_ratio\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.1:b2d.joint.create_revolute:field-undeclared:3.enable_spring": {
+    "verdict": "accepted",
+    "reason": "the defold-1.13.1 reference documents only the Box2D v2 definition fields, and the Box2D v3 binding alone reads this one: script_box2d_joint_v3.cpp GetBoolField(L, def_index, \"enable_spring\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.1:b2d.joint.create_revolute:field-undeclared:3.frequency": {
+    "verdict": "accepted",
+    "reason": "the defold-1.13.1 reference documents only the Box2D v2 definition fields, and the Box2D v3 binding alone reads this one: script_box2d_joint_v3.cpp GetNumberField(L, def_index, HasField(L, def_index, \"frequency\") ? \"frequency\" : \"hertz\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.1:b2d.joint.create_revolute:field-undeclared:3.hertz": {
+    "verdict": "accepted",
+    "reason": "the defold-1.13.1 reference documents only the Box2D v2 definition fields, and the Box2D v3 binding alone reads this one: script_box2d_joint_v3.cpp GetNumberField(L, def_index, HasField(L, def_index, \"frequency\") ? \"frequency\" : \"hertz\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.1:b2d.joint.create_weld:field-undeclared:3.angular_damping_ratio": {
+    "verdict": "accepted",
+    "reason": "the defold-1.13.1 reference documents only the Box2D v2 definition fields, and the Box2D v3 binding alone reads this one: script_box2d_joint_v3.cpp GetNumberField(L, def_index, \"angular_damping_ratio\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.1:b2d.joint.create_weld:field-undeclared:3.angular_hertz": {
+    "verdict": "accepted",
+    "reason": "the defold-1.13.1 reference documents only the Box2D v2 definition fields, and the Box2D v3 binding alone reads this one: script_box2d_joint_v3.cpp GetNumberField(L, def_index, \"angular_hertz\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.1:b2d.joint.create_weld:field-undeclared:3.damping": {
+    "verdict": "accepted",
+    "reason": "an alias the binding reads ahead of the documented damping_ratio: GetNumberField(L, def_index, HasField(L, def_index, \"damping\") ? \"damping\" : \"damping_ratio\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.1:b2d.joint.create_weld:field-undeclared:3.hertz": {
+    "verdict": "accepted",
+    "reason": "an alias the binding reads only when the documented frequency is absent: GetNumberField(L, def_index, HasField(L, def_index, \"frequency\") ? \"frequency\" : \"hertz\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.1:b2d.joint.create_weld:field-undeclared:3.linear_damping_ratio": {
+    "verdict": "accepted",
+    "reason": "the defold-1.13.1 reference documents only the Box2D v2 definition fields, and the Box2D v3 binding alone reads this one: script_box2d_joint_v3.cpp GetNumberField(L, def_index, \"linear_damping_ratio\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.1:b2d.joint.create_weld:field-undeclared:3.linear_hertz": {
+    "verdict": "accepted",
+    "reason": "the defold-1.13.1 reference documents only the Box2D v2 definition fields, and the Box2D v3 binding alone reads this one: script_box2d_joint_v3.cpp GetNumberField(L, def_index, \"linear_hertz\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.1:b2d.joint.create_wheel:field-undeclared:3.damping": {
+    "verdict": "accepted",
+    "reason": "an alias the binding reads ahead of the documented damping_ratio: GetNumberField(L, def_index, HasField(L, def_index, \"damping\") ? \"damping\" : \"damping_ratio\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.1:b2d.joint.create_wheel:field-undeclared:3.enable_limit": {
+    "verdict": "accepted",
+    "reason": "the defold-1.13.1 reference documents only the Box2D v2 definition fields, and the Box2D v3 binding alone reads this one: script_box2d_joint_v3.cpp GetBoolField(L, def_index, \"enable_limit\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.1:b2d.joint.create_wheel:field-undeclared:3.enable_spring": {
+    "verdict": "accepted",
+    "reason": "the defold-1.13.1 reference documents only the Box2D v2 definition fields, and the Box2D v3 binding alone reads this one: script_box2d_joint_v3.cpp GetBoolField(L, def_index, \"enable_spring\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.1:b2d.joint.create_wheel:field-undeclared:3.hertz": {
+    "verdict": "accepted",
+    "reason": "an alias the binding reads only when the documented frequency is absent: GetNumberField(L, def_index, HasField(L, def_index, \"frequency\") ? \"frequency\" : \"hertz\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.1:b2d.joint.create_wheel:field-undeclared:3.lower_translation": {
+    "verdict": "accepted",
+    "reason": "the defold-1.13.1 reference documents only the Box2D v2 definition fields, and the Box2D v3 binding alone reads this one: script_box2d_joint_v3.cpp GetNumberField(L, def_index, \"lower_translation\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.1:b2d.joint.create_wheel:field-undeclared:3.upper_translation": {
+    "verdict": "accepted",
+    "reason": "the defold-1.13.1 reference documents only the Box2D v2 definition fields, and the Box2D v3 binding alone reads this one: script_box2d_joint_v3.cpp GetNumberField(L, def_index, \"upper_translation\", ...)",
+    "extracted": "read",
+    "declared": "not declared"
+  },
+  "defold-1.13.1:b2d.shape.are_contact_events_enabled:arity": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
   },
-  "defold-1.13.1:b2d.shape.are_hit_events_enabled:manual": {
+  "defold-1.13.1:b2d.shape.are_contact_events_enabled:required-as-optional:2": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
+  },
+  "defold-1.13.1:b2d.shape.are_hit_events_enabled:arity": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
   },
-  "defold-1.13.1:b2d.shape.are_pre_solve_events_enabled:manual": {
+  "defold-1.13.1:b2d.shape.are_hit_events_enabled:required-as-optional:2": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
+  },
+  "defold-1.13.1:b2d.shape.are_pre_solve_events_enabled:arity": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
   },
-  "defold-1.13.1:b2d.shape.are_sensor_events_enabled:manual": {
+  "defold-1.13.1:b2d.shape.are_pre_solve_events_enabled:required-as-optional:2": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
+  },
+  "defold-1.13.1:b2d.shape.are_sensor_events_enabled:arity": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
+  },
+  "defold-1.13.1:b2d.shape.are_sensor_events_enabled:required-as-optional:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
   },
   "defold-1.13.1:b2d.shape.enable_contact_events:manual": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
+    "reason": "lua_toboolean at a non-literal index",
+    "extracted": "lua_toboolean at a non-literal index",
     "declared": "2..3"
+  },
+  "defold-1.13.1:b2d.shape.enable_contact_events:too-loose:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "number",
+    "declared": "boolean|number"
   },
   "defold-1.13.1:b2d.shape.enable_hit_events:manual": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
+    "reason": "lua_toboolean at a non-literal index",
+    "extracted": "lua_toboolean at a non-literal index",
     "declared": "2..3"
+  },
+  "defold-1.13.1:b2d.shape.enable_hit_events:too-loose:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "number",
+    "declared": "boolean|number"
   },
   "defold-1.13.1:b2d.shape.enable_pre_solve_events:manual": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
+    "reason": "lua_toboolean at a non-literal index",
+    "extracted": "lua_toboolean at a non-literal index",
     "declared": "2..3"
+  },
+  "defold-1.13.1:b2d.shape.enable_pre_solve_events:too-loose:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "number",
+    "declared": "boolean|number"
   },
   "defold-1.13.1:b2d.shape.enable_sensor_events:manual": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
+    "reason": "lua_toboolean at a non-literal index",
+    "extracted": "lua_toboolean at a non-literal index",
     "declared": "2..3"
+  },
+  "defold-1.13.1:b2d.shape.enable_sensor_events:too-loose:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "number",
+    "declared": "boolean|number"
   },
   "defold-1.13.1:b2d.shape.get_aabb:missing-declaration": {
     "verdict": "accepted",
@@ -2285,29 +2825,53 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.13.1:b2d.shape.get_body:manual": {
+  "defold-1.13.1:b2d.shape.get_body:arity": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
   },
-  "defold-1.13.1:b2d.shape.get_closest_point:manual": {
+  "defold-1.13.1:b2d.shape.get_body:required-as-optional:2": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
+  },
+  "defold-1.13.1:b2d.shape.get_closest_point:arity": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "2..3"
   },
-  "defold-1.13.1:b2d.shape.get_contact_capacity:manual": {
+  "defold-1.13.1:b2d.shape.get_closest_point:too-loose:2": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "number",
+    "declared": "number|vector3"
+  },
+  "defold-1.13.1:b2d.shape.get_contact_capacity:arity": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
   },
-  "defold-1.13.1:b2d.shape.get_contact_data:manual": {
+  "defold-1.13.1:b2d.shape.get_contact_capacity:required-as-optional:2": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
+  },
+  "defold-1.13.1:b2d.shape.get_contact_data:arity": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
+  },
+  "defold-1.13.1:b2d.shape.get_contact_data:required-as-optional:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
   },
   "defold-1.13.1:b2d.shape.get_density:missing-declaration": {
     "verdict": "accepted",
@@ -2327,17 +2891,29 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.13.1:b2d.shape.get_mass_data:manual": {
+  "defold-1.13.1:b2d.shape.get_mass_data:arity": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
   },
-  "defold-1.13.1:b2d.shape.get_material:manual": {
+  "defold-1.13.1:b2d.shape.get_mass_data:required-as-optional:2": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
+  },
+  "defold-1.13.1:b2d.shape.get_material:arity": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
+  },
+  "defold-1.13.1:b2d.shape.get_material:required-as-optional:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
   },
   "defold-1.13.1:b2d.shape.get_restitution:missing-declaration": {
     "verdict": "accepted",
@@ -2345,23 +2921,41 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.13.1:b2d.shape.get_sensor_capacity:manual": {
+  "defold-1.13.1:b2d.shape.get_sensor_capacity:arity": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
   },
-  "defold-1.13.1:b2d.shape.get_sensor_overlaps:manual": {
+  "defold-1.13.1:b2d.shape.get_sensor_capacity:required-as-optional:2": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
+  },
+  "defold-1.13.1:b2d.shape.get_sensor_overlaps:arity": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
   },
-  "defold-1.13.1:b2d.shape.get_shape:manual": {
+  "defold-1.13.1:b2d.shape.get_sensor_overlaps:required-as-optional:2": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
+  },
+  "defold-1.13.1:b2d.shape.get_shape:arity": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
+  },
+  "defold-1.13.1:b2d.shape.get_shape:required-as-optional:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
   },
   "defold-1.13.1:b2d.shape.get_type:missing-declaration": {
     "verdict": "accepted",
@@ -2369,11 +2963,17 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.13.1:b2d.shape.get_world:manual": {
+  "defold-1.13.1:b2d.shape.get_world:arity": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
+  },
+  "defold-1.13.1:b2d.shape.get_world:required-as-optional:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
   },
   "defold-1.13.1:b2d.shape.is_sensor:missing-declaration": {
     "verdict": "accepted",
@@ -2401,9 +3001,15 @@
   },
   "defold-1.13.1:b2d.shape.ray_cast:manual": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index; luaL_checknumber at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index; luaL_checknumber at a non-literal index",
+    "reason": "luaL_checknumber at a non-literal index",
+    "extracted": "luaL_checknumber at a non-literal index",
     "declared": "3..5"
+  },
+  "defold-1.13.1:b2d.shape.ray_cast:too-loose:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "number",
+    "declared": "number|vector3"
   },
   "defold-1.13.1:b2d.shape.refilter:missing-declaration": {
     "verdict": "accepted",
@@ -2431,8 +3037,8 @@
   },
   "defold-1.13.1:b2d.shape.set_material:manual": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index; luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index; luaL_checkinteger at a non-literal index",
+    "reason": "luaL_checkinteger at a non-literal index",
+    "extracted": "luaL_checkinteger at a non-literal index",
     "declared": "2..3"
   },
   "defold-1.13.1:b2d.shape.set_restitution:missing-declaration": {
@@ -2449,9 +3055,15 @@
   },
   "defold-1.13.1:b2d.shape.set_shape:manual": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
+    "reason": "lua_toboolean at a non-literal index",
+    "extracted": "lua_toboolean at a non-literal index",
     "declared": "2..4"
+  },
+  "defold-1.13.1:b2d.shape.set_shape:too-loose:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "number",
+    "declared": "number|table"
   },
   "defold-1.13.1:b2d.shape.test_point:missing-declaration": {
     "verdict": "accepted",
@@ -2525,18 +3137,6 @@
     "extracted": "table|userdata",
     "declared": "table"
   },
-  "defold-1.13.1:render.set_blend_equation_separate:manual": {
-    "verdict": "manual",
-    "reason": "luaL_checknumber at a non-literal index",
-    "extracted": "luaL_checknumber at a non-literal index",
-    "declared": "2..2"
-  },
-  "defold-1.13.1:render.set_blend_func_separate:manual": {
-    "verdict": "manual",
-    "reason": "luaL_checknumber at a non-literal index",
-    "extracted": "luaL_checknumber at a non-literal index",
-    "declared": "4..4"
-  },
   "defold-1.13.1:resource.create_atlas:field-unread:2.indices": {
     "verdict": "accepted",
     "reason": "the ref-doc flattens each geometry's vertices, uvs and indices to the table's top level; the binding reads them from each geometries entry, which the declaration also types",
@@ -2585,11 +3185,17 @@
     "extracted": "read",
     "declared": "not declared"
   },
-  "defold-1.13.2:b2d.chain.from_shape:manual": {
+  "defold-1.13.2:b2d.chain.from_shape:arity": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
+  },
+  "defold-1.13.2:b2d.chain.from_shape:required-as-optional:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
   },
   "defold-1.13.2:b2d.fixture.set_shape:field-undeclared:3.shape": {
     "verdict": "accepted",
@@ -2603,65 +3209,101 @@
     "extracted": "2..2",
     "declared": "2..3"
   },
-  "defold-1.13.2:b2d.joint.create_prismatic:manual": {
+  "defold-1.13.2:b2d.shape.are_contact_events_enabled:arity": {
     "verdict": "manual",
-    "reason": "CheckVector3 at a non-literal index",
-    "extracted": "CheckVector3 at a non-literal index",
-    "declared": "2..3"
-  },
-  "defold-1.13.2:b2d.joint.create_wheel:manual": {
-    "verdict": "manual",
-    "reason": "CheckVector3 at a non-literal index",
-    "extracted": "CheckVector3 at a non-literal index",
-    "declared": "2..3"
-  },
-  "defold-1.13.2:b2d.shape.are_contact_events_enabled:manual": {
-    "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
   },
-  "defold-1.13.2:b2d.shape.are_hit_events_enabled:manual": {
+  "defold-1.13.2:b2d.shape.are_contact_events_enabled:required-as-optional:2": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
+  },
+  "defold-1.13.2:b2d.shape.are_hit_events_enabled:arity": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
   },
-  "defold-1.13.2:b2d.shape.are_pre_solve_events_enabled:manual": {
+  "defold-1.13.2:b2d.shape.are_hit_events_enabled:required-as-optional:2": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
+  },
+  "defold-1.13.2:b2d.shape.are_pre_solve_events_enabled:arity": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
   },
-  "defold-1.13.2:b2d.shape.are_sensor_events_enabled:manual": {
+  "defold-1.13.2:b2d.shape.are_pre_solve_events_enabled:required-as-optional:2": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
+  },
+  "defold-1.13.2:b2d.shape.are_sensor_events_enabled:arity": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
+  },
+  "defold-1.13.2:b2d.shape.are_sensor_events_enabled:required-as-optional:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
   },
   "defold-1.13.2:b2d.shape.enable_contact_events:manual": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
+    "reason": "lua_toboolean at a non-literal index",
+    "extracted": "lua_toboolean at a non-literal index",
     "declared": "2..3"
+  },
+  "defold-1.13.2:b2d.shape.enable_contact_events:too-loose:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "number",
+    "declared": "boolean|number"
   },
   "defold-1.13.2:b2d.shape.enable_hit_events:manual": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
+    "reason": "lua_toboolean at a non-literal index",
+    "extracted": "lua_toboolean at a non-literal index",
     "declared": "2..3"
+  },
+  "defold-1.13.2:b2d.shape.enable_hit_events:too-loose:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "number",
+    "declared": "boolean|number"
   },
   "defold-1.13.2:b2d.shape.enable_pre_solve_events:manual": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
+    "reason": "lua_toboolean at a non-literal index",
+    "extracted": "lua_toboolean at a non-literal index",
     "declared": "2..3"
+  },
+  "defold-1.13.2:b2d.shape.enable_pre_solve_events:too-loose:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "number",
+    "declared": "boolean|number"
   },
   "defold-1.13.2:b2d.shape.enable_sensor_events:manual": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
+    "reason": "lua_toboolean at a non-literal index",
+    "extracted": "lua_toboolean at a non-literal index",
     "declared": "2..3"
+  },
+  "defold-1.13.2:b2d.shape.enable_sensor_events:too-loose:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "number",
+    "declared": "boolean|number"
   },
   "defold-1.13.2:b2d.shape.get_aabb:missing-declaration": {
     "verdict": "accepted",
@@ -2669,29 +3311,53 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.13.2:b2d.shape.get_body:manual": {
+  "defold-1.13.2:b2d.shape.get_body:arity": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
   },
-  "defold-1.13.2:b2d.shape.get_closest_point:manual": {
+  "defold-1.13.2:b2d.shape.get_body:required-as-optional:2": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
+  },
+  "defold-1.13.2:b2d.shape.get_closest_point:arity": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "2..3"
   },
-  "defold-1.13.2:b2d.shape.get_contact_capacity:manual": {
+  "defold-1.13.2:b2d.shape.get_closest_point:too-loose:2": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "number",
+    "declared": "number|vector3"
+  },
+  "defold-1.13.2:b2d.shape.get_contact_capacity:arity": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
   },
-  "defold-1.13.2:b2d.shape.get_contact_data:manual": {
+  "defold-1.13.2:b2d.shape.get_contact_capacity:required-as-optional:2": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
+  },
+  "defold-1.13.2:b2d.shape.get_contact_data:arity": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
+  },
+  "defold-1.13.2:b2d.shape.get_contact_data:required-as-optional:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
   },
   "defold-1.13.2:b2d.shape.get_density:missing-declaration": {
     "verdict": "accepted",
@@ -2711,17 +3377,29 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.13.2:b2d.shape.get_mass_data:manual": {
+  "defold-1.13.2:b2d.shape.get_mass_data:arity": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
   },
-  "defold-1.13.2:b2d.shape.get_material:manual": {
+  "defold-1.13.2:b2d.shape.get_mass_data:required-as-optional:2": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
+  },
+  "defold-1.13.2:b2d.shape.get_material:arity": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
+  },
+  "defold-1.13.2:b2d.shape.get_material:required-as-optional:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
   },
   "defold-1.13.2:b2d.shape.get_restitution:missing-declaration": {
     "verdict": "accepted",
@@ -2729,23 +3407,41 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.13.2:b2d.shape.get_sensor_capacity:manual": {
+  "defold-1.13.2:b2d.shape.get_sensor_capacity:arity": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
   },
-  "defold-1.13.2:b2d.shape.get_sensor_overlaps:manual": {
+  "defold-1.13.2:b2d.shape.get_sensor_capacity:required-as-optional:2": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
+  },
+  "defold-1.13.2:b2d.shape.get_sensor_overlaps:arity": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
   },
-  "defold-1.13.2:b2d.shape.get_shape:manual": {
+  "defold-1.13.2:b2d.shape.get_sensor_overlaps:required-as-optional:2": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
+  },
+  "defold-1.13.2:b2d.shape.get_shape:arity": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
+  },
+  "defold-1.13.2:b2d.shape.get_shape:required-as-optional:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
   },
   "defold-1.13.2:b2d.shape.get_type:missing-declaration": {
     "verdict": "accepted",
@@ -2753,11 +3449,17 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.13.2:b2d.shape.get_world:manual": {
+  "defold-1.13.2:b2d.shape.get_world:arity": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
+  },
+  "defold-1.13.2:b2d.shape.get_world:required-as-optional:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
   },
   "defold-1.13.2:b2d.shape.is_sensor:missing-declaration": {
     "verdict": "accepted",
@@ -2785,9 +3487,15 @@
   },
   "defold-1.13.2:b2d.shape.ray_cast:manual": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index; luaL_checknumber at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index; luaL_checknumber at a non-literal index",
+    "reason": "luaL_checknumber at a non-literal index",
+    "extracted": "luaL_checknumber at a non-literal index",
     "declared": "3..5"
+  },
+  "defold-1.13.2:b2d.shape.ray_cast:too-loose:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "number",
+    "declared": "number|vector3"
   },
   "defold-1.13.2:b2d.shape.refilter:missing-declaration": {
     "verdict": "accepted",
@@ -2815,8 +3523,8 @@
   },
   "defold-1.13.2:b2d.shape.set_material:manual": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index; luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index; luaL_checkinteger at a non-literal index",
+    "reason": "luaL_checkinteger at a non-literal index",
+    "extracted": "luaL_checkinteger at a non-literal index",
     "declared": "2..3"
   },
   "defold-1.13.2:b2d.shape.set_restitution:missing-declaration": {
@@ -2833,9 +3541,15 @@
   },
   "defold-1.13.2:b2d.shape.set_shape:manual": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
+    "reason": "lua_toboolean at a non-literal index",
+    "extracted": "lua_toboolean at a non-literal index",
     "declared": "2..4"
+  },
+  "defold-1.13.2:b2d.shape.set_shape:too-loose:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "number",
+    "declared": "number|table"
   },
   "defold-1.13.2:b2d.shape.test_point:missing-declaration": {
     "verdict": "accepted",
@@ -2921,12 +3635,6 @@
     "extracted": "no kind check",
     "declared": "userdata"
   },
-  "defold-1.13.2:bullet3d.constraint.create_hinge2:manual": {
-    "verdict": "manual",
-    "reason": "axis vectors are read with CheckVector3 at a computed index; the declared three-argument shape matches",
-    "extracted": "CheckVector3 at a non-literal index; CheckVector3 at a non-literal index",
-    "declared": "3..3"
-  },
   "defold-1.13.2:bullet3d.constraint.create_hinge2:manual:1": {
     "verdict": "manual",
     "reason": "CheckCreateInput reads body_a through a shared helper; declared as a bullet3d collision object",
@@ -2962,12 +3670,6 @@
     "reason": "CheckCreateInput reads body_b through a shared helper; declared as a bullet3d collision object",
     "extracted": "no kind check",
     "declared": "userdata"
-  },
-  "defold-1.13.2:bullet3d.constraint.create_universal:manual": {
-    "verdict": "manual",
-    "reason": "axis vectors are read with CheckVector3 at a computed index; the declared three-argument shape matches",
-    "extracted": "CheckVector3 at a non-literal index; CheckVector3 at a non-literal index",
-    "declared": "3..3"
   },
   "defold-1.13.2:bullet3d.constraint.create_universal:manual:1": {
     "verdict": "manual",
@@ -3059,18 +3761,6 @@
     "extracted": "optional",
     "declared": "required"
   },
-  "defold-1.13.2:render.set_blend_equation_separate:manual": {
-    "verdict": "manual",
-    "reason": "luaL_checknumber at a non-literal index",
-    "extracted": "luaL_checknumber at a non-literal index",
-    "declared": "2..2"
-  },
-  "defold-1.13.2:render.set_blend_func_separate:manual": {
-    "verdict": "manual",
-    "reason": "luaL_checknumber at a non-literal index",
-    "extracted": "luaL_checknumber at a non-literal index",
-    "declared": "4..4"
-  },
   "defold-1.13.2:resource.get_render_target_info:too-loose:1": {
     "verdict": "accepted",
     "reason": "Opaque<\"render_target\"> is the branded numeric handle the engine reads as a number; the matching info handle field returns it",
@@ -3095,11 +3785,17 @@
     "extracted": "read",
     "declared": "not declared"
   },
-  "defold-1.14.0:b2d.chain.from_shape:manual": {
+  "defold-1.14.0:b2d.chain.from_shape:arity": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
+  },
+  "defold-1.14.0:b2d.chain.from_shape:required-as-optional:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
   },
   "defold-1.14.0:b2d.fixture.set_shape:field-undeclared:3.shape": {
     "verdict": "accepted",
@@ -3113,65 +3809,101 @@
     "extracted": "2..2",
     "declared": "2..3"
   },
-  "defold-1.14.0:b2d.joint.create_prismatic:manual": {
+  "defold-1.14.0:b2d.shape.are_contact_events_enabled:arity": {
     "verdict": "manual",
-    "reason": "CheckVector3 at a non-literal index",
-    "extracted": "CheckVector3 at a non-literal index",
-    "declared": "2..3"
-  },
-  "defold-1.14.0:b2d.joint.create_wheel:manual": {
-    "verdict": "manual",
-    "reason": "CheckVector3 at a non-literal index",
-    "extracted": "CheckVector3 at a non-literal index",
-    "declared": "2..3"
-  },
-  "defold-1.14.0:b2d.shape.are_contact_events_enabled:manual": {
-    "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
   },
-  "defold-1.14.0:b2d.shape.are_hit_events_enabled:manual": {
+  "defold-1.14.0:b2d.shape.are_contact_events_enabled:required-as-optional:2": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
+  },
+  "defold-1.14.0:b2d.shape.are_hit_events_enabled:arity": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
   },
-  "defold-1.14.0:b2d.shape.are_pre_solve_events_enabled:manual": {
+  "defold-1.14.0:b2d.shape.are_hit_events_enabled:required-as-optional:2": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
+  },
+  "defold-1.14.0:b2d.shape.are_pre_solve_events_enabled:arity": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
   },
-  "defold-1.14.0:b2d.shape.are_sensor_events_enabled:manual": {
+  "defold-1.14.0:b2d.shape.are_pre_solve_events_enabled:required-as-optional:2": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
+  },
+  "defold-1.14.0:b2d.shape.are_sensor_events_enabled:arity": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
+  },
+  "defold-1.14.0:b2d.shape.are_sensor_events_enabled:required-as-optional:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
   },
   "defold-1.14.0:b2d.shape.enable_contact_events:manual": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
+    "reason": "lua_toboolean at a non-literal index",
+    "extracted": "lua_toboolean at a non-literal index",
     "declared": "2..3"
+  },
+  "defold-1.14.0:b2d.shape.enable_contact_events:too-loose:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "number",
+    "declared": "boolean|number"
   },
   "defold-1.14.0:b2d.shape.enable_hit_events:manual": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
+    "reason": "lua_toboolean at a non-literal index",
+    "extracted": "lua_toboolean at a non-literal index",
     "declared": "2..3"
+  },
+  "defold-1.14.0:b2d.shape.enable_hit_events:too-loose:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "number",
+    "declared": "boolean|number"
   },
   "defold-1.14.0:b2d.shape.enable_pre_solve_events:manual": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
+    "reason": "lua_toboolean at a non-literal index",
+    "extracted": "lua_toboolean at a non-literal index",
     "declared": "2..3"
+  },
+  "defold-1.14.0:b2d.shape.enable_pre_solve_events:too-loose:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "number",
+    "declared": "boolean|number"
   },
   "defold-1.14.0:b2d.shape.enable_sensor_events:manual": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
+    "reason": "lua_toboolean at a non-literal index",
+    "extracted": "lua_toboolean at a non-literal index",
     "declared": "2..3"
+  },
+  "defold-1.14.0:b2d.shape.enable_sensor_events:too-loose:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "number",
+    "declared": "boolean|number"
   },
   "defold-1.14.0:b2d.shape.get_aabb:missing-declaration": {
     "verdict": "accepted",
@@ -3179,29 +3911,53 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.14.0:b2d.shape.get_body:manual": {
+  "defold-1.14.0:b2d.shape.get_body:arity": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
   },
-  "defold-1.14.0:b2d.shape.get_closest_point:manual": {
+  "defold-1.14.0:b2d.shape.get_body:required-as-optional:2": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
+  },
+  "defold-1.14.0:b2d.shape.get_closest_point:arity": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "2..3"
   },
-  "defold-1.14.0:b2d.shape.get_contact_capacity:manual": {
+  "defold-1.14.0:b2d.shape.get_closest_point:too-loose:2": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "number",
+    "declared": "number|vector3"
+  },
+  "defold-1.14.0:b2d.shape.get_contact_capacity:arity": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
   },
-  "defold-1.14.0:b2d.shape.get_contact_data:manual": {
+  "defold-1.14.0:b2d.shape.get_contact_capacity:required-as-optional:2": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
+  },
+  "defold-1.14.0:b2d.shape.get_contact_data:arity": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
+  },
+  "defold-1.14.0:b2d.shape.get_contact_data:required-as-optional:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
   },
   "defold-1.14.0:b2d.shape.get_density:missing-declaration": {
     "verdict": "accepted",
@@ -3221,17 +3977,29 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.14.0:b2d.shape.get_mass_data:manual": {
+  "defold-1.14.0:b2d.shape.get_mass_data:arity": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
   },
-  "defold-1.14.0:b2d.shape.get_material:manual": {
+  "defold-1.14.0:b2d.shape.get_mass_data:required-as-optional:2": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
+  },
+  "defold-1.14.0:b2d.shape.get_material:arity": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
+  },
+  "defold-1.14.0:b2d.shape.get_material:required-as-optional:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
   },
   "defold-1.14.0:b2d.shape.get_restitution:missing-declaration": {
     "verdict": "accepted",
@@ -3239,23 +4007,41 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.14.0:b2d.shape.get_sensor_capacity:manual": {
+  "defold-1.14.0:b2d.shape.get_sensor_capacity:arity": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
   },
-  "defold-1.14.0:b2d.shape.get_sensor_overlaps:manual": {
+  "defold-1.14.0:b2d.shape.get_sensor_capacity:required-as-optional:2": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
+  },
+  "defold-1.14.0:b2d.shape.get_sensor_overlaps:arity": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
   },
-  "defold-1.14.0:b2d.shape.get_shape:manual": {
+  "defold-1.14.0:b2d.shape.get_sensor_overlaps:required-as-optional:2": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
+  },
+  "defold-1.14.0:b2d.shape.get_shape:arity": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
+  },
+  "defold-1.14.0:b2d.shape.get_shape:required-as-optional:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
   },
   "defold-1.14.0:b2d.shape.get_type:missing-declaration": {
     "verdict": "accepted",
@@ -3263,11 +4049,17 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.14.0:b2d.shape.get_world:manual": {
+  "defold-1.14.0:b2d.shape.get_world:arity": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
+  },
+  "defold-1.14.0:b2d.shape.get_world:required-as-optional:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
   },
   "defold-1.14.0:b2d.shape.is_sensor:missing-declaration": {
     "verdict": "accepted",
@@ -3295,9 +4087,15 @@
   },
   "defold-1.14.0:b2d.shape.ray_cast:manual": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index; luaL_checknumber at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index; luaL_checknumber at a non-literal index",
+    "reason": "luaL_checknumber at a non-literal index",
+    "extracted": "luaL_checknumber at a non-literal index",
     "declared": "3..5"
+  },
+  "defold-1.14.0:b2d.shape.ray_cast:too-loose:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "number",
+    "declared": "number|vector3"
   },
   "defold-1.14.0:b2d.shape.refilter:missing-declaration": {
     "verdict": "accepted",
@@ -3325,8 +4123,8 @@
   },
   "defold-1.14.0:b2d.shape.set_material:manual": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index; luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index; luaL_checkinteger at a non-literal index",
+    "reason": "luaL_checkinteger at a non-literal index",
+    "extracted": "luaL_checkinteger at a non-literal index",
     "declared": "2..3"
   },
   "defold-1.14.0:b2d.shape.set_restitution:missing-declaration": {
@@ -3343,9 +4141,15 @@
   },
   "defold-1.14.0:b2d.shape.set_shape:manual": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
+    "reason": "lua_toboolean at a non-literal index",
+    "extracted": "lua_toboolean at a non-literal index",
     "declared": "2..4"
+  },
+  "defold-1.14.0:b2d.shape.set_shape:too-loose:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "number",
+    "declared": "number|table"
   },
   "defold-1.14.0:b2d.shape.test_point:missing-declaration": {
     "verdict": "accepted",
@@ -3431,12 +4235,6 @@
     "extracted": "no kind check",
     "declared": "userdata"
   },
-  "defold-1.14.0:bullet3d.constraint.create_hinge2:manual": {
-    "verdict": "manual",
-    "reason": "axis vectors are read with CheckVector3 at a computed index; the declared three-argument shape matches",
-    "extracted": "CheckVector3 at a non-literal index; CheckVector3 at a non-literal index",
-    "declared": "3..3"
-  },
   "defold-1.14.0:bullet3d.constraint.create_hinge2:manual:1": {
     "verdict": "manual",
     "reason": "CheckCreateInput reads body_a through a shared helper; declared as a bullet3d collision object",
@@ -3472,12 +4270,6 @@
     "reason": "CheckCreateInput reads body_b through a shared helper; declared as a bullet3d collision object",
     "extracted": "no kind check",
     "declared": "userdata"
-  },
-  "defold-1.14.0:bullet3d.constraint.create_universal:manual": {
-    "verdict": "manual",
-    "reason": "axis vectors are read with CheckVector3 at a computed index; the declared three-argument shape matches",
-    "extracted": "CheckVector3 at a non-literal index; CheckVector3 at a non-literal index",
-    "declared": "3..3"
   },
   "defold-1.14.0:bullet3d.constraint.create_universal:manual:1": {
     "verdict": "manual",
@@ -3569,18 +4361,6 @@
     "extracted": "optional",
     "declared": "required"
   },
-  "defold-1.14.0:render.set_blend_equation_separate:manual": {
-    "verdict": "manual",
-    "reason": "luaL_checknumber at a non-literal index",
-    "extracted": "luaL_checknumber at a non-literal index",
-    "declared": "2..2"
-  },
-  "defold-1.14.0:render.set_blend_func_separate:manual": {
-    "verdict": "manual",
-    "reason": "luaL_checknumber at a non-literal index",
-    "extracted": "luaL_checknumber at a non-literal index",
-    "declared": "4..4"
-  },
   "defold-1.14.0:render.set_render_target:field-unread:2.face": {
     "verdict": "accepted",
     "reason": "the binding reads face with lua_getfield on the pushed options copy after the transient lua_next loop, a relative stack index the extraction does not resolve",
@@ -3611,11 +4391,17 @@
     "extracted": "read",
     "declared": "not declared"
   },
-  "defold-1.14.1:b2d.chain.from_shape:manual": {
+  "defold-1.14.1:b2d.chain.from_shape:arity": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
+  },
+  "defold-1.14.1:b2d.chain.from_shape:required-as-optional:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
   },
   "defold-1.14.1:b2d.fixture.set_shape:field-undeclared:3.shape": {
     "verdict": "accepted",
@@ -3629,65 +4415,101 @@
     "extracted": "2..2",
     "declared": "2..3"
   },
-  "defold-1.14.1:b2d.joint.create_prismatic:manual": {
+  "defold-1.14.1:b2d.shape.are_contact_events_enabled:arity": {
     "verdict": "manual",
-    "reason": "CheckVector3 at a non-literal index",
-    "extracted": "CheckVector3 at a non-literal index",
-    "declared": "2..3"
-  },
-  "defold-1.14.1:b2d.joint.create_wheel:manual": {
-    "verdict": "manual",
-    "reason": "CheckVector3 at a non-literal index",
-    "extracted": "CheckVector3 at a non-literal index",
-    "declared": "2..3"
-  },
-  "defold-1.14.1:b2d.shape.are_contact_events_enabled:manual": {
-    "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
   },
-  "defold-1.14.1:b2d.shape.are_hit_events_enabled:manual": {
+  "defold-1.14.1:b2d.shape.are_contact_events_enabled:required-as-optional:2": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
+  },
+  "defold-1.14.1:b2d.shape.are_hit_events_enabled:arity": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
   },
-  "defold-1.14.1:b2d.shape.are_pre_solve_events_enabled:manual": {
+  "defold-1.14.1:b2d.shape.are_hit_events_enabled:required-as-optional:2": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
+  },
+  "defold-1.14.1:b2d.shape.are_pre_solve_events_enabled:arity": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
   },
-  "defold-1.14.1:b2d.shape.are_sensor_events_enabled:manual": {
+  "defold-1.14.1:b2d.shape.are_pre_solve_events_enabled:required-as-optional:2": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
+  },
+  "defold-1.14.1:b2d.shape.are_sensor_events_enabled:arity": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
+  },
+  "defold-1.14.1:b2d.shape.are_sensor_events_enabled:required-as-optional:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
   },
   "defold-1.14.1:b2d.shape.enable_contact_events:manual": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
+    "reason": "lua_toboolean at a non-literal index",
+    "extracted": "lua_toboolean at a non-literal index",
     "declared": "2..3"
+  },
+  "defold-1.14.1:b2d.shape.enable_contact_events:too-loose:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "number",
+    "declared": "boolean|number"
   },
   "defold-1.14.1:b2d.shape.enable_hit_events:manual": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
+    "reason": "lua_toboolean at a non-literal index",
+    "extracted": "lua_toboolean at a non-literal index",
     "declared": "2..3"
+  },
+  "defold-1.14.1:b2d.shape.enable_hit_events:too-loose:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "number",
+    "declared": "boolean|number"
   },
   "defold-1.14.1:b2d.shape.enable_pre_solve_events:manual": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
+    "reason": "lua_toboolean at a non-literal index",
+    "extracted": "lua_toboolean at a non-literal index",
     "declared": "2..3"
+  },
+  "defold-1.14.1:b2d.shape.enable_pre_solve_events:too-loose:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "number",
+    "declared": "boolean|number"
   },
   "defold-1.14.1:b2d.shape.enable_sensor_events:manual": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
+    "reason": "lua_toboolean at a non-literal index",
+    "extracted": "lua_toboolean at a non-literal index",
     "declared": "2..3"
+  },
+  "defold-1.14.1:b2d.shape.enable_sensor_events:too-loose:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "number",
+    "declared": "boolean|number"
   },
   "defold-1.14.1:b2d.shape.get_aabb:missing-declaration": {
     "verdict": "accepted",
@@ -3695,29 +4517,53 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.14.1:b2d.shape.get_body:manual": {
+  "defold-1.14.1:b2d.shape.get_body:arity": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
   },
-  "defold-1.14.1:b2d.shape.get_closest_point:manual": {
+  "defold-1.14.1:b2d.shape.get_body:required-as-optional:2": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
+  },
+  "defold-1.14.1:b2d.shape.get_closest_point:arity": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "2..3"
   },
-  "defold-1.14.1:b2d.shape.get_contact_capacity:manual": {
+  "defold-1.14.1:b2d.shape.get_closest_point:too-loose:2": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "number",
+    "declared": "number|vector3"
+  },
+  "defold-1.14.1:b2d.shape.get_contact_capacity:arity": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
   },
-  "defold-1.14.1:b2d.shape.get_contact_data:manual": {
+  "defold-1.14.1:b2d.shape.get_contact_capacity:required-as-optional:2": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
+  },
+  "defold-1.14.1:b2d.shape.get_contact_data:arity": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
+  },
+  "defold-1.14.1:b2d.shape.get_contact_data:required-as-optional:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
   },
   "defold-1.14.1:b2d.shape.get_density:missing-declaration": {
     "verdict": "accepted",
@@ -3737,17 +4583,29 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.14.1:b2d.shape.get_mass_data:manual": {
+  "defold-1.14.1:b2d.shape.get_mass_data:arity": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
   },
-  "defold-1.14.1:b2d.shape.get_material:manual": {
+  "defold-1.14.1:b2d.shape.get_mass_data:required-as-optional:2": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
+  },
+  "defold-1.14.1:b2d.shape.get_material:arity": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
+  },
+  "defold-1.14.1:b2d.shape.get_material:required-as-optional:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
   },
   "defold-1.14.1:b2d.shape.get_restitution:missing-declaration": {
     "verdict": "accepted",
@@ -3755,23 +4613,41 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.14.1:b2d.shape.get_sensor_capacity:manual": {
+  "defold-1.14.1:b2d.shape.get_sensor_capacity:arity": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
   },
-  "defold-1.14.1:b2d.shape.get_sensor_overlaps:manual": {
+  "defold-1.14.1:b2d.shape.get_sensor_capacity:required-as-optional:2": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
+  },
+  "defold-1.14.1:b2d.shape.get_sensor_overlaps:arity": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
   },
-  "defold-1.14.1:b2d.shape.get_shape:manual": {
+  "defold-1.14.1:b2d.shape.get_sensor_overlaps:required-as-optional:2": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
+  },
+  "defold-1.14.1:b2d.shape.get_shape:arity": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
+  },
+  "defold-1.14.1:b2d.shape.get_shape:required-as-optional:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
   },
   "defold-1.14.1:b2d.shape.get_type:missing-declaration": {
     "verdict": "accepted",
@@ -3779,11 +4655,17 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.14.1:b2d.shape.get_world:manual": {
+  "defold-1.14.1:b2d.shape.get_world:arity": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
+  },
+  "defold-1.14.1:b2d.shape.get_world:required-as-optional:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
   },
   "defold-1.14.1:b2d.shape.is_sensor:missing-declaration": {
     "verdict": "accepted",
@@ -3811,9 +4693,15 @@
   },
   "defold-1.14.1:b2d.shape.ray_cast:manual": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index; luaL_checknumber at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index; luaL_checknumber at a non-literal index",
+    "reason": "luaL_checknumber at a non-literal index",
+    "extracted": "luaL_checknumber at a non-literal index",
     "declared": "3..5"
+  },
+  "defold-1.14.1:b2d.shape.ray_cast:too-loose:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "number",
+    "declared": "number|vector3"
   },
   "defold-1.14.1:b2d.shape.refilter:missing-declaration": {
     "verdict": "accepted",
@@ -3841,8 +4729,8 @@
   },
   "defold-1.14.1:b2d.shape.set_material:manual": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index; luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index; luaL_checkinteger at a non-literal index",
+    "reason": "luaL_checkinteger at a non-literal index",
+    "extracted": "luaL_checkinteger at a non-literal index",
     "declared": "2..3"
   },
   "defold-1.14.1:b2d.shape.set_restitution:missing-declaration": {
@@ -3859,9 +4747,15 @@
   },
   "defold-1.14.1:b2d.shape.set_shape:manual": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
+    "reason": "lua_toboolean at a non-literal index",
+    "extracted": "lua_toboolean at a non-literal index",
     "declared": "2..4"
+  },
+  "defold-1.14.1:b2d.shape.set_shape:too-loose:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "number",
+    "declared": "number|table"
   },
   "defold-1.14.1:b2d.shape.test_point:missing-declaration": {
     "verdict": "accepted",
@@ -3947,12 +4841,6 @@
     "extracted": "no kind check",
     "declared": "userdata"
   },
-  "defold-1.14.1:bullet3d.constraint.create_hinge2:manual": {
-    "verdict": "manual",
-    "reason": "axis vectors are read with CheckVector3 at a computed index; the declared three-argument shape matches",
-    "extracted": "CheckVector3 at a non-literal index; CheckVector3 at a non-literal index",
-    "declared": "3..3"
-  },
   "defold-1.14.1:bullet3d.constraint.create_hinge2:manual:1": {
     "verdict": "manual",
     "reason": "CheckCreateInput reads body_a through a shared helper; declared as a bullet3d collision object",
@@ -3988,12 +4876,6 @@
     "reason": "CheckCreateInput reads body_b through a shared helper; declared as a bullet3d collision object",
     "extracted": "no kind check",
     "declared": "userdata"
-  },
-  "defold-1.14.1:bullet3d.constraint.create_universal:manual": {
-    "verdict": "manual",
-    "reason": "axis vectors are read with CheckVector3 at a computed index; the declared three-argument shape matches",
-    "extracted": "CheckVector3 at a non-literal index; CheckVector3 at a non-literal index",
-    "declared": "3..3"
   },
   "defold-1.14.1:bullet3d.constraint.create_universal:manual:1": {
     "verdict": "manual",
@@ -4085,18 +4967,6 @@
     "extracted": "optional",
     "declared": "required"
   },
-  "defold-1.14.1:render.set_blend_equation_separate:manual": {
-    "verdict": "manual",
-    "reason": "luaL_checknumber at a non-literal index",
-    "extracted": "luaL_checknumber at a non-literal index",
-    "declared": "2..2"
-  },
-  "defold-1.14.1:render.set_blend_func_separate:manual": {
-    "verdict": "manual",
-    "reason": "luaL_checknumber at a non-literal index",
-    "extracted": "luaL_checknumber at a non-literal index",
-    "declared": "4..4"
-  },
   "defold-1.14.1:render.set_render_target:field-unread:2.face": {
     "verdict": "accepted",
     "reason": "the binding reads face with lua_getfield on the pushed options copy after the transient lua_next loop, a relative stack index the extraction does not resolve",
@@ -4121,11 +4991,17 @@
     "extracted": "read",
     "declared": "not declared"
   },
-  "defold-1.14.2:b2d.chain.from_shape:manual": {
+  "defold-1.14.2:b2d.chain.from_shape:arity": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
+  },
+  "defold-1.14.2:b2d.chain.from_shape:required-as-optional:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
   },
   "defold-1.14.2:b2d.fixture.set_shape:field-undeclared:3.shape": {
     "verdict": "accepted",
@@ -4139,65 +5015,101 @@
     "extracted": "2..2",
     "declared": "2..3"
   },
-  "defold-1.14.2:b2d.joint.create_prismatic:manual": {
+  "defold-1.14.2:b2d.shape.are_contact_events_enabled:arity": {
     "verdict": "manual",
-    "reason": "CheckVector3 at a non-literal index",
-    "extracted": "CheckVector3 at a non-literal index",
-    "declared": "2..3"
-  },
-  "defold-1.14.2:b2d.joint.create_wheel:manual": {
-    "verdict": "manual",
-    "reason": "CheckVector3 at a non-literal index",
-    "extracted": "CheckVector3 at a non-literal index",
-    "declared": "2..3"
-  },
-  "defold-1.14.2:b2d.shape.are_contact_events_enabled:manual": {
-    "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
   },
-  "defold-1.14.2:b2d.shape.are_hit_events_enabled:manual": {
+  "defold-1.14.2:b2d.shape.are_contact_events_enabled:required-as-optional:2": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
+  },
+  "defold-1.14.2:b2d.shape.are_hit_events_enabled:arity": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
   },
-  "defold-1.14.2:b2d.shape.are_pre_solve_events_enabled:manual": {
+  "defold-1.14.2:b2d.shape.are_hit_events_enabled:required-as-optional:2": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
+  },
+  "defold-1.14.2:b2d.shape.are_pre_solve_events_enabled:arity": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
   },
-  "defold-1.14.2:b2d.shape.are_sensor_events_enabled:manual": {
+  "defold-1.14.2:b2d.shape.are_pre_solve_events_enabled:required-as-optional:2": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
+  },
+  "defold-1.14.2:b2d.shape.are_sensor_events_enabled:arity": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
+  },
+  "defold-1.14.2:b2d.shape.are_sensor_events_enabled:required-as-optional:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
   },
   "defold-1.14.2:b2d.shape.enable_contact_events:manual": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
+    "reason": "lua_toboolean at a non-literal index",
+    "extracted": "lua_toboolean at a non-literal index",
     "declared": "2..3"
+  },
+  "defold-1.14.2:b2d.shape.enable_contact_events:too-loose:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "number",
+    "declared": "boolean|number"
   },
   "defold-1.14.2:b2d.shape.enable_hit_events:manual": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
+    "reason": "lua_toboolean at a non-literal index",
+    "extracted": "lua_toboolean at a non-literal index",
     "declared": "2..3"
+  },
+  "defold-1.14.2:b2d.shape.enable_hit_events:too-loose:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "number",
+    "declared": "boolean|number"
   },
   "defold-1.14.2:b2d.shape.enable_pre_solve_events:manual": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
+    "reason": "lua_toboolean at a non-literal index",
+    "extracted": "lua_toboolean at a non-literal index",
     "declared": "2..3"
+  },
+  "defold-1.14.2:b2d.shape.enable_pre_solve_events:too-loose:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "number",
+    "declared": "boolean|number"
   },
   "defold-1.14.2:b2d.shape.enable_sensor_events:manual": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
+    "reason": "lua_toboolean at a non-literal index",
+    "extracted": "lua_toboolean at a non-literal index",
     "declared": "2..3"
+  },
+  "defold-1.14.2:b2d.shape.enable_sensor_events:too-loose:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "number",
+    "declared": "boolean|number"
   },
   "defold-1.14.2:b2d.shape.get_aabb:missing-declaration": {
     "verdict": "accepted",
@@ -4205,29 +5117,53 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.14.2:b2d.shape.get_body:manual": {
+  "defold-1.14.2:b2d.shape.get_body:arity": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
   },
-  "defold-1.14.2:b2d.shape.get_closest_point:manual": {
+  "defold-1.14.2:b2d.shape.get_body:required-as-optional:2": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
+  },
+  "defold-1.14.2:b2d.shape.get_closest_point:arity": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "2..3"
   },
-  "defold-1.14.2:b2d.shape.get_contact_capacity:manual": {
+  "defold-1.14.2:b2d.shape.get_closest_point:too-loose:2": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "number",
+    "declared": "number|vector3"
+  },
+  "defold-1.14.2:b2d.shape.get_contact_capacity:arity": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
   },
-  "defold-1.14.2:b2d.shape.get_contact_data:manual": {
+  "defold-1.14.2:b2d.shape.get_contact_capacity:required-as-optional:2": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
+  },
+  "defold-1.14.2:b2d.shape.get_contact_data:arity": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
+  },
+  "defold-1.14.2:b2d.shape.get_contact_data:required-as-optional:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
   },
   "defold-1.14.2:b2d.shape.get_density:missing-declaration": {
     "verdict": "accepted",
@@ -4247,17 +5183,29 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.14.2:b2d.shape.get_mass_data:manual": {
+  "defold-1.14.2:b2d.shape.get_mass_data:arity": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
   },
-  "defold-1.14.2:b2d.shape.get_material:manual": {
+  "defold-1.14.2:b2d.shape.get_mass_data:required-as-optional:2": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
+  },
+  "defold-1.14.2:b2d.shape.get_material:arity": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
+  },
+  "defold-1.14.2:b2d.shape.get_material:required-as-optional:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
   },
   "defold-1.14.2:b2d.shape.get_restitution:missing-declaration": {
     "verdict": "accepted",
@@ -4265,23 +5213,41 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.14.2:b2d.shape.get_sensor_capacity:manual": {
+  "defold-1.14.2:b2d.shape.get_sensor_capacity:arity": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
   },
-  "defold-1.14.2:b2d.shape.get_sensor_overlaps:manual": {
+  "defold-1.14.2:b2d.shape.get_sensor_capacity:required-as-optional:2": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
+  },
+  "defold-1.14.2:b2d.shape.get_sensor_overlaps:arity": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
   },
-  "defold-1.14.2:b2d.shape.get_shape:manual": {
+  "defold-1.14.2:b2d.shape.get_sensor_overlaps:required-as-optional:2": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
+  },
+  "defold-1.14.2:b2d.shape.get_shape:arity": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
+  },
+  "defold-1.14.2:b2d.shape.get_shape:required-as-optional:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
   },
   "defold-1.14.2:b2d.shape.get_type:missing-declaration": {
     "verdict": "accepted",
@@ -4289,11 +5255,17 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.14.2:b2d.shape.get_world:manual": {
+  "defold-1.14.2:b2d.shape.get_world:arity": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "2..2",
     "declared": "1..2"
+  },
+  "defold-1.14.2:b2d.shape.get_world:required-as-optional:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "required",
+    "declared": "optional"
   },
   "defold-1.14.2:b2d.shape.is_sensor:missing-declaration": {
     "verdict": "accepted",
@@ -4321,9 +5293,15 @@
   },
   "defold-1.14.2:b2d.shape.ray_cast:manual": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index; luaL_checknumber at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index; luaL_checknumber at a non-literal index",
+    "reason": "luaL_checknumber at a non-literal index",
+    "extracted": "luaL_checknumber at a non-literal index",
     "declared": "3..5"
+  },
+  "defold-1.14.2:b2d.shape.ray_cast:too-loose:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "number",
+    "declared": "number|vector3"
   },
   "defold-1.14.2:b2d.shape.refilter:missing-declaration": {
     "verdict": "accepted",
@@ -4351,8 +5329,8 @@
   },
   "defold-1.14.2:b2d.shape.set_material:manual": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index; luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index; luaL_checkinteger at a non-literal index",
+    "reason": "luaL_checkinteger at a non-literal index",
+    "extracted": "luaL_checkinteger at a non-literal index",
     "declared": "2..3"
   },
   "defold-1.14.2:b2d.shape.set_restitution:missing-declaration": {
@@ -4369,9 +5347,15 @@
   },
   "defold-1.14.2:b2d.shape.set_shape:manual": {
     "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index; lua_toboolean at a non-literal index",
+    "reason": "lua_toboolean at a non-literal index",
+    "extracted": "lua_toboolean at a non-literal index",
     "declared": "2..4"
+  },
+  "defold-1.14.2:b2d.shape.set_shape:too-loose:2": {
+    "verdict": "manual",
+    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
+    "extracted": "number",
+    "declared": "number|table"
   },
   "defold-1.14.2:b2d.shape.test_point:missing-declaration": {
     "verdict": "accepted",
@@ -4457,12 +5441,6 @@
     "extracted": "no kind check",
     "declared": "userdata"
   },
-  "defold-1.14.2:bullet3d.constraint.create_hinge2:manual": {
-    "verdict": "manual",
-    "reason": "axis vectors are read with CheckVector3 at a computed index; the declared three-argument shape matches",
-    "extracted": "CheckVector3 at a non-literal index; CheckVector3 at a non-literal index",
-    "declared": "3..3"
-  },
   "defold-1.14.2:bullet3d.constraint.create_hinge2:manual:1": {
     "verdict": "manual",
     "reason": "CheckCreateInput reads body_a through a shared helper; declared as a bullet3d collision object",
@@ -4498,12 +5476,6 @@
     "reason": "CheckCreateInput reads body_b through a shared helper; declared as a bullet3d collision object",
     "extracted": "no kind check",
     "declared": "userdata"
-  },
-  "defold-1.14.2:bullet3d.constraint.create_universal:manual": {
-    "verdict": "manual",
-    "reason": "axis vectors are read with CheckVector3 at a computed index; the declared three-argument shape matches",
-    "extracted": "CheckVector3 at a non-literal index; CheckVector3 at a non-literal index",
-    "declared": "3..3"
   },
   "defold-1.14.2:bullet3d.constraint.create_universal:manual:1": {
     "verdict": "manual",
@@ -4594,18 +5566,6 @@
     "extracted": "string|url",
     "declared": "hash|string|url",
     "reason": "ResolveURL reads slot 1 for the cancel message and takes a hash; only the layer option resolves the component through GetComponentFromLua, which refuses one, so the call with a layer drops Hash through ENGINE_SLOT_RULES `model.cancel:param:url` and the hash stays on the call without one"
-  },
-  "defold-1.14.2:render.set_blend_equation_separate:manual": {
-    "verdict": "manual",
-    "reason": "luaL_checknumber at a non-literal index",
-    "extracted": "luaL_checknumber at a non-literal index",
-    "declared": "2..2"
-  },
-  "defold-1.14.2:render.set_blend_func_separate:manual": {
-    "verdict": "manual",
-    "reason": "luaL_checknumber at a non-literal index",
-    "extracted": "luaL_checknumber at a non-literal index",
-    "declared": "4..4"
   },
   "defold-1.14.2:render.set_render_target:field-unread:2.face": {
     "verdict": "accepted",
