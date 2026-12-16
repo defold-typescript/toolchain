@@ -484,6 +484,67 @@ describe("computed indices", () => {
             luaL_checknumber(L, index);
         }
     }
+    static Thing* ToThing(lua_State* L, int index)
+    {
+        return (Thing*)dmScript::ToUserType(L, index, TYPE_HASH_THING);
+    }
+    static Thing* CheckByBodyIndex(lua_State* L, int body_index, int shape_index_index)
+    {
+        Body* body = (Body*)dmScript::CheckUserType(L, body_index, TYPE_HASH_BODY, "Expected a body");
+        return GetThing(body, luaL_checkinteger(L, shape_index_index));
+    }
+    static Thing* CheckThing(lua_State* L, int index)
+    {
+        Thing* thing = ToThing(L, index);
+        if (thing)
+        {
+            if (!IsThingValid(thing))
+            {
+                luaL_error(L, "Invalid thing.");
+                return 0;
+            }
+            return thing;
+        }
+        return CheckByBodyIndex(L, index, index + 1);
+    }
+    static int ValueIndex(lua_State* L, int index)
+    {
+        return index + (ToThing(L, index) ? 1 : 2);
+    }
+    static int Probe_SetValue(lua_State* L)
+    {
+        CheckThing(L, 1);
+        luaL_checknumber(L, ValueIndex(L, 1));
+        return 0;
+    }
+    static int Probe_GetFlag(lua_State* L)
+    {
+        CheckThing(L, 1);
+        lua_pushboolean(L, 1);
+        return 1;
+    }
+    static int Probe_TwoProbes(lua_State* L)
+    {
+        if (ToThing(L, 1))
+        {
+            luaL_checknumber(L, 2);
+        }
+        if (ToThing(L, 3))
+        {
+            luaL_checkstring(L, 4);
+        }
+        return 0;
+    }
+    static int Probe_CheckedProbe(lua_State* L)
+    {
+        Thing* thing = ToThing(L, 1);
+        if (thing)
+        {
+            luaL_checknumber(L, 2);
+            return 0;
+        }
+        return luaL_error(L, "Expected a thing.");
+    }
     static int Probe_IndexPlusOne(lua_State* L)
     {
         ReadPair(L, 1);
@@ -605,6 +666,10 @@ describe("computed indices", () => {
         {"counter_helper_return", Probe_CounterHelperReturn},
         {"zero_offset", Probe_ZeroOffset},
         {"zero_pointer", Probe_ZeroPointer},
+        {"set_value", Probe_SetValue},
+        {"get_flag", Probe_GetFlag},
+        {"two_probes", Probe_TwoProbes},
+        {"checked_probe", Probe_CheckedProbe},
         {0, 0}
     };
     void ScriptProbeRegister(lua_State* L)
@@ -740,6 +805,53 @@ describe("computed indices", () => {
     expect(fn.slots).toEqual(requiredNumbers([1]));
   });
 
+  describe("userdata probes", () => {
+    test("set_value: a thing or a body and an index, then the value after either", () => {
+      const fn = probe("set_value");
+      expect(fn.manual).toEqual([]);
+      expect(fn.minArgs).toBe(2);
+      expect(fn.maxArgs).toBe(3);
+      expect(fn.slots).toEqual([
+        expect.objectContaining({ index: 1, kinds: ["userdata"], optional: false }),
+        expect.objectContaining({ index: 2, kinds: ["number"], optional: false }),
+        expect.objectContaining({ index: 3, kinds: ["number"], optional: true }),
+      ]);
+    });
+
+    test("get_flag: the body form's index is an optional second argument", () => {
+      const fn = probe("get_flag");
+      expect(fn.manual).toEqual([]);
+      expect(fn.minArgs).toBe(1);
+      expect(fn.maxArgs).toBe(2);
+      expect(slot(fn, 2)).toMatchObject({ kinds: ["number"], optional: true });
+      expect(fn.returns.count).toBe(1);
+    });
+
+    test("two_probes: probes of two arguments read nothing behind either", () => {
+      const fn = probe("two_probes");
+      expect(fn.manual).toContain("userdata probe of more than one argument");
+      expect(slot(fn, 2)?.kinds ?? []).toEqual([]);
+      expect(slot(fn, 4)?.kinds ?? []).toEqual([]);
+    });
+
+    test("checked_probe: a probe whose failure raises is a check, read as it is today", () => {
+      expect(probe("checked_probe")).toEqual({
+        namespace: "probe",
+        name: "checked_probe",
+        cFunction: "Probe_CheckedProbe",
+        file: "probe_script.cpp",
+        minArgs: 2,
+        maxArgs: 2,
+        slots: [
+          { index: 1, kinds: [], optional: false, fields: [], manual: "no read of this slot" },
+          { index: 2, kinds: ["number"], optional: false, fields: [] },
+        ],
+        returns: { count: 0, kinds: [] },
+        manual: [],
+      });
+    });
+  });
+
   describe("helper lookup", () => {
     const files: Record<string, string> = {
       "probe/probe_script.cpp": `static int Probe_HelperElsewhere(lua_State* L)
@@ -843,6 +955,29 @@ describe("computed indices", () => {
       const fn = current("bullet3d.constraint", "create_hinge2");
       expect(fn.manual).toEqual([]);
       expect(slot(fn, 3)?.fields).toEqual(expect.arrayContaining(["anchor", "axis1", "axis2"]));
+    });
+
+    test("b2d.shape.ray_cast takes a shape handle or a body and a shape index", () => {
+      const fn = current("b2d.shape", "ray_cast");
+      expect(fn.manual).toEqual([]);
+      expect(fn.minArgs).toBe(3);
+      expect(fn.maxArgs).toBe(5);
+      expect(slot(fn, 2)?.kinds).toEqual(expect.arrayContaining(["number", "vector3"]));
+    });
+
+    test("b2d.chain.from_shape takes a shape handle or a body and a shape index", () => {
+      const fn = current("b2d.chain", "from_shape");
+      expect(fn.manual).toEqual([]);
+      expect(fn.minArgs).toBe(1);
+      expect(fn.maxArgs).toBe(2);
+    });
+
+    test("bullet3d.rigid_body.is_valid: a probe that guards no read keeps its unchecked slot", () => {
+      const fn = current("bullet3d.rigid_body", "is_valid");
+      expect(fn.manual).toEqual([]);
+      expect(fn.slots).toEqual([
+        expect.objectContaining({ index: 1, kinds: ["userdata"], unchecked: true }),
+      ]);
     });
   });
 });

@@ -35,8 +35,8 @@ export interface BindingSlot {
   // Omittable, but an explicit nil raises: `f(a)` runs where `f(a, nil)` does not.
   readonly nilRaises?: true;
   // Omittable, and an explicit nil raises only for some values of the argument
-  // at this 1-based index, because the binding returns before it reads this
-  // slot for the others.
+  // at this 1-based index, because for the others the binding returns before
+  // it reads this slot, or reads it in a calling form that ignores nil there.
   readonly nilKeyedBy?: number;
 }
 
@@ -1185,12 +1185,23 @@ function intLiteral(tokens: readonly Token[]): number | undefined {
   return negated ? -Number(digits) : Number(digits);
 }
 
-// Where an index expression looks up the helpers it calls, and how deep the
-// function it sits in was followed.
+// What one reading of a binding takes a userdata probe to answer: the argument
+// at `slot` is, or is not, the userdata the probe looks for.
+interface ProbeFact {
+  readonly slot: number;
+  readonly yes: boolean;
+}
+
+// Where an index expression looks up the helpers it calls, how deep the
+// function it sits in was followed, the probe answer its reading assumes, and
+// where it notes each probed slot whose `probe(...) ? a : b` it could not
+// evaluate for want of an answer.
 interface IndexContext {
   readonly index: Index;
   readonly file: string;
   readonly depth: number;
+  readonly answer?: ProbeFact;
+  readonly probed?: Set<number>;
 }
 
 function isLuaState(arg: readonly Token[] | undefined): boolean {
@@ -1202,13 +1213,17 @@ function isLuaState(arg: readonly Token[] | undefined): boolean {
 // integer literal, a name `env` binds, a parenthesized expression, a chain of
 // `+` and `-` over those, `AbsIndex(L, x)` and `lua_absindex(L, x)` (which yield
 // `x`), and, given `ctx`, a call to a helper in the caller's file or directory
-// whose returns all name one slot (see `helperIndex`). `*`, `/`, `%`, shifts, casts and ternaries do not
-// evaluate.
+// whose returns all name one slot (see `helperIndex`). A ternary on a userdata
+// probe, as in `ToShapeId(L, index) ? 1 : 2`, evaluates to the arm the
+// reading's answer for that slot picks (see `probeArm`). `*`, `/`, `%`, shifts,
+// casts and other ternaries do not evaluate.
 function indexValue(
   tokens: readonly Token[],
   env: Env,
   ctx?: IndexContext,
 ): number | null | undefined {
+  const question = topLevelIndex(tokens, "?");
+  if (question !== -1) return ctx ? probeArm(tokens, question, env, ctx) : undefined;
   const terms = additiveTerms(tokens);
   if (terms === undefined) return undefined;
   let sum: number | null = 0;
@@ -1280,6 +1295,78 @@ function slotOf(tokens: readonly Token[], env: Env, ctx?: IndexContext): number 
   return typeof value === "number" && value <= 0 ? null : value;
 }
 
+const userdataProbeCache = new WeakMap<CFunction, boolean>();
+
+// A function such as `ToShapeId(L, index)`, which returns the userdata of one
+// type at a stack index and null for any other argument: it takes the Lua state
+// and an index, and its only call on the state is `ToUserType(L, index, ...)`.
+// The vmath, hash and URL readers (`ToVector3`, `ToURL`, `IsHash`) share that
+// shape and keep the reading their entries in the kind tables give them.
+function isUserdataProbe(fn: CFunction): boolean {
+  const known = userdataProbeCache.get(fn);
+  if (known !== undefined) return known;
+  const calls = eventsOf(fn).flatMap((event) =>
+    event.type === "call" && isLuaState(event.call.args[0]) ? [event.call] : [],
+  );
+  const only = calls.length === 1 ? calls[0] : undefined;
+  const probe =
+    fn.takesLuaState &&
+    fn.params.length === 2 &&
+    !CHECK_KINDS.has(fn.name) &&
+    !IS_GUARDS.has(fn.name) &&
+    !NIL_GUARDS.has(fn.name) &&
+    only !== undefined &&
+    baseName(only.callee) === "ToUserType" &&
+    tokensText(only.args[1] ?? []) === fn.params[1];
+  userdataProbeCache.set(fn, probe);
+  return probe;
+}
+
+// Whether a call to `name` from `file` resolves only to userdata probes.
+function namesUserdataProbe(name: string, file: string, index: Index): boolean {
+  const named = index.functionsNamed(name, file).filter((f) => f.takesLuaState);
+  return named.length > 0 && named.every(isUserdataProbe);
+}
+
+// The argument a userdata probe call tests: 1 for `ToShapeId(L, index)` with
+// `index` bound to 1.
+function probedSlot(tokens: readonly Token[], env: Env, ctx: IndexContext): number | undefined {
+  const call = guardedCall({ tokens: tokens as Token[], positive: true });
+  if (call?.args.length !== 2 || !isLuaState(call.args[0])) return undefined;
+  if (!namesUserdataProbe(call.name, ctx.file, ctx.index)) return undefined;
+  const slot = slotOf(call.args[1] ?? [], env, ctx);
+  return typeof slot === "number" ? slot : undefined;
+}
+
+// `probe(L, i) ? a : b`, possibly negated, evaluated as the arm the reading's
+// answer for the probed slot picks. With no answer for that slot it does not
+// evaluate; when an arm names an argument slot, the probed slot is noted so the
+// binding is read once per answer. A pointer such as `shape ? Verify(shape) :
+// 0` names none.
+function probeArm(
+  tokens: readonly Token[],
+  question: number,
+  env: Env,
+  ctx: IndexContext,
+): number | null | undefined {
+  const atoms = atomsOf({ condition: tokens.slice(0, question), positive: true });
+  const atom = atoms.length === 1 ? atoms[0] : undefined;
+  const slot = atom ? probedSlot(atom.tokens, env, ctx) : undefined;
+  if (atom === undefined || slot === undefined) return undefined;
+  const colon = matchingColon(tokens, question);
+  const arm = (yes: boolean) =>
+    yes === atom.positive ? tokens.slice(question + 1, colon) : tokens.slice(colon + 1);
+  if (ctx.answer?.slot === slot) return indexValue(arm(ctx.answer.yes), env, ctx);
+  if (ctx.answer === undefined && ctx.probed) {
+    const names = [true, false].some((yes) => {
+      const value = slotOf(arm(yes), env, { ...ctx, answer: { slot, yes } });
+      return typeof value === "number";
+    });
+    if (names) ctx.probed.add(slot);
+  }
+  return undefined;
+}
+
 // What a call to a helper evaluates to as a stack index: the slot every return
 // but `return 0;` and an error return evaluates to, with its parameters bound to
 // the call's arguments. When each `return 0;` sits under a nil probe of that
@@ -1291,7 +1378,14 @@ interface HelperIndex {
   readonly zero?: Partial<SlotRead>;
 }
 
-const helperIndexCache = new WeakMap<CFunction, Map<string, HelperIndex | undefined>>();
+// A helper's evaluation for one binding of its parameters, with the probed
+// slots it noted, which a later caller's reading needs as much as the first.
+interface HelperIndexEntry {
+  readonly result: HelperIndex | undefined;
+  readonly probed: readonly number[];
+}
+
+const helperIndexCache = new WeakMap<CFunction, Map<string, HelperIndexEntry>>();
 
 // Only a helper defined in the caller's file or directory evaluates: the
 // caller's own definition may sit in a header, which is never read, and a
@@ -1311,17 +1405,30 @@ function helperIndex(
     const value = i === 0 ? undefined : parameterIndex(indexValue(args[i] ?? [], env, ctx));
     if (value !== undefined) bound.set(param, value);
   });
-  const key = `${ctx.depth}|${[...bound].join(";")}`;
+  const answer = ctx.answer ? `${ctx.answer.slot}=${ctx.answer.yes}` : "";
+  const key = `${ctx.depth}|${[...bound].join(";")}|${answer}`;
   let cache = helperIndexCache.get(helper);
   if (!cache) {
     cache = new Map();
     helperIndexCache.set(helper, cache);
   }
-  if (cache.has(key)) return cache.get(key);
+  const known = cache.get(key);
+  if (known) {
+    for (const slot of known.probed) ctx.probed?.add(slot);
+    return known.result;
+  }
   // A helper whose return calls itself evaluates to nothing.
-  cache.set(key, undefined);
-  const inner: IndexContext = { index: ctx.index, file: helper.file, depth: ctx.depth + 1 };
+  cache.set(key, { result: undefined, probed: [] });
+  const probed = new Set<number>();
+  const inner: IndexContext = {
+    index: ctx.index,
+    file: helper.file,
+    depth: ctx.depth + 1,
+    ...(ctx.answer ? { answer: ctx.answer } : {}),
+    probed,
+  };
   const scope: Env = new Map([...bound, ...indexLocalsOf(helper, bound, inner).locals]);
+  const aliases = probeAliasesFor(helper, ctx.index);
   let value: number | null | undefined;
   let agrees = true;
   const zeroGuards: (readonly Guard[])[] = [];
@@ -1331,7 +1438,7 @@ function helperIndex(
       zeroGuards.push(event.guards);
       continue;
     }
-    const returned = slotOf(event.value, scope, inner);
+    const returned = slotOf(expandAliases(event.value, aliases), scope, inner);
     if (returned === undefined || (value !== undefined && returned !== value)) {
       agrees = false;
       break;
@@ -1340,7 +1447,8 @@ function helperIndex(
   }
   const zero = typeof value === "number" ? zeroFacts(zeroGuards, value, scope) : undefined;
   const result = agrees && value !== undefined ? { value, ...(zero ? { zero } : {}) } : undefined;
-  cache.set(key, result);
+  cache.set(key, { result, probed: [...probed] });
+  for (const slot of probed) ctx.probed?.add(slot);
   return result;
 }
 
@@ -1467,6 +1575,52 @@ interface Analysis {
   errorMinArgs: number;
   // Slots whose explicit nil leads to an error call.
   readonly nilRaising: Set<number>;
+  readonly probes: ProbeReading;
+}
+
+// How one reading of a binding treats its userdata probes. The `survey` reads
+// it with no probe answered, noting each probed slot whose answer guards a read
+// or picks an index (`steering`), and each answer, keyed `<slot>:<yes>`, on
+// which the function holding the probe always raises (`raising`). An `answer`
+// reading runs only what one probe's answer lets run, and a `blind` one reads
+// nothing behind a probe of any slot in `slots`.
+type ProbeReading =
+  | { readonly kind: "survey"; readonly steering: Set<number>; readonly raising: Set<string> }
+  | { readonly kind: "answer"; readonly answer: ProbeFact }
+  | { readonly kind: "blind"; readonly slots: ReadonlySet<number> };
+
+// The answer each conjunct the guards require gives a userdata probe, or
+// `undefined` for a conjunct that is no probe of a known slot.
+function probeAtomsOf(
+  guards: readonly Guard[],
+  env: Env,
+  ctx: IndexContext,
+): (ProbeFact | undefined)[] {
+  return guards.flatMap((guard) =>
+    guard.switch
+      ? [undefined]
+      : atomsOf(guard).map((atom) => {
+          const slot = probedSlot(atom.tokens, env, ctx);
+          return slot === undefined ? undefined : { slot, yes: atom.positive };
+        }),
+  );
+}
+
+// Notes the answer on which an error raised under `atoms` ends the function
+// whatever else holds: each conjunct is a probe of one slot wanting one answer,
+// and no plain return the walk passed first runs under that answer.
+function noteRaise(
+  atoms: readonly (ProbeFact | undefined)[],
+  exits: readonly (readonly (ProbeFact | undefined)[])[],
+  raising: Set<string>,
+): void {
+  const first = atoms[0];
+  if (!first) return;
+  if (!atoms.every((atom) => atom?.slot === first.slot && atom.yes === first.yes)) return;
+  const contradicts = (atom: ProbeFact | undefined) =>
+    atom?.slot === first.slot && atom.yes !== first.yes;
+  if (exits.some((exit) => !exit.some(contradicts))) return;
+  raising.add(`${first.slot}:${first.yes}`);
 }
 
 // A conjunct of a guard condition with its polarity applied.
@@ -1827,8 +1981,11 @@ function indexLocalsOf(fn: CFunction, env: Env, ctx: IndexContext): IndexLocals 
   const locals = new Map<string, number>();
   const zero = new Map<string, Partial<SlotRead>>();
   const scope = new Map(env);
-  for (const { name, value } of assignments) {
+  const aliases = probeAliasesFor(fn, ctx.index);
+  for (const assignment of assignments) {
+    const { name } = assignment;
     if (writes.get(name) !== 1 || env.has(name)) continue;
+    const value = expandAliases(assignment.value, aliases);
     const slot = slotOf(value, scope, ctx);
     if (typeof slot !== "number") continue;
     locals.set(name, slot);
@@ -1861,32 +2018,66 @@ function fieldNames(
   return whenTrue && whenFalse ? union([...whenTrue, ...whenFalse]) : undefined;
 }
 
-// Locals holding a probe's answer, as in `bool has_options = lua_istable(L, 2);`,
-// mapped to the probe call so a later `if (has_options)` guards like the probe.
-function probeAliasesOf(body: readonly Token[]): Map<string, Token[]> {
+// Locals holding a probe's answer, as in `bool has_options = lua_istable(L, 2);`
+// or `b2ShapeId* shape = ToShapeId(L, index);`, mapped to the probe call so a
+// later `if (has_options)` guards like the probe. `userdataProbe` says whether a
+// callee is a userdata probe of the function's file.
+function probeAliasesOf(
+  body: readonly Token[],
+  userdataProbe: (name: string) => boolean,
+): Map<string, Token[]> {
   const aliases = new Map<string, Token[]>();
   for (let i = 1; i < body.length - 3; i++) {
     const name = body[i - 1] as Token;
-    const callee = body[i + 1] as Token;
-    if (name.kind !== "ident" || body[i]?.text !== "=" || body[i + 2]?.text !== "(") continue;
-    if (!IS_GUARDS.has(callee.text) && !NIL_GUARDS.has(callee.text)) continue;
-    const close = matchClose(body as Token[], i + 2);
+    if (name.kind !== "ident" || body[i]?.text !== "=") continue;
+    let callee = i + 1;
+    while (body[callee]?.kind === "ident" && body[callee + 1]?.text === "::") callee += 2;
+    const text = body[callee]?.text ?? "";
+    if (body[callee]?.kind !== "ident" || body[callee + 1]?.text !== "(") continue;
+    if (!IS_GUARDS.has(text) && !NIL_GUARDS.has(text) && !userdataProbe(text)) continue;
+    const close = matchClose(body as Token[], callee + 1);
     if (body[close + 1]?.text !== ";") continue;
     aliases.set(name.text, body.slice(i + 1, close + 1));
   }
   return aliases;
 }
 
-function expandProbeAliases(guards: readonly Guard[], aliases: ReadonlyMap<string, Token[]>) {
-  if (aliases.size === 0) return guards;
-  return guards.map((guard) => ({
-    ...guard,
-    condition: guard.condition.flatMap((t) =>
-      t.kind === "ident" && aliases.has(t.text) ? (aliases.get(t.text) as Token[]) : [t],
-    ),
-  }));
+const probeAliasCache = new WeakMap<CFunction, Map<string, Token[]>>();
+
+// `probeAliasesOf` for a function's body, counting its file's userdata probes.
+function probeAliasesFor(fn: CFunction, index: Index): ReadonlyMap<string, Token[]> {
+  let aliases = probeAliasCache.get(fn);
+  if (!aliases) {
+    aliases = probeAliasesOf(fn.body, (name) => namesUserdataProbe(name, fn.file, index));
+    probeAliasCache.set(fn, aliases);
+  }
+  return aliases;
 }
 
+function expandAliases(tokens: Token[], aliases: ReadonlyMap<string, Token[]>): Token[] {
+  if (aliases.size === 0) return tokens;
+  return tokens.flatMap((t) =>
+    t.kind === "ident" && aliases.has(t.text) ? (aliases.get(t.text) as Token[]) : [t],
+  );
+}
+
+function expandProbeAliases(guards: readonly Guard[], aliases: ReadonlyMap<string, Token[]>) {
+  if (aliases.size === 0) return guards;
+  return guards.map((guard) => ({ ...guard, condition: expandAliases(guard.condition, aliases) }));
+}
+
+// Records the argument reads of a function, following the helpers it calls,
+// along the reading `analysis.probes` names. A binding such as
+// `b2d.shape.set_friction` takes a shape handle or a body and a shape index:
+// `CheckShape(L, 1)` reads the second form only when the userdata probe
+// `ToShapeId(L, 1)` answers no, and the value after either sits at
+// `1 + (ToShapeId(L, 1) ? 1 : 2)`. The survey reading notes such a probe, and
+// `readBinding` then reads the binding once per answer and merges the two. Each
+// reading drops the events whose probe guards want the other answer, and the
+// evaluator takes the matching arm of the probe's ternary. A probe whose
+// failing answer always raises is a check and splits nothing. Probes of more
+// than one argument would need a reading per combination, so such a binding is
+// read once, with nothing behind any of them.
 function analyzeSlots(
   fn: CFunction,
   index: Index,
@@ -1904,8 +2095,18 @@ function analyzeSlots(
   // Helper parameters holding a slot a helper returned as 0 for an absent or nil
   // argument, with what a read through them says about that slot.
   outerZero: ReadonlyMap<string, Partial<SlotRead>> = new Map(),
+  // The userdata probe answers the caller's guards on this call require,
+  // resolved where those guards were written.
+  outerProbes: readonly ProbeFact[] = [],
 ): void {
-  const ctx: IndexContext = { index, file: fn.file, depth };
+  const reading = analysis.probes;
+  const ctx: IndexContext = {
+    index,
+    file: fn.file,
+    depth,
+    ...(reading.kind === "answer" ? { answer: reading.answer } : {}),
+    ...(reading.kind === "survey" ? { probed: reading.steering } : {}),
+  };
   // The names an event's indices see: the outer bindings, the counters of the
   // literal-bound loops it runs in, and the index locals computed from those,
   // so `int slot = 1 + i;` names one slot per iteration. Kept per set of
@@ -1931,7 +2132,7 @@ function analyzeSlots(
     return scope;
   };
   const aliases = new Set([...outerAliases, ...topAliasesOf(fn.body)]);
-  const probeAliases = probeAliasesOf(fn.body);
+  const probeAliases = probeAliasesFor(fn, index);
   const positions = new Map(fn.body.map((token, i) => [token, i]));
   // The argument slot `lua_pushvalue(L, n)` copied, and how many values sit
   // above that copy since: `-(copyDepth + 1)` names it until it is popped.
@@ -1940,11 +2141,28 @@ function analyzeSlots(
   // An unrolled loop repeats the reads in its body; a non-literal one is
   // reported once, keyed by the token that opens its index.
   const reported = new Set<Token>();
+  // The probe answers each plain return the survey has passed requires.
+  const exits: (ProbeFact | undefined)[][] = [];
   for (const event of eventsOf(fn, true)) {
-    if (event.type !== "call") continue;
+    if (event.type !== "call") {
+      if (reading.kind === "survey" && !isErrorReturn(event.value)) {
+        const { env } = scopeOf(event.counters);
+        exits.push(probeAtomsOf(expandProbeAliases(event.guards, probeAliases), env, ctx));
+      }
+      continue;
+    }
     const { env, zero } = scopeOf(event.counters);
     const { callee, args } = event.call;
     const guards = expandProbeAliases([...outerGuards, ...event.call.guards], probeAliases);
+    const ownProbes = probeAtomsOf(guards.slice(outerGuards.length), env, ctx);
+    const probes = [...outerProbes, ...ownProbes.filter((atom) => atom !== undefined)];
+    if (
+      reading.kind === "answer" &&
+      probes.some((p) => p.slot === reading.answer.slot && p.yes !== reading.answer.yes)
+    ) {
+      continue;
+    }
+    if (reading.kind === "blind" && probes.some((p) => reading.slots.has(p.slot))) continue;
     const name = baseName(callee);
     const exact = depth === 0 ? exactCounts(guards, aliases) : undefined;
     if (exact !== undefined) analysis.arities.add(exact);
@@ -1975,6 +2193,7 @@ function analyzeSlots(
     }
     const record = (kinds: readonly LuaKind[], extra: Partial<SlotRead> = {}) => {
       if (typeof slot !== "number") return;
+      if (reading.kind === "survey") for (const p of probes) reading.steering.add(p.slot);
       const given: Partial<SlotRead> = { ...through, ...extra };
       const facts = guardFacts(slot, guards, env, aliases);
       // A read behind a positive type probe of its own slot runs only when the
@@ -2002,6 +2221,7 @@ function analyzeSlots(
       }
     };
     if (ERROR_CALLS.has(name)) {
+      if (reading.kind === "survey") noteRaise(ownProbes, exits, reading.raising);
       recordErrorGuard(guards, env, aliases, analysis);
       continue;
     }
@@ -2097,6 +2317,7 @@ function analyzeSlots(
       indexless,
       helperNames,
       helperZero,
+      probes,
     );
   }
 }
@@ -2558,6 +2779,70 @@ function analyzeFunction(
     fn = next;
     next = forwardedTarget(fn, index);
   }
+  const returns = analyzeReturns(fn, index);
+  const instanceChecks = [...instanceChecksOf(fn, index, 0, new Set([fn]))].sort();
+  const binding = (reading: SlotReading): BindingFunction => ({
+    namespace,
+    name,
+    cFunction: bound.name,
+    file: bound.file,
+    minArgs: reading.minArgs,
+    maxArgs: reading.maxArgs,
+    ...(reading.arities ? { arities: reading.arities } : {}),
+    slots: reading.slots,
+    returns,
+    manual: reading.manual,
+    ...(instanceChecks.length > 0 ? { instanceChecks } : {}),
+  });
+  const survey = {
+    kind: "survey" as const,
+    steering: new Set<number>(),
+    raising: new Set<string>(),
+  };
+  const surveyed = readSlots(fn, index, survey);
+  const forks = [...survey.steering]
+    .filter((slot) => !survey.raising.has(`${slot}:true`) && !survey.raising.has(`${slot}:false`))
+    .sort((a, b) => a - b);
+  const [slot] = forks;
+  if (slot === undefined) return binding(surveyed);
+  if (forks.length > 1) {
+    return binding(readSlots(fn, index, { kind: "blind", slots: new Set(forks) }));
+  }
+  const form = (yes: boolean) =>
+    binding(readSlots(fn, index, { kind: "answer", answer: { slot, yes } }));
+  return mergeForms(form(true), form(false), slot);
+}
+
+// How a nil passed last at `index` fares in one calling form: ignored where the
+// form reads nothing there or may omit the argument without raising on nil,
+// raised on otherwise, and unknown where its read is manual or itself keyed.
+function nilHandlingOf(fn: BindingFunction, index: number): "accepts" | "raises" | undefined {
+  const slot = fn.slots.find((candidate) => candidate.index === index);
+  if (slot === undefined) return "accepts";
+  if (slot.manual !== undefined || slot.nilKeyedBy !== undefined) return undefined;
+  return slot.optional && slot.nilRaises !== true ? "accepts" : "raises";
+}
+
+// The two calling forms a userdata probe of `probed` splits a binding into,
+// merged as `mergeBindings` merges variants. A slot whose nil one form ignores
+// and the other raises on is keyed by the probed argument: `get_body(shape,
+// nil)` runs where `get_body(body, nil)` raises.
+function mergeForms(yes: BindingFunction, no: BindingFunction, probed: number): BindingFunction {
+  const merged = mergeBindingPair(yes, no);
+  const slots = merged.slots.map((slot): BindingSlot => {
+    const whenYes = nilHandlingOf(yes, slot.index);
+    const whenNo = nilHandlingOf(no, slot.index);
+    if (whenYes === undefined || whenNo === undefined || whenYes === whenNo) return slot;
+    const { nilRaises: _, ...rest } = slot;
+    return { ...rest, nilKeyedBy: probed };
+  });
+  return { ...merged, slots };
+}
+
+// The argument side of one reading of a binding.
+type SlotReading = Pick<BindingFunction, "minArgs" | "maxArgs" | "arities" | "slots" | "manual">;
+
+function readSlots(fn: CFunction, index: Index, probes: ProbeReading): SlotReading {
   const analysis: Analysis = {
     reads: [],
     variadic: [],
@@ -2566,9 +2851,14 @@ function analyzeFunction(
     nilRejected: new Set(),
     errorMinArgs: 0,
     nilRaising: new Set(),
+    probes,
   };
   const env = new Map<string, number>();
   analyzeSlots(fn, index, env, [], 0, analysis, new Set());
+  if (probes.kind === "answer" && probes.answer.yes) {
+    analysis.reads.push({ slot: probes.answer.slot, kinds: ["userdata"], optional: false });
+  }
+  if (probes.kind === "blind") analysis.variadic.push("userdata probe of more than one argument");
 
   const bySlot = new Map<number, SlotRead[]>();
   for (const read of analysis.reads) push(bySlot, read.slot, read);
@@ -2640,20 +2930,12 @@ function analyzeFunction(
   const minArgs = arities
     ? Math.max(arities[0] as number, analysis.errorMinArgs)
     : Math.max(0, ...required);
-  const manual = [...analysis.variadic];
-  const instanceChecks = [...instanceChecksOf(fn, index, 0, new Set([fn]))].sort();
   return {
-    namespace,
-    name,
-    cFunction: bound.name,
-    file: bound.file,
     minArgs,
     maxArgs: analysis.variadic.length > 0 ? "variadic" : Math.max(maxSlot, minArgs),
     ...(arities ? { arities } : {}),
     slots,
-    returns: analyzeReturns(fn, index),
-    manual,
-    ...(instanceChecks.length > 0 ? { instanceChecks } : {}),
+    manual: [...analysis.variadic],
   };
 }
 
@@ -3085,6 +3367,25 @@ function mergeReturns(a: BindingReturns, b: BindingReturns): BindingReturns {
   return { count: a.count, kinds, ...(manual.length > 0 ? { manual } : {}) };
 }
 
+// What either of two variants of one binding accepts: two sources binding the
+// same Lua name, or the two calling forms a userdata probe splits a binding
+// into (see `analyzeSlots`).
+function mergeBindingPair(prior: BindingFunction, fn: BindingFunction): BindingFunction {
+  const length = Math.max(prior.slots.length, fn.slots.length);
+  const slots = Array.from({ length }, (_, i) => mergeSlot(prior.slots[i], fn.slots[i]));
+  return {
+    ...prior,
+    minArgs: Math.min(prior.minArgs, fn.minArgs),
+    maxArgs:
+      prior.maxArgs === "variadic" || fn.maxArgs === "variadic"
+        ? "variadic"
+        : Math.max(prior.maxArgs, fn.maxArgs),
+    slots,
+    returns: mergeReturns(prior.returns, fn.returns),
+    manual: union([...prior.manual, ...fn.manual]),
+  };
+}
+
 // The Box2D v2 and v3 sources, and platform variants such as `http.request`,
 // bind one Lua name more than once. A declaration serves every variant, so it
 // is compared against what any of them accepts.
@@ -3093,23 +3394,7 @@ export function mergeBindings(functions: readonly BindingFunction[]): BindingFun
   for (const fn of functions) {
     const key = `${fn.namespace}.${fn.name}`;
     const prior = merged.get(key);
-    if (!prior) {
-      merged.set(key, fn);
-      continue;
-    }
-    const length = Math.max(prior.slots.length, fn.slots.length);
-    const slots = Array.from({ length }, (_, i) => mergeSlot(prior.slots[i], fn.slots[i]));
-    merged.set(key, {
-      ...prior,
-      minArgs: Math.min(prior.minArgs, fn.minArgs),
-      maxArgs:
-        prior.maxArgs === "variadic" || fn.maxArgs === "variadic"
-          ? "variadic"
-          : Math.max(prior.maxArgs, fn.maxArgs),
-      slots,
-      returns: mergeReturns(prior.returns, fn.returns),
-      manual: union([...prior.manual, ...fn.manual]),
-    });
+    merged.set(key, prior ? mergeBindingPair(prior, fn) : fn);
   }
   return [...merged.values()];
 }
