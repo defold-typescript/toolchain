@@ -3355,6 +3355,7 @@ from:
 | ⚠️ **1-based** | `b2d.body.create_shape` | `index` field of the returned `result` |
 | ⚠️ **1-based** | `b2d.body.destroy_shape` | `shape_index` |
 | ⚠️ **1-based** | `b2d.shape.are_contact_events_enabled`, `b2d.shape.are_hit_events_enabled`, `b2d.shape.are_pre_solve_events_enabled`, `b2d.shape.are_sensor_events_enabled`, `b2d.shape.enable_contact_events`, `b2d.shape.enable_hit_events`, `b2d.shape.enable_pre_solve_events`, `b2d.shape.enable_sensor_events`, `b2d.shape.get_body`, `b2d.shape.get_closest_point`, `b2d.shape.get_contact_capacity`, `b2d.shape.get_contact_data`, `b2d.shape.get_mass_data`, `b2d.shape.get_material`, `b2d.shape.get_sensor_capacity`, `b2d.shape.get_sensor_overlaps`, `b2d.shape.get_shape`, `b2d.shape.get_world`, `b2d.shape.is_valid`, `b2d.shape.ray_cast`, `b2d.shape.set_material`, `b2d.shape.set_shape` | `shape_index` |
+| ⚠️ **1-based** | `b2d.chain.from_shape` | `shape_index` |
 | ⚠️ **1-based** | `bullet3d.constraint.enable_spring`, `bullet3d.constraint.get_6dof_angle`, `bullet3d.constraint.get_6dof_axis`, `bullet3d.constraint.get_6dof_motor`, `bullet3d.constraint.get_6dof_position`, `bullet3d.constraint.get_limit`, `bullet3d.constraint.is_limited`, `bullet3d.constraint.set_6dof_motor`, `bullet3d.constraint.set_limit`, `bullet3d.constraint.set_spring_damping`, `bullet3d.constraint.set_spring_equilibrium_point`, `bullet3d.constraint.set_spring_stiffness` | `axis` |
 | ⚠️ **1-based** | `bullet3d.collision_object.get_shape` | `shape_index` |
 | ⚠️ **1-based** | `bullet3d.shape.get_index` | returned `shape_index` |
@@ -18368,6 +18369,7 @@ guide does not assert those values; consult your own template's `tsconfig.json`.
 
 - function destroy(chain: Opaque<"b2Chain">): void; [since 1.13.0]
 - function from_shape(shape_id: Opaque<"b2Shape">): Opaque<"b2Chain"> | undefined; [since 1.13.0]
+- function from_shape(body: Opaque<"b2Body">, shape_index: number): Opaque<"b2Chain"> | undefined; [since 1.13.0]
 - function get_friction(chain: Opaque<"b2Chain">): number; [since 1.13.0]
 - function get_geometry(chain: Opaque<"b2Chain">): b2d.ChainGeometry; [since 1.13.0]
 - function get_material(chain: Opaque<"b2Chain">): number; [since 1.13.0]

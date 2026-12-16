@@ -1809,7 +1809,7 @@
     "verdict": "manual",
     "reason": "luaL_checkinteger at a non-literal index",
     "extracted": "luaL_checkinteger at a non-literal index",
-    "declared": "1..1"
+    "declared": "1..2"
   },
   "defold-1.13.0:b2d.fixture.set_shape:field-undeclared:3.shape": {
     "verdict": "accepted",
@@ -2199,7 +2199,7 @@
     "verdict": "manual",
     "reason": "luaL_checkinteger at a non-literal index",
     "extracted": "luaL_checkinteger at a non-literal index",
-    "declared": "1..1"
+    "declared": "1..2"
   },
   "defold-1.13.1:b2d.fixture.set_shape:field-undeclared:3.shape": {
     "verdict": "accepted",
@@ -2589,7 +2589,7 @@
     "verdict": "manual",
     "reason": "luaL_checkinteger at a non-literal index",
     "extracted": "luaL_checkinteger at a non-literal index",
-    "declared": "1..1"
+    "declared": "1..2"
   },
   "defold-1.13.2:b2d.fixture.set_shape:field-undeclared:3.shape": {
     "verdict": "accepted",
@@ -3099,7 +3099,7 @@
     "verdict": "manual",
     "reason": "luaL_checkinteger at a non-literal index",
     "extracted": "luaL_checkinteger at a non-literal index",
-    "declared": "1..1"
+    "declared": "1..2"
   },
   "defold-1.14.0:b2d.fixture.set_shape:field-undeclared:3.shape": {
     "verdict": "accepted",
@@ -3615,7 +3615,7 @@
     "verdict": "manual",
     "reason": "luaL_checkinteger at a non-literal index",
     "extracted": "luaL_checkinteger at a non-literal index",
-    "declared": "1..1"
+    "declared": "1..2"
   },
   "defold-1.14.1:b2d.fixture.set_shape:field-undeclared:3.shape": {
     "verdict": "accepted",
@@ -4125,7 +4125,7 @@
     "verdict": "manual",
     "reason": "luaL_checkinteger at a non-literal index",
     "extracted": "luaL_checkinteger at a non-literal index",
-    "declared": "1..1"
+    "declared": "1..2"
   },
   "defold-1.14.2:b2d.fixture.set_shape:field-undeclared:3.shape": {
     "verdict": "accepted",

@@ -1996,11 +1996,12 @@ function requiredSlotCorrection(
 }
 
 // A first slot upstream documents as standing in for a second argument list:
-// every `b2d.shape` function takes a shape handle "or pass `body, shape_index`".
-// The element keeps its declared signature and gains an overload with
-// `parameters` in that slot's place. Keyed `<namespace>:param:<slot>`, so only a
-// curated entry adds an overload: a reworded doc cannot add or drop one, and the
-// same prose in another namespace adds nothing.
+// every `b2d.shape` function and `b2d.chain.from_shape` take a shape handle "or
+// pass `body, shape_index`". The element keeps its declared signature and gains
+// an overload with `parameters` in that slot's place. Keyed
+// `<namespace>:param:<slot>`, so only a curated entry adds an overload: a
+// reworded doc cannot add or drop one, and the same prose in another namespace
+// adds nothing.
 //
 // `evidence` is the upstream slot-doc fragment that names the alternative. The
 // emitter throws once a curated slot stops carrying it, so upstream dropping the
@@ -2010,27 +2011,27 @@ export interface FirstSlotAlternative {
   readonly evidence: string;
 }
 
-export const FIRST_SLOT_ALTERNATIVES: ReadonlyMap<string, FirstSlotAlternative> = new Map([
-  [
-    "b2d.shape:param:shape_id",
+const BODY_SHAPE_INDEX_ALTERNATIVE: FirstSlotAlternative = {
+  parameters: [
     {
-      parameters: [
-        {
-          name: "body",
-          doc: "The body that owns the shape.",
-          types: ["b2Body"],
-          isOptional: false,
-        },
-        {
-          name: "shape_index",
-          doc: "The shape's position on that body, in the order <code>b2d.body.get_shapes</code> lists them.",
-          types: ["number"],
-          isOptional: false,
-        },
-      ],
-      evidence: "or pass <code>body, shape_index</code>",
+      name: "body",
+      doc: "The body that owns the shape.",
+      types: ["b2Body"],
+      isOptional: false,
+    },
+    {
+      name: "shape_index",
+      doc: "The shape's position on that body, in the order <code>b2d.body.get_shapes</code> lists them.",
+      types: ["number"],
+      isOptional: false,
     },
   ],
+  evidence: "or pass <code>body, shape_index</code>",
+};
+
+export const FIRST_SLOT_ALTERNATIVES: ReadonlyMap<string, FirstSlotAlternative> = new Map([
+  ["b2d.shape:param:shape_id", BODY_SHAPE_INDEX_ALTERNATIVE],
+  ["b2d.chain:param:shape_id", BODY_SHAPE_INDEX_ALTERNATIVE],
 ]);
 
 // The alternative signature FIRST_SLOT_ALTERNATIVES gives `fn`, or null when

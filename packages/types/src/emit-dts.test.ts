@@ -45,6 +45,7 @@ import window114Doc from "../fixtures/defold-1.14.0/window_doc.json" with { type
 import collectionproxy1141Doc from "../fixtures/defold-1.14.1/collectionproxy_doc.json" with {
   type: "json",
 };
+import b2dChainDoc from "../fixtures/defold-1.14.2/b2d_chain_doc.json" with { type: "json" };
 import model1142Doc from "../fixtures/defold-1.14.2/model_doc.json" with { type: "json" };
 import iapDoc from "../fixtures/extension-docs/iap.json" with { type: "json" };
 import pushDoc from "../fixtures/extension-docs/push.json" with { type: "json" };
@@ -6788,6 +6789,42 @@ describe("the body, shape_index alternative arity", () => {
         functions: [requireFunction(reworded, "b2d.shape.set_shape")],
       }),
     ).toThrow("b2d.shape:param:shape_id");
+  });
+
+  test("b2d.chain.from_shape gains the body, shape_index overload its slot doc names", () => {
+    const module = parseDefoldApiDoc(b2dChainDoc);
+    const out = emitDeclarations(
+      { ...module, functions: [requireFunction(module, "b2d.chain.from_shape")] },
+      EVERY_PIN_HOLDS,
+    );
+    expect(signaturesOf(out, "from_shape")).toEqual([
+      'function from_shape(shape_id: Opaque<"b2Shape">): Opaque<"b2Chain"> | undefined;',
+      'function from_shape(body: Opaque<"b2Body">, shape_index: number): Opaque<"b2Chain"> | undefined;',
+    ]);
+  });
+
+  test("no other b2d.chain element gains an overload", () => {
+    const module = parseDefoldApiDoc(b2dChainDoc);
+    const out = emitDeclarations(module, EVERY_PIN_HOLDS);
+    const others = module.functions.filter((fn) => fn.name !== "b2d.chain.from_shape");
+    expect(others.length).toBeGreaterThan(0);
+    for (const fn of others) {
+      expect(signaturesOf(out, fn.name.slice("b2d.chain.".length))).toHaveLength(1);
+    }
+  });
+
+  test("a b2d.chain slot whose upstream prose no longer offers the alternative throws", () => {
+    const reworded = parseDefoldApiDoc(
+      JSON.parse(
+        JSON.stringify(b2dChainDoc).replaceAll(", or pass <code>body, shape_index</code>", ""),
+      ),
+    );
+    expect(() =>
+      emitDeclarations({
+        ...reworded,
+        functions: [requireFunction(reworded, "b2d.chain.from_shape")],
+      }),
+    ).toThrow("b2d.chain:param:shape_id");
   });
 });
 

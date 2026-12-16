@@ -23,6 +23,14 @@ declare global {
      */
     function from_shape(shape_id: Opaque<"b2Shape">): Opaque<"b2Chain"> | undefined;
     /**
+     * Returns `nil` if the shape is not a chain segment.
+     *
+     * @param body - The body that owns the shape.
+     * @param shape_index - The shape's position on that body, in the order `b2d.body.get_shapes` lists them. **⚠️ 1-based; passed to Defold unchanged.**
+     * @returns parent chain, or `nil` if the shape is not a chain segment
+     */
+    function from_shape(body: Opaque<"b2Body">, shape_index: number): Opaque<"b2Chain"> | undefined;
+    /**
      * Get chain friction.
      *
      * @param chain - chain
