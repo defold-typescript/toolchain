@@ -756,7 +756,12 @@ function templateArgumentsLength(tokens: readonly Token[], at: number): number {
 // The operands of a comma operator: the token runs between commas outside any
 // group. A comma that comes while a `?` waits for its `:` belongs to the
 // ternary's middle arm, and one in the template arguments of a call such as
-// `PushPair<int, int>(L, a, b)` separates nothing, as the call loop reads it.
+// `PushPair<int, int>(L, a, b)`, a construction such as
+// `std::pair<int, int>{0, n}` or a scoped name such as
+// `Reader<int, int>::Read(L, 1)` separates nothing. A comparison never takes a
+// braced list as its right operand, and takes `::` only before a global-scope
+// name, so those followers mark a template list. An identifier after the `>`
+// keeps splitting: `a < b, c > d` is two comparisons.
 function commaOperands(tokens: readonly Token[]): Token[][] {
   const operands: Token[][] = [[]];
   let depth = 0;
@@ -765,7 +770,8 @@ function commaOperands(tokens: readonly Token[]): Token[][] {
     const t = tokens[i] as Token;
     const operand = operands[operands.length - 1] as Token[];
     const template = t.kind === "ident" ? templateArgumentsLength(tokens, i + 1) : 0;
-    if (template > 0 && tokens[i + 1 + template]?.text === "(") {
+    const follower = tokens[i + 1 + template]?.text;
+    if (template > 0 && (follower === "(" || follower === "{" || follower === "::")) {
       operand.push(...tokens.slice(i, i + 1 + template));
       i += template;
       continue;
