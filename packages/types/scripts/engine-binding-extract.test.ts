@@ -591,6 +591,12 @@ describe("computed indices", () => {
         lua_pushboolean(L, 1);
         return 1;
     }
+    static int Probe_EnableFlag(lua_State* L)
+    {
+        CheckThing(L, 1);
+        lua_toboolean(L, ValueIndex(L, 1));
+        return 0;
+    }
     static int Probe_TwoProbes(lua_State* L)
     {
         if (ToThing(L, 1))
@@ -1009,6 +1015,7 @@ describe("computed indices", () => {
         {"zero_pointer", Probe_ZeroPointer},
         {"set_value", Probe_SetValue},
         {"get_flag", Probe_GetFlag},
+        {"enable_flag", Probe_EnableFlag},
         {"two_probes", Probe_TwoProbes},
         {"checked_probe", Probe_CheckedProbe},
         {"guarded_helper_raise", Probe_GuardedHelperRaise},
@@ -1213,6 +1220,14 @@ describe("computed indices", () => {
       expect(fn.maxArgs).toBe(2);
       expect(slot(fn, 2)).toMatchObject({ kinds: ["number"], optional: true });
       expect(fn.returns.count).toBe(1);
+    });
+
+    test("enable_flag: a slot one form converts from any kind stays unchecked", () => {
+      const fn = probe("enable_flag");
+      expect(fn.manual).toEqual([]);
+      expect(slot(fn, 1)?.unchecked).toBeUndefined();
+      expect(slot(fn, 2)).toMatchObject({ kinds: ["boolean", "number"], unchecked: true });
+      expect(slot(fn, 3)).toMatchObject({ kinds: ["boolean"], unchecked: true });
     });
 
     test("two_probes: probes of two arguments read nothing behind either", () => {
@@ -1453,6 +1468,12 @@ describe("computed indices", () => {
       expect(fn.manual).toEqual([]);
       expect(fn.minArgs).toBe(1);
       expect(fn.maxArgs).toBe(2);
+    });
+
+    test("b2d.shape.enable_contact_events reads its flag unchecked in the shape form", () => {
+      const fn = current("b2d.shape", "enable_contact_events");
+      expect(fn.manual).toEqual([]);
+      expect(slot(fn, 2)).toMatchObject({ kinds: ["boolean", "number"], unchecked: true });
     });
 
     test("bullet3d.rigid_body.is_valid: a probe that guards no read keeps its unchecked slot", () => {

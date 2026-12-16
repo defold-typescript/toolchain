@@ -201,6 +201,16 @@
     "reason": "only the Box2D v3 binding registers it, and the v3 pass reads it there",
     "message": "the engine does not define it"
   },
+  "b2d.shape.set_shape:negative-3@v3": {
+    "outcome": "ok",
+    "verdict": "accepted",
+    "reason": "for a shape handle the Box2D v3 binding reads update_mass at argument 3 with lua_toboolean behind lua_gettop and lua_isnil checks, so any non-nil value counts as true"
+  },
+  "b2d.shape.set_shape:negative-4@v3": {
+    "outcome": "ok",
+    "verdict": "accepted",
+    "reason": "for a body and a shape index the Box2D v3 binding reads update_mass at argument 4 with lua_toboolean behind lua_gettop and lua_isnil checks, so any non-nil value counts as true"
+  },
   "camera.get_aspect_ratio:accepted-1-hash": {
     "outcome": "engine-error",
     "verdict": "accepted",

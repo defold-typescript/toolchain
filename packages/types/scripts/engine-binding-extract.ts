@@ -2922,10 +2922,20 @@ function nilHandlingOf(fn: BindingFunction, index: number): "accepts" | "raises"
 // The two calling forms a userdata probe of `probed` splits a binding into,
 // merged as `mergeBindings` merges variants. A slot whose nil one form ignores
 // and the other raises on is keyed by the probed argument: `get_body(shape,
-// nil)` runs where `get_body(body, nil)` raises.
+// nil)` runs where `get_body(body, nil)` raises. A later slot either form
+// converts from any kind stays unchecked, since no kind raises in that form:
+// `enable_contact_events(shape, {})` runs where the body form checks an index.
+// The probed argument itself is not: what the probe refuses, the other form
+// checks.
 function mergeForms(yes: BindingFunction, no: BindingFunction, probed: number): BindingFunction {
   const merged = mergeBindingPair(yes, no);
-  const slots = merged.slots.map((slot): BindingSlot => {
+  const uncheckedIn = (fn: BindingFunction, index: number) =>
+    fn.slots.find((candidate) => candidate.index === index)?.unchecked === true;
+  const slots = merged.slots.map((either): BindingSlot => {
+    const slot =
+      either.index !== probed && (uncheckedIn(yes, either.index) || uncheckedIn(no, either.index))
+        ? { ...either, unchecked: true as const }
+        : either;
     const whenYes = nilHandlingOf(yes, slot.index);
     const whenNo = nilHandlingOf(no, slot.index);
     if (whenYes === undefined || whenNo === undefined || whenYes === whenNo) return slot;
