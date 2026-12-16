@@ -699,6 +699,16 @@ function scanExpression(
   }
   for (let i = 0; i < tokens.length; i++) {
     const t = tokens[i] as Token;
+    // A parenthesized group is an expression of its own, so a ternary, `&&` or
+    // `||` inside it guards the calls in its arms as it does without the
+    // parentheses. A call's own parenthesis never gets here: it is skipped with
+    // its callee.
+    if (t.text === "(") {
+      const close = matchClose(tokens, i);
+      scanExpression(tokens.slice(i + 1, close), guards, events, branches);
+      i = close;
+      continue;
+    }
     if (t.kind !== "ident" || KEYWORDS.has(t.text)) continue;
     const open = i + 1 + templateArgumentsLength(tokens, i + 1);
     if (tokens[open]?.text !== "(") continue;
