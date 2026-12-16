@@ -6,6 +6,7 @@ import {
   type BindingFunction,
   extractBindings,
   MAX_BRANCH_KEYS,
+  mergeBindings,
   readBindingsForTarget,
   UNBOUND_NAMESPACES,
 } from "./engine-binding-extract";
@@ -421,6 +422,254 @@ describe("nil-raising slots", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("computed indices", () => {
+  const source = `static bool g_UseHertz = false;
+    static int AbsIndex(lua_State* L, int index)
+    {
+        return index < 0 ? lua_gettop(L) + index + 1 : index;
+    }
+    static void ReadPair(lua_State* L, int index)
+    {
+        luaL_checknumber(L, index);
+        luaL_checkstring(L, index + 1);
+    }
+    static void ReadFromBase(lua_State* L, int base)
+    {
+        int value_index = base + 1;
+        int next_index = value_index + 1;
+        luaL_checknumber(L, value_index);
+        luaL_checknumber(L, next_index);
+    }
+    static int CheckDef(lua_State* L, int index)
+    {
+        if (lua_isnoneornil(L, index))
+        {
+            return 0;
+        }
+        luaL_checktype(L, index, LUA_TTABLE);
+        return AbsIndex(L, index);
+    }
+    static void CheckVecField(lua_State* L, int table_index, int value_index)
+    {
+        luaL_checktype(L, table_index, LUA_TTABLE);
+        dmScript::CheckVector3(L, value_index);
+    }
+    static void GetNum(lua_State* L, int t, const char* f)
+    {
+        lua_getfield(L, t, f);
+        lua_pop(L, 1);
+    }
+    static int Probe_IndexPlusOne(lua_State* L)
+    {
+        ReadPair(L, 1);
+        return 0;
+    }
+    static int Probe_LocalFromSum(lua_State* L)
+    {
+        ReadFromBase(L, 1);
+        return 0;
+    }
+    static int Probe_HelperReturnedSlot(lua_State* L)
+    {
+        int def_index = CheckDef(L, 2);
+        if (def_index != 0)
+        {
+            lua_getfield(L, def_index, "speed");
+            lua_pop(L, 1);
+        }
+        return 0;
+    }
+    static int Probe_RelativeHelper(lua_State* L)
+    {
+        lua_getfield(L, 1, "axis");
+        CheckVecField(L, 1, -1);
+        lua_pop(L, 1);
+        return 0;
+    }
+    static int Probe_TernaryField(lua_State* L)
+    {
+        luaL_checktype(L, 1, LUA_TTABLE);
+        GetNum(L, 1, g_UseHertz ? "hertz" : "frequency");
+        return 0;
+    }
+    static int Probe_CounterLoop(lua_State* L)
+    {
+        for (uint32_t i = 0; i < 3; ++i)
+        {
+            luaL_checknumber(L, 1+i);
+        }
+        return 0;
+    }
+    static int Probe_CounterLoopUnbounded(lua_State* L)
+    {
+        int n = lua_gettop(L);
+        for (int i = 0; i < n; ++i)
+        {
+            luaL_checknumber(L, 1 + i);
+        }
+        return 0;
+    }
+    static int Probe_CounterLoopBreaks(lua_State* L)
+    {
+        for (int i = 0; i < 3; ++i)
+        {
+            if (lua_isnoneornil(L, 1 + i)) break;
+            luaL_checknumber(L, 1 + i);
+        }
+        return 0;
+    }
+    static int Probe_CounterMutated(lua_State* L)
+    {
+        int first = 1;
+        first++;
+        luaL_checknumber(L, first);
+        return 0;
+    }
+    static const luaL_reg PROBE_FUNCTIONS[] = {
+        {"index_plus_one", Probe_IndexPlusOne},
+        {"local_from_sum", Probe_LocalFromSum},
+        {"helper_returned_slot", Probe_HelperReturnedSlot},
+        {"relative_helper", Probe_RelativeHelper},
+        {"ternary_field", Probe_TernaryField},
+        {"counter_loop", Probe_CounterLoop},
+        {"counter_loop_unbounded", Probe_CounterLoopUnbounded},
+        {"counter_loop_breaks", Probe_CounterLoopBreaks},
+        {"counter_mutated", Probe_CounterMutated},
+        {0, 0}
+    };
+    void ScriptProbeRegister(lua_State* L)
+    {
+        luaL_register(L, "probe", PROBE_FUNCTIONS);
+        lua_pop(L, 1);
+    }`;
+
+  const probes = (() => {
+    const dir = mkdtempSync(join(tmpdir(), "computed-indices-"));
+    try {
+      writeFileSync(join(dir, "probe_script.cpp"), source);
+      return new Map(extractBindings(dir).functions.map((f) => [f.name, f] as const));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  })();
+
+  function probe(name: string): BindingFunction {
+    const found = probes.get(name);
+    if (!found) throw new Error(`probe.${name} was not extracted`);
+    return found;
+  }
+
+  test("index_plus_one: a helper reads its index and the index after it", () => {
+    const fn = probe("index_plus_one");
+    expect(fn.manual).toEqual([]);
+    expect(slot(fn, 1)).toMatchObject({ kinds: ["number"], optional: false });
+    expect(slot(fn, 2)).toMatchObject({ kinds: ["string"], optional: false });
+  });
+
+  test("local_from_sum: a local is a sum of a parameter or an earlier local", () => {
+    const fn = probe("local_from_sum");
+    expect(fn.manual).toEqual([]);
+    expect(slot(fn, 1)?.manual).toBe("no read of this slot");
+    expect(slot(fn, 2)).toMatchObject({ kinds: ["number"], optional: false });
+    expect(slot(fn, 3)).toMatchObject({ kinds: ["number"], optional: false });
+  });
+
+  test("helper_returned_slot: a local holds the slot a helper returns, 0 when absent", () => {
+    const fn = probe("helper_returned_slot");
+    expect(fn.manual).toEqual([]);
+    const def = slot(fn, 2);
+    expect(def?.optional).toBe(true);
+    expect(def?.kinds).toContain("table");
+    expect(def?.fields).toEqual(["speed"]);
+  });
+
+  test("relative_helper: a top-relative index handed to a helper reads no argument", () => {
+    const fn = probe("relative_helper");
+    expect(fn.manual).toEqual([]);
+    expect(fn.slots.map((s) => s.index)).toEqual([1]);
+    expect(slot(fn, 1)).toMatchObject({ kinds: ["table"], fields: ["axis"] });
+  });
+
+  test("ternary_field: a field name chosen by a ternary is read under both names", () => {
+    expect(slot(probe("ternary_field"), 1)).toMatchObject({
+      kinds: ["table"],
+      fields: ["frequency", "hertz"],
+    });
+  });
+
+  test("counter_loop: a literal-bound loop reads one slot per counter value", () => {
+    const fn = probe("counter_loop");
+    expect(fn.manual).toEqual([]);
+    expect(fn.minArgs).toBe(3);
+    expect(fn.maxArgs).toBe(3);
+    expect(fn.slots).toEqual(
+      [1, 2, 3].map((index) =>
+        expect.objectContaining({
+          index,
+          kinds: ["number"],
+          optional: false,
+        }),
+      ),
+    );
+  });
+
+  test("counter_loop_unbounded: a loop with a non-literal bound guesses no slot", () => {
+    const fn = probe("counter_loop_unbounded");
+    expect(fn.manual).toContain("luaL_checknumber at a non-literal index");
+    expect(fn.slots).toEqual([]);
+  });
+
+  test("a literal-bound loop that can leave early is not unrolled", () => {
+    const fn = probe("counter_loop_breaks");
+    expect(fn.manual).toContain("luaL_checknumber at a non-literal index");
+    expect(slot(fn, 2)).toBeUndefined();
+  });
+
+  test("a local changed after its assignment holds no known slot", () => {
+    expect(probe("counter_mutated").manual).toEqual(["luaL_checknumber at a non-literal index"]);
+  });
+
+  describe("on the vendored defold-1.14.2 bindings", () => {
+    const merged = mergeBindings(readBindingsForTarget("defold-1.14.2").functions);
+
+    function current(namespace: string, name: string): BindingFunction {
+      const found = merged.find((f) => f.namespace === namespace && f.name === name);
+      if (!found) throw new Error(`${namespace}.${name} is not bound`);
+      return found;
+    }
+
+    test("render.set_blend_func_separate reads four numbers in a loop", () => {
+      const fn = current("render", "set_blend_func_separate");
+      expect(fn.manual).toEqual([]);
+      expect(fn.slots).toEqual(
+        [1, 2, 3, 4].map((index) =>
+          expect.objectContaining({
+            index,
+            kinds: ["number"],
+            optional: false,
+          }),
+        ),
+      );
+    });
+
+    test("b2d.joint.create_prismatic reads its definition table through def_index", () => {
+      const fn = current("b2d.joint", "create_prismatic");
+      expect(fn.manual).toEqual([]);
+      const def = slot(fn, 3);
+      expect(def?.optional).toBe(true);
+      expect(def?.fields).toEqual(
+        expect.arrayContaining(["enable_spring", "lower_translation", "frequency", "hertz"]),
+      );
+    });
+
+    test("bullet3d.constraint.create_hinge2 reads its unit-vector fields", () => {
+      const fn = current("bullet3d.constraint", "create_hinge2");
+      expect(fn.manual).toEqual([]);
+      expect(slot(fn, 3)?.fields).toEqual(expect.arrayContaining(["anchor", "axis1", "axis2"]));
+    });
   });
 });
 

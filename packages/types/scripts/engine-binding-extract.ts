@@ -622,13 +622,23 @@ interface Guard {
 // which decide slot findings and branch keys a loop condition must not add to.
 type Loop = object;
 
+// The value of each literal-bound `for` counter an event runs under, on the walk
+// that unrolls such loops.
+type Counters = ReadonlyMap<string, number>;
+
 type Event =
-  | { readonly type: "call"; readonly call: Call; readonly loops?: readonly Loop[] }
+  | {
+      readonly type: "call";
+      readonly call: Call;
+      readonly loops?: readonly Loop[];
+      readonly counters?: Counters;
+    }
   | {
       readonly type: "return";
       readonly value: Token[];
       readonly guards: readonly Guard[];
       readonly loops?: readonly Loop[];
+      readonly counters?: Counters;
     };
 
 function scanExpression(
@@ -739,13 +749,19 @@ function matchingColon(tokens: readonly Token[], question: number): number {
 }
 
 // Walks statements in order, recording every call with the conditions that
-// must hold for it to run.
-function walkStatements(tokens: Token[], guards: readonly Guard[], events: Event[]): void {
+// must hold for it to run. With `unroll`, the body of a `for` loop over a
+// literal range is recorded once per counter value (see `literalCounter`).
+function walkStatements(
+  tokens: Token[],
+  guards: readonly Guard[],
+  events: Event[],
+  unroll = false,
+): void {
   let i = 0;
   let scoped = guards;
   while (i < tokens.length) {
     const early = earlyReturnCondition(tokens, i);
-    i = walkStatement(tokens, i, scoped, events);
+    i = walkStatement(tokens, i, scoped, events, unroll);
     if (early) scoped = [...scoped, { condition: early, positive: false }];
   }
 }
@@ -786,11 +802,12 @@ function walkStatement(
   i: number,
   guards: readonly Guard[],
   events: Event[],
+  unroll = false,
 ): number {
   const t = tokens[i] as Token;
   if (t.text === "{") {
     const end = matchClose(tokens, i);
-    walkStatements(tokens.slice(i + 1, end), guards, events);
+    walkStatements(tokens.slice(i + 1, end), guards, events, unroll);
     return end + 1;
   }
   if (t.text === "if" && tokens[i + 1]?.text === "(") {
@@ -802,6 +819,7 @@ function walkStatement(
       close + 1,
       [...guards, { condition, positive: true }],
       events,
+      unroll,
     );
     if (tokens[thenEnd]?.text === "else") {
       return walkStatement(
@@ -809,6 +827,7 @@ function walkStatement(
         thenEnd + 1,
         [...guards, { condition, positive: false }],
         events,
+        unroll,
       );
     }
     return thenEnd;
@@ -825,7 +844,23 @@ function walkStatement(
         ? [...guards, { condition: head, positive: true, switch: true as const }]
         : guards;
     const start = events.length;
-    const end = walkStatement(tokens, close + 1, inner, events);
+    const end = walkStatement(tokens, close + 1, inner, events, unroll);
+    const counter =
+      unroll && t.text === "for" ? literalCounter(head, tokens.slice(close + 1, end)) : undefined;
+    if (counter) {
+      events.length = start;
+      for (const value of counter.values) {
+        const from = events.length;
+        walkStatement(tokens, close + 1, inner, events, unroll);
+        for (let k = from; k < events.length; k++) {
+          const event = events[k] as Event;
+          events[k] = {
+            ...event,
+            counters: new Map([[counter.name, value], ...(event.counters ?? [])]),
+          };
+        }
+      }
+    }
     if (t.text !== "switch" && canSkipBody(t.text, head)) {
       const loop: Loop = {};
       for (let k = start; k < events.length; k++) {
@@ -836,8 +871,8 @@ function walkStatement(
     return end;
   }
   if (t.text === "do") {
-    const end = walkStatement(tokens, i + 1, guards, events);
-    return walkStatement(tokens, end + 1, guards, events);
+    const end = walkStatement(tokens, i + 1, guards, events, unroll);
+    return walkStatement(tokens, end + 1, guards, events, unroll);
   }
   if ((t.text === "case" || t.text === "default") && tokens[i + 1]) {
     let j = i + 1;
@@ -878,6 +913,81 @@ function canSkipBody(keyword: string, head: readonly Token[]): boolean {
   }
   const text = tokensText(condition);
   return text !== "" && text !== "1" && text !== "true";
+}
+
+// Past this many iterations a loop over a literal range is walked once, as any
+// other loop.
+const MAX_UNROLLED_ITERATIONS = 16;
+
+// The counter of a `for` loop whose header is `<type> c = A; c < B; ++c` and the
+// values it takes, where A and B are integer literals, the bound may be
+// `c <= B` and the step `c++` or `c += 1`. A loop that would run more than
+// `MAX_UNROLLED_ITERATIONS` times, whose body changes `c`, or whose body can
+// leave an iteration early through `break`, `continue` or `goto` (which no guard
+// records) has none.
+function literalCounter(
+  head: readonly Token[],
+  body: readonly Token[],
+): { name: string; values: number[] } | undefined {
+  const [init = [], condition = [], step = [], ...rest] = splitTopLevel(head, ";");
+  if (rest.length > 0) return undefined;
+  const assign = init.findIndex((t) => t.text === "=");
+  const counter = init[assign - 1];
+  if (assign < 1 || counter?.kind !== "ident") return undefined;
+  if (!init.slice(0, assign - 1).every((t) => t.kind === "ident" || t.text === "::")) {
+    return undefined;
+  }
+  const name = counter.text;
+  const first = intLiteral(init.slice(assign + 1));
+  const bound = intLiteral(condition.slice(2));
+  const op = condition[1]?.text;
+  if (first === undefined || bound === undefined || condition[0]?.text !== name) return undefined;
+  if (op !== "<" && op !== "<=") return undefined;
+  if (![`++ ${name}`, `${name} ++`, `${name} += 1`].includes(tokensText(step))) return undefined;
+  const count = (op === "<" ? bound : bound + 1) - first;
+  if (count > MAX_UNROLLED_ITERATIONS) return undefined;
+  if (body.some((t) => t.text === "break" || t.text === "continue" || t.text === "goto")) {
+    return undefined;
+  }
+  if (body.some((t, i) => t.text === name && nameChangeAt(body, i) !== undefined)) {
+    return undefined;
+  }
+  return { name, values: Array.from({ length: Math.max(0, count) }, (_, k) => first + k) };
+}
+
+const COMPOUND_ASSIGNMENTS = new Set(["+=", "-=", "*=", "/=", "|=", "&=", "^=", "<<=", ">>="]);
+
+// How the variable named at `i` is written there: `assign` for `name = value`,
+// `change` for an increment, a compound assignment or taking its address, and
+// undefined for a read. A member such as `def.index` is never the variable.
+function nameChangeAt(tokens: readonly Token[], i: number): "assign" | "change" | undefined {
+  if (tokens[i]?.kind !== "ident") return undefined;
+  const before = tokens[i - 1]?.text;
+  if (before === "." || before === "->" || before === "::") return undefined;
+  const after = tokens[i + 1]?.text ?? "";
+  if (after === "=") return "assign";
+  if (after === "++" || after === "--" || COMPOUND_ASSIGNMENTS.has(after)) return "change";
+  // `%=` is not one punctuator to the lexer.
+  if (after === "%" && tokens[i + 2]?.text === "=") return "change";
+  if (before === "++" || before === "--") return "change";
+  if (before === "&" && ["(", ",", "="].includes(tokens[i - 2]?.text ?? "")) return "change";
+  return undefined;
+}
+
+// The expression that starts at `start` and runs to the `;` or `,` ending it,
+// or to the bracket closing around it.
+function expressionAt(tokens: readonly Token[], start: number): Token[] {
+  let depth = 0;
+  let end = start;
+  for (; end < tokens.length; end++) {
+    const text = (tokens[end] as Token).text;
+    if (text === "(" || text === "[" || text === "{") depth++;
+    else if (text === ")" || text === "]" || text === "}") {
+      if (depth === 0) break;
+      depth--;
+    } else if (depth === 0 && (text === ";" || text === ",")) break;
+  }
+  return tokens.slice(start, end);
 }
 
 // ---------------------------------------------------------------------------
@@ -1043,7 +1153,9 @@ function baseName(callee: string): string {
   return callee.slice(callee.lastIndexOf(":") + 1);
 }
 
-type Env = ReadonlyMap<string, number>;
+// What each name holds as an integer; `null` for a top-relative stack index,
+// whose absolute position is unknown.
+type Env = ReadonlyMap<string, number | null>;
 
 // Env key carrying the caller's stack-top copy into a helper; not a C identifier.
 const TOP_COPY = "#top";
@@ -1057,22 +1169,207 @@ function stackDelta(name: string, args: readonly Token[][]): number {
   return -(POPS.get(name) ?? 0);
 }
 
+// A C integer literal, decimal or hexadecimal with any `u`/`l` suffix, or its
+// negation. A float such as `1.0f` is none, so it never names a stack index.
 function intLiteral(tokens: readonly Token[]): number | undefined {
-  if (tokens.length === 1 && tokens[0]?.kind === "number")
-    return Number.parseInt(tokens[0].text, 10);
-  if (tokens.length === 2 && tokens[0]?.text === "-" && tokens[1]?.kind === "number") {
-    return -Number.parseInt(tokens[1].text, 10);
-  }
-  return undefined;
+  const negated = tokens.length === 2 && tokens[0]?.text === "-";
+  const literal = negated ? tokens[1] : tokens.length === 1 ? tokens[0] : undefined;
+  if (literal?.kind !== "number") return undefined;
+  const digits = /^(0[xX][0-9a-fA-F]+|\d+)[uUlL]*$/.exec(literal.text)?.[1];
+  if (digits === undefined) return undefined;
+  return negated ? -Number(digits) : Number(digits);
 }
 
-// The absolute stack slot an index argument names, `undefined` for a
-// non-literal index, and `null` for a relative (negative) one.
-function slotOf(tokens: readonly Token[], env: Env): number | null | undefined {
-  const literal = intLiteral(tokens);
-  if (literal !== undefined) return literal > 0 ? literal : null;
-  if (tokens.length === 1 && tokens[0]?.kind === "ident") return env.get(tokens[0].text);
-  return undefined;
+// Where an index expression looks up the helpers it calls, and how deep the
+// function it sits in was followed.
+interface IndexContext {
+  readonly index: Index;
+  readonly file: string;
+  readonly depth: number;
+}
+
+function isLuaState(arg: readonly Token[] | undefined): boolean {
+  return arg?.length === 1 && arg[0]?.text === "L";
+}
+
+// The integer an index expression evaluates to, `null` for a top-relative index
+// and anything computed from one, and `undefined` for anything else. It reads an
+// integer literal, a name `env` binds, a parenthesized expression, a chain of
+// `+` and `-` over those, `AbsIndex(L, x)` and `lua_absindex(L, x)` (which yield
+// `x`), and, given `ctx`, a call to a helper whose returns all name one slot
+// (see `helperIndex`). `*`, `/`, `%`, shifts, casts and ternaries do not
+// evaluate.
+function indexValue(
+  tokens: readonly Token[],
+  env: Env,
+  ctx?: IndexContext,
+): number | null | undefined {
+  const terms = additiveTerms(tokens);
+  if (terms === undefined) return undefined;
+  let sum: number | null = 0;
+  for (const term of terms) {
+    const value = indexTerm(term.tokens, env, ctx);
+    if (value === undefined) return undefined;
+    sum = sum === null || value === null ? null : sum + term.sign * value;
+  }
+  return sum;
+}
+
+// The operands of a chain of top-level `+` and `-`, each with its sign; a `-`
+// with no operand before it negates the one after it.
+function additiveTerms(
+  tokens: readonly Token[],
+): { sign: number; tokens: readonly Token[] }[] | undefined {
+  const terms: { sign: number; tokens: readonly Token[] }[] = [];
+  let sign = 1;
+  let operand: Token[] = [];
+  let depth = 0;
+  for (const token of tokens) {
+    const text = token.text;
+    if (depth === 0 && (text === "+" || text === "-")) {
+      if (operand.length === 0) {
+        if (text === "-") sign = -sign;
+        continue;
+      }
+      terms.push({ sign, tokens: operand });
+      operand = [];
+      sign = text === "-" ? -1 : 1;
+      continue;
+    }
+    if (text === "(" || text === "[" || text === "{") depth++;
+    else if (text === ")" || text === "]" || text === "}") depth--;
+    operand.push(token);
+  }
+  if (operand.length === 0) return undefined;
+  terms.push({ sign, tokens: operand });
+  return terms;
+}
+
+function indexTerm(
+  tokens: readonly Token[],
+  env: Env,
+  ctx: IndexContext | undefined,
+): number | null | undefined {
+  if (tokens.length === 1) {
+    const token = tokens[0] as Token;
+    if (token.kind === "number") return intLiteral(tokens);
+    return token.kind === "ident" ? env.get(token.text) : undefined;
+  }
+  if (tokens[0]?.text === "(" && matchClose(tokens, 0) === tokens.length - 1) {
+    return indexValue(tokens.slice(1, -1), env, ctx);
+  }
+  const call = guardedCall({ tokens: tokens as Token[], positive: true });
+  if (!call || !isLuaState(call.args[0])) return undefined;
+  if (call.name === "AbsIndex" || call.name === "lua_absindex") {
+    const value = indexValue(call.args[1] ?? [], env, ctx);
+    return typeof value === "number" && value <= 0 ? null : value;
+  }
+  return ctx ? helperIndex(call.name, call.args, env, ctx)?.value : undefined;
+}
+
+// The argument slot an index expression names: the positive stack index it
+// evaluates to, `null` for a top-relative (non-positive) one, and `undefined`
+// when it does not evaluate.
+function slotOf(tokens: readonly Token[], env: Env, ctx?: IndexContext): number | null | undefined {
+  const value = indexValue(tokens, env, ctx);
+  return typeof value === "number" && value <= 0 ? null : value;
+}
+
+// What a call to a helper evaluates to as a stack index: the slot every return
+// but `return 0;` and an error return evaluates to, with its parameters bound to
+// the call's arguments. When each `return 0;` sits under a nil probe of that
+// slot, the helper returns 0 exactly when the argument is absent or nil, so a
+// read through the result, behind the caller's test for 0, admits what the
+// probe admits: `zero` says what.
+interface HelperIndex {
+  readonly value: number | null;
+  readonly zero?: Partial<SlotRead>;
+}
+
+const helperIndexCache = new WeakMap<CFunction, Map<string, HelperIndex | undefined>>();
+
+function helperIndex(
+  name: string,
+  args: readonly Token[][],
+  env: Env,
+  ctx: IndexContext,
+): HelperIndex | undefined {
+  if (ctx.depth >= MAX_HELPER_DEPTH || !isLuaState(args[0])) return undefined;
+  const helpers = ctx.index.functionsNamed(name, ctx.file).filter((f) => f.takesLuaState);
+  const helper = helpers.length === 1 ? helpers[0] : undefined;
+  if (!helper) return undefined;
+  const bound = new Map<string, number | null>();
+  helper.params.forEach((param, i) => {
+    const value = i === 0 ? undefined : parameterIndex(indexValue(args[i] ?? [], env, ctx));
+    if (value !== undefined) bound.set(param, value);
+  });
+  const key = `${ctx.depth}|${[...bound].join(";")}`;
+  let cache = helperIndexCache.get(helper);
+  if (!cache) {
+    cache = new Map();
+    helperIndexCache.set(helper, cache);
+  }
+  if (cache.has(key)) return cache.get(key);
+  // A helper whose return calls itself evaluates to nothing.
+  cache.set(key, undefined);
+  const inner: IndexContext = { index: ctx.index, file: helper.file, depth: ctx.depth + 1 };
+  const scope: Env = new Map([...bound, ...indexLocalsOf(helper, bound, inner).locals]);
+  let value: number | null | undefined;
+  let agrees = true;
+  const zeroGuards: (readonly Guard[])[] = [];
+  for (const event of eventsOf(helper)) {
+    if (event.type !== "return" || isErrorReturn(event.value)) continue;
+    if (intLiteral(event.value) === 0) {
+      zeroGuards.push(event.guards);
+      continue;
+    }
+    const returned = slotOf(event.value, scope, inner);
+    if (returned === undefined || (value !== undefined && returned !== value)) {
+      agrees = false;
+      break;
+    }
+    value = returned;
+  }
+  const zero = typeof value === "number" ? zeroFacts(zeroGuards, value, scope) : undefined;
+  const result = agrees && value !== undefined ? { value, ...(zero ? { zero } : {}) } : undefined;
+  cache.set(key, result);
+  return result;
+}
+
+// What a helper parameter holds as an index: the slot a positive argument
+// names, `null` for a top-relative one, and nothing for 0, which names no slot,
+// or for an argument that does not evaluate.
+function parameterIndex(value: number | null | undefined): number | null | undefined {
+  if (value === undefined || value === 0) return undefined;
+  return value !== null && value > 0 ? value : null;
+}
+
+// What a nil probe of a slot says about a read it guards: `lua_isnil` admits nil
+// but not absence, `lua_isnone` absence but not nil, `lua_isnoneornil` both.
+function nilGuardFacts(name: string): Partial<SlotRead> {
+  if (name === "lua_isnil") return { nilable: true, admitsNil: true };
+  if (name === "lua_isnoneornil") return { optional: true, admitsNil: true };
+  return { optional: true };
+}
+
+// The facts a positive nil probe of `slot` gives, when every guard list holds
+// one, as the guards of each `return 0;` in a helper that checks that slot.
+function zeroFacts(
+  guardLists: readonly (readonly Guard[])[],
+  slot: number,
+  env: Env,
+): Partial<SlotRead> | undefined {
+  if (guardLists.length === 0) return undefined;
+  const facts = guardLists.map((guards) => {
+    for (const atom of guards.flatMap(atomsOf)) {
+      const call = atom.positive ? guardedCall(atom) : null;
+      if (call && NIL_GUARDS.has(call.name) && slotOf(call.args[1] ?? [], env) === slot) {
+        return nilGuardFacts(call.name);
+      }
+    }
+    return undefined;
+  });
+  return facts.every((fact) => fact !== undefined) ? facts[0] : undefined;
 }
 
 interface SlotRead {
@@ -1233,7 +1530,8 @@ function countComparison(
   let normalized: string;
   // A helper compares the top against the stack index it was handed.
   const bound = (side: Token[]) =>
-    intLiteral(side) ?? (side.length === 1 ? env.get(side[0]?.text ?? "") : undefined);
+    intLiteral(side) ??
+    (side.length === 1 ? (env.get(side[0]?.text ?? "") ?? undefined) : undefined);
   if (isTop(left)) {
     value = bound(right);
     normalized = op;
@@ -1485,38 +1783,72 @@ function topAliasesOf(body: readonly Token[]): Set<string> {
   return aliases;
 }
 
-function eventsOf(fn: CFunction): Event[] {
+function eventsOf(fn: CFunction, unroll = false): Event[] {
   const events: Event[] = [];
-  walkStatements(fn.body, [], events);
+  walkStatements(fn.body, [], events, unroll);
   return events;
 }
 
-// Locals assigned an argument's stack index once, as in
-// `int definition_index = AbsIndex(L, 2);` or `const int self_index = 1;`.
-function indexLocalsOf(body: readonly Token[], env: Env): Map<string, number> {
-  const assigned = new Map<string, number[]>();
-  for (let i = 1; i < body.length - 2; i++) {
-    const name = body[i - 1] as Token;
-    if (name.kind !== "ident" || body[i]?.text !== "=") continue;
-    let value: number | undefined;
-    const call = body[i + 1]?.text;
-    if ((call === "AbsIndex" || call === "lua_absindex") && body[i + 2]?.text === "(") {
-      const close = matchClose(body as Token[], i + 2);
-      const args = splitTopLevel(body.slice(i + 3, close), ",");
-      if (args[0]?.length === 1 && args[0][0]?.text === "L") {
-        value = slotOf(args[1] ?? [], env) ?? undefined;
-      }
-    } else if (/(^|_)index$/.test(name.text) && body[i + 2]?.text === ";") {
-      value = intLiteral([body[i + 1] as Token]);
-    }
-    push(assigned, name.text, value ?? Number.NaN);
+// The locals of a body that hold an argument's stack index.
+interface IndexLocals {
+  readonly locals: Map<string, number>;
+  // Those a helper set to the slot it checked, or to 0 when that argument is
+  // absent or nil, with what a read through them says about the slot.
+  readonly zero: Map<string, Partial<SlotRead>>;
+}
+
+// Locals assigned once and never changed, to an expression `slotOf` evaluates to
+// an argument's stack index: `int definition_index = AbsIndex(L, 2);`,
+// `const int self_index = 1;`, `int next_index = value_index + 1;` or
+// `int def_index = CheckDefinitionTable(L, 3);`. A parameter already holds its
+// argument before any assignment, so it is never one, and a name `env` binds
+// keeps its binding.
+function indexLocalsOf(fn: CFunction, env: Env, ctx: IndexContext): IndexLocals {
+  const body = fn.body;
+  const writes = new Map<string, number>(fn.params.map((param) => [param, 1]));
+  const assignments: { name: string; value: Token[] }[] = [];
+  for (let i = 0; i < body.length; i++) {
+    const change = nameChangeAt(body, i);
+    if (change === undefined) continue;
+    const name = (body[i] as Token).text;
+    writes.set(name, (writes.get(name) ?? 0) + (change === "assign" ? 1 : 2));
+    if (change === "assign") assignments.push({ name, value: expressionAt(body, i + 2) });
   }
   const locals = new Map<string, number>();
-  for (const [name, values] of assigned) {
-    const only = values[0] as number;
-    if (values.length === 1 && only > 0 && !env.has(name)) locals.set(name, only);
+  const zero = new Map<string, Partial<SlotRead>>();
+  const scope = new Map(env);
+  for (const { name, value } of assignments) {
+    if (writes.get(name) !== 1 || env.has(name)) continue;
+    const slot = slotOf(value, scope, ctx);
+    if (typeof slot !== "number") continue;
+    locals.set(name, slot);
+    scope.set(name, slot);
+    const call = guardedCall({ tokens: value, positive: true });
+    const facts = call ? helperIndex(call.name, call.args, scope, ctx)?.zero : undefined;
+    if (facts) zero.set(name, facts);
   }
-  return locals;
+  return { locals, zero };
+}
+
+// The field names a key argument holds: a string literal, a parameter bound to
+// names, or a ternary whose two arms are each one of those.
+function fieldNames(
+  arg: readonly Token[] | undefined,
+  names: ReadonlyMap<string, readonly string[]>,
+): readonly string[] | undefined {
+  let key: readonly Token[] = arg ?? [];
+  while (key[0]?.text === "(" && matchClose(key, 0) === key.length - 1) key = key.slice(1, -1);
+  if (key.length === 1) {
+    const token = key[0] as Token;
+    if (token.kind === "string") return [token.value ?? ""];
+    return token.kind === "ident" ? names.get(token.text) : undefined;
+  }
+  const question = topLevelIndex(key, "?");
+  if (question === -1) return undefined;
+  const colon = matchingColon(key, question);
+  const whenTrue = fieldNames(key.slice(question + 1, colon), names);
+  const whenFalse = fieldNames(key.slice(colon + 1), names);
+  return whenTrue && whenFalse ? union([...whenTrue, ...whenFalse]) : undefined;
 }
 
 // Locals holding a probe's answer, as in `bool has_options = lua_istable(L, 2);`,
@@ -1556,19 +1888,30 @@ function analyzeSlots(
   // Followed without any argument index: only its reads at literal positions
   // are the caller's arguments.
   borrowed = false,
-  // Helper parameters bound to a string literal, such as a field name.
-  names: ReadonlyMap<string, string> = new Map(),
+  // Helper parameters bound to field names: a string literal, or each arm of a
+  // ternary between two.
+  names: ReadonlyMap<string, readonly string[]> = new Map(),
+  // Helper parameters holding a slot a helper returned as 0 for an absent or nil
+  // argument, with what a read through them says about that slot.
+  outerZero: ReadonlyMap<string, Partial<SlotRead>> = new Map(),
 ): void {
-  const env: Env = new Map([...outerEnv, ...indexLocalsOf(fn.body, outerEnv)]);
+  const ctx: IndexContext = { index, file: fn.file, depth };
+  const own = indexLocalsOf(fn, outerEnv, ctx);
+  const baseEnv: Env = new Map([...outerEnv, ...own.locals]);
+  const zero = new Map([...outerZero, ...own.zero]);
   const aliases = new Set([...outerAliases, ...topAliasesOf(fn.body)]);
   const probeAliases = probeAliasesOf(fn.body);
   const positions = new Map(fn.body.map((token, i) => [token, i]));
   // The argument slot `lua_pushvalue(L, n)` copied, and how many values sit
   // above that copy since: `-(copyDepth + 1)` names it until it is popped.
-  let topCopy: number | null = env.get(TOP_COPY) ?? null;
+  let topCopy: number | null = baseEnv.get(TOP_COPY) ?? null;
   let copyDepth = 0;
-  for (const event of eventsOf(fn)) {
+  // An unrolled loop repeats the reads in its body; a non-literal one is
+  // reported once, keyed by the token that opens its index.
+  const reported = new Set<Token>();
+  for (const event of eventsOf(fn, true)) {
     if (event.type !== "call") continue;
+    const env: Env = event.counters ? new Map([...baseEnv, ...event.counters]) : baseEnv;
     const { callee, args } = event.call;
     const guards = expandProbeAliases([...outerGuards, ...event.call.guards], probeAliases);
     const name = baseName(callee);
@@ -1576,15 +1919,19 @@ function analyzeSlots(
     if (exact !== undefined) analysis.arities.add(exact);
     const resolve = (arg: readonly Token[] | undefined): number | null | undefined => {
       if (!arg) return undefined;
-      const direct = slotOf(arg, env);
+      const direct = slotOf(arg, env, ctx);
       if (direct !== null) return direct;
-      const relative = intLiteral(arg) as number;
+      const relative = intLiteral(arg);
+      if (relative === undefined) return null;
       if (topCopy !== null && relative === -(copyDepth + 1)) return topCopy;
       if (exact !== undefined && exact + relative + 1 > 0) return exact + relative + 1;
       return null;
     };
     const indexArg = args[1];
     const slot = resolve(indexArg);
+    // A read through a slot a helper returned as 0 for an absent or nil
+    // argument runs only when the argument is there.
+    const through = indexArg?.length === 1 ? zero.get((indexArg[0] as Token).text) : undefined;
     // `dmScript::GetMainThread(L)` hands the same stack to the call.
     const first = args[0] ?? [];
     const takesL =
@@ -1596,6 +1943,7 @@ function analyzeSlots(
     }
     const record = (kinds: readonly LuaKind[], extra: Partial<SlotRead> = {}) => {
       if (typeof slot !== "number") return;
+      const given: Partial<SlotRead> = { ...through, ...extra };
       const facts = guardFacts(slot, guards, env, aliases);
       // A read behind a positive type probe of its own slot runs only when the
       // argument is present, so it says nothing about omitting it.
@@ -1607,13 +1955,13 @@ function analyzeSlots(
         slot,
         kinds: [...kinds, ...facts.kinds],
         ...probed,
-        ...extra,
-        optional: OPTIONAL_CHECKS.has(name) || facts.optional || extra.optional === true,
-        ...(facts.nilable || extra.nilable ? { nilable: true as const } : {}),
-        ...(OPTIONAL_CHECKS.has(name) || facts.admitsNil || extra.admitsNil
+        ...given,
+        optional: OPTIONAL_CHECKS.has(name) || facts.optional || given.optional === true,
+        ...(facts.nilable || given.nilable ? { nilable: true as const } : {}),
+        ...(OPTIONAL_CHECKS.has(name) || facts.admitsNil || given.admitsNil
           ? { admitsNil: true as const }
           : {}),
-        ...(refusesNil && nilReaches(slot, guards, env, aliases)
+        ...(refusesNil && through === undefined && nilReaches(slot, guards, env, aliases)
           ? { raisesOnNil: true as const }
           : {}),
       });
@@ -1638,8 +1986,10 @@ function analyzeSlots(
     }
     const checkKinds = CHECK_KINDS.get(name);
     if (checkKinds) {
-      if (slot === undefined && !borrowed) {
+      const site = indexArg?.[0];
+      if (slot === undefined && !borrowed && !(site && reported.has(site))) {
         analysis.variadic.push(`${name} at a non-literal index`);
+        if (site) reported.add(site);
       }
       const shifted = NUMERIC_CHECKS.has(name) && subtractsOne(fn.body, positions, event.call);
       record(checkKinds, {
@@ -1666,25 +2016,11 @@ function analyzeSlots(
       continue;
     }
     if (name === "lua_getfield") {
-      const key = args[2];
-      const field =
-        key?.length === 1 && key[0]?.kind === "string"
-          ? key[0].value
-          : key?.length === 1 && key[0]?.kind === "ident"
-            ? names.get(key[0].text)
-            : undefined;
-      if (field !== undefined) record([], { field });
+      for (const field of fieldNames(args[2], names) ?? []) record([], { field });
       continue;
     }
     if (NIL_GUARDS.has(name)) {
-      record(
-        [],
-        name === "lua_isnil"
-          ? { nilable: true, admitsNil: true }
-          : name === "lua_isnoneornil"
-            ? { optional: true, admitsNil: true }
-            : { optional: true },
-      );
+      record([], nilGuardFacts(name));
       continue;
     }
     // A probe that picks a branch names a kind the binding handles; one whose
@@ -1696,22 +2032,28 @@ function analyzeSlots(
     if (depth >= MAX_HELPER_DEPTH) continue;
     const helper = index.functionsNamed(name, fn.file).find((f) => f.takesLuaState);
     if (!helper || helper === fn) continue;
-    const helperEnv = new Map<string, number>();
-    const helperNames = new Map<string, string>();
+    const helperEnv = new Map<string, number | null>();
+    const helperNames = new Map<string, readonly string[]>();
+    const helperZero = new Map<string, Partial<SlotRead>>();
     helper.params.forEach((param, i) => {
       const arg = args[i];
-      if (arg?.length === 1 && arg[0]?.kind === "string") {
-        helperNames.set(param, arg[0].value ?? "");
-      } else if (arg?.length === 1 && arg[0]?.kind === "ident" && names.has(arg[0].text)) {
-        helperNames.set(param, names.get(arg[0].text) as string);
-      }
-      const value = i === 0 ? undefined : resolve(arg);
-      if (typeof value === "number") helperEnv.set(param, value);
+      const keys = fieldNames(arg, names);
+      if (keys) helperNames.set(param, keys);
+      if (i === 0) return;
+      // A top-relative index binds as `null`, so the helper's reads through it
+      // are of a value on the stack rather than of an argument. A 0 binds
+      // nothing: it names no slot.
+      const value = resolve(arg);
+      if (value === undefined) return;
+      if (value === null && indexValue(arg ?? [], env, ctx) === 0) return;
+      helperEnv.set(param, value);
+      const via = arg?.length === 1 ? zero.get((arg[0] as Token).text) : undefined;
+      if (via && value !== null) helperZero.set(param, via);
     });
     if (topCopy !== null && copyDepth === 0) helperEnv.set(TOP_COPY, topCopy);
-    // A helper handed no stack index still reads the caller's arguments at the
-    // absolute positions it names.
-    const indexless = helperEnv.size === 0;
+    // A helper handed no argument index, at most top-relative ones, still reads
+    // the caller's arguments at the absolute positions it names.
+    const indexless = [...helperEnv.values()].every((value) => value === null);
     analyzeSlots(
       helper,
       index,
@@ -1722,6 +2064,7 @@ function analyzeSlots(
       aliases,
       indexless,
       helperNames,
+      helperZero,
     );
   }
 }
