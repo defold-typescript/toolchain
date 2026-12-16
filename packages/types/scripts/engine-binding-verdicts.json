@@ -1793,18 +1793,6 @@
     "extracted": "nil",
     "declared": "non-nil"
   },
-  "defold-1.13.0:b2d.chain.from_shape:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.13.0:b2d.chain.from_shape:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
   "defold-1.13.0:b2d.fixture.set_shape:field-undeclared:3.shape": {
     "verdict": "accepted",
     "reason": "the binding also takes the shape wrapped as { shape = ... }; the declaration types the documented bare shape table",
@@ -2027,155 +2015,11 @@
     "extracted": "read",
     "declared": "not declared"
   },
-  "defold-1.13.0:b2d.shape.are_contact_events_enabled:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.13.0:b2d.shape.are_contact_events_enabled:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.13.0:b2d.shape.are_hit_events_enabled:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.13.0:b2d.shape.are_hit_events_enabled:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.13.0:b2d.shape.are_pre_solve_events_enabled:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.13.0:b2d.shape.are_pre_solve_events_enabled:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.13.0:b2d.shape.are_sensor_events_enabled:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.13.0:b2d.shape.are_sensor_events_enabled:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.13.0:b2d.shape.enable_contact_events:manual": {
-    "verdict": "manual",
-    "reason": "lua_toboolean at a non-literal index",
-    "extracted": "lua_toboolean at a non-literal index",
-    "declared": "2..3"
-  },
-  "defold-1.13.0:b2d.shape.enable_contact_events:too-loose:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "number",
-    "declared": "boolean|number"
-  },
-  "defold-1.13.0:b2d.shape.enable_hit_events:manual": {
-    "verdict": "manual",
-    "reason": "lua_toboolean at a non-literal index",
-    "extracted": "lua_toboolean at a non-literal index",
-    "declared": "2..3"
-  },
-  "defold-1.13.0:b2d.shape.enable_hit_events:too-loose:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "number",
-    "declared": "boolean|number"
-  },
-  "defold-1.13.0:b2d.shape.enable_pre_solve_events:manual": {
-    "verdict": "manual",
-    "reason": "lua_toboolean at a non-literal index",
-    "extracted": "lua_toboolean at a non-literal index",
-    "declared": "2..3"
-  },
-  "defold-1.13.0:b2d.shape.enable_pre_solve_events:too-loose:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "number",
-    "declared": "boolean|number"
-  },
-  "defold-1.13.0:b2d.shape.enable_sensor_events:manual": {
-    "verdict": "manual",
-    "reason": "lua_toboolean at a non-literal index",
-    "extracted": "lua_toboolean at a non-literal index",
-    "declared": "2..3"
-  },
-  "defold-1.13.0:b2d.shape.enable_sensor_events:too-loose:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "number",
-    "declared": "boolean|number"
-  },
   "defold-1.13.0:b2d.shape.get_aabb:missing-declaration": {
     "verdict": "accepted",
     "reason": "bound by the Box2D v3 shape table but undocumented; the declarations cover the documented b2d.shape API",
     "extracted": "bound",
     "declared": "absent"
-  },
-  "defold-1.13.0:b2d.shape.get_body:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.13.0:b2d.shape.get_body:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.13.0:b2d.shape.get_closest_point:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "2..3"
-  },
-  "defold-1.13.0:b2d.shape.get_closest_point:too-loose:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "number",
-    "declared": "number|vector3"
-  },
-  "defold-1.13.0:b2d.shape.get_contact_capacity:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.13.0:b2d.shape.get_contact_capacity:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.13.0:b2d.shape.get_contact_data:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.13.0:b2d.shape.get_contact_data:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
   },
   "defold-1.13.0:b2d.shape.get_density:missing-declaration": {
     "verdict": "accepted",
@@ -2195,71 +2039,11 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.13.0:b2d.shape.get_mass_data:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.13.0:b2d.shape.get_mass_data:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.13.0:b2d.shape.get_material:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.13.0:b2d.shape.get_material:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
   "defold-1.13.0:b2d.shape.get_restitution:missing-declaration": {
     "verdict": "accepted",
     "reason": "bound by the Box2D v3 shape table but undocumented; the declarations cover the documented b2d.shape API",
     "extracted": "bound",
     "declared": "absent"
-  },
-  "defold-1.13.0:b2d.shape.get_sensor_capacity:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.13.0:b2d.shape.get_sensor_capacity:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.13.0:b2d.shape.get_sensor_overlaps:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.13.0:b2d.shape.get_sensor_overlaps:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.13.0:b2d.shape.get_shape:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.13.0:b2d.shape.get_shape:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
   },
   "defold-1.13.0:b2d.shape.get_type:missing-declaration": {
     "verdict": "accepted",
@@ -2267,53 +2051,17 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.13.0:b2d.shape.get_world:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.13.0:b2d.shape.get_world:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
   "defold-1.13.0:b2d.shape.is_sensor:missing-declaration": {
     "verdict": "accepted",
     "reason": "bound by the Box2D v3 shape table but undocumented; the declarations cover the documented b2d.shape API",
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.13.0:b2d.shape.is_valid:arity": {
-    "verdict": "accepted",
-    "reason": "a shape handle returns before the index is read; the (body, index) form reads both, and the declaration takes either",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
   "defold-1.13.0:b2d.shape.is_valid:manual:1": {
     "verdict": "manual",
     "reason": "lua_type switch",
     "extracted": "lua_type switch",
     "declared": "userdata"
-  },
-  "defold-1.13.0:b2d.shape.is_valid:required-as-optional:2": {
-    "verdict": "accepted",
-    "reason": "a shape handle returns before the index is read; the (body, index) form reads both, and the declaration takes either",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.13.0:b2d.shape.ray_cast:manual": {
-    "verdict": "manual",
-    "reason": "luaL_checknumber at a non-literal index",
-    "extracted": "luaL_checknumber at a non-literal index",
-    "declared": "3..5"
-  },
-  "defold-1.13.0:b2d.shape.ray_cast:too-loose:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "number",
-    "declared": "number|vector3"
   },
   "defold-1.13.0:b2d.shape.refilter:missing-declaration": {
     "verdict": "accepted",
@@ -2339,12 +2087,6 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.13.0:b2d.shape.set_material:manual": {
-    "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
-    "declared": "2..3"
-  },
   "defold-1.13.0:b2d.shape.set_restitution:missing-declaration": {
     "verdict": "accepted",
     "reason": "bound by the Box2D v3 shape table but undocumented; the declarations cover the documented b2d.shape API",
@@ -2357,17 +2099,17 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.13.0:b2d.shape.set_shape:manual": {
-    "verdict": "manual",
-    "reason": "lua_toboolean at a non-literal index",
-    "extracted": "lua_toboolean at a non-literal index",
-    "declared": "2..4"
+  "defold-1.13.0:b2d.shape.set_shape:field-undeclared:2.shape": {
+    "verdict": "accepted",
+    "reason": "the binding also takes the shape wrapped as { shape = ... }: script_box2d_shape_v3.cpp CheckShapeUpdateDef runs lua_getfield(L, index, \"shape\") and, when that is not nil, reads CheckShapeDef(L, -1); the declaration types the documented bare shape table",
+    "extracted": "read",
+    "declared": "not declared"
   },
-  "defold-1.13.0:b2d.shape.set_shape:too-loose:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "number",
-    "declared": "number|table"
+  "defold-1.13.0:b2d.shape.set_shape:field-undeclared:3.shape": {
+    "verdict": "accepted",
+    "reason": "the binding also takes the shape wrapped as { shape = ... }: script_box2d_shape_v3.cpp CheckShapeUpdateDef runs lua_getfield(L, index, \"shape\") and, when that is not nil, reads CheckShapeDef(L, -1); the declaration types the documented bare shape table",
+    "extracted": "read",
+    "declared": "not declared"
   },
   "defold-1.13.0:b2d.shape.test_point:missing-declaration": {
     "verdict": "accepted",
@@ -2488,18 +2230,6 @@
     "reason": "CheckBody raises unless b2Body_IsValid holds, and b2Body_GetName (Box2D body.c) returns body->name, the inline char[32] of an element of world->bodies, which reads \"\" for an unnamed body; the lua_pushnil arm never runs",
     "extracted": "nil",
     "declared": "non-nil"
-  },
-  "defold-1.13.1:b2d.chain.from_shape:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.13.1:b2d.chain.from_shape:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
   },
   "defold-1.13.1:b2d.fixture.set_shape:field-undeclared:3.shape": {
     "verdict": "accepted",
@@ -2723,155 +2453,11 @@
     "extracted": "read",
     "declared": "not declared"
   },
-  "defold-1.13.1:b2d.shape.are_contact_events_enabled:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.13.1:b2d.shape.are_contact_events_enabled:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.13.1:b2d.shape.are_hit_events_enabled:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.13.1:b2d.shape.are_hit_events_enabled:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.13.1:b2d.shape.are_pre_solve_events_enabled:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.13.1:b2d.shape.are_pre_solve_events_enabled:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.13.1:b2d.shape.are_sensor_events_enabled:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.13.1:b2d.shape.are_sensor_events_enabled:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.13.1:b2d.shape.enable_contact_events:manual": {
-    "verdict": "manual",
-    "reason": "lua_toboolean at a non-literal index",
-    "extracted": "lua_toboolean at a non-literal index",
-    "declared": "2..3"
-  },
-  "defold-1.13.1:b2d.shape.enable_contact_events:too-loose:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "number",
-    "declared": "boolean|number"
-  },
-  "defold-1.13.1:b2d.shape.enable_hit_events:manual": {
-    "verdict": "manual",
-    "reason": "lua_toboolean at a non-literal index",
-    "extracted": "lua_toboolean at a non-literal index",
-    "declared": "2..3"
-  },
-  "defold-1.13.1:b2d.shape.enable_hit_events:too-loose:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "number",
-    "declared": "boolean|number"
-  },
-  "defold-1.13.1:b2d.shape.enable_pre_solve_events:manual": {
-    "verdict": "manual",
-    "reason": "lua_toboolean at a non-literal index",
-    "extracted": "lua_toboolean at a non-literal index",
-    "declared": "2..3"
-  },
-  "defold-1.13.1:b2d.shape.enable_pre_solve_events:too-loose:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "number",
-    "declared": "boolean|number"
-  },
-  "defold-1.13.1:b2d.shape.enable_sensor_events:manual": {
-    "verdict": "manual",
-    "reason": "lua_toboolean at a non-literal index",
-    "extracted": "lua_toboolean at a non-literal index",
-    "declared": "2..3"
-  },
-  "defold-1.13.1:b2d.shape.enable_sensor_events:too-loose:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "number",
-    "declared": "boolean|number"
-  },
   "defold-1.13.1:b2d.shape.get_aabb:missing-declaration": {
     "verdict": "accepted",
     "reason": "bound by the Box2D v3 shape table but undocumented; the declarations cover the documented b2d.shape API",
     "extracted": "bound",
     "declared": "absent"
-  },
-  "defold-1.13.1:b2d.shape.get_body:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.13.1:b2d.shape.get_body:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.13.1:b2d.shape.get_closest_point:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "2..3"
-  },
-  "defold-1.13.1:b2d.shape.get_closest_point:too-loose:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "number",
-    "declared": "number|vector3"
-  },
-  "defold-1.13.1:b2d.shape.get_contact_capacity:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.13.1:b2d.shape.get_contact_capacity:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.13.1:b2d.shape.get_contact_data:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.13.1:b2d.shape.get_contact_data:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
   },
   "defold-1.13.1:b2d.shape.get_density:missing-declaration": {
     "verdict": "accepted",
@@ -2891,71 +2477,11 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.13.1:b2d.shape.get_mass_data:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.13.1:b2d.shape.get_mass_data:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.13.1:b2d.shape.get_material:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.13.1:b2d.shape.get_material:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
   "defold-1.13.1:b2d.shape.get_restitution:missing-declaration": {
     "verdict": "accepted",
     "reason": "bound by the Box2D v3 shape table but undocumented; the declarations cover the documented b2d.shape API",
     "extracted": "bound",
     "declared": "absent"
-  },
-  "defold-1.13.1:b2d.shape.get_sensor_capacity:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.13.1:b2d.shape.get_sensor_capacity:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.13.1:b2d.shape.get_sensor_overlaps:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.13.1:b2d.shape.get_sensor_overlaps:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.13.1:b2d.shape.get_shape:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.13.1:b2d.shape.get_shape:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
   },
   "defold-1.13.1:b2d.shape.get_type:missing-declaration": {
     "verdict": "accepted",
@@ -2963,53 +2489,17 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.13.1:b2d.shape.get_world:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.13.1:b2d.shape.get_world:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
   "defold-1.13.1:b2d.shape.is_sensor:missing-declaration": {
     "verdict": "accepted",
     "reason": "bound by the Box2D v3 shape table but undocumented; the declarations cover the documented b2d.shape API",
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.13.1:b2d.shape.is_valid:arity": {
-    "verdict": "accepted",
-    "reason": "a shape handle returns before the index is read; the (body, index) form reads both, and the declaration takes either",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
   "defold-1.13.1:b2d.shape.is_valid:manual:1": {
     "verdict": "manual",
     "reason": "lua_type switch",
     "extracted": "lua_type switch",
     "declared": "userdata"
-  },
-  "defold-1.13.1:b2d.shape.is_valid:required-as-optional:2": {
-    "verdict": "accepted",
-    "reason": "a shape handle returns before the index is read; the (body, index) form reads both, and the declaration takes either",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.13.1:b2d.shape.ray_cast:manual": {
-    "verdict": "manual",
-    "reason": "luaL_checknumber at a non-literal index",
-    "extracted": "luaL_checknumber at a non-literal index",
-    "declared": "3..5"
-  },
-  "defold-1.13.1:b2d.shape.ray_cast:too-loose:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "number",
-    "declared": "number|vector3"
   },
   "defold-1.13.1:b2d.shape.refilter:missing-declaration": {
     "verdict": "accepted",
@@ -3035,12 +2525,6 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.13.1:b2d.shape.set_material:manual": {
-    "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
-    "declared": "2..3"
-  },
   "defold-1.13.1:b2d.shape.set_restitution:missing-declaration": {
     "verdict": "accepted",
     "reason": "bound by the Box2D v3 shape table but undocumented; the declarations cover the documented b2d.shape API",
@@ -3053,17 +2537,17 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.13.1:b2d.shape.set_shape:manual": {
-    "verdict": "manual",
-    "reason": "lua_toboolean at a non-literal index",
-    "extracted": "lua_toboolean at a non-literal index",
-    "declared": "2..4"
+  "defold-1.13.1:b2d.shape.set_shape:field-undeclared:2.shape": {
+    "verdict": "accepted",
+    "reason": "the binding also takes the shape wrapped as { shape = ... }: script_box2d_shape_v3.cpp CheckShapeUpdateDef runs lua_getfield(L, index, \"shape\") and, when that is not nil, reads CheckShapeDef(L, -1); the declaration types the documented bare shape table",
+    "extracted": "read",
+    "declared": "not declared"
   },
-  "defold-1.13.1:b2d.shape.set_shape:too-loose:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "number",
-    "declared": "number|table"
+  "defold-1.13.1:b2d.shape.set_shape:field-undeclared:3.shape": {
+    "verdict": "accepted",
+    "reason": "the binding also takes the shape wrapped as { shape = ... }: script_box2d_shape_v3.cpp CheckShapeUpdateDef runs lua_getfield(L, index, \"shape\") and, when that is not nil, reads CheckShapeDef(L, -1); the declaration types the documented bare shape table",
+    "extracted": "read",
+    "declared": "not declared"
   },
   "defold-1.13.1:b2d.shape.test_point:missing-declaration": {
     "verdict": "accepted",
@@ -3185,18 +2669,6 @@
     "extracted": "read",
     "declared": "not declared"
   },
-  "defold-1.13.2:b2d.chain.from_shape:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.13.2:b2d.chain.from_shape:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
   "defold-1.13.2:b2d.fixture.set_shape:field-undeclared:3.shape": {
     "verdict": "accepted",
     "reason": "the binding also takes the shape wrapped as { shape = ... }; the declaration types the documented bare shape table",
@@ -3209,155 +2681,11 @@
     "extracted": "2..2",
     "declared": "2..3"
   },
-  "defold-1.13.2:b2d.shape.are_contact_events_enabled:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.13.2:b2d.shape.are_contact_events_enabled:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.13.2:b2d.shape.are_hit_events_enabled:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.13.2:b2d.shape.are_hit_events_enabled:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.13.2:b2d.shape.are_pre_solve_events_enabled:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.13.2:b2d.shape.are_pre_solve_events_enabled:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.13.2:b2d.shape.are_sensor_events_enabled:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.13.2:b2d.shape.are_sensor_events_enabled:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.13.2:b2d.shape.enable_contact_events:manual": {
-    "verdict": "manual",
-    "reason": "lua_toboolean at a non-literal index",
-    "extracted": "lua_toboolean at a non-literal index",
-    "declared": "2..3"
-  },
-  "defold-1.13.2:b2d.shape.enable_contact_events:too-loose:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "number",
-    "declared": "boolean|number"
-  },
-  "defold-1.13.2:b2d.shape.enable_hit_events:manual": {
-    "verdict": "manual",
-    "reason": "lua_toboolean at a non-literal index",
-    "extracted": "lua_toboolean at a non-literal index",
-    "declared": "2..3"
-  },
-  "defold-1.13.2:b2d.shape.enable_hit_events:too-loose:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "number",
-    "declared": "boolean|number"
-  },
-  "defold-1.13.2:b2d.shape.enable_pre_solve_events:manual": {
-    "verdict": "manual",
-    "reason": "lua_toboolean at a non-literal index",
-    "extracted": "lua_toboolean at a non-literal index",
-    "declared": "2..3"
-  },
-  "defold-1.13.2:b2d.shape.enable_pre_solve_events:too-loose:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "number",
-    "declared": "boolean|number"
-  },
-  "defold-1.13.2:b2d.shape.enable_sensor_events:manual": {
-    "verdict": "manual",
-    "reason": "lua_toboolean at a non-literal index",
-    "extracted": "lua_toboolean at a non-literal index",
-    "declared": "2..3"
-  },
-  "defold-1.13.2:b2d.shape.enable_sensor_events:too-loose:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "number",
-    "declared": "boolean|number"
-  },
   "defold-1.13.2:b2d.shape.get_aabb:missing-declaration": {
     "verdict": "accepted",
     "reason": "bound by the Box2D v3 shape table but undocumented; the declarations cover the documented b2d.shape API",
     "extracted": "bound",
     "declared": "absent"
-  },
-  "defold-1.13.2:b2d.shape.get_body:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.13.2:b2d.shape.get_body:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.13.2:b2d.shape.get_closest_point:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "2..3"
-  },
-  "defold-1.13.2:b2d.shape.get_closest_point:too-loose:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "number",
-    "declared": "number|vector3"
-  },
-  "defold-1.13.2:b2d.shape.get_contact_capacity:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.13.2:b2d.shape.get_contact_capacity:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.13.2:b2d.shape.get_contact_data:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.13.2:b2d.shape.get_contact_data:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
   },
   "defold-1.13.2:b2d.shape.get_density:missing-declaration": {
     "verdict": "accepted",
@@ -3377,71 +2705,11 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.13.2:b2d.shape.get_mass_data:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.13.2:b2d.shape.get_mass_data:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.13.2:b2d.shape.get_material:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.13.2:b2d.shape.get_material:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
   "defold-1.13.2:b2d.shape.get_restitution:missing-declaration": {
     "verdict": "accepted",
     "reason": "bound by the Box2D v3 shape table but undocumented; the declarations cover the documented b2d.shape API",
     "extracted": "bound",
     "declared": "absent"
-  },
-  "defold-1.13.2:b2d.shape.get_sensor_capacity:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.13.2:b2d.shape.get_sensor_capacity:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.13.2:b2d.shape.get_sensor_overlaps:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.13.2:b2d.shape.get_sensor_overlaps:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.13.2:b2d.shape.get_shape:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.13.2:b2d.shape.get_shape:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
   },
   "defold-1.13.2:b2d.shape.get_type:missing-declaration": {
     "verdict": "accepted",
@@ -3449,53 +2717,17 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.13.2:b2d.shape.get_world:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.13.2:b2d.shape.get_world:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
   "defold-1.13.2:b2d.shape.is_sensor:missing-declaration": {
     "verdict": "accepted",
     "reason": "bound by the Box2D v3 shape table but undocumented; the declarations cover the documented b2d.shape API",
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.13.2:b2d.shape.is_valid:arity": {
-    "verdict": "accepted",
-    "reason": "a shape handle returns before the index is read; the (body, index) form reads both, and the declaration takes either",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
   "defold-1.13.2:b2d.shape.is_valid:manual:1": {
     "verdict": "manual",
     "reason": "lua_type switch",
     "extracted": "lua_type switch",
     "declared": "userdata"
-  },
-  "defold-1.13.2:b2d.shape.is_valid:required-as-optional:2": {
-    "verdict": "accepted",
-    "reason": "a shape handle returns before the index is read; the (body, index) form reads both, and the declaration takes either",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.13.2:b2d.shape.ray_cast:manual": {
-    "verdict": "manual",
-    "reason": "luaL_checknumber at a non-literal index",
-    "extracted": "luaL_checknumber at a non-literal index",
-    "declared": "3..5"
-  },
-  "defold-1.13.2:b2d.shape.ray_cast:too-loose:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "number",
-    "declared": "number|vector3"
   },
   "defold-1.13.2:b2d.shape.refilter:missing-declaration": {
     "verdict": "accepted",
@@ -3521,12 +2753,6 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.13.2:b2d.shape.set_material:manual": {
-    "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
-    "declared": "2..3"
-  },
   "defold-1.13.2:b2d.shape.set_restitution:missing-declaration": {
     "verdict": "accepted",
     "reason": "bound by the Box2D v3 shape table but undocumented; the declarations cover the documented b2d.shape API",
@@ -3539,17 +2765,17 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.13.2:b2d.shape.set_shape:manual": {
-    "verdict": "manual",
-    "reason": "lua_toboolean at a non-literal index",
-    "extracted": "lua_toboolean at a non-literal index",
-    "declared": "2..4"
+  "defold-1.13.2:b2d.shape.set_shape:field-undeclared:2.shape": {
+    "verdict": "accepted",
+    "reason": "the binding also takes the shape wrapped as { shape = ... }: script_box2d_shape_v3.cpp CheckShapeUpdateDef runs lua_getfield(L, index, \"shape\") and, when that is not nil, reads CheckShapeDef(L, -1); the declaration types the documented bare shape table",
+    "extracted": "read",
+    "declared": "not declared"
   },
-  "defold-1.13.2:b2d.shape.set_shape:too-loose:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "number",
-    "declared": "number|table"
+  "defold-1.13.2:b2d.shape.set_shape:field-undeclared:3.shape": {
+    "verdict": "accepted",
+    "reason": "the binding also takes the shape wrapped as { shape = ... }: script_box2d_shape_v3.cpp CheckShapeUpdateDef runs lua_getfield(L, index, \"shape\") and, when that is not nil, reads CheckShapeDef(L, -1); the declaration types the documented bare shape table",
+    "extracted": "read",
+    "declared": "not declared"
   },
   "defold-1.13.2:b2d.shape.test_point:missing-declaration": {
     "verdict": "accepted",
@@ -3785,18 +3011,6 @@
     "extracted": "read",
     "declared": "not declared"
   },
-  "defold-1.14.0:b2d.chain.from_shape:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.14.0:b2d.chain.from_shape:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
   "defold-1.14.0:b2d.fixture.set_shape:field-undeclared:3.shape": {
     "verdict": "accepted",
     "reason": "the binding also takes the shape wrapped as { shape = ... }; the declaration types the documented bare shape table",
@@ -3809,155 +3023,11 @@
     "extracted": "2..2",
     "declared": "2..3"
   },
-  "defold-1.14.0:b2d.shape.are_contact_events_enabled:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.14.0:b2d.shape.are_contact_events_enabled:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.14.0:b2d.shape.are_hit_events_enabled:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.14.0:b2d.shape.are_hit_events_enabled:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.14.0:b2d.shape.are_pre_solve_events_enabled:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.14.0:b2d.shape.are_pre_solve_events_enabled:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.14.0:b2d.shape.are_sensor_events_enabled:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.14.0:b2d.shape.are_sensor_events_enabled:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.14.0:b2d.shape.enable_contact_events:manual": {
-    "verdict": "manual",
-    "reason": "lua_toboolean at a non-literal index",
-    "extracted": "lua_toboolean at a non-literal index",
-    "declared": "2..3"
-  },
-  "defold-1.14.0:b2d.shape.enable_contact_events:too-loose:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "number",
-    "declared": "boolean|number"
-  },
-  "defold-1.14.0:b2d.shape.enable_hit_events:manual": {
-    "verdict": "manual",
-    "reason": "lua_toboolean at a non-literal index",
-    "extracted": "lua_toboolean at a non-literal index",
-    "declared": "2..3"
-  },
-  "defold-1.14.0:b2d.shape.enable_hit_events:too-loose:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "number",
-    "declared": "boolean|number"
-  },
-  "defold-1.14.0:b2d.shape.enable_pre_solve_events:manual": {
-    "verdict": "manual",
-    "reason": "lua_toboolean at a non-literal index",
-    "extracted": "lua_toboolean at a non-literal index",
-    "declared": "2..3"
-  },
-  "defold-1.14.0:b2d.shape.enable_pre_solve_events:too-loose:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "number",
-    "declared": "boolean|number"
-  },
-  "defold-1.14.0:b2d.shape.enable_sensor_events:manual": {
-    "verdict": "manual",
-    "reason": "lua_toboolean at a non-literal index",
-    "extracted": "lua_toboolean at a non-literal index",
-    "declared": "2..3"
-  },
-  "defold-1.14.0:b2d.shape.enable_sensor_events:too-loose:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "number",
-    "declared": "boolean|number"
-  },
   "defold-1.14.0:b2d.shape.get_aabb:missing-declaration": {
     "verdict": "accepted",
     "reason": "bound by the Box2D v3 shape table but undocumented; the declarations cover the documented b2d.shape API",
     "extracted": "bound",
     "declared": "absent"
-  },
-  "defold-1.14.0:b2d.shape.get_body:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.14.0:b2d.shape.get_body:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.14.0:b2d.shape.get_closest_point:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "2..3"
-  },
-  "defold-1.14.0:b2d.shape.get_closest_point:too-loose:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "number",
-    "declared": "number|vector3"
-  },
-  "defold-1.14.0:b2d.shape.get_contact_capacity:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.14.0:b2d.shape.get_contact_capacity:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.14.0:b2d.shape.get_contact_data:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.14.0:b2d.shape.get_contact_data:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
   },
   "defold-1.14.0:b2d.shape.get_density:missing-declaration": {
     "verdict": "accepted",
@@ -3977,71 +3047,11 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.14.0:b2d.shape.get_mass_data:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.14.0:b2d.shape.get_mass_data:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.14.0:b2d.shape.get_material:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.14.0:b2d.shape.get_material:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
   "defold-1.14.0:b2d.shape.get_restitution:missing-declaration": {
     "verdict": "accepted",
     "reason": "bound by the Box2D v3 shape table but undocumented; the declarations cover the documented b2d.shape API",
     "extracted": "bound",
     "declared": "absent"
-  },
-  "defold-1.14.0:b2d.shape.get_sensor_capacity:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.14.0:b2d.shape.get_sensor_capacity:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.14.0:b2d.shape.get_sensor_overlaps:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.14.0:b2d.shape.get_sensor_overlaps:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.14.0:b2d.shape.get_shape:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.14.0:b2d.shape.get_shape:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
   },
   "defold-1.14.0:b2d.shape.get_type:missing-declaration": {
     "verdict": "accepted",
@@ -4049,53 +3059,17 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.14.0:b2d.shape.get_world:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.14.0:b2d.shape.get_world:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
   "defold-1.14.0:b2d.shape.is_sensor:missing-declaration": {
     "verdict": "accepted",
     "reason": "bound by the Box2D v3 shape table but undocumented; the declarations cover the documented b2d.shape API",
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.14.0:b2d.shape.is_valid:arity": {
-    "verdict": "accepted",
-    "reason": "a shape handle returns before the index is read; the (body, index) form reads both, and the declaration takes either",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
   "defold-1.14.0:b2d.shape.is_valid:manual:1": {
     "verdict": "manual",
     "reason": "lua_type switch",
     "extracted": "lua_type switch",
     "declared": "userdata"
-  },
-  "defold-1.14.0:b2d.shape.is_valid:required-as-optional:2": {
-    "verdict": "accepted",
-    "reason": "a shape handle returns before the index is read; the (body, index) form reads both, and the declaration takes either",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.14.0:b2d.shape.ray_cast:manual": {
-    "verdict": "manual",
-    "reason": "luaL_checknumber at a non-literal index",
-    "extracted": "luaL_checknumber at a non-literal index",
-    "declared": "3..5"
-  },
-  "defold-1.14.0:b2d.shape.ray_cast:too-loose:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "number",
-    "declared": "number|vector3"
   },
   "defold-1.14.0:b2d.shape.refilter:missing-declaration": {
     "verdict": "accepted",
@@ -4121,12 +3095,6 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.14.0:b2d.shape.set_material:manual": {
-    "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
-    "declared": "2..3"
-  },
   "defold-1.14.0:b2d.shape.set_restitution:missing-declaration": {
     "verdict": "accepted",
     "reason": "bound by the Box2D v3 shape table but undocumented; the declarations cover the documented b2d.shape API",
@@ -4139,17 +3107,17 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.14.0:b2d.shape.set_shape:manual": {
-    "verdict": "manual",
-    "reason": "lua_toboolean at a non-literal index",
-    "extracted": "lua_toboolean at a non-literal index",
-    "declared": "2..4"
+  "defold-1.14.0:b2d.shape.set_shape:field-undeclared:2.shape": {
+    "verdict": "accepted",
+    "reason": "the binding also takes the shape wrapped as { shape = ... }: script_box2d_shape_v3.cpp CheckShapeUpdateDef runs lua_getfield(L, index, \"shape\") and, when that is not nil, reads CheckShapeDef(L, -1); the declaration types the documented bare shape table",
+    "extracted": "read",
+    "declared": "not declared"
   },
-  "defold-1.14.0:b2d.shape.set_shape:too-loose:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "number",
-    "declared": "number|table"
+  "defold-1.14.0:b2d.shape.set_shape:field-undeclared:3.shape": {
+    "verdict": "accepted",
+    "reason": "the binding also takes the shape wrapped as { shape = ... }: script_box2d_shape_v3.cpp CheckShapeUpdateDef runs lua_getfield(L, index, \"shape\") and, when that is not nil, reads CheckShapeDef(L, -1); the declaration types the documented bare shape table",
+    "extracted": "read",
+    "declared": "not declared"
   },
   "defold-1.14.0:b2d.shape.test_point:missing-declaration": {
     "verdict": "accepted",
@@ -4391,18 +3359,6 @@
     "extracted": "read",
     "declared": "not declared"
   },
-  "defold-1.14.1:b2d.chain.from_shape:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.14.1:b2d.chain.from_shape:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
   "defold-1.14.1:b2d.fixture.set_shape:field-undeclared:3.shape": {
     "verdict": "accepted",
     "reason": "the binding also takes the shape wrapped as { shape = ... }; the declaration types the documented bare shape table",
@@ -4415,155 +3371,11 @@
     "extracted": "2..2",
     "declared": "2..3"
   },
-  "defold-1.14.1:b2d.shape.are_contact_events_enabled:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.14.1:b2d.shape.are_contact_events_enabled:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.14.1:b2d.shape.are_hit_events_enabled:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.14.1:b2d.shape.are_hit_events_enabled:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.14.1:b2d.shape.are_pre_solve_events_enabled:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.14.1:b2d.shape.are_pre_solve_events_enabled:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.14.1:b2d.shape.are_sensor_events_enabled:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.14.1:b2d.shape.are_sensor_events_enabled:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.14.1:b2d.shape.enable_contact_events:manual": {
-    "verdict": "manual",
-    "reason": "lua_toboolean at a non-literal index",
-    "extracted": "lua_toboolean at a non-literal index",
-    "declared": "2..3"
-  },
-  "defold-1.14.1:b2d.shape.enable_contact_events:too-loose:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "number",
-    "declared": "boolean|number"
-  },
-  "defold-1.14.1:b2d.shape.enable_hit_events:manual": {
-    "verdict": "manual",
-    "reason": "lua_toboolean at a non-literal index",
-    "extracted": "lua_toboolean at a non-literal index",
-    "declared": "2..3"
-  },
-  "defold-1.14.1:b2d.shape.enable_hit_events:too-loose:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "number",
-    "declared": "boolean|number"
-  },
-  "defold-1.14.1:b2d.shape.enable_pre_solve_events:manual": {
-    "verdict": "manual",
-    "reason": "lua_toboolean at a non-literal index",
-    "extracted": "lua_toboolean at a non-literal index",
-    "declared": "2..3"
-  },
-  "defold-1.14.1:b2d.shape.enable_pre_solve_events:too-loose:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "number",
-    "declared": "boolean|number"
-  },
-  "defold-1.14.1:b2d.shape.enable_sensor_events:manual": {
-    "verdict": "manual",
-    "reason": "lua_toboolean at a non-literal index",
-    "extracted": "lua_toboolean at a non-literal index",
-    "declared": "2..3"
-  },
-  "defold-1.14.1:b2d.shape.enable_sensor_events:too-loose:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "number",
-    "declared": "boolean|number"
-  },
   "defold-1.14.1:b2d.shape.get_aabb:missing-declaration": {
     "verdict": "accepted",
     "reason": "bound by the Box2D v3 shape table but undocumented; the declarations cover the documented b2d.shape API",
     "extracted": "bound",
     "declared": "absent"
-  },
-  "defold-1.14.1:b2d.shape.get_body:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.14.1:b2d.shape.get_body:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.14.1:b2d.shape.get_closest_point:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "2..3"
-  },
-  "defold-1.14.1:b2d.shape.get_closest_point:too-loose:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "number",
-    "declared": "number|vector3"
-  },
-  "defold-1.14.1:b2d.shape.get_contact_capacity:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.14.1:b2d.shape.get_contact_capacity:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.14.1:b2d.shape.get_contact_data:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.14.1:b2d.shape.get_contact_data:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
   },
   "defold-1.14.1:b2d.shape.get_density:missing-declaration": {
     "verdict": "accepted",
@@ -4583,71 +3395,11 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.14.1:b2d.shape.get_mass_data:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.14.1:b2d.shape.get_mass_data:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.14.1:b2d.shape.get_material:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.14.1:b2d.shape.get_material:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
   "defold-1.14.1:b2d.shape.get_restitution:missing-declaration": {
     "verdict": "accepted",
     "reason": "bound by the Box2D v3 shape table but undocumented; the declarations cover the documented b2d.shape API",
     "extracted": "bound",
     "declared": "absent"
-  },
-  "defold-1.14.1:b2d.shape.get_sensor_capacity:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.14.1:b2d.shape.get_sensor_capacity:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.14.1:b2d.shape.get_sensor_overlaps:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.14.1:b2d.shape.get_sensor_overlaps:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.14.1:b2d.shape.get_shape:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.14.1:b2d.shape.get_shape:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
   },
   "defold-1.14.1:b2d.shape.get_type:missing-declaration": {
     "verdict": "accepted",
@@ -4655,53 +3407,17 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.14.1:b2d.shape.get_world:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.14.1:b2d.shape.get_world:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
   "defold-1.14.1:b2d.shape.is_sensor:missing-declaration": {
     "verdict": "accepted",
     "reason": "bound by the Box2D v3 shape table but undocumented; the declarations cover the documented b2d.shape API",
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.14.1:b2d.shape.is_valid:arity": {
-    "verdict": "accepted",
-    "reason": "a shape handle returns before the index is read; the (body, index) form reads both, and the declaration takes either",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
   "defold-1.14.1:b2d.shape.is_valid:manual:1": {
     "verdict": "manual",
     "reason": "lua_type switch",
     "extracted": "lua_type switch",
     "declared": "userdata"
-  },
-  "defold-1.14.1:b2d.shape.is_valid:required-as-optional:2": {
-    "verdict": "accepted",
-    "reason": "a shape handle returns before the index is read; the (body, index) form reads both, and the declaration takes either",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.14.1:b2d.shape.ray_cast:manual": {
-    "verdict": "manual",
-    "reason": "luaL_checknumber at a non-literal index",
-    "extracted": "luaL_checknumber at a non-literal index",
-    "declared": "3..5"
-  },
-  "defold-1.14.1:b2d.shape.ray_cast:too-loose:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "number",
-    "declared": "number|vector3"
   },
   "defold-1.14.1:b2d.shape.refilter:missing-declaration": {
     "verdict": "accepted",
@@ -4727,12 +3443,6 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.14.1:b2d.shape.set_material:manual": {
-    "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
-    "declared": "2..3"
-  },
   "defold-1.14.1:b2d.shape.set_restitution:missing-declaration": {
     "verdict": "accepted",
     "reason": "bound by the Box2D v3 shape table but undocumented; the declarations cover the documented b2d.shape API",
@@ -4745,17 +3455,17 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.14.1:b2d.shape.set_shape:manual": {
-    "verdict": "manual",
-    "reason": "lua_toboolean at a non-literal index",
-    "extracted": "lua_toboolean at a non-literal index",
-    "declared": "2..4"
+  "defold-1.14.1:b2d.shape.set_shape:field-undeclared:2.shape": {
+    "verdict": "accepted",
+    "reason": "the binding also takes the shape wrapped as { shape = ... }: script_box2d_shape_v3.cpp CheckShapeUpdateDef runs lua_getfield(L, index, \"shape\") and, when that is not nil, reads CheckShapeDef(L, -1); the declaration types the documented bare shape table",
+    "extracted": "read",
+    "declared": "not declared"
   },
-  "defold-1.14.1:b2d.shape.set_shape:too-loose:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "number",
-    "declared": "number|table"
+  "defold-1.14.1:b2d.shape.set_shape:field-undeclared:3.shape": {
+    "verdict": "accepted",
+    "reason": "the binding also takes the shape wrapped as { shape = ... }: script_box2d_shape_v3.cpp CheckShapeUpdateDef runs lua_getfield(L, index, \"shape\") and, when that is not nil, reads CheckShapeDef(L, -1); the declaration types the documented bare shape table",
+    "extracted": "read",
+    "declared": "not declared"
   },
   "defold-1.14.1:b2d.shape.test_point:missing-declaration": {
     "verdict": "accepted",
@@ -4991,18 +3701,6 @@
     "extracted": "read",
     "declared": "not declared"
   },
-  "defold-1.14.2:b2d.chain.from_shape:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.14.2:b2d.chain.from_shape:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
   "defold-1.14.2:b2d.fixture.set_shape:field-undeclared:3.shape": {
     "verdict": "accepted",
     "reason": "the binding also takes the shape wrapped as { shape = ... }; the declaration types the documented bare shape table",
@@ -5015,155 +3713,11 @@
     "extracted": "2..2",
     "declared": "2..3"
   },
-  "defold-1.14.2:b2d.shape.are_contact_events_enabled:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.14.2:b2d.shape.are_contact_events_enabled:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.14.2:b2d.shape.are_hit_events_enabled:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.14.2:b2d.shape.are_hit_events_enabled:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.14.2:b2d.shape.are_pre_solve_events_enabled:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.14.2:b2d.shape.are_pre_solve_events_enabled:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.14.2:b2d.shape.are_sensor_events_enabled:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.14.2:b2d.shape.are_sensor_events_enabled:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.14.2:b2d.shape.enable_contact_events:manual": {
-    "verdict": "manual",
-    "reason": "lua_toboolean at a non-literal index",
-    "extracted": "lua_toboolean at a non-literal index",
-    "declared": "2..3"
-  },
-  "defold-1.14.2:b2d.shape.enable_contact_events:too-loose:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "number",
-    "declared": "boolean|number"
-  },
-  "defold-1.14.2:b2d.shape.enable_hit_events:manual": {
-    "verdict": "manual",
-    "reason": "lua_toboolean at a non-literal index",
-    "extracted": "lua_toboolean at a non-literal index",
-    "declared": "2..3"
-  },
-  "defold-1.14.2:b2d.shape.enable_hit_events:too-loose:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "number",
-    "declared": "boolean|number"
-  },
-  "defold-1.14.2:b2d.shape.enable_pre_solve_events:manual": {
-    "verdict": "manual",
-    "reason": "lua_toboolean at a non-literal index",
-    "extracted": "lua_toboolean at a non-literal index",
-    "declared": "2..3"
-  },
-  "defold-1.14.2:b2d.shape.enable_pre_solve_events:too-loose:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "number",
-    "declared": "boolean|number"
-  },
-  "defold-1.14.2:b2d.shape.enable_sensor_events:manual": {
-    "verdict": "manual",
-    "reason": "lua_toboolean at a non-literal index",
-    "extracted": "lua_toboolean at a non-literal index",
-    "declared": "2..3"
-  },
-  "defold-1.14.2:b2d.shape.enable_sensor_events:too-loose:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "number",
-    "declared": "boolean|number"
-  },
   "defold-1.14.2:b2d.shape.get_aabb:missing-declaration": {
     "verdict": "accepted",
     "reason": "bound by the Box2D v3 shape table but undocumented; the declarations cover the documented b2d.shape API",
     "extracted": "bound",
     "declared": "absent"
-  },
-  "defold-1.14.2:b2d.shape.get_body:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.14.2:b2d.shape.get_body:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.14.2:b2d.shape.get_closest_point:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "2..3"
-  },
-  "defold-1.14.2:b2d.shape.get_closest_point:too-loose:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "number",
-    "declared": "number|vector3"
-  },
-  "defold-1.14.2:b2d.shape.get_contact_capacity:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.14.2:b2d.shape.get_contact_capacity:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.14.2:b2d.shape.get_contact_data:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.14.2:b2d.shape.get_contact_data:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
   },
   "defold-1.14.2:b2d.shape.get_density:missing-declaration": {
     "verdict": "accepted",
@@ -5183,71 +3737,11 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.14.2:b2d.shape.get_mass_data:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.14.2:b2d.shape.get_mass_data:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.14.2:b2d.shape.get_material:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.14.2:b2d.shape.get_material:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
   "defold-1.14.2:b2d.shape.get_restitution:missing-declaration": {
     "verdict": "accepted",
     "reason": "bound by the Box2D v3 shape table but undocumented; the declarations cover the documented b2d.shape API",
     "extracted": "bound",
     "declared": "absent"
-  },
-  "defold-1.14.2:b2d.shape.get_sensor_capacity:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.14.2:b2d.shape.get_sensor_capacity:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.14.2:b2d.shape.get_sensor_overlaps:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.14.2:b2d.shape.get_sensor_overlaps:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.14.2:b2d.shape.get_shape:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.14.2:b2d.shape.get_shape:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
   },
   "defold-1.14.2:b2d.shape.get_type:missing-declaration": {
     "verdict": "accepted",
@@ -5255,53 +3749,17 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.14.2:b2d.shape.get_world:arity": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
-  "defold-1.14.2:b2d.shape.get_world:required-as-optional:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "required",
-    "declared": "optional"
-  },
   "defold-1.14.2:b2d.shape.is_sensor:missing-declaration": {
     "verdict": "accepted",
     "reason": "bound by the Box2D v3 shape table but undocumented; the declarations cover the documented b2d.shape API",
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.14.2:b2d.shape.is_valid:arity": {
-    "verdict": "accepted",
-    "reason": "a shape handle returns before the index is read; the (body, index) form reads both, and the declaration takes either",
-    "extracted": "2..2",
-    "declared": "1..2"
-  },
   "defold-1.14.2:b2d.shape.is_valid:manual:1": {
     "verdict": "manual",
     "reason": "lua_type switch",
     "extracted": "lua_type switch",
     "declared": "userdata"
-  },
-  "defold-1.14.2:b2d.shape.is_valid:required-as-optional:2": {
-    "verdict": "accepted",
-    "reason": "a shape handle returns before the index is read; the (body, index) form reads both, and the declaration takes either",
-    "extracted": "required",
-    "declared": "optional"
-  },
-  "defold-1.14.2:b2d.shape.ray_cast:manual": {
-    "verdict": "manual",
-    "reason": "luaL_checknumber at a non-literal index",
-    "extracted": "luaL_checknumber at a non-literal index",
-    "declared": "3..5"
-  },
-  "defold-1.14.2:b2d.shape.ray_cast:too-loose:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "number",
-    "declared": "number|vector3"
   },
   "defold-1.14.2:b2d.shape.refilter:missing-declaration": {
     "verdict": "accepted",
@@ -5327,12 +3785,6 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.14.2:b2d.shape.set_material:manual": {
-    "verdict": "manual",
-    "reason": "luaL_checkinteger at a non-literal index",
-    "extracted": "luaL_checkinteger at a non-literal index",
-    "declared": "2..3"
-  },
   "defold-1.14.2:b2d.shape.set_restitution:missing-declaration": {
     "verdict": "accepted",
     "reason": "bound by the Box2D v3 shape table but undocumented; the declarations cover the documented b2d.shape API",
@@ -5345,17 +3797,17 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.14.2:b2d.shape.set_shape:manual": {
-    "verdict": "manual",
-    "reason": "lua_toboolean at a non-literal index",
-    "extracted": "lua_toboolean at a non-literal index",
-    "declared": "2..4"
+  "defold-1.14.2:b2d.shape.set_shape:field-undeclared:2.shape": {
+    "verdict": "accepted",
+    "reason": "the binding also takes the shape wrapped as { shape = ... }: script_box2d_shape_v3.cpp CheckShapeUpdateDef runs lua_getfield(L, index, \"shape\") and, when that is not nil, reads CheckShapeDef(L, -1); the declaration types the documented bare shape table",
+    "extracted": "read",
+    "declared": "not declared"
   },
-  "defold-1.14.2:b2d.shape.set_shape:too-loose:2": {
-    "verdict": "manual",
-    "reason": "b2d.shape and b2d.chain.from_shape take a shape handle or a body and a shape index; CheckShape and CheckShapeArg read the second form, at index and index + 1, only when ToShapeId(L, index) finds no shape handle, and the extractor does not split on that userdata probe, so it reads the second form alone",
-    "extracted": "number",
-    "declared": "number|table"
+  "defold-1.14.2:b2d.shape.set_shape:field-undeclared:3.shape": {
+    "verdict": "accepted",
+    "reason": "the binding also takes the shape wrapped as { shape = ... }: script_box2d_shape_v3.cpp CheckShapeUpdateDef runs lua_getfield(L, index, \"shape\") and, when that is not nil, reads CheckShapeDef(L, -1); the declaration types the documented bare shape table",
+    "extracted": "read",
+    "declared": "not declared"
   },
   "defold-1.14.2:b2d.shape.test_point:missing-declaration": {
     "verdict": "accepted",
