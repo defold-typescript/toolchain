@@ -1592,7 +1592,7 @@ interface Analysis {
 // How one reading of a binding treats its userdata probes. The `survey` reads
 // it with no probe answered, noting each probed slot whose answer guards a read
 // or picks an index (`steering`), and each answer, keyed `<slot>:<yes>`, on
-// which the function holding the probe always raises (`raising`). An `answer`
+// which every path from the binding entry raises (`raising`). An `answer`
 // reading runs only what one probe's answer lets run, and a `blind` one reads
 // nothing behind a probe of any slot in `slots`.
 type ProbeReading =
@@ -1617,9 +1617,10 @@ function probeAtomsOf(
   );
 }
 
-// Notes the answer on which an error raised under `atoms` ends the function
-// whatever else holds: each conjunct is a probe of one slot wanting one answer,
-// and no plain return the walk passed first runs under that answer.
+// Notes the answer on which an error raised under `atoms` ends the binding
+// whatever else holds: each conjunct of the guards of every function on the
+// path from the binding entry is a probe of one slot wanting one answer, and no
+// plain return any of them passed first runs under that answer.
 function noteRaise(
   atoms: readonly (ProbeFact | undefined)[],
   exits: readonly (readonly (ProbeFact | undefined)[])[],
@@ -2104,10 +2105,11 @@ function expandProbeAliases(guards: readonly Guard[], aliases: ReadonlyMap<strin
 // `CheckShape(L, 1)` reads the second form only when the userdata probe
 // `ToShapeId(L, 1)` answers no, and the value after either sits at
 // `1 + (ToShapeId(L, 1) ? 1 : 2)`. The survey reading notes such a probe, and
-// `readBinding` then reads the binding once per answer and merges the two. Each
-// reading drops the events whose probe guards want the other answer, and the
-// evaluator takes the matching arm of the probe's ternary. A probe whose
-// failing answer always raises is a check and splits nothing. Probes of more
+// `analyzeFunction` then reads the binding once per answer and merges the two.
+// Each reading drops the events whose probe guards want the other answer, and
+// the evaluator takes the matching arm of the probe's ternary. A probe whose
+// failing answer raises on every path from the binding entry, in the binding
+// or in a helper it calls, is a check and splits nothing. Probes of more
 // than one argument would need a reading per combination, so such a binding is
 // read once, with nothing behind any of them.
 function analyzeSlots(
@@ -2127,9 +2129,12 @@ function analyzeSlots(
   // Helper parameters holding a slot a helper returned as 0 for an absent or nil
   // argument, with what a read through them says about that slot.
   outerZero: ReadonlyMap<string, Partial<SlotRead>> = new Map(),
-  // The userdata probe answers the caller's guards on this call require,
-  // resolved where those guards were written.
-  outerProbes: readonly ProbeFact[] = [],
+  // The answer each conjunct of every caller's guards on this call gives a
+  // userdata probe, resolved where those guards were written: `undefined` for
+  // a conjunct that is no probe.
+  outerProbes: readonly (ProbeFact | undefined)[] = [],
+  // The probe answers of each plain return the callers passed before this call.
+  outerExits: readonly (readonly (ProbeFact | undefined)[])[] = [],
 ): void {
   const reading = analysis.probes;
   const ctx: IndexContext = {
@@ -2189,8 +2194,8 @@ function analyzeSlots(
     const { env, zero } = scopeOf(event.counters);
     const { callee, args } = event.call;
     const guards = expandProbeAliases([...outerGuards, ...event.call.guards], probeAliases);
-    const ownProbes = probeAtomsOf(guards.slice(outerGuards.length), env, ctx);
-    const probes = [...outerProbes, ...ownProbes.filter((atom) => atom !== undefined)];
+    const atoms = [...outerProbes, ...probeAtomsOf(guards.slice(outerGuards.length), env, ctx)];
+    const probes = atoms.filter((atom) => atom !== undefined);
     if (
       reading.kind === "answer" &&
       probes.some((p) => p.slot === reading.answer.slot && p.yes !== reading.answer.yes)
@@ -2256,7 +2261,7 @@ function analyzeSlots(
       }
     };
     if (ERROR_CALLS.has(name)) {
-      if (reading.kind === "survey") noteRaise(ownProbes, exits, reading.raising);
+      if (reading.kind === "survey") noteRaise(atoms, [...outerExits, ...exits], reading.raising);
       recordErrorGuard(guards, env, aliases, analysis);
       continue;
     }
@@ -2352,7 +2357,8 @@ function analyzeSlots(
       indexless,
       helperNames,
       helperZero,
-      probes,
+      atoms,
+      [...outerExits, ...exits],
     );
   }
 }
