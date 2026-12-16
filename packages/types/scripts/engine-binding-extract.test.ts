@@ -203,6 +203,74 @@ describe("optionality", () => {
       kinds: ["hash", "string", "url"],
     });
   });
+
+  test("a guarded read keeps its guard past the comma in a braced or scoped template argument list", () => {
+    const dir = mkdtempSync(join(tmpdir(), "braced-template-"));
+    try {
+      writeFileSync(
+        join(dir, "probe_script.cpp"),
+        `template <typename A, typename B> struct Reader
+        {
+          static int Read(lua_State* L, int index) { return luaL_checkinteger(L, index); }
+        };
+        static int Probe_BracedElse(lua_State* L)
+        {
+          std::pair<int, int> range = lua_gettop(L) < 1 ? std::pair<int, int>{0, 100} : std::pair<int, int>{0, luaL_checkinteger(L, 1)};
+          return 0;
+        }
+        static int Probe_BracedAfterAnd(lua_State* L)
+        {
+          bool ok = lua_gettop(L) >= 1 && std::pair<int, int>{0, luaL_checkinteger(L, 1)}.second > 0;
+          return 0;
+        }
+        static int Probe_ScopedElse(lua_State* L)
+        {
+          int value = lua_gettop(L) < 1 ? 0 : Reader<int, int>::Read(L, 1);
+          return 0;
+        }
+        static int Probe_ComparisonAfterOr(lua_State* L)
+        {
+          int a = 1, b = 2;
+          bool x = (lua_gettop(L) < 1 || a < b, a > luaL_checkinteger(L, 1));
+          return 0;
+        }
+        static const luaL_reg PROBE_FUNCTIONS[] = {
+          {"braced_else", Probe_BracedElse},
+          {"braced_after_and", Probe_BracedAfterAnd},
+          {"scoped_else", Probe_ScopedElse},
+          {"comparison_after_or", Probe_ComparisonAfterOr},
+          {0, 0}
+        };
+        void ScriptProbeRegister(lua_State* L) {
+          luaL_register(L, "probe", PROBE_FUNCTIONS);
+          lua_pop(L, 1);
+        }`,
+      );
+      const functions = new Map(extractBindings(dir).functions.map((f) => [f.name, f] as const));
+      expect([...functions.keys()].sort()).toEqual([
+        "braced_after_and",
+        "braced_else",
+        "comparison_after_or",
+        "scoped_else",
+      ]);
+      for (const name of ["braced_else", "braced_after_and", "scoped_else"]) {
+        const fn = functions.get(name) as BindingFunction;
+        expect({ name, minArgs: fn.minArgs, maxArgs: fn.maxArgs }).toEqual({
+          name,
+          minArgs: 0,
+          maxArgs: 1,
+        });
+        expect(slot(fn, 1)).toMatchObject({ kinds: ["number"], optional: true });
+      }
+      // `a < b, a > luaL_checkinteger(L, 1)` is two comparisons, so its comma
+      // still separates operands and the `||` guard does not reach the read.
+      const comparison = functions.get("comparison_after_or") as BindingFunction;
+      expect(comparison.minArgs).toBe(1);
+      expect(slot(comparison, 1)).toMatchObject({ kinds: ["number"], optional: false });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
 
 describe("reads through helpers and locals", () => {
