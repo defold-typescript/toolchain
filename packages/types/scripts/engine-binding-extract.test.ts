@@ -637,6 +637,51 @@ describe("computed indices", () => {
         }
         return 0;
     }
+    static void ReadSaved(lua_State* L, int index)
+    {
+        int slot = index + 1;
+        for (int index = 0; index < 2; ++index)
+        {
+            luaL_checknumber(L, slot);
+        }
+    }
+    static int Probe_CounterShadowed(lua_State* L)
+    {
+        ReadSaved(L, 2);
+        return 0;
+    }
+    static int Probe_SiblingCounterLoops(lua_State* L)
+    {
+        for (uint32_t i = 0; i < 2; ++i)
+        {
+            int slot = 1 + i;
+            luaL_checknumber(L, slot);
+        }
+        for (uint32_t i = 0; i < 2; ++i)
+        {
+            int next = 3 + i;
+            luaL_checkstring(L, next);
+        }
+        return 0;
+    }
+    static int Probe_ZeroLocal(lua_State* L)
+    {
+        for (int i = 1; i <= 2; ++i)
+        {
+            int offset = i - 1;
+            luaL_checknumber(L, 1 + offset);
+        }
+        return 0;
+    }
+    static int Probe_ZeroLocalHelper(lua_State* L)
+    {
+        for (int i = 1; i <= 2; ++i)
+        {
+            int offset = i - 1;
+            ReadAfter(L, offset);
+        }
+        return 0;
+    }
     static int Probe_ZeroOffset(lua_State* L)
     {
         if (lua_gettop(L) == 1)
@@ -664,6 +709,10 @@ describe("computed indices", () => {
         {"counter_local", Probe_CounterLocal},
         {"counter_helper", Probe_CounterHelper},
         {"counter_helper_return", Probe_CounterHelperReturn},
+        {"counter_shadowed", Probe_CounterShadowed},
+        {"sibling_counter_loops", Probe_SiblingCounterLoops},
+        {"zero_local", Probe_ZeroLocal},
+        {"zero_local_helper", Probe_ZeroLocalHelper},
         {"zero_offset", Probe_ZeroOffset},
         {"zero_pointer", Probe_ZeroPointer},
         {"set_value", Probe_SetValue},
@@ -789,6 +838,38 @@ describe("computed indices", () => {
     expect(fn.manual).toEqual([]);
     expect(fn.minArgs).toBe(2);
     expect(fn.maxArgs).toBe(2);
+    expect(fn.slots).toEqual(requiredNumbers([1, 2]));
+  });
+
+  test("counter_shadowed: a local assigned before a loop keeps the value its counter shadows", () => {
+    const fn = probe("counter_shadowed");
+    expect(fn.manual).toEqual([]);
+    expect(slot(fn, 3)).toMatchObject({ kinds: ["number"], optional: false });
+    expect(fn.slots.filter((s) => s.kinds.length > 0).map((s) => s.index)).toEqual([3]);
+  });
+
+  test("sibling_counter_loops: each loop's counter reaches only the locals inside it", () => {
+    const fn = probe("sibling_counter_loops");
+    expect(fn.manual).toEqual([]);
+    expect(fn.slots).toEqual([
+      ...requiredNumbers([1, 2]),
+      ...[3, 4].map((index) =>
+        expect.objectContaining({ index, kinds: ["string"], optional: false }),
+      ),
+    ]);
+  });
+
+  test("zero_local: a local that holds 0 offsets the index after it", () => {
+    const fn = probe("zero_local");
+    expect(fn.manual).toEqual([]);
+    expect(fn.minArgs).toBe(2);
+    expect(fn.maxArgs).toBe(2);
+    expect(fn.slots).toEqual(requiredNumbers([1, 2]));
+  });
+
+  test("zero_local_helper: a local that holds 0 binds 0 to the helper it is handed to", () => {
+    const fn = probe("zero_local_helper");
+    expect(fn.manual).toEqual([]);
     expect(fn.slots).toEqual(requiredNumbers([1, 2]));
   });
 
