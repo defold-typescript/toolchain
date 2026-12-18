@@ -9,6 +9,16 @@ What changed in each published `defold-typescript` toolchain release.
 > [!TIP]
 > [Upgrading the toolchain](./upgrade.md) and upgrading your [pinned Defold target](./pinning-defold-target.md) are independent moves.
 
+## v0.78.0
+
+> Summary:
+>
+> - **[Bullet3D 6-DOF options](/api/bullet3d.constraint)** are stricter.
+
+### Breaking
+
+- `bullet3d.constraint.create_generic_6dof` and `bullet3d.constraint.create_generic_6dof_spring` reject an options variable that sets `use_linear_reference_frame_a`, such as one built for `bullet3d.constraint.create_slider`, because the engine raises on any value there. Leave the field out or set it to `undefined`, as [shared option variables](./typescript-gotchas.md#field-documented-tables-are-typed-object-shapes-not-opaque-records) explains.
+
 ## v0.77.2
 
 > Summary:

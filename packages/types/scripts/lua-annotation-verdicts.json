@@ -467,6 +467,18 @@
     "annotated": "hash",
     "declared": "hash|string"
   },
+  "runtime:bullet3d.constraint.create_generic_6dof_spring:undeclared-field:3.use_linear_reference_frame_a": {
+    "verdict": "accepted",
+    "reason": "the engine reads the field only to raise on a non-nil value with RejectIneffectiveField (script_bullet3d_constraint.cpp:Constraint_CreateGeneric6DofSpring); the annotation's generic_6dof_spring_params omits it, and the declaration types it nil so a slider's options variable cannot carry a boolean in",
+    "annotated": "absent",
+    "declared": "nil"
+  },
+  "runtime:bullet3d.constraint.create_generic_6dof:undeclared-field:3.use_linear_reference_frame_a": {
+    "verdict": "accepted",
+    "reason": "the engine reads the field only to raise on a non-nil value with RejectIneffectiveField (script_bullet3d_constraint.cpp:Constraint_CreateGeneric6Dof); the annotation's generic_6dof_params omits it, and the declaration types it nil so a slider's options variable cannot carry a boolean in",
+    "annotated": "absent",
+    "declared": "nil"
+  },
   "runtime:bullet3d.get_collision_object:too-narrow:1": {
     "verdict": "corrected",
     "correction": "PARAM_TYPE_CORRECTIONS:bullet3d.get_collision_object:param:url",

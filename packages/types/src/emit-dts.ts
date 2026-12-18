@@ -5511,16 +5511,45 @@ export const OPTIONAL_MEMBER_CORRECTIONS: ReadonlyMap<string, string> = new Map(
   ],
 ]);
 
-// A `STRUCT` member the engine binding sets while the target's reference omits
-// it, keyed `<struct>:member:<field>`. It applies only where its binding pin
-// holds (the `EmitOptions.bindingEvidence` keys), and a struct that already
-// declares the member throws, so no entry outlives upstream's fix.
+// A `STRUCT` member the target's reference omits while the engine binding sets
+// it on an output table, or reads it on an input table, keyed
+// `<struct>:member:<field>`. An input field the binding reads only to raise is
+// added with type `nil`, so a variable carrying a value there no longer passes
+// structurally. It applies only where its binding pin holds (the
+// `EmitOptions.bindingEvidence` keys), and a struct that already declares the
+// member throws, so no entry outlives upstream's fix.
 export interface StructMemberAddition {
   readonly member: Omit<ApiStructMember, "name">;
   readonly binding: BindingPin;
 }
 
-export const STRUCT_MEMBER_ADDITIONS: ReadonlyMap<string, StructMemberAddition> = new Map([
+const GENERIC_6DOF_REJECTIONS = [
+  ["generic_6dof_params", "Constraint_CreateGeneric6Dof", "generic 6-DOF"],
+  ["generic_6dof_spring_params", "Constraint_CreateGeneric6DofSpring", "generic spring 6-DOF"],
+] as const;
+
+export const STRUCT_MEMBER_ADDITIONS: ReadonlyMap<string, StructMemberAddition> = new Map<
+  string,
+  StructMemberAddition
+>([
+  ...GENERIC_6DOF_REJECTIONS.map(
+    ([struct, cFunction, constraintType]) =>
+      [
+        memberCorrectionKey(`bullet3d.constraint.${struct}`, "use_linear_reference_frame_a"),
+        {
+          member: {
+            type: "nil",
+            isOptional: true,
+            doc: "Leave unset: the engine raises on any value here. Only `bullet3d.constraint.SliderParams` takes this boolean.",
+          },
+          binding: {
+            file: "gamesys/src/gamesys/scripts/bullet3d/script_bullet3d_constraint.cpp",
+            cFunction,
+            contains: `RejectIneffectiveField(L, 3, "use_linear_reference_frame_a", "${constraintType}");`,
+          },
+        },
+      ] as const,
+  ),
   [
     memberCorrectionKey("graphics.adapter_limits", "max_storage_buffers_per_stage"),
     {

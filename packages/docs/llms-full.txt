@@ -4139,7 +4139,9 @@ info.not_a_field;
 
 **Typed alternative.** Read the members directly — `sys.get_sys_info().system_name`, `liveupdate.get_mounts()[0].uri`, `tilemap.get_tile_info(url, layer, x, y)?.index` — instead of indexing an opaque record and casting. For an options argument, pass only the fields you need (`image.load(data, { flip_vertically: true })`); omitted fields and `{}` still type-check, except the fields the engine reads unconditionally, such as the `type`, `format`, `width` and `height` of a [`resource.create_texture`](/api/resource) table, which stay required. To build the table `render.render_target` takes ahead of the call, type it as `render.RenderTargetParams`, which every pin declares: on 1.13.2 and newer it is the reference's own struct (one `render.RenderTargetBufferParams` with a required `format`, `width` and `height` per buffer key, plus an optional `sample_count`, and from 1.14.0 an optional `type`), and on older pins it is `PlainTable`, which takes any table.
 
-**How we pin this in the type tests.** `packages/types/test-d/sys-info-table-fields.ts` asserts `sys.get_sys_info().system_name` is assignable to `string` and that a bogus field carries `@ts-expect-error`; `packages/types/test-d/example-shaped-table-curations.ts` pins the example-proven `liveupdate.get_mounts()` and `tilemap.get_tile_info()` shapes; `packages/types/test-d/physics-set-shape-fields.ts` pins the variant `physics.get_shape()` record — `type` reads as `number`, while `diameter` and `height` need narrowing before they are; `packages/types/test-d/resource-atlas-frame-forms.ts` pins the atlas tables — empty lists, an animation with neither frame form, and an ordinary `T[]` carry `@ts-expect-error`; `packages/types/test-d/b2d-backend-shape-kinds.ts` pins each Box2D backend's shape kinds — a v2 fixture rejects a capsule and a v3 shape rejects a chain. The fidelity audit and the emitter share the table recovery and curation data (`packages/types/src/emit-dts.ts`), so the `recordTables` loss gate and the emitted surface cannot drift; if a recovered field's type regressed to `unknown` the audit's `unknownTokens` would surface it.
+TypeScript rejects an unknown field only in an object literal written at the call, so an options variable built for one call can carry its extra fields into another. Where the engine raises on such a field rather than ignoring it, the table declares that field as `?: undefined`. `bullet3d.constraint.create_generic_6dof` and `bullet3d.constraint.create_generic_6dof_spring` raise on any `use_linear_reference_frame_a`, which only `bullet3d.constraint.create_slider` reads, so passing either of them a slider's options variable that sets it is a compile error. Leaving the field out, or setting it to `undefined`, still compiles.
+
+**How we pin this in the type tests.** `packages/types/test-d/sys-info-table-fields.ts` asserts `sys.get_sys_info().system_name` is assignable to `string` and that a bogus field carries `@ts-expect-error`; `packages/types/test-d/example-shaped-table-curations.ts` pins the example-proven `liveupdate.get_mounts()` and `tilemap.get_tile_info()` shapes; `packages/types/test-d/physics-set-shape-fields.ts` pins the variant `physics.get_shape()` record — `type` reads as `number`, while `diameter` and `height` need narrowing before they are; `packages/types/test-d/resource-atlas-frame-forms.ts` pins the atlas tables — empty lists, an animation with neither frame form, and an ordinary `T[]` carry `@ts-expect-error`; `packages/types/test-d/b2d-backend-shape-kinds.ts` pins each Box2D backend's shape kinds — a v2 fixture rejects a capsule and a v3 shape rejects a chain; `packages/types/test-d/bullet3d-engine-rules.ts` pins a slider's options variable, which both generic 6-DOF creators reject and the slider accepts. The fidelity audit and the emitter share the table recovery and curation data (`packages/types/src/emit-dts.ts`), so the `recordTables` loss gate and the emitted surface cannot drift; if a recovered field's type regressed to `unknown` the audit's `unknownTokens` would surface it.
 
 #### Texture format constants can be `undefined`
 
@@ -16274,9 +16276,13 @@ on one that is not.
 - **The default target** is also compared with the LuaLS annotations its
   Defold release ships. The runtime probe then calls its surface in a running
   engine on macOS twice: once on Box2D v2 with the stock engine, and once on
-  Box2D v3 with an engine built to select it. The probe runs weekly, and a
-  release is tagged only after it passes on the tagged commit, unless the
-  maintainer skips that check with `--skip-probe-check`.
+  Box2D v3 with an engine built to select it. A separate run builds a small 3D
+  physics project and runs it in the stable release's stock engine. It checks
+  1-based shape indices, the position and rotation that
+  `bullet3d.collision_object.get_world_transform` returns, and one- and two-body
+  generic 6-DOF constraints, including the option they reject. These probes run
+  weekly, and a release is tagged only after all of them pass on the tagged
+  commit, unless the maintainer skips that check with `--skip-probe-check`.
 
 What no check exercises:
 
@@ -16288,8 +16294,11 @@ What no check exercises:
   called, so no loaded compute program runs.
 - **HTML5 behavior.** The probe runs a desktop engine, and `html5` exists only
   in HTML5 builds.
-- **Bullet3D behavior.** The probe project runs 2D physics, so no `bullet3d`
-  world exists to call.
+- **Most Bullet3D behavior.** The surface-wide probe runs 2D physics, so it
+  calls no `bullet3d` function. The 3D run checks only the calls listed above,
+  and only on the stable release. The rest of the `bullet3d` surface, and those
+  calls on other pre-baked targets, are compared with the C++ bindings but never
+  run.
 - **On-demand targets** such as `defold-1.9.8`. Their declarations come from
   that release's reference docs plus the hand-written corrections and
   additions shared across targets: no binding from that release is compared
@@ -18830,8 +18839,8 @@ guide does not assert those values; consult your own template's `tsconfig.json`.
 - type BtTypedConstraint = Opaque<"btTypedConstraint"> [since 1.13.2]
 - interface ConeTwistParams { frame_a_position: Vector3; frame_a_rotation: Quaternion; frame_b_position?: Vector3; frame_b_rotation?: Quaternion; angular_only?: boolean; collide_connected?: boolean; } [since 1.13.2]
 - type ConstraintType = typeof bullet3d.constraint.CONSTRAINT_TYPE_CONE_TWIST | typeof bullet3d.constraint.CONSTRAINT_TYPE_GENERIC_6DOF | typeof bullet3d.constraint.CONSTRAINT_TYPE_GENERIC_6DOF_SPRING | typeof bullet3d.constraint.CONSTRAINT_TYPE_HINGE | typeof bullet3d.constraint.CONSTRAINT_TYPE_HINGE2 | typeof bullet3d.constraint.CONSTRAINT_TYPE_POINT_TO_POINT | typeof bullet3d.constraint.CONSTRAINT_TYPE_SLIDER | typeof bullet3d.constraint.CONSTRAINT_TYPE_UNIVERSAL [since 1.13.2]
-- interface Generic6DofParams { frame_a_position: Vector3; frame_a_rotation: Quaternion; frame_b_position?: Vector3; frame_b_rotation?: Quaternion; collide_connected?: boolean; } [since 1.13.2]
-- interface Generic6DofSpringParams { frame_a_position: Vector3; frame_a_rotation: Quaternion; frame_b_position: Vector3; frame_b_rotation: Quaternion; collide_connected?: boolean; } [since 1.13.2]
+- interface Generic6DofParams { frame_a_position: Vector3; frame_a_rotation: Quaternion; frame_b_position?: Vector3; frame_b_rotation?: Quaternion; collide_connected?: boolean; use_linear_reference_frame_a?: undefined; } [since 1.13.2]
+- interface Generic6DofSpringParams { frame_a_position: Vector3; frame_a_rotation: Quaternion; frame_b_position: Vector3; frame_b_rotation: Quaternion; collide_connected?: boolean; use_linear_reference_frame_a?: undefined; } [since 1.13.2]
 - interface HingeParams { frame_a_position: Vector3; frame_a_rotation: Quaternion; frame_b_position?: Vector3; frame_b_rotation?: Quaternion; use_reference_frame_a?: boolean; angular_only?: boolean; collide_connected?: boolean; } [since 1.13.2]
 - interface PointToPointParams { pivot_a: Vector3; pivot_b?: Vector3; collide_connected?: boolean; } [since 1.13.2]
 - interface SliderParams { frame_a_position: Vector3; frame_a_rotation: Quaternion; frame_b_position?: Vector3; frame_b_rotation?: Quaternion; use_linear_reference_frame_a?: boolean; collide_connected?: boolean; } [since 1.13.2]

@@ -99,6 +99,10 @@ declare global {
        * whether connected bodies can collide; defaults to `false`
        */
       collide_connected?: boolean;
+      /**
+       * Leave unset: the engine raises on any value here. Only `bullet3d.constraint.SliderParams` takes this boolean.
+       */
+      use_linear_reference_frame_a?: undefined;
     }
     /**
      * Generic spring 6-DOF constraint parameters
@@ -124,6 +128,10 @@ declare global {
        * whether connected bodies can collide; defaults to `false`
        */
       collide_connected?: boolean;
+      /**
+       * Leave unset: the engine raises on any value here. Only `bullet3d.constraint.SliderParams` takes this boolean.
+       */
+      use_linear_reference_frame_a?: undefined;
     }
     /**
      * The frame-B fields are required for a two-body constraint.

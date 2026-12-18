@@ -1,0 +1,18 @@
+[project]
+title = bullet3d-probe
+
+[bootstrap]
+main_collection = /main/probe.collectionc
+
+[input]
+game_binding = /builtins/input/all.input_bindingc
+
+[display]
+width = 320
+height = 240
+
+[physics]
+type = 3D
+gravity_x = 0
+gravity_y = 0
+gravity_z = 0

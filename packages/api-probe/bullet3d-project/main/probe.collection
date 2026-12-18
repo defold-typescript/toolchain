@@ -1,0 +1,24 @@
+name: "probe"
+instances {
+  id: "controller"
+  prototype: "/main/controller.go"
+}
+instances {
+  id: "compound"
+  prototype: "/main/compound.go"
+  position {
+    x: 10.0
+    y: 20.0
+    z: 30.0
+  }
+}
+instances {
+  id: "partner"
+  prototype: "/main/partner.go"
+  position {
+    x: 210.0
+    y: 20.0
+    z: 30.0
+  }
+}
+scale_along_z: 0

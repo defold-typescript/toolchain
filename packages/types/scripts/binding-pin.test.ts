@@ -3,10 +3,12 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   ENGINE_CAVEAT_NOTES,
+  memberCorrectionKey,
   type ParamTypeCorrection,
   PROPERTY_KEY_RANGES,
   type PropertyKeyRange,
   type ReturnTypeCorrection,
+  type StructMemberAddition,
   type TableSlotCuration,
 } from "../src/emit-dts";
 import {
@@ -368,6 +370,29 @@ describe("bindingEvidenceFor", () => {
         [],
       ),
     ]).toEqual(["PARAM_TYPE_CORRECTIONS:render.set_blend_func_separate:param:source_factor_color"]);
+  });
+
+  test("a struct member addition is evidence only where its binding file and function exist", () => {
+    const key = memberCorrectionKey(
+      "bullet3d.constraint.generic_6dof_params",
+      "use_linear_reference_frame_a",
+    );
+    const addition: readonly [string, StructMemberAddition] = [
+      key,
+      {
+        member: { type: "nil", isOptional: true, doc: "" },
+        binding: {
+          file: "gamesys/src/gamesys/scripts/bullet3d/script_bullet3d_constraint.cpp",
+          cFunction: "Constraint_CreateGeneric6Dof",
+          contains:
+            'RejectIneffectiveField(L, 3, "use_linear_reference_frame_a", "generic 6-DOF");',
+        },
+      },
+    ];
+    expect([...bindingEvidenceFor(apiTarget("defold-1.14.2"), [], [addition], [])]).toEqual([
+      pinEvidenceKey("STRUCT_MEMBER_ADDITIONS", key),
+    ]);
+    expect([...bindingEvidenceFor(apiTarget("defold-1.13.1"), [], [addition], [])]).toEqual([]);
   });
 
   test("a holding param pin is evidence under its table's ledger line, never the bare key", () => {
