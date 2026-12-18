@@ -405,6 +405,42 @@ describe("readDeclaredSurface on a string-named module", () => {
   });
 });
 
+describe("readDeclaredSurface intersection fields", () => {
+  const surface = readDeclaredSurface(
+    declarationProgram(
+      [
+        'declare module "ext" {',
+        "  const key: unique symbol;",
+        "  function record(o: ({ a: number } | { b: string }) & { c?: boolean }): void;",
+        "  function branded(o: { a: number } & ((number & { __brand: 1 }) | { b: string })): void;",
+        "  function keyed(o: { a: number } & { [key]: number; __tstlIterable: true }): void;",
+        "  function list(o: number[] & { n: number }): void;",
+        "  function tuple(o: [number] & { n: number }): void;",
+        "}",
+      ].join("\n"),
+    ),
+    ["ext"],
+  );
+  const fields = (name: string) => surface.functions.get(`ext.${name}`)?.slots[0]?.fields;
+
+  test("a table intersection names the keys of every alternative and the shared record", () => {
+    expect(fields("record")).toEqual(["a", "b", "c"]);
+  });
+
+  test("a branded primitive alternative names no keys", () => {
+    expect(fields("branded")).toEqual(["a", "b"]);
+  });
+
+  test("symbol and TSTL brand keys are not fields", () => {
+    expect(fields("keyed")).toEqual(["a"]);
+  });
+
+  test("an array or tuple intersection names no keys", () => {
+    expect(fields("list")).toBeNull();
+    expect(fields("tuple")).toBeNull();
+  });
+});
+
 describe("readDeclaredSurface return nil", () => {
   const surface = readDeclaredSurface(
     declarationProgram(

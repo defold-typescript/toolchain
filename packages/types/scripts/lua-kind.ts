@@ -215,14 +215,43 @@ function namespaceSymbol(
   return symbol;
 }
 
+function isListType(type: ts.Type, checker: ts.TypeChecker): boolean {
+  return checker.isArrayType(type) || checker.isTupleType(type);
+}
+
+// The top-level keys of a union member a caller's table literal is checked
+// against, or none when the member is no named record. TypeScript distributes
+// `(A | B) & Options` into `(A & Options) | (B & Options)`, so an intersection
+// counts when its Lua kind is a plain table; a branded handle
+// (`Opaque<"buffer"> & { length }`) or primitive keeps its own kind and names
+// no keys.
+function recordKeys(member: ts.Type, checker: ts.TypeChecker): string[] {
+  if (member.getCallSignatures().length > 0) return [];
+  if (member.isIntersection()) {
+    if (member.types.some((part) => isListType(part, checker))) return [];
+    let kinds: DeclaredKinds;
+    try {
+      kinds = declaredKinds(member, checker);
+    } catch (error) {
+      if (error instanceof UnmappedLuaKindError) return [];
+      throw error;
+    }
+    if (kinds === "any" || kinds.length !== 1 || kinds[0] !== "table") return [];
+    return checker
+      .getPropertiesOfType(member)
+      .map((property) => property.name)
+      .filter((name) => !isTypeOnlyMember(name));
+  }
+  if (!(member.flags & ts.TypeFlags.Object) || coreKind(member, checker)) return [];
+  if (isListType(member, checker)) return [];
+  return checker.getPropertiesOfType(member).map((property) => property.name);
+}
+
 function objectFields(type: ts.Type, checker: ts.TypeChecker): string[] | null {
   const members = type.isUnion() ? type.types : [type];
   let fields: Set<string> | null = null;
   for (const member of members) {
-    if (!(member.flags & ts.TypeFlags.Object) || coreKind(member, checker)) continue;
-    if (member.getCallSignatures().length > 0 || checker.isArrayType(member)) continue;
-    if (checker.isTupleType(member)) continue;
-    const names = checker.getPropertiesOfType(member).map((property) => property.name);
+    const names = recordKeys(member, checker);
     if (names.length === 0) continue;
     fields ??= new Set();
     for (const name of names) fields.add(name);
