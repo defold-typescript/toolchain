@@ -21,7 +21,12 @@ import {
 } from "./engine-binding-diff";
 import type { BindingFunction, BindingSlot } from "./engine-binding-extract";
 import { readBindingsForTarget } from "./engine-binding-extract";
-import type { DeclaredFunction, DeclaredSlot } from "./lua-kind";
+import {
+  type DeclaredFunction,
+  type DeclaredSlot,
+  readDeclaredSurface,
+  surfaceProgram,
+} from "./lua-kind";
 
 function bslot(index: number, overrides: Partial<BindingSlot> = {}): BindingSlot {
   return { index, kinds: ["number"], optional: false, fields: [], ...overrides };
@@ -726,6 +731,29 @@ describe("changedEvidence", () => {
       "defold-1.12.0:test.fn:manual:2: recorded switch / hash, now switch; check / hash",
       "defold-1.12.0:test.fn:arity: recorded 1..2 / 1..2, now 1..1 / 1..2",
     ]);
+  });
+});
+
+describe("declared slot fields", () => {
+  const target = COMPARED_TARGETS.find((candidate) => candidate.default === true);
+  if (!target) throw new Error("api-targets.json: the default target is not compared");
+  const surface = readDeclaredSurface(surfaceProgram(target), ["b2d.body", "buffer", "vmath"]);
+
+  function declaredSlot(name: string, index: number): DeclaredSlot {
+    const slot = surface.functions.get(name)?.slots.find((candidate) => candidate.index === index);
+    if (!slot) throw new Error(`${name} slot ${index} is not declared on the default surface`);
+    return slot;
+  }
+
+  test("reads Box2D shape creation fields from intersected options", () => {
+    const { kinds, fields } = declaredSlot("b2d.body.create_shape", 2);
+    expect(kinds).toEqual(["table"]);
+    expect(fields).toEqual(expect.arrayContaining(["friction", "radius", "shape", "user_data"]));
+  });
+
+  test("a branded buffer handle and an array name no fields", () => {
+    expect(declaredSlot("buffer.get_bytes", 1)).toMatchObject({ kinds: ["buffer"], fields: null });
+    expect(declaredSlot("vmath.vector", 1)).toMatchObject({ kinds: ["table"], fields: null });
   });
 });
 
