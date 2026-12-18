@@ -34,8 +34,17 @@ function expectRejected(ok: boolean, message: unknown, text: string, what: strin
   );
 }
 
-function destroyLive(constraint: bullet3d.constraint.BtTypedConstraint, what: string): void {
+function destroyConnecting(
+  constraint: bullet3d.constraint.BtTypedConstraint,
+  bodyA: Opaque<"btRigidBody">,
+  bodyB: Opaque<"btRigidBody"> | undefined,
+  what: string,
+): void {
   check(bullet3d.constraint.is_valid(constraint), `${what} is not a live constraint`);
+  const actualA = bullet3d.constraint.get_body_a(constraint);
+  check(actualA === bodyA, `${what} connects body A ${tostring(actualA)}`);
+  const actualB = bullet3d.constraint.get_body_b(constraint);
+  check(actualB === bodyB, `${what} connects body B ${tostring(actualB)}`);
   bullet3d.constraint.destroy(constraint);
 }
 
@@ -80,25 +89,34 @@ function proveWorldTransform(compound: Opaque<"btRigidBody">): void {
 }
 
 function proveConstraints(a: Opaque<"btRigidBody">, b: Opaque<"btRigidBody">): void {
-  destroyLive(
+  destroyConnecting(
     bullet3d.constraint.create_generic_6dof(a, undefined, frameA),
+    a,
+    undefined,
     "one-body generic 6-DOF",
   );
-  destroyLive(
+  destroyConnecting(
     bullet3d.constraint.create_generic_6dof(a, b, {
       ...frames,
       use_linear_reference_frame_a: undefined,
     }),
+    a,
+    b,
     "two-body generic 6-DOF",
   );
-  destroyLive(bullet3d.constraint.create_generic_6dof_spring(a, b, frames), "generic spring 6-DOF");
+  destroyConnecting(
+    bullet3d.constraint.create_generic_6dof_spring(a, b, frames),
+    a,
+    b,
+    "generic spring 6-DOF",
+  );
 
   const slider = bullet3d.constraint.create_slider(a, b, sliderFrames);
   check(
     bullet3d.constraint.get_use_linear_reference_frame_a(slider) === false,
     "the slider reads use_linear_reference_frame_a back as false",
   );
-  destroyLive(slider, "slider");
+  destroyConnecting(slider, a, b, "slider");
 
   const [oneBodyOk, oneBodyMessage] = pcall(() => {
     // @ts-expect-error the generic 6-DOF binding raises on any use_linear_reference_frame_a
