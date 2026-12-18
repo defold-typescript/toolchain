@@ -98,6 +98,15 @@ const _taggedBareDefinition: b2d.ShapeCreateDefinition = taggedBare;
 const _taggedWrappedDefinition: b2d.ShapeCreateDefinition = taggedWrapped;
 const _sameCreation: Equal<b2d.ShapeCreateDefinition, Parameters<typeof b2d.body.create_shape>[1]> =
   true;
+// Only absent or undefined: a guard widened to any other type fails these.
+const _fixtureUserData: Equal<
+  Parameters<typeof b2d.body.create_fixture>[1]["user_data"],
+  undefined
+> = true;
+const _shapeUserData: Equal<Parameters<typeof b2d.body.create_shape>[1]["user_data"], undefined> =
+  true;
+const _fixtureDefinitionUserData: Equal<b2d.FixtureDefinition["user_data"], undefined> = true;
+const _shapeDefinitionUserData: Equal<b2d.ShapeCreateDefinition["user_data"], undefined> = true;
 
 // The v3 creator and both setters read `definition.shape` whenever it is not
 // nil (CheckShapeCreateDef, and each backend's CheckShapeUpdateDef), so a bare
@@ -122,6 +131,10 @@ b2d.body.create_shape(body, wrapped);
 b2d.fixture.set_shape(body, 1, wrapped);
 b2d.shape.set_shape(shapeId, wrapped);
 b2d.shape.set_shape(body, 1, wrapped, true);
+// The named creation types leave user_data optional.
+const _omittedFixture: b2d.FixtureDefinition = wrapped;
+const _omittedBare: b2d.ShapeCreateDefinition = bareNil;
+const _omittedWrapped: b2d.ShapeCreateDefinition = wrapped;
 const wrappedCapsule = { shape: capsule };
 const wrappedChain = { shape: chain };
 // @ts-expect-error v2 has no capsule, wrapped or not
