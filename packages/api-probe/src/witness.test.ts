@@ -437,3 +437,50 @@ describe("probe exemptions against the generated calls", () => {
     expect(orphans).toEqual([]);
   });
 });
+
+describe("Box2D option-field probes", () => {
+  const [, v3] = generations as [ProbeGeneration, ProbeGeneration];
+  const V2_CASES = [
+    ["b2d.body.create_fixture", "user-data-nil-only"],
+    ["b2d.fixture.set_shape", "shape-bare-or-wrapped"],
+  ] as const;
+  const V3_CASES = [
+    ["b2d.body.create_shape", "user-data-nil-only"],
+    ["b2d.shape.set_shape", "shape-bare-or-wrapped"],
+  ] as const;
+  const goVariants = (generation: ProbeGeneration, name: string) =>
+    probeStatements({ go: generation.files[PROBE_FILES.go] ?? "" }, name).map(
+      ({ variant }) => variant,
+    );
+
+  test("the v2 pass's go script runs the fixture cases and the v3 pass's the shape cases", () => {
+    for (const [name, variant] of V2_CASES) {
+      expect(goVariants(v2, name)).toContain(variant);
+      expect(goVariants(v3, name)).not.toContain(variant);
+    }
+    for (const [name, variant] of V3_CASES) {
+      expect(goVariants(v3, name)).toContain(variant);
+      expect(goVariants(v2, name)).not.toContain(variant);
+    }
+  });
+
+  test(
+    "a target without the Box2D creation and update calls generates none of them",
+    () => {
+      const old = probeTarget("defold-1.12.4");
+      for (const backend of BOX2D_BACKENDS) {
+        const generation = generateProbes(old, backend);
+        expect(generation.functions).not.toContain("b2d.body.create_fixture");
+        const cases = generation.calls
+          .filter((call) =>
+            [...V2_CASES, ...V3_CASES].some(
+              ([name, variant]) => call.name === name && call.variant === variant,
+            ),
+          )
+          .map((call) => `${backend} ${call.name} ${call.variant}`);
+        expect(cases).toEqual([]);
+      }
+    },
+    { timeout: 60_000 },
+  );
+});

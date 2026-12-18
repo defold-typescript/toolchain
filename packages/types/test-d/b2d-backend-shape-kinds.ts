@@ -67,6 +67,77 @@ b2d.body.create_shape(body, {
 });
 b2d.body.create_shape(body, { shape: box, sensor: true });
 
+// Both creators raise on any non-nil `user_data`: v2/script_box2d_fixture_v2.cpp's
+// CheckFixtureDef and v3/script_box2d_shape_v3.cpp's CheckShapeCreateDef. A
+// variable escapes excess property checking, so the creation tables declare the
+// field as undefined.
+const taggedFixture = { shape: circle, user_data: "tag" };
+const untaggedFixture = { shape: circle, user_data: undefined };
+b2d.body.create_fixture(body, untaggedFixture);
+// @ts-expect-error the v2 binding raises "Fixture user_data is not supported."
+b2d.body.create_fixture(body, taggedFixture);
+const _fixtureDefinition: b2d.FixtureDefinition = untaggedFixture;
+// @ts-expect-error the named v2 definition takes no user_data either
+const _taggedFixtureDefinition: b2d.FixtureDefinition = taggedFixture;
+
+const taggedBare = { ...circle, user_data: "tag" };
+const taggedWrapped = { shape: circle, user_data: "tag" };
+const untaggedBare = { ...circle, user_data: undefined };
+const untaggedWrapped = { shape: circle, user_data: undefined };
+b2d.body.create_shape(body, untaggedBare);
+b2d.body.create_shape(body, untaggedWrapped);
+// @ts-expect-error the v3 binding raises "Shape user_data is not supported."
+b2d.body.create_shape(body, taggedBare);
+// @ts-expect-error the v3 binding raises "Shape user_data is not supported."
+b2d.body.create_shape(body, taggedWrapped);
+const _bareDefinition: b2d.ShapeCreateDefinition = untaggedBare;
+const _wrappedDefinition: b2d.ShapeCreateDefinition = untaggedWrapped;
+// @ts-expect-error the named v3 definition takes no user_data either
+const _taggedBareDefinition: b2d.ShapeCreateDefinition = taggedBare;
+// @ts-expect-error the named v3 definition takes no user_data either
+const _taggedWrappedDefinition: b2d.ShapeCreateDefinition = taggedWrapped;
+const _sameCreation: Equal<b2d.ShapeCreateDefinition, Parameters<typeof b2d.body.create_shape>[1]> =
+  true;
+
+// The v3 creator and both setters read `definition.shape` whenever it is not
+// nil (CheckShapeCreateDef, and each backend's CheckShapeUpdateDef), so a bare
+// shape carrying a non-table `shape` raises, while a wrapper of the backend's
+// geometry is read in place of the outer table.
+const malformed = { ...circle, shape: false };
+const bareNil = { ...circle, shape: undefined };
+const wrapped = { shape: circle };
+// @ts-expect-error the v3 binding reads `shape: false` as the wrapped geometry
+b2d.body.create_shape(body, malformed);
+// @ts-expect-error the v2 binding reads `shape: false` as the wrapped geometry
+b2d.fixture.set_shape(body, 1, malformed);
+// @ts-expect-error the v3 binding reads `shape: false` as the wrapped geometry
+b2d.shape.set_shape(shapeId, malformed);
+// @ts-expect-error the v3 binding reads `shape: false` as the wrapped geometry
+b2d.shape.set_shape(body, 1, malformed);
+b2d.body.create_shape(body, bareNil);
+b2d.fixture.set_shape(body, 1, bareNil);
+b2d.shape.set_shape(shapeId, bareNil);
+b2d.shape.set_shape(body, 1, bareNil);
+b2d.body.create_shape(body, wrapped);
+b2d.fixture.set_shape(body, 1, wrapped);
+b2d.shape.set_shape(shapeId, wrapped);
+b2d.shape.set_shape(body, 1, wrapped, true);
+const wrappedCapsule = { shape: capsule };
+const wrappedChain = { shape: chain };
+// @ts-expect-error v2 has no capsule, wrapped or not
+b2d.fixture.set_shape(body, 1, wrappedCapsule);
+// @ts-expect-error v3 set_shape takes no chain, wrapped or not
+b2d.shape.set_shape(shapeId, wrappedChain);
+// @ts-expect-error v3 set_shape takes no chain, wrapped or not
+b2d.shape.set_shape(body, 1, wrappedChain);
+// A key the binding never reads is ignored, so a variable carrying one passes.
+const noted = { ...circle, note: "spare" };
+const notedFixture = { shape: circle, note: "spare" };
+b2d.body.create_fixture(body, notedFixture);
+b2d.body.create_shape(body, noted);
+b2d.fixture.set_shape(body, 1, noted);
+b2d.shape.set_shape(shapeId, noted);
+
 // World queries read the kinds their backend builds: b2d-query-shape-inputs.ts.
 
 // Each backend's PushShape writes a box as a polygon with `vertices`, and only the

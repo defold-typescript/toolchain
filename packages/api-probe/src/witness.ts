@@ -14,6 +14,7 @@ import {
 import { type DeclaredKinds, declaredMembers, surfaceProgram } from "../../types/scripts/lua-kind";
 import { type ApiTarget, loadApiTargets } from "../../types/scripts/regen";
 import { INDEX_SLOT_CLASSIFICATIONS } from "../../types/src/index-slot-classifications";
+import { box2dOptionProbes } from "./box2d-option-probes";
 import { checkCalls, overlayProgram } from "./call-check";
 import { constantProbes } from "./constant-probes";
 import {
@@ -1168,7 +1169,7 @@ export function generateProbes(
   const index = indexProbeCalls(signatures);
   const options = optionFormCalls(program, candidates);
   unwitnessed.push(...options.unwitnessed);
-  const added = [...index.calls, ...options.calls];
+  const added = [...index.calls, ...box2dOptionProbes(new Set(functions)), ...options.calls];
   // Properties, messages and every constant outside `b2d` do not depend on the
   // Box2D backend, so only the stock-engine pass checks them.
   added.push(...constantProbes(target, program, backend).calls);

@@ -3406,20 +3406,22 @@ const B2D_SHAPE_DEFINITION_TS = [
   B2D_EDGE_ARM,
   B2D_CHAIN_ARM,
 ].join(" | ");
-const B2D_V2_SHAPE_TS = [
+const B2D_V2_SHAPE_ARMS = [
   B2D_BOX_ARM,
   B2D_POLYGON_ARM,
   B2D_CIRCLE_ARM,
   B2D_V2_EDGE_ARM,
   B2D_CHAIN_ARM,
-].join(" | ");
-const B2D_V3_SHAPE_TS = [
+];
+const B2D_V3_SHAPE_ARMS = [
   B2D_BOX_ARM,
   B2D_POLYGON_ARM,
   B2D_CIRCLE_ARM,
   B2D_CAPSULE_ARM,
   B2D_V3_SEGMENT_ARM,
-].join(" | ");
+];
+const B2D_V2_SHAPE_TS = B2D_V2_SHAPE_ARMS.join(" | ");
+const B2D_V3_SHAPE_TS = B2D_V3_SHAPE_ARMS.join(" | ");
 // The shape table a Box2D getter returns, one arm per kind that backend's
 // PushShape (v2/script_box2d_fixture_v2.cpp, v3/script_box2d_shape_v3.cpp)
 // writes, keyed by `type`, the one b2d.shape.SHAPE_TYPE_* constant it pushes.
@@ -3458,6 +3460,57 @@ const B2D_V3_SHAPE_BINDING: BindingPin = {
   cFunction: "CheckShapeDef",
   contains:
     'lua_getfield(L, index, "center1"); shape_def.m_Capsule.center1 = CheckVec2(L, -1, GetPhysicsScale()); lua_pop(L, 1); lua_getfield(L, index, "center2"); shape_def.m_Capsule.center2 = CheckVec2(L, -1, GetPhysicsScale());',
+};
+// The table a Box2D call reads its geometry from: `shape` when that field is not
+// nil, else the table itself. Each backend's CheckShapeUpdateDef and the v3
+// CheckShapeCreateDef take any non-nil `shape`, even `false`, as the wrapped
+// geometry, so each bare arm keeps `shape` nil and the wrapper holds one of
+// `arms`. The nil `shape` sits inside each arm, not in an intersection, so the
+// result stays a union of plain tables whose fields the binding audit reads.
+function bareOrWrappedShape(arms: readonly string[]): string {
+  const bare = arms.map((arm) => {
+    if (!arm.endsWith(" }")) throw new Error(`not an inline table type: ${arm}`);
+    return `${arm.slice(0, -2)}; shape?: undefined }`;
+  });
+  return [...bare, `{ shape: ${arms.join(" | ")} }`].join(" | ");
+}
+// Each backend's CheckShapeUpdateDef, which its set_shape runs on the shape slot.
+const B2D_V2_SHAPE_UPDATE_BINDING: BindingPin = {
+  file: `${B2D_SCRIPTS}/v2/script_box2d_fixture_v2.cpp`,
+  cFunction: "CheckShapeUpdateDef",
+  opensWith:
+    'luaL_checktype(L, index, LUA_TTABLE); lua_getfield(L, index, "shape"); if (lua_isnil(L, -1)) { lua_pop(L, 1); return CheckShapeDef(L, index, out_shape); } const b2Shape* shape = CheckShapeDef(L, -1, out_shape); lua_pop(L, 1); return shape;',
+};
+const B2D_V3_SHAPE_UPDATE_BINDING: BindingPin = {
+  file: `${B2D_SCRIPTS}/v3/script_box2d_shape_v3.cpp`,
+  cFunction: "CheckShapeUpdateDef",
+  opensWith:
+    'luaL_checktype(L, index, LUA_TTABLE); lua_getfield(L, index, "shape"); if (lua_isnil(L, -1)) { lua_pop(L, 1); return CheckShapeDef(L, index); } B2DShapeDef shape_def = CheckShapeDef(L, -1); lua_pop(L, 1); return shape_def;',
+};
+// The table b2d.body.create_shape takes, which the named
+// b2d.ShapeCreateDefinition aliases too: the shape, bare or wrapped, and the
+// shared material options, with a filter, when given, carrying all three members
+// CheckFilterData reads. CheckShapeCreateDef raises "Shape user_data is not
+// supported." on any non-nil `user_data`.
+const B2D_V3_SHAPE_CREATE_TS = `(${bareOrWrappedShape(B2D_V3_SHAPE_ARMS)}) & { density?: number; friction?: number; restitution?: number; material?: number; sensor?: boolean; is_sensor?: boolean; filter?: { category_bits: number; mask_bits: number; group_index: number }; user_data?: undefined }`;
+const B2D_V3_SHAPE_CREATE_BINDING: BindingPin = {
+  file: `${B2D_SCRIPTS}/v3/script_box2d_shape_v3.cpp`,
+  cFunction: "CheckShapeCreateDef",
+  opensWith:
+    'luaL_checktype(L, index, LUA_TTABLE); b2ShapeDef shape_create_def = b2DefaultShapeDef(); lua_getfield(L, index, "shape"); if (lua_isnil(L, -1)) { lua_pop(L, 1); *out_shape_def = CheckShapeDef(L, index); } else { *out_shape_def = CheckShapeDef(L, -1); lua_pop(L, 1); }',
+  contains:
+    'lua_getfield(L, index, "user_data"); if (!lua_isnil(L, -1)) { luaL_error(L, "Shape user_data is not supported."); return; }',
+};
+// v2/script_box2d_fixture_v2.cpp:CheckFixtureDef, which reads the shape and the
+// fixture options and raises "Fixture user_data is not supported." on any
+// non-nil `user_data`.
+const B2D_FIXTURE_DEFINITION_BINDING: BindingPin = {
+  file: `${B2D_SCRIPTS}/v2/script_box2d_fixture_v2.cpp`,
+  cFunction: "CheckFixtureDef",
+  opensWith:
+    'luaL_checktype(L, index, LUA_TTABLE); b2FixtureDef fixture_def; lua_getfield(L, index, "shape"); fixture_def.shape = CheckShapeDef(L, -1, out_shape); lua_pop(L, 1); TryGetNumberField(L, index, "friction", &fixture_def.friction); TryGetNumberField(L, index, "restitution", &fixture_def.restitution); TryGetNumberField(L, index, "density", &fixture_def.density); bool sensor = fixture_def.isSensor; bool has_sensor = TryGetBooleanField(L, index, "sensor", &sensor); if (!has_sensor) { TryGetBooleanField(L, index, "is_sensor", &sensor); }',
+  contains:
+    'lua_getfield(L, index, "user_data"); if (!lua_isnil(L, -1)) { luaL_error(L, "Fixture user_data is not supported."); return; }',
 };
 // A world query's shape on an overload no backend is tagged on.
 const B2D_SHAPE_DEFINITION: TableSlotCuration = {
@@ -4191,13 +4244,9 @@ export const TABLE_SLOT_CURATIONS: ReadonlyMap<string, TableSlotCuration> = new 
         // sensor is absent.
         { name: "is_sensor", types: ["boolean"] },
         { name: "filter", types: ["table"], fields: [...B2D_FILTER_DATA_FIELDS] },
+        { name: "user_data", types: ["nil"], tsType: "undefined" },
       ],
-      binding: {
-        file: `${B2D_SCRIPTS}/v2/script_box2d_fixture_v2.cpp`,
-        cFunction: "CheckFixtureDef",
-        contains:
-          'lua_getfield(L, index, "shape"); fixture_def.shape = CheckShapeDef(L, -1, out_shape); lua_pop(L, 1); TryGetNumberField(L, index, "friction", &fixture_def.friction); TryGetNumberField(L, index, "restitution", &fixture_def.restitution); TryGetNumberField(L, index, "density", &fixture_def.density); bool sensor = fixture_def.isSensor; bool has_sensor = TryGetBooleanField(L, index, "sensor", &sensor); if (!has_sensor) { TryGetBooleanField(L, index, "is_sensor", &sensor); }',
-      },
+      binding: B2D_FIXTURE_DEFINITION_BINDING,
     },
   ],
   // The creation-time definitions the v3 bindings document in their C++ doc
@@ -4228,20 +4277,13 @@ export const TABLE_SLOT_CURATIONS: ReadonlyMap<string, TableSlotCuration> = new 
       },
     },
   ],
-  // The shape table sits in `definition.shape` or is the definition itself, and
-  // a filter, when given, needs all three members CheckFilterData reads.
   [
     "b2d.body.create_shape:param:definition",
     {
       retypedUpstream: ["b2d.shape_create_definition"],
       kind: "verbatim",
-      ts: `({ shape: ${B2D_V3_SHAPE_TS} } | ${B2D_V3_SHAPE_TS}) & { density?: number; friction?: number; restitution?: number; material?: number; sensor?: boolean; is_sensor?: boolean; filter?: { category_bits: number; mask_bits: number; group_index: number } }`,
-      binding: {
-        file: `${B2D_SCRIPTS}/v3/script_box2d_shape_v3.cpp`,
-        cFunction: "CheckShapeCreateDef",
-        contains:
-          'lua_getfield(L, index, "shape"); if (lua_isnil(L, -1)) { lua_pop(L, 1); *out_shape_def = CheckShapeDef(L, index); } else { *out_shape_def = CheckShapeDef(L, -1); lua_pop(L, 1); }',
-      },
+      ts: B2D_V3_SHAPE_CREATE_TS,
+      binding: B2D_V3_SHAPE_CREATE_BINDING,
     },
   ],
   [
@@ -4388,9 +4430,9 @@ export const TABLE_SLOT_CURATIONS: ReadonlyMap<string, TableSlotCuration> = new 
     "b2d.fixture.set_shape:param:shape",
     {
       kind: "verbatim",
-      ts: B2D_V2_SHAPE_TS,
+      ts: bareOrWrappedShape(B2D_V2_SHAPE_ARMS),
       retypedUpstream: ["b2d.shape.definition"],
-      binding: B2D_V2_SHAPE_BINDING,
+      binding: B2D_V2_SHAPE_UPDATE_BINDING,
     },
   ],
   // b2d.shape
@@ -4412,9 +4454,9 @@ export const TABLE_SLOT_CURATIONS: ReadonlyMap<string, TableSlotCuration> = new 
     "b2d.shape.set_shape:param:definition",
     {
       kind: "verbatim",
-      ts: B2D_V3_SHAPE_TS,
+      ts: bareOrWrappedShape(B2D_V3_SHAPE_ARMS),
       retypedUpstream: ["b2d.shape.definition"],
-      binding: B2D_V3_SHAPE_BINDING,
+      binding: B2D_V3_SHAPE_UPDATE_BINDING,
     },
   ],
   [
@@ -5551,6 +5593,17 @@ export const STRUCT_MEMBER_ADDITIONS: ReadonlyMap<string, StructMemberAddition> 
       ] as const,
   ),
   [
+    memberCorrectionKey("b2d.fixture_definition", "user_data"),
+    {
+      member: {
+        type: "nil",
+        isOptional: true,
+        doc: "Leave unset: the engine raises on any value here.",
+      },
+      binding: B2D_FIXTURE_DEFINITION_BINDING,
+    },
+  ],
+  [
     memberCorrectionKey("graphics.adapter_limits", "max_storage_buffers_per_stage"),
     {
       member: {
@@ -6299,6 +6352,19 @@ export const TYPEDEF_ALIAS_CORRECTIONS: ReadonlyMap<string, TypedefAliasCorrecti
         contains:
           "Supported values are graphics.TEXTURE_TYPE_2D and graphics.TEXTURE_TYPE_CUBE_MAP.",
       },
+    },
+  ],
+  [
+    "b2d.shape_create_definition",
+    {
+      upstream: [
+        "{ shape:b2d.shape.definition, density?:number, friction?:number, restitution?:number, material?:integer, sensor?:boolean, is_sensor?:boolean, filter?:b2d.filter }",
+        "{ type:b2d.shape.SHAPE_TYPE, radius?:number, center?:vector3, center1?:vector3, center2?:vector3, v0?:vector3, v1?:vector3, v2?:vector3, v3?:vector3, hx?:number, hy?:number, angle?:number, vertices?:vector3[], density?:number, friction?:number, restitution?:number, material?:integer, sensor?:boolean, is_sensor?:boolean, filter?:b2d.filter }",
+      ],
+      ts: B2D_V3_SHAPE_CREATE_TS,
+      reason:
+        'v3/script_box2d_shape_v3.cpp:CheckShapeCreateDef reads the geometry from any non-nil `shape` and raises "Shape user_data is not supported." on any non-nil `user_data`',
+      binding: B2D_V3_SHAPE_CREATE_BINDING,
     },
   ],
   [

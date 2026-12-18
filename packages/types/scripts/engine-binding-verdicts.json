@@ -1781,23 +1781,11 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.13.0:b2d.body.create_fixture:field-undeclared:2.user_data": {
-    "verdict": "accepted",
-    "reason": "read only to raise \"Fixture user_data is not supported\"",
-    "extracted": "read",
-    "declared": "not declared"
-  },
   "defold-1.13.0:b2d.body.get_name:return-nil:1": {
     "verdict": "accepted",
     "reason": "CheckBody raises unless b2Body_IsValid holds, and b2Body_GetName (Box2D body.c) returns body->name, the inline char[32] of an element of world->bodies, which reads \"\" for an unnamed body; the lua_pushnil arm never runs",
     "extracted": "nil",
     "declared": "non-nil"
-  },
-  "defold-1.13.0:b2d.fixture.set_shape:field-undeclared:3.shape": {
-    "verdict": "accepted",
-    "reason": "the binding also takes the shape wrapped as { shape = ... }; the declaration types the documented bare shape table",
-    "extracted": "read",
-    "declared": "not declared"
   },
   "defold-1.13.0:b2d.get_world:return-nil:1": {
     "verdict": "accepted",
@@ -2099,18 +2087,6 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.13.0:b2d.shape.set_shape:field-undeclared:2.shape": {
-    "verdict": "accepted",
-    "reason": "the binding also takes the shape wrapped as { shape = ... }: script_box2d_shape_v3.cpp CheckShapeUpdateDef runs lua_getfield(L, index, \"shape\") and, when that is not nil, reads CheckShapeDef(L, -1); the declaration types the documented bare shape table",
-    "extracted": "read",
-    "declared": "not declared"
-  },
-  "defold-1.13.0:b2d.shape.set_shape:field-undeclared:3.shape": {
-    "verdict": "accepted",
-    "reason": "the binding also takes the shape wrapped as { shape = ... }: script_box2d_shape_v3.cpp CheckShapeUpdateDef runs lua_getfield(L, index, \"shape\") and, when that is not nil, reads CheckShapeDef(L, -1); the declaration types the documented bare shape table",
-    "extracted": "read",
-    "declared": "not declared"
-  },
   "defold-1.13.0:b2d.shape.test_point:missing-declaration": {
     "verdict": "accepted",
     "reason": "bound by the Box2D v3 shape table but undocumented; the declarations cover the documented b2d.shape API",
@@ -2219,23 +2195,11 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.13.1:b2d.body.create_fixture:field-undeclared:2.user_data": {
-    "verdict": "accepted",
-    "reason": "read only to raise \"Fixture user_data is not supported\"",
-    "extracted": "read",
-    "declared": "not declared"
-  },
   "defold-1.13.1:b2d.body.get_name:return-nil:1": {
     "verdict": "accepted",
     "reason": "CheckBody raises unless b2Body_IsValid holds, and b2Body_GetName (Box2D body.c) returns body->name, the inline char[32] of an element of world->bodies, which reads \"\" for an unnamed body; the lua_pushnil arm never runs",
     "extracted": "nil",
     "declared": "non-nil"
-  },
-  "defold-1.13.1:b2d.fixture.set_shape:field-undeclared:3.shape": {
-    "verdict": "accepted",
-    "reason": "the binding also takes the shape wrapped as { shape = ... }; the declaration types the documented bare shape table",
-    "extracted": "read",
-    "declared": "not declared"
   },
   "defold-1.13.1:b2d.get_world:return-nil:1": {
     "verdict": "accepted",
@@ -2537,18 +2501,6 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.13.1:b2d.shape.set_shape:field-undeclared:2.shape": {
-    "verdict": "accepted",
-    "reason": "the binding also takes the shape wrapped as { shape = ... }: script_box2d_shape_v3.cpp CheckShapeUpdateDef runs lua_getfield(L, index, \"shape\") and, when that is not nil, reads CheckShapeDef(L, -1); the declaration types the documented bare shape table",
-    "extracted": "read",
-    "declared": "not declared"
-  },
-  "defold-1.13.1:b2d.shape.set_shape:field-undeclared:3.shape": {
-    "verdict": "accepted",
-    "reason": "the binding also takes the shape wrapped as { shape = ... }: script_box2d_shape_v3.cpp CheckShapeUpdateDef runs lua_getfield(L, index, \"shape\") and, when that is not nil, reads CheckShapeDef(L, -1); the declaration types the documented bare shape table",
-    "extracted": "read",
-    "declared": "not declared"
-  },
   "defold-1.13.1:b2d.shape.test_point:missing-declaration": {
     "verdict": "accepted",
     "reason": "bound by the Box2D v3 shape table but undocumented; the declarations cover the documented b2d.shape API",
@@ -2663,18 +2615,6 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.13.2:b2d.body.create_fixture:field-undeclared:2.user_data": {
-    "verdict": "accepted",
-    "reason": "read only to raise \"Fixture user_data is not supported\"",
-    "extracted": "read",
-    "declared": "not declared"
-  },
-  "defold-1.13.2:b2d.fixture.set_shape:field-undeclared:3.shape": {
-    "verdict": "accepted",
-    "reason": "the binding also takes the shape wrapped as { shape = ... }; the declaration types the documented bare shape table",
-    "extracted": "read",
-    "declared": "not declared"
-  },
   "defold-1.13.2:b2d.joint.create_filter:arity": {
     "verdict": "accepted",
     "reason": "the ref-doc documents an optional definition table the binding never reads; passing one is ignored",
@@ -2764,18 +2704,6 @@
     "reason": "bound by the Box2D v3 shape table but undocumented; the declarations cover the documented b2d.shape API",
     "extracted": "bound",
     "declared": "absent"
-  },
-  "defold-1.13.2:b2d.shape.set_shape:field-undeclared:2.shape": {
-    "verdict": "accepted",
-    "reason": "the binding also takes the shape wrapped as { shape = ... }: script_box2d_shape_v3.cpp CheckShapeUpdateDef runs lua_getfield(L, index, \"shape\") and, when that is not nil, reads CheckShapeDef(L, -1); the declaration types the documented bare shape table",
-    "extracted": "read",
-    "declared": "not declared"
-  },
-  "defold-1.13.2:b2d.shape.set_shape:field-undeclared:3.shape": {
-    "verdict": "accepted",
-    "reason": "the binding also takes the shape wrapped as { shape = ... }: script_box2d_shape_v3.cpp CheckShapeUpdateDef runs lua_getfield(L, index, \"shape\") and, when that is not nil, reads CheckShapeDef(L, -1); the declaration types the documented bare shape table",
-    "extracted": "read",
-    "declared": "not declared"
   },
   "defold-1.13.2:b2d.shape.test_point:missing-declaration": {
     "verdict": "accepted",
@@ -2993,18 +2921,6 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.14.0:b2d.body.create_fixture:field-undeclared:2.user_data": {
-    "verdict": "accepted",
-    "reason": "read only to raise \"Fixture user_data is not supported\"",
-    "extracted": "read",
-    "declared": "not declared"
-  },
-  "defold-1.14.0:b2d.fixture.set_shape:field-undeclared:3.shape": {
-    "verdict": "accepted",
-    "reason": "the binding also takes the shape wrapped as { shape = ... }; the declaration types the documented bare shape table",
-    "extracted": "read",
-    "declared": "not declared"
-  },
   "defold-1.14.0:b2d.joint.create_filter:arity": {
     "verdict": "accepted",
     "reason": "the ref-doc documents an optional definition table the binding never reads; passing one is ignored",
@@ -3094,18 +3010,6 @@
     "reason": "bound by the Box2D v3 shape table but undocumented; the declarations cover the documented b2d.shape API",
     "extracted": "bound",
     "declared": "absent"
-  },
-  "defold-1.14.0:b2d.shape.set_shape:field-undeclared:2.shape": {
-    "verdict": "accepted",
-    "reason": "the binding also takes the shape wrapped as { shape = ... }: script_box2d_shape_v3.cpp CheckShapeUpdateDef runs lua_getfield(L, index, \"shape\") and, when that is not nil, reads CheckShapeDef(L, -1); the declaration types the documented bare shape table",
-    "extracted": "read",
-    "declared": "not declared"
-  },
-  "defold-1.14.0:b2d.shape.set_shape:field-undeclared:3.shape": {
-    "verdict": "accepted",
-    "reason": "the binding also takes the shape wrapped as { shape = ... }: script_box2d_shape_v3.cpp CheckShapeUpdateDef runs lua_getfield(L, index, \"shape\") and, when that is not nil, reads CheckShapeDef(L, -1); the declaration types the documented bare shape table",
-    "extracted": "read",
-    "declared": "not declared"
   },
   "defold-1.14.0:b2d.shape.test_point:missing-declaration": {
     "verdict": "accepted",
@@ -3329,18 +3233,6 @@
     "extracted": "bound",
     "declared": "absent"
   },
-  "defold-1.14.1:b2d.body.create_fixture:field-undeclared:2.user_data": {
-    "verdict": "accepted",
-    "reason": "read only to raise \"Fixture user_data is not supported\"",
-    "extracted": "read",
-    "declared": "not declared"
-  },
-  "defold-1.14.1:b2d.fixture.set_shape:field-undeclared:3.shape": {
-    "verdict": "accepted",
-    "reason": "the binding also takes the shape wrapped as { shape = ... }; the declaration types the documented bare shape table",
-    "extracted": "read",
-    "declared": "not declared"
-  },
   "defold-1.14.1:b2d.joint.create_filter:arity": {
     "verdict": "accepted",
     "reason": "the ref-doc documents an optional definition table the binding never reads; passing one is ignored",
@@ -3430,18 +3322,6 @@
     "reason": "bound by the Box2D v3 shape table but undocumented; the declarations cover the documented b2d.shape API",
     "extracted": "bound",
     "declared": "absent"
-  },
-  "defold-1.14.1:b2d.shape.set_shape:field-undeclared:2.shape": {
-    "verdict": "accepted",
-    "reason": "the binding also takes the shape wrapped as { shape = ... }: script_box2d_shape_v3.cpp CheckShapeUpdateDef runs lua_getfield(L, index, \"shape\") and, when that is not nil, reads CheckShapeDef(L, -1); the declaration types the documented bare shape table",
-    "extracted": "read",
-    "declared": "not declared"
-  },
-  "defold-1.14.1:b2d.shape.set_shape:field-undeclared:3.shape": {
-    "verdict": "accepted",
-    "reason": "the binding also takes the shape wrapped as { shape = ... }: script_box2d_shape_v3.cpp CheckShapeUpdateDef runs lua_getfield(L, index, \"shape\") and, when that is not nil, reads CheckShapeDef(L, -1); the declaration types the documented bare shape table",
-    "extracted": "read",
-    "declared": "not declared"
   },
   "defold-1.14.1:b2d.shape.test_point:missing-declaration": {
     "verdict": "accepted",
@@ -3659,18 +3539,6 @@
     "extracted": "hash|number|string",
     "declared": "hash|number|string|userdata"
   },
-  "defold-1.14.2:b2d.body.create_fixture:field-undeclared:2.user_data": {
-    "verdict": "accepted",
-    "reason": "read only to raise \"Fixture user_data is not supported\"",
-    "extracted": "read",
-    "declared": "not declared"
-  },
-  "defold-1.14.2:b2d.fixture.set_shape:field-undeclared:3.shape": {
-    "verdict": "accepted",
-    "reason": "the binding also takes the shape wrapped as { shape = ... }; the declaration types the documented bare shape table",
-    "extracted": "read",
-    "declared": "not declared"
-  },
   "defold-1.14.2:b2d.joint.create_filter:arity": {
     "verdict": "accepted",
     "reason": "the ref-doc documents an optional definition table the binding never reads; passing one is ignored",
@@ -3760,18 +3628,6 @@
     "reason": "bound by the Box2D v3 shape table but undocumented; the declarations cover the documented b2d.shape API",
     "extracted": "bound",
     "declared": "absent"
-  },
-  "defold-1.14.2:b2d.shape.set_shape:field-undeclared:2.shape": {
-    "verdict": "accepted",
-    "reason": "the binding also takes the shape wrapped as { shape = ... }: script_box2d_shape_v3.cpp CheckShapeUpdateDef runs lua_getfield(L, index, \"shape\") and, when that is not nil, reads CheckShapeDef(L, -1); the declaration types the documented bare shape table",
-    "extracted": "read",
-    "declared": "not declared"
-  },
-  "defold-1.14.2:b2d.shape.set_shape:field-undeclared:3.shape": {
-    "verdict": "accepted",
-    "reason": "the binding also takes the shape wrapped as { shape = ... }: script_box2d_shape_v3.cpp CheckShapeUpdateDef runs lua_getfield(L, index, \"shape\") and, when that is not nil, reads CheckShapeDef(L, -1); the declaration types the documented bare shape table",
-    "extracted": "read",
-    "declared": "not declared"
   },
   "defold-1.14.2:b2d.shape.test_point:missing-declaration": {
     "verdict": "accepted",

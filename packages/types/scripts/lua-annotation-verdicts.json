@@ -41,6 +41,12 @@
     "annotated": "table|userdata",
     "declared": "table"
   },
+  "runtime:b2d.body.create_fixture:undeclared-field:2.user_data": {
+    "verdict": "accepted",
+    "reason": "the engine reads the field only to raise \"Fixture user_data is not supported.\" on a non-nil value (v2/script_box2d_fixture_v2.cpp:CheckFixtureDef); the annotation's fixture_definition omits it, and the declaration types it nil so an options variable cannot carry a value in",
+    "annotated": "absent",
+    "declared": "nil"
+  },
   "runtime:b2d.body.get_user_data:missing-declaration": {
     "verdict": "accepted",
     "reason": "api-targets.json skipFunctions drops b2d.body get_user_data and set_user_data from the declarations",
