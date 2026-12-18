@@ -219,16 +219,27 @@ function isListType(type: ts.Type, checker: ts.TypeChecker): boolean {
   return checker.isArrayType(type) || checker.isTupleType(type);
 }
 
+function canBeList(type: ts.Type, checker: ts.TypeChecker): boolean {
+  if (isListType(type, checker)) return true;
+  if (type.isUnionOrIntersection()) return type.types.some((part) => canBeList(part, checker));
+  if (!(type.flags & RESOLVED_THROUGH_CONSTRAINT)) return false;
+  const constraint = checker.getBaseConstraintOfType(type);
+  return constraint !== undefined && constraint !== type && canBeList(constraint, checker);
+}
+
 // The top-level keys of a union member a caller's table literal is checked
 // against, or none when the member is no named record. TypeScript distributes
 // `(A | B) & Options` into `(A & Options) | (B & Options)`, so an intersection
 // counts when its Lua kind is a plain table; a branded handle
 // (`Opaque<"buffer"> & { length }`) or primitive keeps its own kind and names
-// no keys.
+// no keys. A part read through its constraint (`T & Options` with
+// `T extends number[]`, an indexed access or a conditional) names none when that
+// constraint can be an array or tuple, since the checker would list the array's
+// methods as its keys.
 function recordKeys(member: ts.Type, checker: ts.TypeChecker): string[] {
   if (member.getCallSignatures().length > 0) return [];
   if (member.isIntersection()) {
-    if (member.types.some((part) => isListType(part, checker))) return [];
+    if (member.types.some((part) => canBeList(part, checker))) return [];
     let kinds: DeclaredKinds;
     try {
       kinds = declaredKinds(member, checker);
