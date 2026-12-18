@@ -2813,12 +2813,6 @@
     "extracted": "no kind check",
     "declared": "userdata"
   },
-  "defold-1.13.2:bullet3d.constraint.create_generic_6dof_spring:field-undeclared:3.use_linear_reference_frame_a": {
-    "verdict": "accepted",
-    "reason": "the binding reads the field only to reject it with RejectIneffectiveField, so declaring it would invite a runtime error",
-    "extracted": "read",
-    "declared": "not declared"
-  },
   "defold-1.13.2:bullet3d.constraint.create_generic_6dof_spring:manual:1": {
     "verdict": "manual",
     "reason": "CheckCreateInput reads body_a through a shared helper; declared as a bullet3d collision object",
@@ -2830,12 +2824,6 @@
     "reason": "CheckCreateInput reads body_b through a shared helper; declared as a bullet3d collision object",
     "extracted": "no kind check",
     "declared": "userdata"
-  },
-  "defold-1.13.2:bullet3d.constraint.create_generic_6dof:field-undeclared:3.use_linear_reference_frame_a": {
-    "verdict": "accepted",
-    "reason": "the binding reads the field only to reject it with RejectIneffectiveField, so declaring it would invite a runtime error",
-    "extracted": "read",
-    "declared": "not declared"
   },
   "defold-1.13.2:bullet3d.constraint.create_generic_6dof:manual:1": {
     "verdict": "manual",
@@ -3155,12 +3143,6 @@
     "extracted": "no kind check",
     "declared": "userdata"
   },
-  "defold-1.14.0:bullet3d.constraint.create_generic_6dof_spring:field-undeclared:3.use_linear_reference_frame_a": {
-    "verdict": "accepted",
-    "reason": "the binding reads the field only to reject it with RejectIneffectiveField, so declaring it would invite a runtime error",
-    "extracted": "read",
-    "declared": "not declared"
-  },
   "defold-1.14.0:bullet3d.constraint.create_generic_6dof_spring:manual:1": {
     "verdict": "manual",
     "reason": "CheckCreateInput reads body_a through a shared helper; declared as a bullet3d collision object",
@@ -3172,12 +3154,6 @@
     "reason": "CheckCreateInput reads body_b through a shared helper; declared as a bullet3d collision object",
     "extracted": "no kind check",
     "declared": "userdata"
-  },
-  "defold-1.14.0:bullet3d.constraint.create_generic_6dof:field-undeclared:3.use_linear_reference_frame_a": {
-    "verdict": "accepted",
-    "reason": "the binding reads the field only to reject it with RejectIneffectiveField, so declaring it would invite a runtime error",
-    "extracted": "read",
-    "declared": "not declared"
   },
   "defold-1.14.0:bullet3d.constraint.create_generic_6dof:manual:1": {
     "verdict": "manual",
@@ -3503,12 +3479,6 @@
     "extracted": "no kind check",
     "declared": "userdata"
   },
-  "defold-1.14.1:bullet3d.constraint.create_generic_6dof_spring:field-undeclared:3.use_linear_reference_frame_a": {
-    "verdict": "accepted",
-    "reason": "the binding reads the field only to reject it with RejectIneffectiveField, so declaring it would invite a runtime error",
-    "extracted": "read",
-    "declared": "not declared"
-  },
   "defold-1.14.1:bullet3d.constraint.create_generic_6dof_spring:manual:1": {
     "verdict": "manual",
     "reason": "CheckCreateInput reads body_a through a shared helper; declared as a bullet3d collision object",
@@ -3520,12 +3490,6 @@
     "reason": "CheckCreateInput reads body_b through a shared helper; declared as a bullet3d collision object",
     "extracted": "no kind check",
     "declared": "userdata"
-  },
-  "defold-1.14.1:bullet3d.constraint.create_generic_6dof:field-undeclared:3.use_linear_reference_frame_a": {
-    "verdict": "accepted",
-    "reason": "the binding reads the field only to reject it with RejectIneffectiveField, so declaring it would invite a runtime error",
-    "extracted": "read",
-    "declared": "not declared"
   },
   "defold-1.14.1:bullet3d.constraint.create_generic_6dof:manual:1": {
     "verdict": "manual",
@@ -3845,12 +3809,6 @@
     "extracted": "no kind check",
     "declared": "userdata"
   },
-  "defold-1.14.2:bullet3d.constraint.create_generic_6dof_spring:field-undeclared:3.use_linear_reference_frame_a": {
-    "verdict": "accepted",
-    "reason": "the binding reads the field only to reject it with RejectIneffectiveField, so declaring it would invite a runtime error",
-    "extracted": "read",
-    "declared": "not declared"
-  },
   "defold-1.14.2:bullet3d.constraint.create_generic_6dof_spring:manual:1": {
     "verdict": "manual",
     "reason": "CheckCreateInput reads body_a through a shared helper; declared as a bullet3d collision object",
@@ -3862,12 +3820,6 @@
     "reason": "CheckCreateInput reads body_b through a shared helper; declared as a bullet3d collision object",
     "extracted": "no kind check",
     "declared": "userdata"
-  },
-  "defold-1.14.2:bullet3d.constraint.create_generic_6dof:field-undeclared:3.use_linear_reference_frame_a": {
-    "verdict": "accepted",
-    "reason": "the binding reads the field only to reject it with RejectIneffectiveField, so declaring it would invite a runtime error",
-    "extracted": "read",
-    "declared": "not declared"
   },
   "defold-1.14.2:bullet3d.constraint.create_generic_6dof:manual:1": {
     "verdict": "manual",

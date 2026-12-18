@@ -81,6 +81,33 @@ bullet3d.constraint.create_generic_6dof(a, b, frameA);
 // @ts-expect-error a body that may be present needs frame B
 bullet3d.constraint.create_generic_6dof(a, mb, frameA);
 
+// script_bullet3d_constraint.cpp:RejectIneffectiveField raises on any non-nil
+// use_linear_reference_frame_a in both generic 6-DOF creators; only the slider
+// reads it. A shared variable escapes excess property checking, so the generic
+// tables declare the field as undefined.
+const sliderFrames = { ...frames, use_linear_reference_frame_a: false };
+bullet3d.constraint.create_generic_6dof(a, undefined, frames);
+bullet3d.constraint.create_generic_6dof(a, undefined, {
+  ...frameA,
+  use_linear_reference_frame_a: undefined,
+});
+bullet3d.constraint.create_generic_6dof(a, b, {
+  ...frames,
+  use_linear_reference_frame_a: undefined,
+});
+bullet3d.constraint.create_generic_6dof_spring(a, b, frames);
+bullet3d.constraint.create_generic_6dof_spring(a, b, {
+  ...frames,
+  use_linear_reference_frame_a: undefined,
+});
+// @ts-expect-error the generic 6-DOF binding raises on a boolean here
+bullet3d.constraint.create_generic_6dof(a, undefined, sliderFrames);
+// @ts-expect-error the generic 6-DOF binding raises on a boolean here
+bullet3d.constraint.create_generic_6dof(a, b, sliderFrames);
+// @ts-expect-error the generic spring 6-DOF binding raises on a boolean here
+bullet3d.constraint.create_generic_6dof_spring(a, b, sliderFrames);
+bullet3d.constraint.create_slider(a, b, sliderFrames);
+
 bullet3d.constraint.create_slider(a, undefined, frameA);
 bullet3d.constraint.create_slider(a, b, frames);
 bullet3d.constraint.create_slider(a, mb, frames);

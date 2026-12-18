@@ -172,10 +172,11 @@ function enginePinsHold(targetId: string, { binding, engine }: CorrectionPins): 
 // correction whose `binding` file and former paths the target does not vendor,
 // or whose function the file it reads does not define, has no evidence there: a
 // release older than the module or the function declares no slot for it to
-// correct. A struct member addition whose function the target
-// does not define has none either: a release older than the function has
-// neither the struct nor the push. A key range with an `engine` field is
-// evidence where every one of its pins holds.
+// correct. A struct member addition whose file the target does not vendor, or
+// whose function that file does not define, has none either: a release older
+// than the binding has neither the struct nor the field the binding sets or
+// rejects. A key range with an `engine` field is evidence where every one of its
+// pins holds.
 export function bindingEvidenceFor(
   target: ApiTarget,
   tables: readonly EnginePinnedTable[] = ENGINE_PINNED_TABLES,
@@ -190,11 +191,7 @@ export function bindingEvidenceFor(
     }
   }
   for (const [key, { binding }] of additions) {
-    const file = pinnedFile(target.id, binding);
-    if (
-      bindingDefinesFunction(target.id, file, binding.cFunction) &&
-      pinHoldsAt(target.id, binding, file)
-    ) {
+    if (definedPinHolds(target.id, binding)) {
       evidence.add(pinEvidenceKey("STRUCT_MEMBER_ADDITIONS", key));
     }
   }

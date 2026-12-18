@@ -512,9 +512,13 @@ on one that is not.
 - **The default target** is also compared with the LuaLS annotations its
   Defold release ships. The runtime probe then calls its surface in a running
   engine on macOS twice: once on Box2D v2 with the stock engine, and once on
-  Box2D v3 with an engine built to select it. The probe runs weekly, and a
-  release is tagged only after it passes on the tagged commit, unless the
-  maintainer skips that check with `--skip-probe-check`.
+  Box2D v3 with an engine built to select it. A separate run builds a small 3D
+  physics project and runs it in the stable release's stock engine. It checks
+  1-based shape indices, the position and rotation that
+  `bullet3d.collision_object.get_world_transform` returns, and one- and two-body
+  generic 6-DOF constraints, including the option they reject. These probes run
+  weekly, and a release is tagged only after all of them pass on the tagged
+  commit, unless the maintainer skips that check with `--skip-probe-check`.
 
 What no check exercises:
 
@@ -526,8 +530,11 @@ What no check exercises:
   called, so no loaded compute program runs.
 - **HTML5 behavior.** The probe runs a desktop engine, and `html5` exists only
   in HTML5 builds.
-- **Bullet3D behavior.** The probe project runs 2D physics, so no `bullet3d`
-  world exists to call.
+- **Most Bullet3D behavior.** The surface-wide probe runs 2D physics, so it
+  calls no `bullet3d` function. The 3D run checks only the calls listed above,
+  and only on the stable release. The rest of the `bullet3d` surface, and those
+  calls on other pre-baked targets, are compared with the C++ bindings but never
+  run.
 - **On-demand targets** such as `defold-1.9.8`. Their declarations come from
   that release's reference docs plus the hand-written corrections and
   additions shared across targets: no binding from that release is compared

@@ -13,7 +13,10 @@ name: Runtime probe
 # it tags, and dispatches one on the default branch when that commit has none.
 # The same run executes every proof of the Actual Defold Reference guide series
 # (`test:probe:reference`), so a release is tagged only while the series' claims
-# hold in the engine.
+# hold in the engine. It then runs the Bullet3D proof (`test:probe:bullet3d`): the
+# stable release's stock engine in a 3D physics world, which neither Box2D pass
+# creates. The release check reads the whole run, so a red step in any of them
+# holds the tag.
 
 on:
   schedule:
@@ -47,6 +50,10 @@ jobs:
           distribution: temurin
           java-version: "25"
       - run: bun install --frozen-lockfile
-      - run: bun run build
+      - id: build
+        run: bun run build
       - run: bun run --cwd packages/api-probe test:probe
       - run: bun run --cwd packages/api-probe test:probe:reference
+      # Its own 3D world, so it reports even when a Box2D pass above failed.
+      - if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: bun run --cwd packages/api-probe test:probe:bullet3d
