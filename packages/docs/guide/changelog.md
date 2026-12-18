@@ -13,11 +13,19 @@ What changed in each published `defold-typescript` toolchain release.
 
 > Summary:
 >
-> - **[Bullet3D 6-DOF options](/api/bullet3d.constraint)** are stricter.
+> - **[Options variables](./typescript-gotchas.md#field-documented-tables-are-typed-object-shapes-not-opaque-records)** setting a field the engine refuses fail to compile.
+> - **[Box2D shape setters](/api/b2d.shape)** take wrapped shapes.
 
 ### Breaking
 
-- `bullet3d.constraint.create_generic_6dof` and `bullet3d.constraint.create_generic_6dof_spring` reject an options variable that sets `use_linear_reference_frame_a`, such as one built for `bullet3d.constraint.create_slider`, because the engine raises on any value there. Leave the field out or set it to `undefined`, as [shared option variables](./typescript-gotchas.md#field-documented-tables-are-typed-object-shapes-not-opaque-records) explains.
+- An options variable that sets a field the engine raises on is a compile error, as [shared option variables](./typescript-gotchas.md#field-documented-tables-are-typed-object-shapes-not-opaque-records) explains. Leave the field out or set it to `undefined`.
+  - **Bullet3D 6-DOF constraints**: `bullet3d.constraint.create_generic_6dof` and `bullet3d.constraint.create_generic_6dof_spring` reject `use_linear_reference_frame_a`, such as an options variable built for `bullet3d.constraint.create_slider` sets.
+  - **Box2D creation**: `b2d.body.create_fixture` and `b2d.body.create_shape`, and the named `b2d.FixtureDefinition` and `b2d.ShapeCreateDefinition`, reject `user_data`.
+  - **Box2D shape choice**: `b2d.body.create_shape`, `b2d.fixture.set_shape` and `b2d.shape.set_shape` reject a bare shape whose `shape` field holds anything but a shape, such as `false`, because the engine reads any `shape` it finds as the [wrapped shape](./typescript-gotchas.md#box2d-query-types-follow-the-backend-your-project-builds).
+
+### Improved
+
+- `b2d.fixture.set_shape` and `b2d.shape.set_shape` take the shape wrapped as `{ shape: … }`, as `b2d.body.create_shape` does and the engine reads it, with only the shapes their backend builds inside the wrapper.
 
 ## v0.77.2
 
