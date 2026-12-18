@@ -416,6 +416,13 @@ describe("readDeclaredSurface intersection fields", () => {
         "  function keyed(o: { a: number } & { [key]: number; __tstlIterable: true }): void;",
         "  function list(o: number[] & { n: number }): void;",
         "  function tuple(o: [number] & { n: number }): void;",
+        "  function constrained<T extends readonly number[]>(o: T & { tag: string }): void;",
+        "  function chained<T extends number[], U extends T>(o: U & { tag: string }): void;",
+        "  function mixed<T extends number[] | { a: number }>(o: T & { tag: string }): void;",
+        "  function intersected<T extends number[] & { n: number }>(o: T & { tag: string }): void;",
+        "  function alternative<T extends readonly number[]>(o: (T | { b: string }) & { tag: string }): void;",
+        '  function indexed<H extends { list: number[] }>(o: H["list"] & { tag: string }): void;',
+        "  function conditional<T>(o: (T extends string ? number[] : string[]) & { tag: string }): void;",
         "}",
       ].join("\n"),
     ),
@@ -438,6 +445,22 @@ describe("readDeclaredSurface intersection fields", () => {
   test("an array or tuple intersection names no keys", () => {
     expect(fields("list")).toBeNull();
     expect(fields("tuple")).toBeNull();
+  });
+
+  test("an array-constrained type parameter intersection names no keys", () => {
+    expect(fields("constrained")).toBeNull();
+    expect(fields("chained")).toBeNull();
+    expect(fields("mixed")).toBeNull();
+    expect(fields("intersected")).toBeNull();
+  });
+
+  test("an indexed access or conditional part that can be an array names no keys", () => {
+    expect(fields("indexed")).toBeNull();
+    expect(fields("conditional")).toBeNull();
+  });
+
+  test("a plain table alternative beside an array-constrained one keeps its keys", () => {
+    expect(fields("alternative")).toEqual(["b", "tag"]);
   });
 });
 

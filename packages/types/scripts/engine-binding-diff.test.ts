@@ -748,7 +748,7 @@ describe("declared slot fields", () => {
   test("reads Box2D shape creation fields from intersected options", () => {
     const { kinds, fields } = declaredSlot("b2d.body.create_shape", 2);
     expect(kinds).toEqual(["table"]);
-    expect(fields).toEqual(expect.arrayContaining(["friction", "radius", "shape", "user_data"]));
+    expect(fields).toEqual(expect.arrayContaining(["friction", "radius", "user_data"]));
   });
 
   test("a branded buffer handle and an array name no fields", () => {
