@@ -516,9 +516,11 @@ on one that is not.
   physics project and runs it in the stable release's stock engine. It checks
   1-based shape indices, the position and rotation that
   `bullet3d.collision_object.get_world_transform` returns, and one- and two-body
-  generic 6-DOF constraints, including the option they reject. These probes run
-  weekly, and a release is tagged only after all of them pass on the tagged
-  commit, unless the maintainer skips that check with `--skip-probe-check`.
+  generic 6-DOF constraints, including the option they reject. It also reads
+  back which bodies each constraint connects, and in which order. These probes
+  run weekly, and a release is tagged only after all of them pass on the
+  tagged commit, unless the maintainer skips that check with
+  `--skip-probe-check`.
 
 What no check exercises:
 
