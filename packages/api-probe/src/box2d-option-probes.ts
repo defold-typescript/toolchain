@@ -5,9 +5,12 @@ import type { ProbeCall } from "./witness";
 // `user_data` raises in both creators, and any non-nil `shape`, `false`
 // included, is read as the wrapped geometry in place of the outer table. Each
 // refused call passes a variable the declaration rejects, so it carries
-// `@ts-expect-error`, and must raise the binding's own message; each accepted
-// call reads its geometry back. A case runs only in a pass that declares every
-// call it makes, so a backend or release without them generates none.
+// `@ts-expect-error`, and must raise the binding's own message; a refused
+// creator the engine accepts destroys what it made before the probe fails, and
+// each creator case proves that path with a call the engine accepts. Each
+// accepted call reads its geometry back, a wrapper's against an outer circle of
+// another radius. A case runs only in a pass that declares every call it makes,
+// so a backend or release without them generates none.
 
 const BODY = "b2d.get_body(COLLISION)!";
 const CIRCLE = "b2d.shape.SHAPE_TYPE_CIRCLE";
@@ -39,15 +42,55 @@ function readsRadius(read: string, radius: number, what: string): string[] {
   ]);
 }
 
-// Raises unless `call`, which the declaration rejects, raises `text`.
-function refuses(call: string, why: string, text: string, what: string): string[] {
+const acceptance = (what: string) => `${what} was accepted`;
+
+// Raises unless `call`, which the declaration rejects, raises `text`. When the
+// engine accepts the call instead, `cleanup` removes what it made, read from
+// `message`, before the probe fails.
+function refuses(
+  call: string,
+  why: string,
+  text: string,
+  what: string,
+  cleanup?: (made: string) => string,
+): string[] {
+  const fail = `error(${JSON.stringify(acceptance(what))}, 0);`;
   return block([
     "const [accepted, message] = pcall(() =>",
     `  // @ts-expect-error ${why}`,
     `  ${call},`,
     ");",
-    `if (accepted) error(${JSON.stringify(`${what} was accepted`)}, 0);`,
+    ...(cleanup === undefined
+      ? [`if (accepted) ${fail}`]
+      : ["if (accepted) {", `  ${cleanup("message")}`, `  ${fail}`, "}"]),
     `if (!(typeof message === "string" && message.includes(${JSON.stringify(text)}))) error(${JSON.stringify(`${what} raised `)} + tostring(message), 0);`,
+  ]);
+}
+
+// Proves `refuses` on a creator `call` the engine accepts and the declaration
+// rejects: it must fail with the acceptance message and leave the body's
+// `count` as it was, so a refused creator the engine starts accepting does too.
+function cleansUp(
+  call: string,
+  what: string,
+  cleanup: (made: string) => string,
+  count: string,
+): string[] {
+  const refusal = refuses(
+    call,
+    "the declaration rejects an unread key, which the binding ignores",
+    "(none: the binding accepts this call)",
+    what,
+    cleanup,
+  );
+  return block([
+    `const before = ${count};`,
+    "const [passed, report] = pcall(() => {",
+    ...refusal.map((line) => `  ${line}`),
+    "});",
+    `if (passed) error(${JSON.stringify(`${what} passed as a refusal`)}, 0);`,
+    `if (report !== ${JSON.stringify(acceptance(what))}) error(${JSON.stringify(`${what} reported `)} + tostring(report), 0);`,
+    `if (${count} !== before) error(${JSON.stringify(`${what} was left on the body`)}, 0);`,
   ]);
 }
 
@@ -82,9 +125,12 @@ function setterVariables(bare: number, outer: number, wrapped: number): string[]
   ];
 }
 
-// Each case binds the probe body to `body` first.
+// Each case binds the probe body to `body` first. A creator's result `made`
+// names what to destroy by its index.
 const FIXTURE_COUNT = "b2d.body.get_fixtures(body).length";
 const SHAPE_COUNT = "b2d.body.get_shapes(body).length";
+const destroyFixture = (made: string) => `b2d.body.destroy_fixture(body, ${made}.index);`;
+const destroyShape = (made: string) => `b2d.body.destroy_shape(body, ${made}.index);`;
 
 const CASES: readonly OptionCase[] = [
   {
@@ -108,7 +154,7 @@ const CASES: readonly OptionCase[] = [
           4,
           "a fixture created with a nil user_data",
         ),
-        "b2d.body.destroy_fixture(body, created.index);",
+        destroyFixture("created"),
         FIXTURE_COUNT,
       ),
       ...refuses(
@@ -116,8 +162,15 @@ const CASES: readonly OptionCase[] = [
         "the binding raises on a non-nil user_data",
         "Fixture user_data is not supported.",
         "b2d.body.create_fixture with a user_data",
+        destroyFixture,
       ),
       `if (${FIXTURE_COUNT} !== before) error("a refused create_fixture left a fixture", 0);`,
+      ...cleansUp(
+        `b2d.body.create_fixture(body, { shape: ${circle(4)}, note: "spare" })`,
+        "b2d.body.create_fixture with an unread key",
+        destroyFixture,
+        FIXTURE_COUNT,
+      ),
     ],
   },
   {
@@ -153,7 +206,7 @@ const CASES: readonly OptionCase[] = [
             "a refused update left the fixture changed: it",
           ),
         ],
-        "b2d.body.destroy_fixture(body, created.index);",
+        destroyFixture("created"),
         FIXTURE_COUNT,
       ),
     ],
@@ -171,7 +224,7 @@ const CASES: readonly OptionCase[] = [
     lines: [
       `const body = ${BODY};`,
       `const untaggedBare = ${circle(4, "user_data: undefined")};`,
-      `const untaggedWrapped = { shape: ${circle(6)}, user_data: undefined };`,
+      `const untaggedWrapped = ${circle(5, `shape: ${circle(6)}, user_data: undefined`)};`,
       `const taggedBare = ${circle(4, 'user_data: "tag"')};`,
       `const taggedWrapped = { shape: ${circle(6)}, user_data: "tag" };`,
       `const malformed = ${circle(4, "shape: false")};`,
@@ -183,7 +236,7 @@ const CASES: readonly OptionCase[] = [
             4,
             "a bare shape created with a nil user_data",
           ),
-          "b2d.body.destroy_shape(body, created.index);",
+          destroyShape("created"),
           SHAPE_COUNT,
         ),
       ),
@@ -193,9 +246,9 @@ const CASES: readonly OptionCase[] = [
           readsRadius(
             "b2d.shape.get_shape(created.shape_id)",
             6,
-            "a wrapped shape created with a nil user_data",
+            "a wrapped shape created with a nil user_data read the outer circle of radius 5 instead: it",
           ),
-          "b2d.body.destroy_shape(body, created.index);",
+          destroyShape("created"),
           SHAPE_COUNT,
         ),
       ),
@@ -205,20 +258,29 @@ const CASES: readonly OptionCase[] = [
         "the binding raises on a non-nil user_data",
         "Shape user_data is not supported.",
         "b2d.body.create_shape with a bare user_data",
+        destroyShape,
       ),
       ...refuses(
         "b2d.body.create_shape(body, taggedWrapped)",
         "the binding raises on a non-nil user_data",
         "Shape user_data is not supported.",
         "b2d.body.create_shape with a wrapped user_data",
+        destroyShape,
       ),
       ...refuses(
         "b2d.body.create_shape(body, malformed)",
         "the binding reads shape: false as the wrapped geometry",
         NOT_A_TABLE,
         "b2d.body.create_shape with shape: false",
+        destroyShape,
       ),
       `if (${SHAPE_COUNT} !== before) error("a refused create_shape left a shape", 0);`,
+      ...cleansUp(
+        `b2d.body.create_shape(body, ${circle(4, 'note: "spare"')})`,
+        "b2d.body.create_shape with an unread key",
+        destroyShape,
+        SHAPE_COUNT,
+      ),
     ],
   },
   {
@@ -278,7 +340,7 @@ const CASES: readonly OptionCase[] = [
             "a refused update by body and index left the shape changed: it",
           ),
         ],
-        "b2d.body.destroy_shape(body, created.index);",
+        destroyShape("created"),
         SHAPE_COUNT,
       ),
     ],
