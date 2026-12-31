@@ -23,6 +23,8 @@ const EDITOR_V3 = path.join(FIXTURES, "editor-1.14.1-box2d-v3.appmanifest");
 
 const DESKTOP = ["arm64-osx", "x86_64-osx", "x86_64-linux", "arm64-linux", "x86_64-win32"];
 
+const WEB = ["wasm-web", "wasm_pthread-web"];
+
 interface Manifest {
   platforms: Record<string, { context: Record<string, unknown> }>;
 }
@@ -53,6 +55,36 @@ function editorV3(): Manifest {
   return parse(readFileSync(EDITOR_V3, "utf8")) as Manifest;
 }
 
+function changeLibs(
+  manifest: Manifest,
+  platform: string,
+  change: (libs: readonly string[]) => string[],
+): void {
+  const context = manifest.platforms[platform]?.context;
+  if (context === undefined) throw new Error(`the manifest has no ${platform} context`);
+  context.libs = change(context.libs as string[]);
+}
+
+function renameLib(manifest: Manifest, platform: string, from: string, to: string): void {
+  changeLibs(manifest, platform, (libs) => libs.map((lib) => (lib === from ? to : lib)));
+}
+
+// What the 1.14.3 editor adds when its 3D physics is set to Box3D
+// (`make-physics-setting` in `editor/src/clj/editor/app_manifest.clj`): the
+// Box3D libraries and symbol on every platform, and the scalar archives on the
+// web ones, whose manifest does not ask for `-msimd128`.
+function selectBox3d(manifest: Manifest): Manifest {
+  for (const [platform, { context }] of Object.entries(manifest.platforms)) {
+    let box3d = "box3d";
+    if (platform === "x86_64-win32") box3d = "libbox3d";
+    if (WEB.includes(platform)) box3d = "box3d_nosimd";
+    changeLibs(manifest, platform, (libs) => ["physics_3d_box3d", "script_box3d", box3d, ...libs]);
+    context.symbols = [...(context.symbols as string[]), "ScriptBox3DExt"];
+  }
+  for (const platform of WEB) renameLib(manifest, platform, "box2d", "box2d_nosimd");
+  return manifest;
+}
+
 function useManifest(manifest: Manifest): void {
   gameProject("/physics.appmanifest");
   write("physics.appmanifest", stringify(manifest));
@@ -78,6 +110,46 @@ describe("resolveBox2dBackend on the manifest the target's editor writes", () =>
       expect(resolveBox2dBackend(cwd, version)).toBe("v3");
     });
   }
+});
+
+describe("resolveBox2dBackend on a manifest that also selects Box3D", () => {
+  test("Box2D v3 builds v3 when the web platforms link the scalar archive", () => {
+    useManifest(selectBox3d(editorV3()));
+    expect(resolveBox2dBackend(cwd, CURRENT_STABLE_DEFOLD_VERSION)).toBe("v3");
+  });
+
+  test("Box2D v3 builds v3 when the web platforms link the SIMD archive", () => {
+    const manifest = selectBox3d(editorV3());
+    for (const platform of WEB) {
+      renameLib(manifest, platform, "box2d_nosimd", "box2d");
+      renameLib(manifest, platform, "box3d_nosimd", "box3d");
+    }
+    useManifest(manifest);
+    expect(resolveBox2dBackend(cwd, CURRENT_STABLE_DEFOLD_VERSION)).toBe("v3");
+  });
+
+  test("a web platform that links the scalar archive without script_box2d is unknown", () => {
+    const manifest = selectBox3d(editorV3());
+    changeLibs(manifest, "wasm-web", (libs) => libs.filter((lib) => lib !== "script_box2d"));
+    useManifest(manifest);
+    expect(resolveBox2dBackend(cwd, CURRENT_STABLE_DEFOLD_VERSION)).toBe("unknown");
+  });
+
+  test("a desktop platform that links the scalar archive is unknown", () => {
+    const manifest = selectBox3d(editorV3());
+    renameLib(manifest, "arm64-osx", "box2d", "box2d_nosimd");
+    useManifest(manifest);
+    expect(resolveBox2dBackend(cwd, CURRENT_STABLE_DEFOLD_VERSION)).toBe("unknown");
+  });
+
+  test("the legacy Box2D builds v2", () => {
+    const manifest = selectBox3d(parse(readFileSync(EDITOR_TEMPLATE, "utf8")) as Manifest);
+    for (const platform of Object.keys(manifest.platforms)) {
+      changeLibs(manifest, platform, (libs) => [...libs, "physics_2d_defold"]);
+    }
+    useManifest(manifest);
+    expect(resolveBox2dBackend(cwd, CURRENT_STABLE_DEFOLD_VERSION)).toBe("v2");
+  });
 });
 
 describe("resolveBox2dBackend selection rules", () => {
