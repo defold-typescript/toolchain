@@ -356,6 +356,13 @@
         - name: result
           type: boolean
 
+    - name: is_edit_profile_supported
+      type: function
+      desc: Check if the platform can open its profile editor where the player changes name and avatar, see edit_profile.
+      returns:
+        - name: result
+          type: boolean
+
     - name: is_authorized
       type: function
       desc: Verify if the player is currently authorized on the platform. This allows you to enable personalized features, such as saving high scores or providing user-specific content.
@@ -410,6 +417,17 @@
         - name: on_failure
           type: function
           desc: function(_, error)
+
+    - name: edit_profile
+      type: function
+      desc: Open the platform profile editor. on_success is called once the player saved, name and photos already hold the new values.
+      parameters:
+        - name: on_success
+          type: function
+          desc: function(_)
+        - name: on_failure
+          type: function
+          desc: function(_, error), called when unsupported, cancelled or failed
 
 
 
@@ -1024,6 +1042,13 @@
         - name: result
           type: boolean
 
+    - name: is_invite_link_supported
+      type: function
+      desc: Check if the platform can build a link to the current room, see get_invite_link.
+      returns:
+        - name: result
+          type: boolean
+
     - name: launch_room_id
       type: function
       desc: The room code from the invite link the game was opened with, pass it to join_room. nil when there is none or once the player has entered any room.
@@ -1044,7 +1069,7 @@
       parameters:
         - name: options
           type: table
-          desc: Optional (may be omitted) { maxPlayers, isVisible (default false), isOpen (default true), filter (lets quick match and filtered room lists find a visible room), properties, playerName, playerProperties, syncState (true or { updatesPerSecond }, see set_sync_state) }.
+          desc: Optional (may be omitted) { maxPlayers, isVisible (default false), isOpen (default true), filter (lets quick match and filtered room lists find a visible room), properties, playerProperties, syncState (true or { updatesPerSecond }, see set_sync_state) }.
         - name: on_success
           type: function
           desc: function(_, room_id)
@@ -1060,7 +1085,7 @@
           type: string
         - name: options
           type: table
-          desc: Optional (may be omitted) { playerName, playerProperties, syncState (true or { updatesPerSecond }, see set_sync_state) }.
+          desc: Optional (may be omitted) { playerProperties, syncState (true or { updatesPerSecond }, see set_sync_state) }.
         - name: on_success
           type: function
           desc: function(_)
@@ -1074,7 +1099,7 @@
       parameters:
         - name: options
           type: table
-          desc: Optional (may be omitted) { maxPlayers, filter, properties, playerName, playerProperties, syncState (true or { updatesPerSecond }, see set_sync_state) }.
+          desc: Optional (may be omitted) { maxPlayers, filter, properties, playerProperties, syncState (true or { updatesPerSecond }, see set_sync_state) }.
         - name: on_success
           type: function
           desc: function(_, room_id)
@@ -1127,6 +1152,17 @@
         - name: on_failure
           type: function
           desc: function(_, error), error is the code, e.g. MULTIPLAYER_ROOM_FULL
+
+    - name: get_invite_link
+      type: function
+      desc: Get a link to the current room for the game to share in any way. Whoever opens it starts the game with the room code in launch_room_id.
+      parameters:
+        - name: on_success
+          type: function
+          desc: function(_, link), link is a string
+        - name: on_failure
+          type: function
+          desc: function(_, error), error is the code, e.g. MULTIPLAYER_NOT_SUPPORTED or MULTIPLAYER_NOT_IN_ROOM
 
     - name: leave_room
       type: function
