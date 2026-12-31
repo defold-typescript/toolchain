@@ -2,6 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { readLibraryJson, writeLibraryJson } from "../packages/cli/src/library/library-data.ts";
 import { LIBRARY_DATA_DIR } from "../packages/cli/src/library/package-root.ts";
 import { type ForgeFetch, forgeReadsFor } from "../packages/cli/src/library/upstream-forge.ts";
 import { writeLibraryTargets } from "../packages/cli/src/library-data-fixture.ts";
@@ -271,6 +272,42 @@ describe("runShippedTypesCheck verdicts", () => {
     expect(reportFor("acme/gizmo").reason).toBe("none");
     expect(code).toBe(1);
     expect(err.join("")).toContain("acme/gadget");
+  });
+});
+
+describe("runShippedTypesCheck over a library that follows none", () => {
+  const heldRoot = mkdtempSync(join(tmpdir(), "shipped-types-held-"));
+  afterAll(() => rmSync(heldRoot, { recursive: true, force: true }));
+  const fork = (repo: string, name: string) => ({
+    repo,
+    ref: "1",
+    authored: `fork/${name}.${name}.d.ts`,
+    moduleId: `${name}.${name}`,
+    namespace: name,
+    apiDoc: `api-doc/${name}.json`,
+    parityVerdict: { reason: "no-module-file" as const, note: "fixture" },
+  });
+  writeLibraryTargets(heldRoot, { forks: [fork(GADGET, "gadget"), fork(GIZMO, "gizmo")] });
+  writeLibraryJson(heldRoot, {
+    ...readLibraryJson(heldRoot, "codeberg.org/acme/gadget"),
+    follows: "none",
+  });
+
+  test("the held repo is reported without a request, and the run exits 0", async () => {
+    const fake = fakeIo({ ...QUIET, [GADGET]: { fail: "GET gadget responded 404" } });
+    const code = await runShippedTypesCheck(
+      ["--json"],
+      fake.io,
+      readCuratedRepos(heldRoot),
+      TYPES_ROOT,
+    );
+    const run = JSON.parse(fake.out.join("")) as ShippedTypesRun;
+    expect(code).toBe(0);
+    expect(fake.tagReads).toEqual([GIZMO]);
+    expect(run.reports.map(({ repo, reason }) => [repo, reason]).sort()).toEqual([
+      ["acme/gadget", "held"],
+      ["acme/gizmo", "none"],
+    ]);
   });
 });
 

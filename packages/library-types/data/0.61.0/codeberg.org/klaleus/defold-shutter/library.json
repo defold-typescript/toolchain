@@ -2,6 +2,7 @@
   "repo": "https://codeberg.org/Klaleus/defold-shutter",
   "license": "Zlib",
   "refKind": "commit",
+  "follows": "none",
   "forks": [
     {
       "authored": "fork/shutter.shutter.d.ts",

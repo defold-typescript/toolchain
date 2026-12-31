@@ -2,7 +2,7 @@
 -- License
 --------------------------------------------------------------------------------
 
--- Copyright (c) 2025 Klaleus
+-- Copyright (c) 2026 Klaleus
 --
 -- This software is provided "as-is", without any express or implied warranty.
 -- In no event will the authors be held liable for any damages arising from the use of this software.
@@ -19,7 +19,7 @@
 
 --------------------------------------------------------------------------------
 
--- Codeberg: https://codeberg.org/Klaleus/defold-checkpoint
+-- GitHub: https://github.com/Klaleus/defold-checkpoint
 
 --------------------------------------------------------------------------------
 

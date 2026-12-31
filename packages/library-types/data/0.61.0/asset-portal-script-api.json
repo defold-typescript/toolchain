@@ -194,9 +194,9 @@
     {
       "id": "defos",
       "repo": "https://github.com/subsoap/defos",
-      "ref": "v2.8.7",
+      "ref": "v3.0.0",
       "refKind": "release",
-      "refDate": "2026-03-26T08:48:16Z",
+      "refDate": "2026-12-16T09:13:40Z",
       "license": "CC0-1.0",
       "description": "Extra native OS functions.",
       "docs": [
@@ -274,9 +274,9 @@
     {
       "id": "extension-avif",
       "repo": "https://github.com/potatojam/extension-avif",
-      "ref": "1.0.0",
+      "ref": "1.1.0",
       "refKind": "release",
-      "refDate": "2026-12-02T21:03:06Z",
+      "refDate": "2026-12-25T09:59:26Z",
       "license": "",
       "description": "A native Defold extension for loading still AVIF images at runtime on macOS, Windows, Linux, iOS, Android, and HTML5. Display decoded images in GUI nodes or sprites, or decode to access RGBA pixels from Lua. Includes asynchronous requests, cancellation, texture reuse, and a browser fallback for HTML5.",
       "docs": [
@@ -416,9 +416,9 @@
     {
       "id": "screenshot",
       "repo": "https://github.com/britzl/defold-screenshot",
-      "ref": "1.13.1",
+      "ref": "1.13.2",
       "refKind": "release",
-      "refDate": "2026-11-16T13:57:51Z",
+      "refDate": "2026-12-29T21:30:02Z",
       "license": "MIT",
       "description": "Take full or partial screenshots as PNG, buffer or raw pixels.",
       "docs": [

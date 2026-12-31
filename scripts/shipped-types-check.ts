@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { libraryFolderName, readLibraryJson } from "../packages/cli/src/library/library-data.ts";
 import { readAuthoredTargets } from "../packages/cli/src/library/sync-authored-types.ts";
 import { readLualsTargets } from "../packages/cli/src/library/sync-luals-types.ts";
 import { readNativeTargets } from "../packages/cli/src/library/sync-native-types.ts";
@@ -45,15 +46,17 @@ export interface RetireEntry {
 export interface CuratedRepo {
   readonly repo: string;
   readonly slug: string;
+  /** Its `library.json` follows `none`, so no request is made for it. */
+  readonly held: boolean;
   readonly retire: readonly RetireEntry[];
 }
 
-export type ShippedTypesReason = "accepted" | "rejected" | "none" | "unknown";
+export type ShippedTypesReason = "accepted" | "rejected" | "none" | "held" | "unknown";
 
 export interface ShippedTypesReport {
   readonly command: "upstream:shipped-types-check";
   readonly repo: string;
-  /** The tag or branch read; absent when the repo could not be read. */
+  /** The tag or branch read; absent when the repo is held or could not be read. */
   readonly ref?: string;
   readonly actionable: boolean;
   readonly reason: ShippedTypesReason;
@@ -112,7 +115,12 @@ export function readCuratedRepos(dataDir: string): CuratedRepo[] {
     if (retire === undefined) byRepo.set(repo, [entry]);
     else retire.push(entry);
   }
-  return [...byRepo].map(([repo, retire]) => ({ repo, slug: repoSlug(repo), retire }));
+  return [...byRepo].map(([repo, retire]) => ({
+    repo,
+    slug: repoSlug(repo),
+    held: readLibraryJson(dataDir, libraryFolderName(repo)).follows === "none",
+    retire,
+  }));
 }
 
 // Keyed on the slug and the release, so a rerun finds the issue it opened until
@@ -155,7 +163,8 @@ async function newestRef(repo: string, io: ShippedTypesIo): Promise<string> {
 
 /**
  * Classify one repo's newest release. A repo that cannot be read is `unknown`
- * rather than `none`, so a renamed or deleted upstream surfaces as a finding.
+ * rather than `none`, so a renamed or deleted upstream surfaces as a finding
+ * until its library is held.
  */
 export async function evaluateShippedTypes(
   curated: CuratedRepo,
@@ -167,6 +176,7 @@ export async function evaluateShippedTypes(
     repo: curated.slug,
     retire: curated.retire,
   } as const;
+  if (curated.held) return { ...base, actionable: false, reason: "held" };
   let ref: string;
   let folder: Awaited<ReturnType<ShippedTypesIo["listTypesFolder"]>>;
   try {
@@ -210,6 +220,8 @@ function reportDetail(report: ShippedTypesReport): string {
       return `${report.ref} ships types resolve rejects: ${report.message}`;
     case "none":
       return `${report.ref} ships no types`;
+    case "held":
+      return "held: its library follows none";
     case "unknown":
       return `could not be read: ${report.error}`;
   }

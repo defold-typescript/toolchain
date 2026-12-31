@@ -76,10 +76,10 @@ Once yours merges, the next run finds the library current and closes the bot's P
 `follows` in a library's `library.json` says what `library update` watches: `tags`
 in the pin's series, the default `branch`, or `none`. With none set, a library
 pinned to a commit follows its default branch and any other follows its tags.
-`none` holds a library, and no request is made for it. `library-defold-persist` and
-`library-defold-rendy` follow `none` because their `whiteboxdev` repos answer 404,
-which would fail every run; they hold no review, so `resolve` reports them
-`unrecorded`.
+`none` holds a library, and no request is made for it. `library-defold-persist`,
+`library-defold-rendy` and `defold-shutter` follow `none` because their
+`whiteboxdev` and Codeberg `Klaleus` repos answer 404, which would fail every run.
+The first two hold no review, so `resolve` reports them `unrecorded`.
 
 ## How a stale pin is noticed
 
@@ -204,9 +204,9 @@ changes any file, instead of dropping the page. A page key names only the page's
 [Library page addresses](https://defold-typescript.github.io/toolchain/extensions#library-page-addresses)
 describes.
 
-A library that moved forge keeps a stale portal entry: the portal's
+A library that moved keeps a stale portal entry: the portal's
 `Klaleus/library-defold-checkpoint` is gone from GitHub, and the authored lane
-pins `codeberg.org/Klaleus/defold-checkpoint`. Map such an entry to the tracked
+pins `Klaleus/defold-checkpoint`. Map such an entry to the tracked
 repo in `packages/library-types/asset-portal-aliases.json`. The report refuses
 to run when an alias names an entry the manifest no longer lists, or a repo no
 registry pins.
@@ -388,8 +388,9 @@ bun run upstream:shipped-types-check --json   # one object, for tooling
 
 The newest release is the newest tag by commit date, or the default branch head
 for a repo with no tags. Each repo reports `accepted`, `rejected` with the
-check's first error, or `none`. A repo it could not read reports `unknown` and
-exits the command non-zero.
+check's first error, or `none`. A library that [follows](#follows) `none` reports
+`held` and is not read. A repo it could not read reports `unknown` and exits the
+command non-zero.
 
 The **Library upstream check** workflow runs the same sweep weekly and opens
 one issue per accepted repo, titled

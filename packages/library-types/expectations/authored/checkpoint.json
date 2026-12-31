@@ -1,9 +1,9 @@
 {
   "provenance": {
-    "authorUrl": "https://codeberg.org/Klaleus/defold-checkpoint",
+    "authorUrl": "https://github.com/Klaleus/defold-checkpoint",
     "authoredHere": true,
-    "commit": "a5cf87e1dce8d8980f641301e33843747986ff81",
-    "sourceUrl": "https://codeberg.org/Klaleus/defold-checkpoint/src/commit/a5cf87e1dce8d8980f641301e33843747986ff81",
+    "commit": "d54f50864b1f4cc185204817f8e9a362302e2ffc",
+    "sourceUrl": "https://github.com/Klaleus/defold-checkpoint/tree/d54f50864b1f4cc185204817f8e9a362302e2ffc",
     "license": "Zlib",
     "importString": "import * as checkpoint from \"checkpoint.checkpoint\"",
     "pinKind": "commit"
