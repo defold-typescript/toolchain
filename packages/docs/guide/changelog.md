@@ -9,6 +9,16 @@ What changed in each published `defold-typescript` toolchain release.
 > [!TIP]
 > [Upgrading the toolchain](./upgrade.md) and upgrading your [pinned Defold target](./pinning-defold-target.md) are independent moves.
 
+## v0.78.1
+
+> Summary:
+>
+> - **[Box2D v3](./scene-types.md)** beside Box3D.
+
+### Fixed
+
+- A project that selects both Box3D and Box2D v3 in the Defold 1.14.3 editor gets [Box2D v3 types](./scene-types.md#the-box2d-backend-your-build-links) from `b2d.world.cast_ray` and the other world queries, instead of only the fields both backends share, because `box2d_nosimd`, the library that editor links on web platforms, counts as Box2D v3.
+
 ## v0.78.0
 
 > Summary:

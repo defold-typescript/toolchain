@@ -12816,7 +12816,9 @@ lists `box2d` and `script_box2d` in `libs` and both `box2d_defold` and
 for 2D physics; a platform the manifest leaves out keeps the default v2. Windows
 platforms take the names the editor writes there: `libbox2d` in `libs` and
 `libbox2d_defold` in `excludeLibs`, with `script_box2d` and `script_box2d_defold`
-unchanged.
+unchanged. Web platforms take either `box2d` or `box2d_nosimd` in `libs`: the
+editor writes the second one there from Defold 1.14.3 on when you also pick Box3D
+for 3D physics.
 
 The backend is recorded only when every platform your target's Defold editor
 lists agrees: `x86_64-osx`, `arm64-osx`, `x86_64-linux`, `arm64-linux`,

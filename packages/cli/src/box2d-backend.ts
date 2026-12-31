@@ -8,6 +8,7 @@ export const APP_MANIFEST_EXTENSION = ".appmanifest";
 
 const WINDOWS_32 = "x86-win32";
 const WINDOWS_PLATFORMS: ReadonlySet<string> = new Set([WINDOWS_32, "x86_64-win32"]);
+const WEB_PLATFORMS: ReadonlySet<string> = new Set(["wasm-web", "wasm_pthread-web"]);
 
 // The platform keys the target's Defold editor writes into an app manifest
 // (`all-platforms` in `editor/src/clj/editor/app_manifest.clj`), every
@@ -37,6 +38,7 @@ function appManifestPlatforms(defoldVersion: string): readonly string[] {
 interface LibrarySpellings {
   readonly other: readonly string[];
   readonly windows: readonly string[];
+  readonly web?: readonly string[];
 }
 
 // On Windows the editor writes a library through `windows-lib-name`: Bob's
@@ -45,8 +47,17 @@ interface LibrarySpellings {
 // `lib`. `libs-toggles` and `exclude-libs-toggles` read a selection back from
 // each spelling listed here. Both files spell these the same at 1.13.2, 1.14.0
 // and 1.14.1.
+//
+// From 1.14.3 the editor links Box2D v3 on a web platform as `box2d_nosimd`, the
+// archive built without SIMD, once the project selects Box3D and the platform has
+// no `-msimd128` link flag (`web-physics-archive`). It keeps that name when the
+// project leaves Box3D again.
 const V3_LIBS: readonly LibrarySpellings[] = [
-  { other: ["box2d"], windows: ["libbox2d", "libbox2d.lib"] },
+  {
+    other: ["box2d"],
+    windows: ["libbox2d", "libbox2d.lib"],
+    web: ["box2d", "box2d_nosimd"],
+  },
   {
     other: ["script_box2d"],
     windows: ["script_box2d", "script_box2d.lib", "libscript_box2d.lib"],
@@ -63,17 +74,23 @@ function stringsAt(context: unknown, key: string): readonly string[] {
   return Array.isArray(value) ? value.filter((item) => typeof item === "string") : [];
 }
 
+function spellingsOn(platform: string, lib: LibrarySpellings): readonly string[] {
+  if (WINDOWS_PLATFORMS.has(platform)) return lib.windows;
+  if (WEB_PLATFORMS.has(platform)) return lib.web ?? lib.other;
+  return lib.other;
+}
+
 // A platform links v3 when it adds both v3 libraries and drops both v2 ones,
 // and v2 when it touches none of the four; anything between links a mix the
 // declarations cannot type.
 function platformBackend(platform: string, context: unknown): Box2dBuildBackend {
-  const spelled = (lib: LibrarySpellings): readonly string[] =>
-    WINDOWS_PLATFORMS.has(platform) ? lib.windows : lib.other;
   const libs = stringsAt(context, "libs");
   const excluded = stringsAt(context, "excludeLibs");
-  const added = V3_LIBS.filter((lib) => spelled(lib).some((name) => libs.includes(name))).length;
+  const added = V3_LIBS.filter((lib) =>
+    spellingsOn(platform, lib).some((name) => libs.includes(name)),
+  ).length;
   const dropped = V2_LIBS.filter((lib) =>
-    spelled(lib).some((name) => excluded.includes(name)),
+    spellingsOn(platform, lib).some((name) => excluded.includes(name)),
   ).length;
   if (added === V3_LIBS.length && dropped === V2_LIBS.length) return "v3";
   if (added === 0 && dropped === 0) return "v2";
