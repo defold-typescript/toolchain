@@ -48,10 +48,10 @@ interface LibrarySpellings {
 // each spelling listed here. Both files spell these the same at 1.13.2, 1.14.0
 // and 1.14.1.
 //
-// From 1.14.3 the editor links Box2D v3 on a web platform as `box2d_nosimd`, the
-// archive built without SIMD, once the project selects Box3D and the platform has
-// no `-msimd128` link flag (`web-physics-archive`). It keeps that name when the
-// project leaves Box3D again.
+// From 1.14.3 the editor links Box2D v3 on a web platform as `box2d` or as
+// `box2d_nosimd`, the archive built without SIMD. When the project also selects
+// Box3D, `web-physics-archive` picks the name from the `-msimd128` link flag and
+// the archives the manifest already lists.
 const V3_LIBS: readonly LibrarySpellings[] = [
   {
     other: ["box2d"],

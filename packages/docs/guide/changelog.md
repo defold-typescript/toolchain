@@ -17,7 +17,7 @@ What changed in each published `defold-typescript` toolchain release.
 
 ### Fixed
 
-- A project that selects both Box3D and Box2D v3 in the Defold 1.14.3 editor gets [Box2D v3 types](./scene-types.md#the-box2d-backend-your-build-links) from `b2d.world.cast_ray` and the other world queries, instead of only the fields both backends share, because `box2d_nosimd`, the library that editor links on web platforms, counts as Box2D v3.
+- A project whose app manifest links `box2d_nosimd` on web platforms, as the Defold 1.14.3 editor can write when you select Box2D v3 beside Box3D, gets [Box2D v3 types](./scene-types.md#the-box2d-backend-your-build-links) from `b2d.world.cast_ray` and the other world queries, instead of only the fields both backends share.
 
 ## v0.78.0
 

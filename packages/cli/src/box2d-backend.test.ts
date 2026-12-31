@@ -72,7 +72,8 @@ function renameLib(manifest: Manifest, platform: string, from: string, to: strin
 // What the 1.14.3 editor adds when its 3D physics is set to Box3D
 // (`make-physics-setting` in `editor/src/clj/editor/app_manifest.clj`): the
 // Box3D libraries and symbol on every platform, and the scalar archives on the
-// web ones, whose manifest does not ask for `-msimd128`.
+// web ones, because these manifests have no `-msimd128` link flag and list no
+// Box3D archive yet.
 function selectBox3d(manifest: Manifest): Manifest {
   for (const [platform, { context }] of Object.entries(manifest.platforms)) {
     let box3d = "box3d";
@@ -128,12 +129,18 @@ describe("resolveBox2dBackend on a manifest that also selects Box3D", () => {
     expect(resolveBox2dBackend(cwd, CURRENT_STABLE_DEFOLD_VERSION)).toBe("v3");
   });
 
-  test("a web platform that links the scalar archive without script_box2d is unknown", () => {
-    const manifest = selectBox3d(editorV3());
-    changeLibs(manifest, "wasm-web", (libs) => libs.filter((lib) => lib !== "script_box2d"));
-    useManifest(manifest);
-    expect(resolveBox2dBackend(cwd, CURRENT_STABLE_DEFOLD_VERSION)).toBe("unknown");
-  });
+  for (const archive of ["box2d", "box2d_nosimd"]) {
+    test(`a web platform that links ${archive} without script_box2d is unknown`, () => {
+      const manifest = selectBox3d(editorV3());
+      renameLib(manifest, "wasm-web", "box2d_nosimd", archive);
+      useManifest(manifest);
+      expect(resolveBox2dBackend(cwd, CURRENT_STABLE_DEFOLD_VERSION)).toBe("v3");
+
+      changeLibs(manifest, "wasm-web", (libs) => libs.filter((lib) => lib !== "script_box2d"));
+      useManifest(manifest);
+      expect(resolveBox2dBackend(cwd, CURRENT_STABLE_DEFOLD_VERSION)).toBe("unknown");
+    });
+  }
 
   test("a desktop platform that links the scalar archive is unknown", () => {
     const manifest = selectBox3d(editorV3());
